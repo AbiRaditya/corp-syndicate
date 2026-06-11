@@ -1,0 +1,136 @@
+/**
+ * Core data schemas for the factory.
+ *
+ * Everything here is plain data — serializable across the network and storable.
+ * The server owns the authoritative state; clients only ever see these schemas.
+ */
+
+/** Cardinal directions on the grid. Also used as a rotation (number of 90° clockwise turns from North). */
+export enum Direction {
+	North = 0, // -Z
+	East = 1, // +X
+	South = 2, // +Z
+	West = 3, // -X
+}
+
+/** A port side in a node's local space, before rotation is applied. */
+export enum PortSide {
+	Forward = 0,
+	Right = 1,
+	Back = 2,
+	Left = 3,
+}
+
+export enum NodeKind {
+	Extractor = 0,
+	Conveyor = 1,
+	Processor = 2,
+	Assembler = 3,
+	SmartSplitter = 4,
+	OverflowValve = 5,
+	LoadBalancer = 6,
+	DeliveryTerminal = 7,
+}
+
+export enum ItemType {
+	FerriteOre = 0,
+	RawSilica = 1,
+	CrudeBiomass = 2,
+	FerriteIngot = 3,
+	SilicaWafer = 4,
+	SyntheticTissue = 5,
+	Microchip = 6,
+	NeuralProcessor = 7,
+}
+
+/** Machine state, replicated so clients can visualize bottlenecks. */
+export enum MachineState {
+	Idle = 0,
+	/** Waiting on inputs (Assembler/Processor) or on map node (Extractor). */
+	Starved = 1,
+	Processing = 2,
+	/** Finished output cannot leave because the downstream path is full. */
+	Blocked = 3,
+}
+
+/** Integer cell coordinate on the factory grid. */
+export interface GridCell {
+	readonly x: number;
+	readonly z: number;
+}
+
+/** A single routing rule for a SmartSplitter: items of `itemType` exit through `side`. */
+export interface SplitterRule {
+	readonly itemType: ItemType;
+	readonly side: PortSide;
+}
+
+/** Per-kind configuration carried by a node schema. All fields optional; defaults applied by the node class. */
+export interface NodeConfig {
+	/** Extractor: which raw material this map node yields. */
+	readonly extractedItem?: ItemType;
+	/** Extractor: seconds between extractions. */
+	readonly extractInterval?: number;
+	/** Conveyor: speed in cells/second. */
+	readonly speed?: number;
+	/** Processor/Assembler: recipe id (index into the shared recipe tables). */
+	readonly recipeId?: number;
+	/** SmartSplitter: player-defined routing rules, evaluated top-down. */
+	readonly rules?: ReadonlyArray<SplitterRule>;
+	/** SmartSplitter: side used when no rule matches. */
+	readonly defaultSide?: PortSide;
+}
+
+/**
+ * The persistent schema of one placed node. This is the unit of save data and
+ * of layout replication — the server rebuilds live node objects from these.
+ */
+export interface PlacedNodeSchema {
+	readonly id: number;
+	readonly kind: NodeKind;
+	readonly cell: GridCell;
+	/** Number of 90° clockwise rotations from North. */
+	readonly rotation: Direction;
+	readonly config?: NodeConfig;
+}
+
+/**
+ * The factory grid schema: every placed node plus the id counter.
+ * `occupancy` is derivable from `nodes` and is rebuilt on load, not stored.
+ */
+export interface FactoryGridSchema {
+	readonly nodes: Array<PlacedNodeSchema>;
+	readonly nextNodeId: number;
+}
+
+// ── Replication payloads ────────────────────────────────────────────────────
+
+/**
+ * Items on one conveyor, packed flat for cheap serialization:
+ * [itemType0, pos0, itemType1, pos1, ...] where pos ∈ [0, 1] along the cell.
+ */
+export type PackedConveyorItems = Array<number>;
+
+export interface FactorySnapshot {
+	/** Conveyor node id → packed items, front of the belt first. */
+	readonly conveyors: Map<number, PackedConveyorItems>;
+	/** Machine node id → MachineState. Only nodes whose state changed semantics (machines). */
+	readonly machineStates: Map<number, MachineState>;
+}
+
+export interface ContractView {
+	readonly id: number;
+	readonly itemType: ItemType;
+	readonly required: number;
+	readonly delivered: number;
+	/** Seconds remaining. */
+	readonly remaining: number;
+	readonly reward: number;
+}
+
+export interface ContractsUpdate {
+	readonly contracts: Array<ContractView>;
+	/** Item type → current items-per-minute over the sliding window. */
+	readonly ipm: Map<ItemType, number>;
+	readonly credits: number;
+}

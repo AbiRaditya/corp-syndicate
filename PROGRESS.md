@@ -32,3 +32,32 @@ throughput floor: neural=33, soldIngots=23 per 6 sim-minutes.
 
 **Commands:** `pnpm build` · `pnpm lint` · `pnpm test` · regenerate goldens only deliberately
 with `pnpm test:update-goldens`.
+
+## M1 — Build mode & plots ✅ (central + 2 workers)
+
+**Central:** `shared/plot.ts` region math · `RemoteGuard` (type/range/rate choke point) ·
+`BuildService` (place/remove/configure/batch validation chain, id-preserving splitter
+reconfiguration via `FactoryGrid.replaceConfig`) · `PlotService` (8×32×32 plots, floors/
+borders/signs geometry, assignment) · `Simulation` multi-grid heartbeat · `Broadcaster v2`
+(per-player subscriptions: own plot always + visited plot; delta snapshots; full resync
+every 50 snaps) · inspect remote (`debugBuffers` → panel data).
+
+**Workers (OpenCode ox-alpha):**
+- `wt/build-ui` → BuildController: hotbar 1–8, R rotate, drag-paint for conveyors,
+  X delete mode, ghost validity (own-plot bounds + cached occupancy), tag-correlated
+  BuildResult flashes. Gates PASS.
+- `wt/inspect` → InspectController: click-to-inspect panel with live poll, plus spec
+  helpers. Gates PASS (46/0 in-tree).
+
+**Race fixed post-merge:** server re-announces PlotAssignment+layout after 3 s — remotes
+fired before client scripts connect are dropped otherwise.
+
+## M2 central (services landed; content expansion pending)
+
+- `EconomyService`: single ledger — banked/vault split, VAULT_CAP, applied-delta audit
+  ring (conservation test caught pre-cap audit amounts — real bug, fixed).
+- `TechService`: unlock DAG gating kinds/recipes through BuildService hook.
+- `PlayerProfile`: DataStore with transparent session-memory fallback + migrations +
+  BindToClose flush.
+
+**Evidence:** `53 passed / 0 failed across 14 suites`; build/lint/rojo green.

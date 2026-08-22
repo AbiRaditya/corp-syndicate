@@ -19,6 +19,8 @@ export interface ProfileData {
 	/** Unix-ish seconds; raid protection window (M6). */
 	shieldUntil: number;
 	plotsBuilt: number;
+	tutorialStep: number;
+	tutorialSkipped: boolean;
 }
 
 const SCHEMA_VERSION = 1;
@@ -34,6 +36,8 @@ function freshProfile(): ProfileData {
 		lifetimeContractValue: 0,
 		shieldUntil: 0,
 		plotsBuilt: 0,
+		tutorialStep: 0,
+		tutorialSkipped: false,
 	};
 }
 
@@ -102,6 +106,8 @@ export class ProfileStore {
 			if (typeIs(raw.lifetimeContractValue, "number")) profile.lifetimeContractValue = raw.lifetimeContractValue;
 			if (typeIs(raw.shieldUntil, "number")) profile.shieldUntil = raw.shieldUntil;
 			if (typeIs(raw.plotsBuilt, "number")) profile.plotsBuilt = raw.plotsBuilt;
+			if (typeIs(raw.tutorialStep, "number")) profile.tutorialStep = raw.tutorialStep;
+			if (typeIs(raw.tutorialSkipped, "boolean")) profile.tutorialSkipped = raw.tutorialSkipped;
 			if (typeIs(raw.tech, "table")) {
 				for (const entry of raw.tech as Array<unknown>) {
 					if (typeIs(entry, "string")) profile.tech.push(entry);

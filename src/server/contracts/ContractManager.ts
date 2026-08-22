@@ -39,6 +39,7 @@ export type PayoutHandler = (reward: number, itemType: ItemType, required: numbe
 export class ContractManager {
 	public readonly profiler = new ThroughputProfiler();
 	private payoutHandler: PayoutHandler | undefined;
+	private completionHandler: (() => void) | undefined;
 	private readonly active = new Array<Contract>();
 	private readonly rng: Rng;
 	private credits = 0;
@@ -58,6 +59,11 @@ export class ContractManager {
 	/** Route contract rewards somewhere (the player's vault via the ledger). */
 	public setPayoutHandler(handler: PayoutHandler): void {
 		this.payoutHandler = handler;
+	}
+
+	/** Fired once per completed contract (after payout), for tutorial hooks. */
+	public setCompletionHandler(handler: () => void): void {
+		this.completionHandler = handler;
 	}
 
 	/** Wire this to every DeliveryTerminal. */
@@ -82,6 +88,7 @@ export class ContractManager {
 			if (contract.delivered >= contract.required) {
 				this.credits += contract.reward;
 				this.payoutHandler?.(contract.reward, contract.itemType, contract.required);
+				this.completionHandler?.();
 				print(
 					`[Contracts] COMPLETED #${contract.id}: ${contract.required}x ${itemName(contract.itemType)} (+${contract.reward} credits)`,
 				);

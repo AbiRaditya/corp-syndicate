@@ -28,6 +28,7 @@ import { ProfileStore, bindCloseSave, startAutosave } from "./services/PlayerPro
 import { RemoteGuard } from "./services/RemoteGuard";
 import { techById } from "shared/tech";
 import { TechService } from "./services/TechService";
+import { TutorialService } from "./services/TutorialService";
 import { ValuationService } from "./services/ValuationService";
 
 function buildWorldShell(): void {
@@ -55,6 +56,7 @@ buildWorldShell();
 // ── Services ───────────────────────────────────────────────────────────────
 
 const remotes = createRemotes();
+const players = game.GetService("Players");
 const guard = new RemoteGuard();
 const economy = new EconomyService();
 const profiles = new ProfileStore();
@@ -79,6 +81,10 @@ plots.buildGeometry(geometryFolder);
 
 const tech = new TechService(economy);
 const defense = new DefenseService();
+const tutorial = new TutorialService((userId, view) => {
+	const player = players.GetPlayerByUserId(userId);
+	if (player !== undefined) remotes.get(RemoteName.TutorialSync)?.FireClient(player, view);
+});
 const valuations = new ValuationService({
 	bankedOf: (userId) => economy.balanceOf(userId).banked,
 	installedCostOf: (userId) => installedCosts.get(userId) ?? 0,
@@ -116,8 +122,6 @@ const plotEditCounters = new Map<number, number>();
 function bumpPlotEdits(plotIndex: number): void {
 	plotEditCounters.set(plotIndex, (plotEditCounters.get(plotIndex) ?? 0) + 1);
 }
-
-const players = game.GetService("Players");
 
 const espionage = new EspionageService({
 	ownerOfPlot: (plotIndex) => plotOwners.get(plotIndex),
@@ -293,6 +297,7 @@ wireRemote(RemoteName.BuildPlace, (player, args) => {
 	if (verdict.ok) {
 		broadcaster.layoutChanged(playerPlot);
 		bumpPlotEdits(playerPlot);
+		tutorial.notifyEvent(player.UserId, "place_kind", kind as NodeKind);
 	}
 	buildResult.FireClient(player, verdict);
 });
@@ -322,6 +327,7 @@ wireRemote(RemoteName.BuildRemove, (player, args) => {
 	if (verdict.ok) {
 		broadcaster.layoutChanged(playerPlot);
 		bumpPlotEdits(playerPlot);
+		tutorial.notifyEvent(player.UserId, "remove_any");
 	}
 	buildResult.FireClient(player, verdict);
 });
@@ -364,6 +370,7 @@ wireRemote(RemoteName.Economy, (player, args) => {
 
 	if (action === "collect") {
 		const collected = economy.collect(userId);
+		if (collected > 0) tutorial.notifyEvent(userId, "collect");
 		return respond({ ok: true, action, collected });
 	}
 	if (action === "tech") {
@@ -372,6 +379,7 @@ wireRemote(RemoteName.Economy, (player, args) => {
 		if (verdict.ok) {
 			const def = techById(techId);
 			if (def !== undefined) contexts.get(userId)?.notifyTechPurchased(def.cost);
+			tutorial.notifyEvent(userId, "tech_buy");
 		}
 		return respond({ ok: verdict.ok, reason: verdict.reason, action });
 	}
@@ -472,6 +480,19 @@ function RemoteGuard_int(value: unknown): number | undefined {
 	return value === 0 ? 0 : value;
 }
 
+wireRemote(RemoteName.TutorialAction, (player, args) => {
+	const [payload] = args as [unknown];
+	if (!typeIs(payload, "table")) return;
+	const rec = payload as Record<string, unknown>;
+	const action = typeIs(rec.action, "string") ? rec.action : "";
+	if (!guard.allow(player, "tutorial")) return;
+	const userId = player.UserId;
+	if (action === "next") tutorial.requestNext(userId);
+	else if (action === "skip") tutorial.skip(userId);
+	else if (action === "restart") tutorial.restart(userId);
+	else if (action === "rotate") tutorial.notifyEvent(userId, "rotate");
+});
+
 wireRemote(RemoteName.Inspect, (player, args) => {
 	const [cellX, cellZ, tag] = args as [number, number, number | undefined];
 	const playerPlot = plots.plotOfPlayer(player.UserId);
@@ -505,6 +526,9 @@ function onJoin(player: Player): void {
 
 	const context = new PlayerContext(player.UserId, plotIndex, economy);
 	contexts.set(player.UserId, context);
+
+	tutorial.ensurePlayer(player.UserId, profile.tutorialSkipped ? 999 : profile.tutorialStep);
+	context.onContractCompleted = (uid) => tutorial.notifyEvent(uid, "contract_complete");
 
 	// Wire this plot's delivery terminals into the player's contract pipeline.
 	const grid = plots.gridFor(plotIndex)!;
@@ -566,6 +590,11 @@ function onLeave(player: Player): void {
 			profile.vault = balance.vault;
 			profile.tech = [];
 			for (const id of tech.ownedTechs(userId)) profile.tech.push(id);
+			const tState = tutorial.stateOf(userId);
+			if (tState !== undefined) {
+				profile.tutorialStep = tState.currentIndex;
+				profile.tutorialSkipped = tState.skipped;
+			}
 			const grid = plots.gridFor(plotIndex);
 			if (grid !== undefined) {
 				const schema = grid.serialize();
@@ -577,6 +606,7 @@ function onLeave(player: Player): void {
 		plotOwners.delete(plotIndex);
 		userPlots.delete(userId);
 		contexts.delete(userId);
+		tutorial.releasePlayer(userId);
 		broadcaster.releasePlayer(player);
 		guard.forget(player);
 	}
@@ -596,6 +626,11 @@ startAutosave(profiles, 60, (userId) => {
 		profile.vault = balance.vault;
 		profile.tech = [];
 		for (const id of tech.ownedTechs(userId)) profile.tech.push(id);
+		const tState = tutorial.stateOf(userId);
+		if (tState !== undefined) {
+			profile.tutorialStep = tState.currentIndex;
+			profile.tutorialSkipped = tState.skipped;
+		}
 		if (plotIndex !== undefined) {
 			const grid = plots.gridFor(plotIndex);
 			if (grid !== undefined) {

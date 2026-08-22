@@ -268,3 +268,37 @@ export interface RaidResult {
 	readonly loot?: number;
 	readonly hqDestroyed?: boolean;
 }
+
+// ── Tutorial ────────────────────────────────────────────────────────────────
+
+/** How a beat's objective is satisfied. */
+export type TutorialObjectiveType =
+	| "next" // manual continue button
+	| "place_kind" // place a node of the given kind
+	| "remove_any" // remove any node
+	| "rotate" // client-reported R usage
+	| "collect" // vault collected
+	| "tech_buy" // any tech purchased
+	| "contract_complete"; // any contract completed
+
+export interface TutorialObjective {
+	readonly type: TutorialObjectiveType;
+	readonly kind?: NodeKind;
+}
+
+export interface TutorialBeat {
+	readonly id: string;
+	readonly title: string;
+	/** Body lines shown one panel. */
+	readonly lines: ReadonlyArray<string>;
+	/** What the player must DO to advance. */
+	readonly objective: TutorialObjective;
+	/** Which machine kind to spotlight visually (may be absent). */
+	readonly highlightKind?: NodeKind;
+}
+
+export interface TutorialState {
+	readonly beats: ReadonlyArray<TutorialBeat>;
+	readonly currentIndex: number;
+	readonly skipped: boolean;
+}

@@ -43,6 +43,11 @@ export const enum RemoteName {
 	// ── M6 raids ──
 	/** Raid terminal actions: scout/plan/launch/replay → RaidResult. */
 	RaidAction = "RaidAction",
+	// ── Tutorial ──
+	/** Server → client: full tutorial state (beats, current index, skipped). */
+	TutorialSync = "TutorialSync",
+	/** Client → server: advance/skip requests. */
+	TutorialAction = "TutorialAction",
 }
 
 export type AnyRemotePayload = Array<unknown> | number | string | boolean;
@@ -63,6 +68,8 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.SpyAction,
 	RemoteName.SuspicionPing,
 	RemoteName.RaidAction,
+	RemoteName.TutorialSync,
+	RemoteName.TutorialAction,
 ];
 
 /** Server-side: create (or reuse) the remotes folder and all events. */

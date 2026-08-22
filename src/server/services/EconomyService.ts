@@ -87,6 +87,17 @@ export class EconomyService {
 		return true;
 	}
 
+	/** Remove credits from VAULT (raid loot). Fails when insufficient. */
+	public pullVault(userId: number, amount: number): boolean {
+		if (typeIs(amount, "number") === false || amount <= 0) return false;
+		const whole = math.floor(amount);
+		const account = this.balances.get(userId);
+		if (account === undefined || account.vault < whole) return false;
+		account.vault -= whole;
+		this.record(userId, "raid_loot", 0, account); // external outflow recorded at raider credit
+		return true;
+	}
+
 	/** Move the whole vault into banked. Returns the collected amount. */
 	public collect(userId: number): number {
 		const account = this.balances.get(userId);

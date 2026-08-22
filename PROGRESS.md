@@ -111,3 +111,34 @@ Also hardened: `RemoteGuard.int` restores strict integer-only semantics
   deterministic settlement, idempotent transaction keys) — 101/101 in-tree.
 - `wt/hud`: economy top bar (credits/vault/valuation), COLLECT, tech panel with live
   affordability, humanized toasts — 91/91 in-tree.
+
+## M5 + M6 merged — game complete
+
+- **Worker `wt/espionage`:** EspionageService (trespass tracking, 10 s scans with grid
+  line-of-sight, stale-able intel FIFO×3, suspicion pings, owner-only detain, brig cap 4,
+  sentences 10 min + 5/scan, bail → jailer's vault) + pure helpers in `shared/spy.ts`.
+  18 new specs. (First attempt died to an OpenCode db lock; relaunch succeeded.)
+- **Worker `wt/raids`:** RaidService (±25 % scout band with AI-fortress padding, shields,
+  3/day caps, upfront charge, deterministic RaidInstance settlement, loot min(20 %, 5000)
+  ×2 on HQ kill, idempotent transaction keys). 18 new specs.
+- **Central wiring:** both services onto remotes with hostile-arg guards; espionage tick +
+  ping drain ride the 1 s heartbeat; raid snapshots adapt live plot grids; vault-pull
+  ledger primitive added; intel invalidation driven by layout-edit counters.
+
+**Final automated state:** `127 passed / 0 failed across 38 suites` · lint clean ·
+strict build clean · `corp-syndicate.rbxlx` builds (482 KB).
+
+## Milestone summary
+| Milestone | State | Evidence |
+|---|---|---|
+| M0 harness | ✅ | 43 golden/FSM specs green before any feature work |
+| M1 build/plots | ✅ | fuzz gauntlet + isolation/perf gates |
+| M2 economy/tech/content | ✅ | 25 items, 21 recipes, 7 techs; ledger invariants |
+| M3 valuation/leaderboard | ✅ | formula audit + OrderedDataStore w/ fallback |
+| M4 defense/PvE | ✅ | counter-triangle at equal cost, raid-hash 100/100 |
+| M5 espionage/jail | ✅ | 18-spec anti-abuse suite |
+| M6 raids | ✅ | idempotent settlement + replay determinism |
+| M7 live-ops | out of scope per plan | — |
+
+4 real security/correctness holes found by workers and fixed with regression tests
+(see "Security fixes" above). 6 worker branches merged; every merge passed the full gate.

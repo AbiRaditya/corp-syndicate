@@ -11,7 +11,8 @@ import { CELL_SIZE } from "shared/constants";
 import { nodeCost } from "shared/economy";
 import { PLOT_COUNT } from "shared/plot";
 import { createRemotes, RemoteName } from "shared/remotes";
-import { NodeKind, PlacedNodeSchema } from "shared/types";
+import { NodeKind, PlacedNodeSchema, SpyResult } from "shared/types";
+import { nodeHpFor } from "shared/combat-defs";
 import { Conveyor } from "./factory/nodes/Conveyor";
 import { DeliveryTerminal } from "./factory/nodes/DeliveryTerminal";
 import { Simulation } from "./factory/Simulation";
@@ -19,6 +20,8 @@ import { Broadcaster } from "./replication/Broadcaster";
 import { BuildService } from "./services/BuildService";
 import { DefenseService } from "./services/DefenseService";
 import { EconomyService } from "./services/EconomyService";
+import { EspionageService } from "./services/EspionageService";
+import { RaidService, type RaidSnapshotAdapter } from "./services/RaidService";
 import { PlotService } from "./services/PlotService";
 import { PlayerContext } from "./services/PlayerContext";
 import { ProfileStore, bindCloseSave, startAutosave } from "./services/PlayerProfile";
@@ -108,6 +111,100 @@ const build = new BuildService({
 	},
 });
 
+/** Per-plot edit counters: any layout edit bumps its digest (intel staleness). */
+const plotEditCounters = new Map<number, number>();
+function bumpPlotEdits(plotIndex: number): void {
+	plotEditCounters.set(plotIndex, (plotEditCounters.get(plotIndex) ?? 0) + 1);
+}
+
+const players = game.GetService("Players");
+
+const espionage = new EspionageService({
+	ownerOfPlot: (plotIndex) => plotOwners.get(plotIndex),
+	characterCellOf: (userId) => {
+		const player = players.GetPlayerByUserId(userId);
+		const character = player?.Character;
+		const root = character !== undefined ? (character.FindFirstChild("HumanoidRootPart") as BasePart | undefined) : undefined;
+		if (root === undefined) return undefined;
+		return { x: math.floor(root.Position.X / CELL_SIZE), z: math.floor(root.Position.Z / CELL_SIZE) };
+	},
+	layoutDigestOf: (plotIndex) => {
+		const grid = plots.gridFor(plotIndex);
+		return grid === undefined ? "void" : `${grid.getNodes().size()}:${grid.getSchemaNextId()}:e${plotEditCounters.get(plotIndex) ?? 0}`;
+	},
+	onLayoutChanged: () => {},
+	economyTransfer: (fromUserId, toUserId, amount) => {
+		if (!economy.charge(fromUserId, amount, "bail_paid")) return false;
+		economy.credit(toUserId, amount, "bail_paid", true);
+		return true;
+	},
+	subjectAt: (plotIndex, localCell) => {
+		const grid = plots.gridFor(plotIndex);
+		if (grid === undefined) return false;
+		const node = grid.getNodeAt(localCell);
+		return node !== undefined && (node.kind === NodeKind.HQCore || node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon);
+	},
+	turretCountOf: (plotIndex) => {
+		const grid = plots.gridFor(plotIndex);
+		if (grid === undefined) return 0;
+		let count = 0;
+		for (const node of grid.getNodes()) {
+			if (node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon) count++;
+		}
+		return count;
+	},
+});
+
+let sessionClock = 0; // advanced by heartbeatStep
+const shieldStore = new Map<number, number>();
+
+function defenseCellsFor(grid: NonNullable<ReturnType<PlotService["gridFor"]>>): Array<{ x: number; z: number; kind: number }> {
+	const out: Array<{ x: number; z: number; kind: number }> = [];
+	for (const node of grid.getNodes()) {
+		if (node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon) {
+			out.push({ x: node.cell.x, z: node.cell.z, kind: node.kind as number });
+		}
+	}
+	return out;
+}
+
+const raids = new RaidService({
+	now: () => sessionClock,
+	valuationOf: (userId) => valuations.valuationOf(userId),
+	vaultOf: (userId) => economy.balanceOf(userId).vault,
+	snapshotOf: (userId) => {
+		const plotIndex = userPlots.get(userId);
+		const grid = plotIndex !== undefined ? plots.gridFor(plotIndex) : undefined;
+		if (grid === undefined) return undefined;
+		const hq = findHq(grid);
+		if (hq === undefined) return undefined;
+		const adapter: RaidSnapshotAdapter = {
+			hqCell: hq,
+			scan: (cx, cz) => {
+				const node = grid.getNodeAt({ x: cx, z: cz });
+				if (node === undefined) return { kind: -1, hp: 0 };
+				return { kind: node.kind as number, hp: nodeHpFor(node.kind) };
+			},
+			defenseCells: () => defenseCellsFor(grid),
+		};
+		return adapter;
+	},
+	charge: (userId, amount, reason) => economy.charge(userId, amount, reason as "raid_cost"),
+	pullVault: (userId, amount) => economy.pullVault(userId, amount),
+	creditBanked: (userId, amount) => economy.credit(userId, amount, "raid_loot", true),
+	setShield: (userId, untilSec) => {
+		shieldStore.set(userId, untilSec);
+		profiles.markDirty(userId);
+	},
+	shieldOf: (userId) => shieldStore.get(userId) ?? 0,
+	nameOf: (userId) => players.GetPlayerByUserId(userId)?.Name ?? `Corp ${userId}`,
+	candidateUserIds: () => {
+		const ids: Array<number> = [];
+		for (const [, ownerId] of plotOwners) ids.push(ownerId);
+		return ids;
+	},
+});
+
 // ── Replication wiring ─────────────────────────────────────────────────────
 
 const layoutOf = (plotIndex: number): Array<PlacedNodeSchema> | undefined => {
@@ -151,8 +248,19 @@ broadcaster.start(
 		runService.Heartbeat.Connect((dt) => {
 			acc += dt;
 			if (acc >= 1) {
+				const step = acc;
 				acc = 0;
-				cb(acc);
+				sessionClock += step;
+				espionage.tick(step);
+				for (const ping of espionage.takePendingPings()) {
+					const owner = plotOwners.get(ping.plotIndex);
+					if (owner === undefined) continue;
+					const ownerPlayer = players.GetPlayerByUserId(owner);
+					if (ownerPlayer !== undefined) {
+						remotes.get(RemoteName.SuspicionPing)?.FireClient(ownerPlayer, ping);
+					}
+				}
+				cb(step);
 			}
 		});
 	},
@@ -182,7 +290,10 @@ wireRemote(RemoteName.BuildPlace, (player, args) => {
 	if (playerPlot === undefined) return buildResult.FireClient(player, { ok: false, reason: "no_plot", tag });
 	if (!guard.allow(player, "place")) return buildResult.FireClient(player, { ok: false, reason: "rate", tag });
 	const verdict = build.place(playerPlot, cellX, cellZ, rotation, kind, config, tag);
-	if (verdict.ok) broadcaster.layoutChanged(playerPlot);
+	if (verdict.ok) {
+		broadcaster.layoutChanged(playerPlot);
+		bumpPlotEdits(playerPlot);
+	}
 	buildResult.FireClient(player, verdict);
 });
 
@@ -208,7 +319,10 @@ wireRemote(RemoteName.BuildRemove, (player, args) => {
 	if (playerPlot === undefined) return buildResult.FireClient(player, { ok: false, reason: "no_plot", tag });
 	if (!guard.allow(player, "remove")) return buildResult.FireClient(player, { ok: false, reason: "rate", tag });
 	const verdict = build.remove(playerPlot, cellX, cellZ, tag);
-	if (verdict.ok) broadcaster.layoutChanged(playerPlot);
+	if (verdict.ok) {
+		broadcaster.layoutChanged(playerPlot);
+		bumpPlotEdits(playerPlot);
+	}
 	buildResult.FireClient(player, verdict);
 });
 
@@ -263,6 +377,100 @@ wireRemote(RemoteName.Economy, (player, args) => {
 	}
 	respond({ ok: false, reason: "unknown_action", action });
 });
+
+wireRemote(RemoteName.SpyAction, (player, args) => {
+	const [payload] = args as [unknown];
+	const userId = player.UserId;
+	if (!typeIs(payload, "table")) return;
+	const rec = payload as Record<string, unknown>;
+	const action = typeIs(rec.action, "string") ? rec.action : "";
+	if (!guard.allow(player, "spy")) return;
+	const respond = (result: Record<string, unknown> | SpyResult) => {
+		remotes.get(RemoteName.SpyAction)!.FireClient(player, result);
+	};
+	if (isJailed(userId)) return respond({ ok: false, reason: "jailed", action });
+
+	if (action === "scan") {
+		const plotIndex = RemoteGuard_int(rec.plotIndex);
+		const sx = RemoteGuard_int(rec.subjectCellX);
+		const sz = RemoteGuard_int(rec.subjectCellZ);
+		if (plotIndex === undefined || sx === undefined || sz === undefined) {
+			return respond({ ok: false, reason: "bad_args", action });
+		}
+		return respond(espionage.startScan(userId, plotIndex, sx, sz));
+	}
+	if (action === "detain") {
+		const target = RemoteGuard_int(rec.targetUserId);
+		const plotIndex = RemoteGuard_int(rec.plotIndex);
+		if (target === undefined || plotIndex === undefined) return respond({ ok: false, reason: "bad_args", action });
+		return respond(espionage.detain(userId, target, plotIndex));
+	}
+	if (action === "bail") {
+		const prisoner = RemoteGuard_int(rec.prisonerUserId);
+		if (prisoner === undefined) return respond({ ok: false, reason: "bad_args", action });
+		return respond(espionage.payBail(userId, prisoner));
+	}
+	respond({ ok: false, reason: "unknown_action", action });
+});
+
+wireRemote(RemoteName.RaidAction, (player, args) => {
+	const [payload] = args as [unknown];
+	const userId = player.UserId;
+	if (!typeIs(payload, "table")) return;
+	const rec = payload as Record<string, unknown>;
+	const action = typeIs(rec.action, "string") ? rec.action : "";
+	if (!guard.allow(player, "raid")) return;
+	const respond = (result: Record<string, unknown>) => {
+		remotes.get(RemoteName.RaidAction)!.FireClient(player, result);
+	};
+	if (isJailed(userId)) return respond({ ok: false, reason: "jailed", action });
+
+	if (action === "scout") {
+		return respond({ ok: true, action, targets: raids.scout(userId), dailyLeft: raids.dailyRaidsLeft(userId) } as unknown as Record<string, unknown>);
+	}
+	if (action === "launch") {
+		const target = RemoteGuard_int(rec.targetUserId);
+		if (target === undefined || !typeIs(rec.composition, "table")) {
+			return respond({ ok: false, reason: "bad_args", action });
+		}
+		const gate = RemoteGuard_int(rec.gate) ?? 0;
+		const composition: Array<{ unitId: "drone" | "mech" | "auditor"; count: number }> = [];
+		for (const entry of rec.composition as Array<unknown>) {
+			if (!typeIs(entry, "table")) continue;
+			const er = entry as Record<string, unknown>;
+			const unitId = typeIs(er.unitId, "string") ? er.unitId : "";
+			const count = typeIs(er.count, "number") ? math.floor(er.count) : 0;
+			if ((unitId === "drone" || unitId === "mech" || unitId === "auditor") && count > 0 && count <= 60) {
+				composition.push({ unitId, count });
+			}
+		}
+		if (composition.size() === 0) return respond({ ok: false, reason: "bad_plan", action });
+		const settlement = raids.launch(userId, target, composition, gate);
+		if (settlement.ok) {
+			return respond({
+				ok: true,
+				action,
+				seed: settlement.seed,
+				outcomeHash: settlement.outcomeHash,
+				loot: settlement.loot,
+				hqDestroyed: settlement.hqDestroyed,
+			});
+		}
+		return respond({ ok: false, action, reason: settlement.reason });
+	}
+	respond({ ok: false, reason: "unknown_action", action });
+});
+
+function isJailed(userId: number): boolean {
+	return espionage.isJailed(userId);
+}
+
+function RemoteGuard_int(value: unknown): number | undefined {
+	if (!typeIs(value, "number")) return undefined;
+	if (value !== value || value === math.huge || value === -math.huge) return undefined;
+	if (value !== math.floor(value)) return undefined;
+	return value === 0 ? 0 : value;
+}
 
 wireRemote(RemoteName.Inspect, (player, args) => {
 	const [cellX, cellZ, tag] = args as [number, number, number | undefined];
@@ -374,7 +582,6 @@ function onLeave(player: Player): void {
 	}
 }
 
-const players = game.GetService("Players");
 players.PlayerAdded.Connect(onJoin);
 players.PlayerRemoving.Connect(onLeave);
 for (const player of players.GetPlayers()) onJoin(player);

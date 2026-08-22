@@ -29,9 +29,7 @@ export class ValuationService {
 	private mode: "datastore" | "memory" = "memory";
 	private board: OrderedDataStore | undefined;
 
-	constructor(
-		private readonly parts: PlayerValuationParts,
-	) {}
+	constructor(private readonly parts: PlayerValuationParts) {}
 
 	public init(): void {
 		try {

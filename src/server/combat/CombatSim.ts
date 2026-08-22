@@ -42,12 +42,14 @@ export interface SpawnOrder {
 }
 
 export interface RaidHost {
-	scan(cellX: number, cellZ: number): { kind: number; hp: number };
-	tryConsumeAmmo(cellX: number, cellZ: number, ticksPerShot: number): boolean;
-	onNodeDamaged(cellX: number, cellZ: number, amount: number): void;
-	onNodeDestroyed(cellX: number, cellZ: number): void;
-	/** Defense registrations: cells of turret kinds (registration order = tick order). */
-	defenseCells(): ReadonlyArray<{ x: number; z: number; kind: number }>;
+	/** What occupies each cell right now (kind -1 = empty). */
+	scan: (cellX: number, cellZ: number) => { kind: number; hp: number };
+	/** Pull one round from the belt-fed buffer; false = hold fire. */
+	tryConsumeAmmo: (cellX: number, cellZ: number, ticksPerShot: number) => boolean;
+	onNodeDamaged: (cellX: number, cellZ: number, amount: number) => void;
+	onNodeDestroyed: (cellX: number, cellZ: number) => void;
+	/** Turret cells in stable registration order. */
+	defenseCells: () => ReadonlyArray<{ x: number; z: number; kind: number }>;
 }
 
 export class RaidInstance {

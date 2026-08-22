@@ -61,3 +61,22 @@ fired before client scripts connect are dropped otherwise.
   BindToClose flush.
 
 **Evidence:** `53 passed / 0 failed across 14 suites`; build/lint/rojo green.
+
+## Security fixes from worker fuzzing (M2 window)
+
+Worker `wt/fuzz` delivered a 10-suite hostile-input gauntlet and flagged 4 real holes;
+all fixed centrally with regression tests flipped to assert fixed behavior:
+
+1. **NaN config poisoning** — NaN speed passed `v <= 0 || v > 20` checks into live
+   schemas, silently jamming belts. RemoteGuard now tests NaN/±inf explicitly.
+2. **Negative-zero key fork** — `-0` survived int validation and stringified as
+   "-0,z", forking occupancy so one cell held two nodes. Now normalized to 0.
+3. **Duplicate splitter rules** — rule lists accepted the same item type twice.
+   Now rejected; previous rules preserved.
+4. **Junk-config silent placement** — invalid configs dropped wholesale while the
+   placement proceeded with defaults. Now rejects the whole request ("bad_config").
+
+Also hardened: `RemoteGuard.int` restores strict integer-only semantics
+(NaN-hardening initially regressed fractional acceptance — caught by suite within one run).
+
+**Evidence:** `63 passed / 0 failed across 19 suites` (10 new fuzz suites).

@@ -60,9 +60,16 @@ export class RemoteGuard {
 
 	// ── Field validators ───────────────────────────────────────────────
 
+	/**
+	 * Strict integer validation: rejects NaN/inf and non-numbers, and
+	 * normalizes -0 to 0 so occupancy keys can never fork ("0,z" vs "-0,z").
+	 */
 	private static int(value: unknown): number | undefined {
-		if (typeIs(value, "number") && value === math.floor(value)) return value;
-		return undefined;
+		if (!typeIs(value, "number")) return undefined;
+		if (value !== value) return undefined; // NaN defeats range checks
+		if (value === math.huge || value === -math.huge) return undefined;
+		if (value !== math.floor(value)) return undefined; // integers only
+		return value === 0 ? 0 : value; // normalize -0 so keys cannot fork
 	}
 
 	public cell(value: unknown): GridCell | undefined {
@@ -108,12 +115,15 @@ export class RemoteGuard {
 		const arr = value as Array<unknown>;
 		if (arr.size() > 16) return undefined;
 		const out = new Array<SplitterRule>();
+		const seenTypes = new Set<number>();
 		for (const entry of arr) {
 			if (!typeIs(entry, "table")) return undefined;
 			const rec = entry as Record<string, unknown>;
 			const itemType = RemoteGuard.int(rec.itemType);
 			const sideRaw = rec.side;
 			if (itemType === undefined || itemType < 0 || itemType > 63) return undefined;
+			if (seenTypes.has(itemType)) return undefined; // duplicate item type
+			seenTypes.add(itemType);
 			const side = this.portSide(sideRaw);
 			if (side === undefined) return undefined;
 			out.push({ itemType: itemType as ItemType, side });
@@ -142,12 +152,17 @@ export class RemoteGuard {
 		}
 		if (rec.extractInterval !== undefined) {
 			const v = rec.extractInterval;
-			if (!typeIs(v, "number") || v <= 0 || v > 3600) return undefined;
+			// NaN defeats range comparisons on both sides — test it first.
+			if (!typeIs(v, "number") || v !== v || v === math.huge || v === -math.huge || v <= 0 || v > 3600) {
+				return undefined;
+			}
 			out.extractInterval = v;
 		}
 		if (rec.speed !== undefined) {
 			const v = rec.speed;
-			if (!typeIs(v, "number") || v <= 0 || v > 20) return undefined;
+			if (!typeIs(v, "number") || v !== v || v === math.huge || v === -math.huge || v <= 0 || v > 20) {
+				return undefined;
+			}
 			out.speed = v;
 		}
 		if (rec.recipeId !== undefined) {

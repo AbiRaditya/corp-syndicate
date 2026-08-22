@@ -182,38 +182,36 @@ describe("Fuzz: type hostility", () => {
 
 	it("drops deeply nested junk configs instead of rejecting them (current behavior)", () => {
 		const { build, grids } = harness();
-		// BUG-FILED: spec expects ok=false for junk configs; RemoteGuard.config
-		// returns undefined (whole-config drop) and BuildService places anyway.
+		// FIXED: a provided-but-invalid config now rejects the whole
+		// placement instead of silently placing with defaults.
 		const verdict = build.place(0, 10, 10, 0, CONVEYOR, { speed: { nested: true } });
-		expect(verdict.ok).toBe(true);
-		expect(grids.get(0)!.getNodeAt({ x: 10, z: 10 })!.schema.config).toBeUndefined();
+		expect(verdict.ok).toBe(false);
+		expect(verdict.reason).toBe("bad_config");
+		expect(grids.get(0)!.getNodeAt({ x: 10, z: 10 })).toBeUndefined();
 	});
 
-	it("admits NaN into conveyor speed via config (current behavior)", () => {
+	it("rejects NaN conveyor speed at the port (fixed: was BUG-FILED)", () => {
 		const { build, grids } = harness();
-		// BUG-FILED: `v <= 0 || v > 20` are both false for NaN, so
-		// RemoteGuard.config stores NaN into schema.config.speed rather than
-		// rejecting; the belt then advances items by NaN and jams silently.
+		// FIXED: NaN defeats range comparisons, so RemoteGuard.config tests
+		// it explicitly; NaN speed can never poison a schema again.
 		const verdict = build.place(0, 12, 12, 0, CONVEYOR, { speed: 0 / 0 });
-		expect(verdict.ok).toBe(true);
-		const speed = grids.get(0)!.getNodeAt({ x: 12, z: 12 })!.schema.config?.speed;
-		if (speed === undefined) throw "expected NaN speed to persist in schema config";
-		if (speed === speed) throw `expected NaN speed, got ${tostring(speed)}`;
+		expect(verdict.ok).toBe(false);
+		expect(verdict.reason).toBe("bad_config");
+		expect(grids.get(0)!.getNodeAt({ x: 12, z: 12 })).toBeUndefined();
 	});
 
-	it("lets negative-zero cellZ fork occupancy into a shadow key (current behavior)", () => {
+	it("normalizes negative-zero cells so occupancy cannot fork (fixed)", () => {
 		const { build, grids } = harness();
-		// BUG-FILED: RemoteGuard.int admits -0 (it equals its own floor) and
-		// cellKey stringifies it as "-0,z", so one logical cell ends up with
-		// two nodes and getNodeAt({z:0}) cannot see the ghost copy.
+		// FIXED: RemoteGuard.int normalizes -0 to 0, so both requests target
+		// the same key: first places, second must hit the occupied cell.
 		const first = build.place(0, 14, -0, 0, CONVEYOR);
 		const second = build.place(0, 14, 0, 0, CONVEYOR);
 		expect(first.ok).toBe(true);
-		expect(second.ok).toBe(true);
+		expect(second.ok).toBe(false);
+		expect(second.reason).toBe("occupied");
 		const grid = grids.get(0)!;
-		expect(grid.getNodes().size()).toBe(2);
+		expect(grid.getNodes().size()).toBe(1);
 		expect(grid.getNodeAt({ x: 14, z: 0 })).toBeDefined();
-		expect(grid.getNodeAt({ x: 14, z: -0 })).toBeDefined();
 	});
 });
 
@@ -444,17 +442,18 @@ describe("Fuzz: splitter edit abuse", () => {
 		}
 	});
 
-	it("accepts duplicate-itemType rule lists (current behavior)", () => {
+	it("rejects duplicate-itemType rule lists (fixed)", () => {
 		const { build, grids } = harness();
 		expect(build.place(0, 7, 7, 0, SPLITTER).ok).toBe(true);
 		const dups: Array<SplitterRule> = [
 			{ itemType: ItemType.CrudeBiomass, side: PortSide.Right },
 			{ itemType: ItemType.CrudeBiomass, side: PortSide.Back },
 		];
-		// BUG-FILED: spec expects duplicate-itemType lists to be rejected, but
-		// RemoteGuard.rules validates entries independently and never dedupes.
-		expect(build.configureSplitter(0, 7, 7, dups, PortSide.Forward as number).ok).toBe(true);
-		expect(grids.get(0)!.getNodeAt({ x: 7, z: 7 })!.schema.config?.rules).toEqual(dups);
+		// FIXED: RemoteGuard.rules rejects lists where an item type appears
+		// twice; the splitter keeps its previous rules untouched.
+		const before = grids.get(0)!.getNodeAt({ x: 7, z: 7 })!.schema.config?.rules;
+		expect(build.configureSplitter(0, 7, 7, dups, PortSide.Forward as number).ok).toBe(false);
+		expect(grids.get(0)!.getNodeAt({ x: 7, z: 7 })!.schema.config?.rules).toEqual(before);
 	});
 
 	it("rejects dict-shaped rule lists and preserves the stored rules", () => {

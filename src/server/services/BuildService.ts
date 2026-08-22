@@ -66,7 +66,13 @@ export class BuildService {
 		if (grid === undefined) return { ok: false, reason: "no_grid", tag };
 		const policy = this.deps.canPlaceKind?.(kindV, guarded.plotIndex);
 		if (policy !== undefined && policy !== true) return { ok: false, reason: policy as string, tag };
-		const cleanConfig = this.deps.guard.config(config);
+		let cleanConfig;
+		if (config !== undefined) {
+			cleanConfig = this.deps.guard.config(config);
+			// A provided-but-invalid config rejects the whole placement rather
+			// than silently placing with defaults.
+			if (cleanConfig === undefined) return { ok: false, reason: "bad_config", tag };
+		}
 		const node = grid.place(kindV, guarded.local, rot as Direction, cleanConfig);
 		if (node === undefined) return { ok: false, reason: "occupied", tag };
 		return { ok: true, tag };

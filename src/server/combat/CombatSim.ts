@@ -12,6 +12,7 @@
 
 import { DEFENSE_STATS, UNIT_DEFS, damageMultiplier } from "shared/combat-defs";
 import type { UnitId } from "shared/combat-defs";
+import { Rng } from "shared/rng";
 import { FlowField } from "./Pathfinding";
 
 export interface CombatBounds {
@@ -57,7 +58,8 @@ export class RaidInstance {
 	public tickCount = 0;
 	public raidOver = false;
 
-	private readonly rng: Random;
+	private readonly rng: Rng;
+	private readonly fireCooldowns = new Map<string, number>();
 	private readonly field: FlowField;
 	private seq = 0;
 
@@ -68,7 +70,7 @@ export class RaidInstance {
 		private readonly host: RaidHost,
 		seed: number,
 	) {
-		this.rng = new Random(seed);
+		this.rng = new Rng(seed);
 		this.field = new FlowField(this.hq, bounds, (c) => host.scan(c.x, c.z));
 	}
 
@@ -102,15 +104,38 @@ export class RaidInstance {
 		this.tickCount++;
 
 		// ── Defenses: nearest-to-HQ unit inside range; one ammo per shot. ──
-		for (const defense of this.host.defenseCells()) {
+		for (let dIndex = 0; dIndex < this.host.defenseCells().size(); dIndex++) {
+			const defense = this.host.defenseCells()[dIndex];
 			const stats = DEFENSE_STATS[defense.kind as keyof typeof DEFENSE_STATS];
 			if (stats === undefined) continue;
-			if (!this.host.tryConsumeAmmo(defense.x, defense.z, stats.ticksPerShot)) continue;
+			// Rate limit first, then acquire, then spend ammo — never burn
+			// rounds into empty air.
+			const cooldownKey = `${defense.x},${defense.z}`;
+			const cooling = this.fireCooldowns.get(cooldownKey) ?? 0;
+			if (cooling > 0) {
+				this.fireCooldowns.set(cooldownKey, cooling - 1);
+				continue;
+			}
 			const target = this.pickTarget(defense.x, defense.z, stats.rangeCells);
 			if (target === undefined) continue;
-			target.hp -= stats.damagePerShot;
-			if (target.hp <= 0 && target.alive) {
-				target.alive = false;
+			if (!this.host.tryConsumeAmmo(defense.x, defense.z, stats.ticksPerShot)) continue;
+			this.fireCooldowns.set(cooldownKey, stats.ticksPerShot);
+			this.applyDamage(target, stats.damagePerShot);
+			if (stats.splashRadiusCells !== undefined) {
+				const fraction = stats.splashFraction ?? 0.5;
+				const dxT = target.cellX - defense.x;
+				const dzT = target.cellZ - defense.z;
+				for (let i = 0; i < this.units.size(); i++) {
+					const other = this.units[i];
+					if (!other.alive || other === target) continue;
+					const dxO = other.cellX - defense.x;
+					const dzO = other.cellZ - defense.z;
+					const distSq = (dxO - dxT) * (dxO - dxT) + (dzO - dzT) * (dzO - dzT);
+					const radiusSq = stats.splashRadiusCells * stats.splashRadiusCells;
+					if (distSq <= radiusSq * (dxT === 0 && dzT === 0 ? 1 : 1)) {
+						this.applyDamage(other, stats.damagePerShot * fraction);
+					}
+				}
 			}
 		}
 
@@ -170,6 +195,11 @@ export class RaidInstance {
 		for (let i = this.units.size() - 1; i >= 0; i--) {
 			if (!this.units[i].alive) this.units.remove(i);
 		}
+	}
+
+	private applyDamage(unit: CombatUnit, amount: number): void {
+		unit.hp -= amount;
+		if (unit.hp <= 0 && unit.alive) unit.alive = false;
 	}
 
 	private damageNode(x: number, z: number, amount: number): void {

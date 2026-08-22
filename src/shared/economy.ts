@@ -17,6 +17,13 @@ export const NODE_COSTS: ReadonlyMap<NodeKind, number> = new Map<NodeKind, numbe
 	[NodeKind.OverflowValve, 30],
 	[NodeKind.LoadBalancer, 40],
 	[NodeKind.DeliveryTerminal, 50],
+	// ── Defense & storage ──
+	[NodeKind.HQCore, 400],
+	[NodeKind.GunTurret, 150],
+	[NodeKind.Mortar, 260],
+	[NodeKind.ArcPylon, 190],
+	[NodeKind.BarrierWall, 15],
+	[NodeKind.StorageSilo, 90],
 ]);
 
 /** Fraction of cost returned when removing a node. */
@@ -49,3 +56,10 @@ export function nodeCost(kind: NodeKind): number {
 export function refundFor(kind: NodeKind): number {
 	return math.floor(nodeCost(kind) * REFUND_RATE);
 }
+
+/** Ammunition item each defense kind consumes (belt-fed). */
+export const AMMO_ITEM_FOR: Partial<Record<NodeKind, number>> = {
+	[NodeKind.GunTurret]: 19, // ItemType.AmmoCrate
+	[NodeKind.Mortar]: 20, // ItemType.Shell
+	[NodeKind.ArcPylon]: 21, // ItemType.ChargeCell
+};

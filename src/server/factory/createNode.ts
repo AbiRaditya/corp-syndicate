@@ -4,6 +4,7 @@ import { NodeKind, PlacedNodeSchema } from "shared/types";
 import { Assembler } from "./nodes/Assembler";
 import { Conveyor } from "./nodes/Conveyor";
 import { BarrierWall } from "./nodes/BarrierWall";
+import { ArcPylon, GunTurret, Mortar } from "./nodes/Turrets";
 import { DeliveryTerminal } from "./nodes/DeliveryTerminal";
 import { HQCore } from "./nodes/HQCore";
 import { StorageSilo } from "./nodes/StorageSilo";
@@ -39,11 +40,11 @@ export function createNode(schema: PlacedNodeSchema): FactoryNode {
 		case NodeKind.StorageSilo:
 			return new StorageSilo(schema);
 		case NodeKind.GunTurret:
+			return new GunTurret(schema);
 		case NodeKind.Mortar:
+			return new Mortar(schema);
 		case NodeKind.ArcPylon:
-			// Turret classes arrive with the munitions integration; until then
-			// they exist as inert obstacles (placeable, destructible).
-			return new BarrierWall(schema);
+			return new ArcPylon(schema);
 		default:
 			error(`Unknown node kind: ${schema.kind}`);
 	}

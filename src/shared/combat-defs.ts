@@ -66,13 +66,29 @@ export interface DefenseStats {
 	readonly ticksPerShot: number;
 	readonly damagePerShot: number;
 	readonly rangeCells: number;
+	/** Splash: also damages units within this many cells of the target. */
+	readonly splashRadiusCells?: number;
+	/** Fraction of damage applied to splash targets (primary takes full). */
+	readonly splashFraction?: number;
 }
 
 /** Per-kind combat stats for defense nodes (ammo-fed via belts like machines). */
 export const DEFENSE_STATS: Partial<Record<NodeKind, DefenseStats>> = {
-	[NodeKind.GunTurret]: { ticksPerShot: 5, damagePerShot: 14, rangeCells: 5 },
-	[NodeKind.Mortar]: { ticksPerShot: 25, damagePerShot: 30, rangeCells: 8 },
-	[NodeKind.ArcPylon]: { ticksPerShot: 3, damagePerShot: 6, rangeCells: 3 },
+	[NodeKind.GunTurret]: { ticksPerShot: 4, damagePerShot: 26, rangeCells: 5 },
+	[NodeKind.Mortar]: {
+		ticksPerShot: 25,
+		damagePerShot: 30,
+		rangeCells: 8,
+		splashRadiusCells: 1.75,
+		splashFraction: 0.7,
+	},
+	[NodeKind.ArcPylon]: {
+		ticksPerShot: 3,
+		damagePerShot: 9,
+		rangeCells: 3,
+		splashRadiusCells: 1.4,
+		splashFraction: 0.85,
+	},
 };
 
 export const WALL_KINDS: ReadonlyArray<NodeKind> = [NodeKind.BarrierWall];
@@ -81,7 +97,7 @@ export const WALL_KINDS: ReadonlyArray<NodeKind> = [NodeKind.BarrierWall];
 export function nodeHpFor(kind: NodeKind): number {
 	if (kind === NodeKind.BarrierWall) return 600;
 	if (kind === NodeKind.HQCore) return 4000;
-	if (kind === NodeKind.GunTurret || kind === NodeKind.Mortar || kind === NodeKind.ArcPylon) return 350;
+	if (kind === NodeKind.GunTurret || kind === NodeKind.Mortar || kind === NodeKind.ArcPylon) return 700;
 	switch (kind) {
 		case NodeKind.Extractor:
 			return 250;

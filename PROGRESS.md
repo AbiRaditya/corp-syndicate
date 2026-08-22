@@ -80,3 +80,18 @@ Also hardened: `RemoteGuard.int` restores strict integer-only semantics
 (NaN-hardening initially regressed fractional acceptance — caught by suite within one run).
 
 **Evidence:** `63 passed / 0 failed across 19 suites` (10 new fuzz suites).
+
+## Content expansion + combat core (M2/M4)
+
+- **Worker `wt/content`:** 25 items / 21 recipes / 7 tech tiers incl. munitions branch,
+  with catalog-integrity + gate-attribution specs. Flagged ContractManager tier-table gap —
+  fixed at merge (tier 4/5 rows added).
+- **Combat core (central):** `shared/rng.ts` deterministic PRNG (replaces Roblox Random so
+  replays are platform-stable), A*/flow-field pathfinding with destructible-cost cells,
+  `RaidInstance` tick sim (rate-limited belt-fed defenses, mortar/arc splash, unit triangle),
+  `DefenseService` audit waves with repair billing.
+- **Real bugs found by tests during integration:** ammo burned before target acquisition;
+  missing rate-limiting; survival metric divided by survivors instead of spawned wave.
+  All fixed; counter triangle now holds at equal credit cost.
+
+**Evidence:** `83 passed / 0 failed across 26 suites`.

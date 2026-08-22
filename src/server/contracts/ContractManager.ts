@@ -16,6 +16,7 @@
 import { CONTRACT_INTERVAL, MAX_ACTIVE_CONTRACTS } from "shared/constants";
 import { ITEM_DEFS, itemName } from "shared/items";
 import { ContractsUpdate, ContractView, ItemType } from "shared/types";
+import { Rng } from "shared/rng";
 import { ThroughputProfiler } from "./ThroughputProfiler";
 
 interface Contract {
@@ -28,21 +29,22 @@ interface Contract {
 }
 
 /** Base demand per minute of deadline, per tier (tier 1, 2, 3...). */
-const TIER_BASE_PER_MINUTE: ReadonlyArray<number> = [0, 8, 5, 3];
-const TIER_DEADLINE_MINUTES: ReadonlyArray<number> = [0, 5, 8, 12];
+// Index by item tier (0..5). Tier 4/5 flagships roll rarely but big.
+const TIER_BASE_PER_MINUTE: ReadonlyArray<number> = [0, 8, 5, 3, 2, 1];
+const TIER_DEADLINE_MINUTES: ReadonlyArray<number> = [0, 5, 8, 12, 15, 20];
 const REWARD_PER_ITEM_PER_TIER = 25;
 
 export class ContractManager {
 	public readonly profiler = new ThroughputProfiler();
 	private readonly active = new Array<Contract>();
-	private readonly rng: Random;
+	private readonly rng: Rng;
 	private credits = 0;
 	private nextContractId = 1;
 	private timeUntilNext = 10; // First contract arrives shortly after boot.
 	private deliverablePool = new Array<ItemType>();
 
 	constructor(seed?: number) {
-		this.rng = seed !== undefined ? new Random(seed) : new Random();
+		this.rng = seed !== undefined ? new Rng(seed) : new Rng(20260611);
 		for (const [itemType, def] of ITEM_DEFS) {
 			if (def.tier >= 1) this.deliverablePool.push(itemType);
 		}
@@ -94,7 +96,7 @@ export class ContractManager {
 	}
 
 	private generate(): void {
-		const itemType = this.deliverablePool[this.rng.NextInteger(0, this.deliverablePool.size() - 1)];
+		const itemType = this.deliverablePool[this.rng.nextInteger(0, this.deliverablePool.size() - 1)];
 		const tier = ITEM_DEFS.get(itemType)!.tier;
 		const minutes = TIER_DEADLINE_MINUTES[tier];
 

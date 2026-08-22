@@ -307,6 +307,19 @@ function onJoin(player: Player): void {
 		}
 	}
 
+	// Onboarding: an empty plot gets the corporate starter kit — HQ plus a
+	// working ore line, so the first contract is reachable within minutes.
+	if (grid.getNodes().size() === 0) {
+		placeStarterKit(grid);
+		for (const node of grid.getNodes()) {
+			if (node.kind === NodeKind.DeliveryTerminal) {
+				const terminal = node as DeliveryTerminal;
+				terminal.setDeliveryHandler((itemType, count) => context.contracts.onDelivery(itemType, count));
+			}
+		}
+		broadcaster.layoutChanged(plotIndex);
+	}
+
 	broadcaster.assignOwnPlot(player, plotIndex);
 
 	player.CharacterAdded.Connect((character) => {
@@ -319,6 +332,19 @@ function onJoin(player: Player): void {
 		if (root !== undefined) root.CFrame = new CFrame(plots.spawnCellFor(plotIndex).position);
 	}
 	print(`[CorpSyndicate] ${player.Name} assigned plot ${plotIndex}`);
+}
+
+/** Starter kit: HQ core + extractor→smelter→terminal line, pre-rotated east. */
+function placeStarterKit(grid: ReturnType<PlotService["gridFor"]>): void {
+	if (grid === undefined) return;
+	grid.place(NodeKind.HQCore, { x: 16, z: 16 }, 0);
+	grid.place(NodeKind.Extractor, { x: 4, z: 8 }, NodeKind.Conveyor === NodeKind.Conveyor ? 1 : 1, { extractedItem: 0, extractInterval: 2 });
+	grid.place(NodeKind.Conveyor, { x: 5, z: 8 }, 1);
+	grid.place(NodeKind.Conveyor, { x: 6, z: 8 }, 1);
+	grid.place(NodeKind.Processor, { x: 7, z: 8 }, 1, { recipeId: 0 });
+	grid.place(NodeKind.Conveyor, { x: 8, z: 8 }, 1);
+	grid.place(NodeKind.Conveyor, { x: 9, z: 8 }, 1);
+	grid.place(NodeKind.DeliveryTerminal, { x: 10, z: 8 }, 0);
 }
 
 function onLeave(player: Player): void {

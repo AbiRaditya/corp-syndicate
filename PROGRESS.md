@@ -95,3 +95,12 @@ Also hardened: `RemoteGuard.int` restores strict integer-only semantics
   All fixed; counter triangle now holds at equal credit cost.
 
 **Evidence:** `83 passed / 0 failed across 26 suites`.
+
+## M5/M6 wave launched
+
+- Central surface: Spy/Raid remote names + payload types committed.
+- Workers: `wt/hud` (economy bar, vault collect, tech panel), `wt/espionage`
+  (trespass/scan/detain/brig — crashed on OpenCode db lock, queued for relaunch),
+  `wt/raids` (scout/plan/launch/settlement idempotency).
+- Onboarding starter kit: every fresh plot gets HQ + working ore line wired to its
+  owner's contract pipeline.

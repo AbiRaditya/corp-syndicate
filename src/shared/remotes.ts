@@ -35,6 +35,14 @@ export const enum RemoteName {
 	Inspect = "Inspect",
 	/** Economy actions: ({ action: "collect" } | { action: "tech", techId }) → EconomyResult. */
 	Economy = "Economy",
+	// ── M5 espionage ──
+	/** Spy actions: ({action:"scan"|"detain"|"bail", ...}) → SpyResult. */
+	SpyAction = "SpyAction",
+	/** Owner notifications: suspicion pings { plotIndex, cellX, cellZ, phase }. */
+	SuspicionPing = "SuspicionPing",
+	// ── M6 raids ──
+	/** Raid terminal actions: scout/plan/launch/replay → RaidResult. */
+	RaidAction = "RaidAction",
 }
 
 export type AnyRemotePayload = Array<unknown> | number | string | boolean;
@@ -52,6 +60,9 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.BuildPlaceBatch,
 	RemoteName.Inspect,
 	RemoteName.Economy,
+	RemoteName.SpyAction,
+	RemoteName.SuspicionPing,
+	RemoteName.RaidAction,
 ];
 
 /** Server-side: create (or reuse) the remotes folder and all events. */

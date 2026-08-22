@@ -219,3 +219,52 @@ export interface EconomyResult {
 	readonly valuation?: number;
 	readonly unlockedTech?: ReadonlyArray<string>;
 }
+
+// ── M5 espionage payloads ───────────────────────────────────────────────────
+
+export interface SpyResult {
+	readonly ok: boolean;
+	readonly reason?: string;
+	readonly action?: "scan" | "detain" | "bail";
+	/** Scan progress [0..1] while running. */
+	readonly progress?: number;
+	/** Intel produced by a completed scan (stale-dated). */
+	readonly intel?: {
+		readonly targetUserId: number;
+		readonly capturedAtTick: number;
+		readonly layoutDigest: string;
+		readonly turretCount: number;
+	};
+	/** Jail state after detain/bail. */
+	readonly jailedUntil?: number;
+}
+
+export interface SuspicionPing {
+	readonly plotIndex: number;
+	readonly cellX: number;
+	readonly cellZ: number;
+	readonly phase: "started" | "completed" | "cancelled";
+}
+
+// ── M6 raid payloads ───────────────────────────────────────────────────────
+
+export interface RaidTargetPreview {
+	readonly userId: number;
+	readonly name: string;
+	readonly valuation: number;
+	readonly defenseEstimate: number;
+	readonly vaultEstimate: number;
+	/** True when a fresh intel report upgrades this preview to full detail. */
+	readonly hasIntel: boolean;
+}
+
+export interface RaidResult {
+	readonly ok: boolean;
+	readonly reason?: string;
+	readonly action?: "scout" | "plan" | "launch" | "replay";
+	readonly targets?: ReadonlyArray<RaidTargetPreview>;
+	readonly seed?: number;
+	readonly outcomeHash?: string;
+	readonly loot?: number;
+	readonly hqDestroyed?: boolean;
+}

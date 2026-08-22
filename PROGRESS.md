@@ -104,3 +104,10 @@ Also hardened: `RemoteGuard.int` restores strict integer-only semantics
   `wt/raids` (scout/plan/launch/settlement idempotency).
 - Onboarding starter kit: every fresh plot gets HQ + working ore line wired to its
   owner's contract pipeline.
+
+## M6 + HUD merged
+
+- `wt/raids`: RaidService (±25% scout band w/ AI-fortress padding, shields, daily caps,
+  deterministic settlement, idempotent transaction keys) — 101/101 in-tree.
+- `wt/hud`: economy top bar (credits/vault/valuation), COLLECT, tech panel with live
+  affordability, humanized toasts — 91/91 in-tree.

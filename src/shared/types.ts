@@ -30,6 +30,13 @@ export enum NodeKind {
 	OverflowValve = 5,
 	LoadBalancer = 6,
 	DeliveryTerminal = 7,
+	// ── Defense & storage (M4) ──
+	HQCore = 8,
+	GunTurret = 9,
+	Mortar = 10,
+	ArcPylon = 11,
+	BarrierWall = 12,
+	StorageSilo = 13,
 }
 
 export enum ItemType {

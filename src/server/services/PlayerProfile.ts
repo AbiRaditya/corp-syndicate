@@ -65,7 +65,9 @@ export class ProfileStore {
 		} catch {
 			this.mode = "memory";
 			this.store = undefined;
-			warn("[Profiles] DataStore unavailable — session-memory mode (progress resets on server close). Enable Studio API Access for persistence.");
+			warn(
+				"[Profiles] DataStore unavailable — session-memory mode (progress resets on server close). Enable Studio API Access for persistence.",
+			);
 		}
 	}
 
@@ -146,7 +148,11 @@ export class ProfileStore {
 }
 
 /** Autosave loop wiring (server-side only). */
-export function startAutosave(store: ProfileStore, intervalSeconds: number, injectFor: (userId: number) => ((profile: ProfileData) => void) | undefined): void {
+export function startAutosave(
+	store: ProfileStore,
+	intervalSeconds: number,
+	injectFor: (userId: number) => ((profile: ProfileData) => void) | undefined,
+): void {
 	task.spawn(() => {
 		while (true) {
 			task.wait(intervalSeconds);
@@ -156,7 +162,10 @@ export function startAutosave(store: ProfileStore, intervalSeconds: number, inje
 }
 
 /** BindToClose flush so a clean shutdown loses nothing. */
-export function bindCloseSave(store: ProfileStore, injectFor: (userId: number) => ((profile: ProfileData) => void) | undefined): void {
+export function bindCloseSave(
+	store: ProfileStore,
+	injectFor: (userId: number) => ((profile: ProfileData) => void) | undefined,
+): void {
 	game.BindToClose(() => {
 		store.saveAllDirty(injectFor);
 		const players = game.GetService("Players").GetPlayers();

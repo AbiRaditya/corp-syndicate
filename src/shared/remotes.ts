@@ -1,20 +1,55 @@
 /**
- * RemoteEvent registry. The server creates the events under a folder in
- * ReplicatedStorage; clients block on WaitForChild for the same names.
+ * RemoteEvent registry, v2.
+ *
+ * The server creates every event under ReplicatedStorage/FactoryRemotes at
+ * boot; clients WaitForChild the same names. All gameplay requests travel
+ * through BuildRequest-style payloads validated server-side by RemoteGuard —
+ * clients own only ghosts, camera and UI.
  */
 
 const FOLDER_NAME = "FactoryRemotes";
 
 export const enum RemoteName {
-	/** Server → client: full Array<PlacedNodeSchema> layout (on join and on edits). */
+	// ── Server → client ────────────────────────────────────────────────
+	/** Full Array<PlacedNodeSchema> for one plot: (plotIndex, nodes). */
 	LayoutSync = "LayoutSync",
-	/** Server → client: FactorySnapshot at SNAPSHOT_INTERVAL. */
+	/** Per-plot snapshot: (plotIndex, FactorySnapshot). */
 	Snapshot = "Snapshot",
-	/** Server → client: ContractsUpdate. */
+	/** ContractsUpdate (per-player from M2; global until then). */
 	Contracts = "Contracts",
+	/** Result of a build request: BuildResult. */
+	BuildResult = "BuildResult",
+	/** Which plot the player owns / current visit state: PlotAssignment. */
+	PlotAssignment = "PlotAssignment",
+
+	// ── Client → server ────────────────────────────────────────────────
+	/** PlaceNode at a WORLD cell: BuildPlaceRequest. */
+	BuildPlace = "BuildPlace",
+	/** Remove node at a WORLD cell: BuildRemoveRequest. */
+	BuildRemove = "BuildRemove",
+	/** Edit splitter rules: ConfigureSplitterRequest. */
+	ConfigureSplitter = "ConfigureSplitter",
+	/** Batched drag-paint places: Array<BuildPlaceRequest>. */
+	BuildPlaceBatch = "BuildPlaceBatch",
+	/** Client asks for one machine's live data: (cellX, cellZ, tag) → InspectView. */
+	Inspect = "Inspect",
 }
 
-const REMOTE_NAMES: ReadonlyArray<RemoteName> = [RemoteName.LayoutSync, RemoteName.Snapshot, RemoteName.Contracts];
+export type AnyRemotePayload = Array<unknown> | number | string | boolean;
+
+/** Names the server must create. Order-stable for deterministic boot. */
+const SERVER_CREATED: ReadonlyArray<RemoteName> = [
+	RemoteName.LayoutSync,
+	RemoteName.Snapshot,
+	RemoteName.Contracts,
+	RemoteName.BuildResult,
+	RemoteName.PlotAssignment,
+	RemoteName.BuildPlace,
+	RemoteName.BuildRemove,
+	RemoteName.ConfigureSplitter,
+	RemoteName.BuildPlaceBatch,
+	RemoteName.Inspect,
+];
 
 /** Server-side: create (or reuse) the remotes folder and all events. */
 export function createRemotes(): Map<RemoteName, RemoteEvent> {
@@ -26,7 +61,7 @@ export function createRemotes(): Map<RemoteName, RemoteEvent> {
 		folder.Parent = replicatedStorage;
 	}
 	const remotes = new Map<RemoteName, RemoteEvent>();
-	for (const name of REMOTE_NAMES) {
+	for (const name of SERVER_CREATED) {
 		let remote = folder.FindFirstChild(name) as RemoteEvent | undefined;
 		if (remote === undefined) {
 			remote = new Instance("RemoteEvent");

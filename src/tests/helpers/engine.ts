@@ -11,7 +11,7 @@ import type { Conveyor } from "server/factory/nodes/Conveyor";
 
 /** Advance a grid exactly `ticks` simulation steps. */
 export function tickGrid(grid: FactoryGrid, ticks: number): void {
-	const sim = new Simulation(grid);
+	const sim = new Simulation([grid]);
 	for (let i = 0; i < ticks; i++) sim.stepOnce();
 }
 

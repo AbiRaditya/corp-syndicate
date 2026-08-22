@@ -62,6 +62,24 @@ export class FactoryGrid {
 		return this.occupancy.get(cellKey(cell));
 	}
 
+	/**
+	 * Swap a node's config in place, preserving its id and cell (used by the
+	 * splitter rule editor). Neighbours are relinked; ordering recomputed.
+	 */
+	public replaceConfig(id: number, config: NodeConfig): boolean {
+		const old = this.nodes.get(id);
+		if (old === undefined) return false;
+		const schema: PlacedNodeSchema = { id: old.id, kind: old.kind, cell: old.cell, rotation: old.rotation, config };
+		const replacement = createNode(schema);
+		this.nodes.set(id, replacement);
+		const index = this.nodeList.indexOf(old);
+		if (index >= 0) this.nodeList[index] = replacement;
+		this.occupancy.set(cellKey(old.cell), replacement);
+		this.relinkAround(old.cell);
+		this.orderDirty = true;
+		return true;
+	}
+
 	/** Current id counter — part of the serialized schema and of test state hashes. */
 	public getSchemaNextId(): number {
 		return this.nextNodeId;

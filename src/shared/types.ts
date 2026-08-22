@@ -134,3 +134,51 @@ export interface ContractsUpdate {
 	readonly ipm: Map<ItemType, number>;
 	readonly credits: number;
 }
+
+// ── Build-mode payloads ─────────────────────────────────────────────────────
+
+/** Client request: place a node at a WORLD cell (server resolves the plot). */
+export interface BuildPlaceRequest {
+	readonly cell: GridCell;
+	readonly rotation: Direction;
+	readonly kind: NodeKind;
+	readonly config?: NodeConfig;
+}
+
+/** Client request: remove whatever node sits at a WORLD cell. */
+export interface BuildRemoveRequest {
+	readonly cell: GridCell;
+}
+
+/** Client request: replace a SmartSplitter's rule list. */
+export interface ConfigureSplitterRequest {
+	readonly cell: GridCell;
+	readonly rules: ReadonlyArray<SplitterRule>;
+	readonly defaultSide: PortSide;
+}
+
+/** Server verdict for any build mutation. `requestTag` echoes the client's tag. */
+export interface BuildResult {
+	readonly ok: boolean;
+	readonly reason?: string;
+	readonly requestTag?: number;
+}
+
+/** Server tells a client which plot it owns and its world region. */
+export interface PlotAssignment {
+	readonly plotIndex: number;
+	readonly originX: number;
+	readonly size: number;
+}
+
+/** Server response to an inspect request for one machine cell. */
+export interface InspectView {
+	readonly ok: boolean;
+	readonly reason?: string;
+	readonly kind?: NodeKind;
+	readonly state?: MachineState;
+	/** Human-readable internal buffer/timer dump from the node. */
+	readonly buffers?: string;
+	/** Schema config echo (recipe id, extracted item, speed...). */
+	readonly config?: NodeConfig;
+}

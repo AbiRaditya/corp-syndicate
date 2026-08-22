@@ -1,10 +1,11 @@
 /**
- * Simulation: the deterministic heartbeat of the factory.
+ * Simulation: the deterministic heartbeat of every factory plot.
  *
  * Real frame time is accumulated and consumed in fixed TICK_DT steps, so the
- * simulation result is a pure function of (layout, tick count) regardless of
- * frame rate. A catch-up cap prevents a long hitch from spiralling; the sim
- * slows down rather than exploding, and stays deterministic either way.
+ * simulation result is a pure function of (layouts, tick count) regardless of
+ * frame rate. All plots share ONE heartbeat and tick in stable plot order —
+ * plots never interact through the sim, so cross-plot determinism holds
+ * trivially. A catch-up cap prevents long hitches from spiralling.
  */
 
 import { MAX_CATCHUP_TICKS, TICK_DT } from "shared/constants";
@@ -15,8 +16,11 @@ export class Simulation {
 	private accumulator = 0;
 	private connection: RBXScriptConnection | undefined;
 	private readonly afterTick = new Array<(dt: number) => void>();
+	private readonly grids: ReadonlyArray<FactoryGrid>;
 
-	constructor(private readonly grid: FactoryGrid) {}
+	constructor(grids: ReadonlyArray<FactoryGrid>) {
+		this.grids = grids;
+	}
 
 	/** Register a callback run once per simulation tick (contracts, profiling). */
 	public onTick(callback: (dt: number) => void): void {
@@ -53,8 +57,10 @@ export class Simulation {
 
 	/** One deterministic step: every node ticks exactly once, consumers before producers. */
 	private step(): void {
-		for (const node of this.grid.getUpdateOrder()) {
-			node.tick(TICK_DT);
+		for (const grid of this.grids) {
+			for (const node of grid.getUpdateOrder()) {
+				node.tick(TICK_DT);
+			}
 		}
 		for (const callback of this.afterTick) {
 			callback(TICK_DT);

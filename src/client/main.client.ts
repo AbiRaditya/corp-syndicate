@@ -1,6 +1,7 @@
 /**
- * Client entry point: subscribe to the three server feeds and render.
+ * Client entry point: subscribe to per-plot server feeds and render.
  * No simulation logic lives here — only interpolation of replicated math.
+ * Build-mode UX (hotbar/ghost) arrives with BuildController.
  */
 
 import { RemoteName, waitForRemote } from "shared/remotes";
@@ -11,12 +12,17 @@ import { FactoryRenderer } from "./FactoryRenderer";
 const renderer = new FactoryRenderer();
 const hud = new ContractsHud();
 
-waitForRemote(RemoteName.LayoutSync).OnClientEvent.Connect((layout) => {
-	renderer.buildLayout(layout as Array<PlacedNodeSchema>);
+waitForRemote(RemoteName.PlotAssignment).OnClientEvent.Connect((assignment) => {
+	const payload = assignment as { plotIndex: number };
+	print(`[client] you own plot ${payload.plotIndex + 1}`);
 });
 
-waitForRemote(RemoteName.Snapshot).OnClientEvent.Connect((snapshot) => {
-	renderer.applySnapshot(snapshot as FactorySnapshot);
+waitForRemote(RemoteName.LayoutSync).OnClientEvent.Connect((plotIndex, layout) => {
+	renderer.buildLayout(plotIndex as number, layout as Array<PlacedNodeSchema>);
+});
+
+waitForRemote(RemoteName.Snapshot).OnClientEvent.Connect((plotIndex, snapshot) => {
+	renderer.applySnapshot(plotIndex as number, snapshot as FactorySnapshot);
 });
 
 waitForRemote(RemoteName.Contracts).OnClientEvent.Connect((update) => {

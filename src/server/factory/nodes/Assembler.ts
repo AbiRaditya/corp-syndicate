@@ -127,4 +127,24 @@ export class Assembler extends FactoryNode {
 			this.state = MachineState.Starved;
 		}
 	}
+
+	/** Internal state for hashing: buffers, timer, latch. */
+	public debugBuffers(): string {
+		const keys = new Array<ItemType>();
+		for (const [k] of this.inputBuffers) keys.push(k);
+		keys.sort((a, b) => a < b);
+		let text = "";
+		for (const k of keys) text += `${k}=${this.inputBuffers.get(k)};`;
+		return `${text}o${this.outputBuffer},t${this.ticksRemaining},h${this.holdingFinished ? 1 : 0}`;
+	}
+
+	/** Test/inspection accessor. */
+	public getOutputBufferCount(): number {
+		return this.outputBuffer;
+	}
+
+	/** Test/inspection accessor. */
+	public isHoldingFinished(): boolean {
+		return this.holdingFinished;
+	}
 }

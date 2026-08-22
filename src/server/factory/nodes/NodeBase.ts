@@ -54,6 +54,15 @@ export abstract class FactoryNode {
 	/** One fixed-timestep simulation step. dt is always TICK_DT. */
 	public abstract tick(dt: number): void;
 
+	/**
+	 * Canonical text of all internal (non-schema) state — timers, buffers,
+	 * latches. Used by state hashing in tests and raid verification; never
+	 * called on the hot tick path.
+	 */
+	public debugBuffers(): string {
+		return "0";
+	}
+
 	/** Called by FactoryGrid when neighbours change. `link` is undefined when the side is disconnected. */
 	public setOutputLink(side: PortSide, link: OutputLink | undefined): void {
 		if (link === undefined) {

@@ -62,6 +62,11 @@ export class FactoryGrid {
 		return this.occupancy.get(cellKey(cell));
 	}
 
+	/** Current id counter — part of the serialized schema and of test state hashes. */
+	public getSchemaNextId(): number {
+		return this.nextNodeId;
+	}
+
 	public getNodes(): ReadonlyArray<FactoryNode> {
 		return this.nodeList;
 	}

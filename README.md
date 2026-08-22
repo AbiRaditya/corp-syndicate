@@ -6,7 +6,8 @@ high-tech corporate manufacturing setting.
 
 The factory is a **server-computed network of logic nodes** — no item physics, no constraints.
 Clients only render interpolated state. See [ARCHITECTURE.md](ARCHITECTURE.md) for the data
-schemas, the conveyor flow algorithm, and the assembler state machine.
+schemas, the conveyor flow algorithm, and the assembler state machine, and [GDD.md](GDD.md) for
+the full game design: corporate valuation meta, world leaderboard, and tower-defense PvP raids.
 
 ## Systems
 

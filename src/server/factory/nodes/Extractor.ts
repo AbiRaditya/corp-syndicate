@@ -8,7 +8,7 @@
  */
 
 import { TICKS_PER_SECOND } from "shared/constants";
-import { Direction, ItemType, MachineState, PlacedNodeSchema, PortSide } from "shared/types";
+import { ItemType, MachineState, PlacedNodeSchema, PortSide } from "shared/types";
 import { FactoryNode } from "./NodeBase";
 
 const OUTPUT_SIDES: ReadonlyArray<PortSide> = [PortSide.Forward];
@@ -61,5 +61,10 @@ export class Extractor extends FactoryNode {
 			this.outputBuffer++;
 		}
 		this.state = MachineState.Processing;
+	}
+
+	/** Internal state for hashing: timer + buffer. */
+	public debugBuffers(): string {
+		return `e${this.elapsedTicks},o${this.outputBuffer}`;
 	}
 }

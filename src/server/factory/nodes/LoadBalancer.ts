@@ -7,7 +7,7 @@
  * keeping flow moving while preserving long-run fairness.
  */
 
-import { Direction, ItemType, MachineState, PlacedNodeSchema, PortSide } from "shared/types";
+import { Direction, ItemType, MachineState, PortSide } from "shared/types";
 import { FactoryNode } from "./NodeBase";
 
 const INPUT_SIDES: ReadonlyArray<PortSide> = [PortSide.Back];
@@ -58,5 +58,10 @@ export class LoadBalancer extends FactoryNode {
 			}
 		}
 		this.state = MachineState.Blocked;
+	}
+
+	/** Internal state for hashing. */
+	public debugBuffers(): string {
+		return `l${this.latched === undefined ? -1 : this.latched},c${this.cursor}`;
 	}
 }

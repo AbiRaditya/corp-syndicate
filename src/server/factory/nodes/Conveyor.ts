@@ -92,4 +92,13 @@ export class Conveyor extends FactoryNode {
 	public isEmpty(): boolean {
 		return this.items.size() === 0;
 	}
+
+	/** Internal state for hashing: item type/pos pairs, front first. */
+	public debugBuffers(): string {
+		const parts = new Array<string>();
+		for (const item of this.items) {
+			parts.push(`${item.itemType}@${"%.4f".format(item.pos)}`);
+		}
+		return parts.join(",");
+	}
 }

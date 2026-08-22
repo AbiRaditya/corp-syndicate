@@ -68,4 +68,9 @@ export class SmartSplitter extends FactoryNode {
 			this.state = MachineState.Blocked;
 		}
 	}
+
+	/** Internal state for hashing. */
+	public debugBuffers(): string {
+		return `l${this.latched === undefined ? -1 : this.latched}`;
+	}
 }

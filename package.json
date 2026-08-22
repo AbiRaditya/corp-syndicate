@@ -5,13 +5,18 @@
   "main": "index.js",
   "scripts": {
     "build": "rbxtsc",
-    "watch": "rbxtsc -w"
+    "watch": "rbxtsc -w",
+    "lint": "eslint src",
+    "test": "lune run tools/lune/run_tests",
+    "test:update-goldens": "lune run tools/lune/run_tests -- --update-goldens"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.12.1",
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.6",
+    "@eslint/js": "^10.0.1",
     "@rbxts/compiler-types": "3.0.0-types.0",
     "@rbxts/types": "^1.0.925",
     "@typescript-eslint/eslint-plugin": "^8.61.0",

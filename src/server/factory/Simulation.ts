@@ -46,6 +46,11 @@ export class Simulation {
 		this.connection = undefined;
 	}
 
+	/** Advance exactly one tick — used by headless tests to drive the sim deterministically. */
+	public stepOnce(): void {
+		this.step();
+	}
+
 	/** One deterministic step: every node ticks exactly once, consumers before producers. */
 	private step(): void {
 		for (const node of this.grid.getUpdateOrder()) {

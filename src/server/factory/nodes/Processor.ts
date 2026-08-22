@@ -90,4 +90,9 @@ export class Processor extends FactoryNode {
 			this.state = MachineState.Starved;
 		}
 	}
+
+	/** Internal state for hashing: buffers, timer, latch. */
+	public debugBuffers(): string {
+		return `i${this.inputBuffer},o${this.outputBuffer},t${this.ticksRemaining},h${this.holdingFinished ? 1 : 0}`;
+	}
 }

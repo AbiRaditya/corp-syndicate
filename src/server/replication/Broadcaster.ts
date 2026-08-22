@@ -38,7 +38,7 @@ export class Broadcaster {
 			conveyors: Map<number, PackedConveyorItems>;
 			states: Map<number, MachineState>;
 		},
-		private readonly getContracts: () => ContractsUpdate,
+		private readonly contractsFor: (player: Player) => ContractsUpdate | undefined,
 		private readonly remotes: Map<RemoteName, RemoteEvent>,
 	) {}
 
@@ -109,9 +109,9 @@ export class Broadcaster {
 			this.contractsTimer += dt;
 			if (this.contractsTimer >= 1) {
 				this.contractsTimer = 0;
-				const update = this.getContracts();
 				for (const [player] of this.subscriptions) {
-					this.remotes.get(RemoteName.Contracts)?.FireClient(player, update);
+					const update = this.contractsFor(player);
+					if (update !== undefined) this.remotes.get(RemoteName.Contracts)?.FireClient(player, update);
 				}
 			}
 		});

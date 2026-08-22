@@ -1,23 +1,31 @@
 /**
- * Server entry point (M1): plots world, build-mode services, shared
- * deterministic tick, and subscription-based replication.
+ * Server entry point: plots world, build-mode services, the shared
+ * deterministic tick, subscription replication, per-player economy and
+ * contracts, tech gating, valuation, and scheduled PvE audits.
  *
- * Each joining player claims an empty plot with full build rights; the old
- * single shared demo factory is gone from boot — DemoFactory lives on as a
- * test fixture and the future onboarding generator.
+ * Loop: build (charged) → produce → deliver → contract pays vault →
+ * collect → tech → unlock more. Defend it all in audit waves.
  */
 
 import { CELL_SIZE } from "shared/constants";
+import { nodeCost } from "shared/economy";
+import { PLOT_COUNT } from "shared/plot";
 import { createRemotes, RemoteName } from "shared/remotes";
-import { PLOT_COUNT, plotIndexOf } from "shared/plot";
-import { ContractsUpdate, NodeKind, PlacedNodeSchema } from "shared/types";
-import { ContractManager } from "./contracts/ContractManager";
+import { NodeKind, PlacedNodeSchema } from "shared/types";
 import { Conveyor } from "./factory/nodes/Conveyor";
+import { DeliveryTerminal } from "./factory/nodes/DeliveryTerminal";
 import { Simulation } from "./factory/Simulation";
-import { BuildService } from "./services/BuildService";
-import { PlotService } from "./services/PlotService";
-import { RemoteGuard } from "./services/RemoteGuard";
 import { Broadcaster } from "./replication/Broadcaster";
+import { BuildService } from "./services/BuildService";
+import { DefenseService } from "./services/DefenseService";
+import { EconomyService } from "./services/EconomyService";
+import { PlotService } from "./services/PlotService";
+import { PlayerContext } from "./services/PlayerContext";
+import { ProfileStore, bindCloseSave, startAutosave } from "./services/PlayerProfile";
+import { RemoteGuard } from "./services/RemoteGuard";
+import { techById } from "shared/tech";
+import { TechService } from "./services/TechService";
+import { ValuationService } from "./services/ValuationService";
 
 function buildWorldShell(): void {
 	const workspace = game.GetService("Workspace");
@@ -41,13 +49,64 @@ function buildWorldShell(): void {
 
 buildWorldShell();
 
+// ── Services ───────────────────────────────────────────────────────────────
+
 const remotes = createRemotes();
-const contracts = new ContractManager(20260611);
+const guard = new RemoteGuard();
+const economy = new EconomyService();
+const profiles = new ProfileStore();
+profiles.init();
+
+/** userId → running total of placed-node costs (valuation input). */
+const installedCosts = new Map<number, number>();
+/** userId → per-player context (contracts etc.). */
+const contexts = new Map<number, PlayerContext>();
+/** plotIndex → owning userId. */
+const plotOwners = new Map<number, number>();
+/** userId → plotIndex (reverse of plotOwners for quick lookup). */
+const userPlots = new Map<number, number>();
 
 const plots = new PlotService();
 plots.ensureGrids();
-const guard = new RemoteGuard();
-const build = new BuildService({ gridFor: (i) => plots.gridFor(i), guard });
+
+const geometryFolder = new Instance("Folder");
+geometryFolder.Name = "PlotGeometry";
+geometryFolder.Parent = game.GetService("Workspace");
+plots.buildGeometry(geometryFolder);
+
+const tech = new TechService(economy);
+const defense = new DefenseService();
+const valuations = new ValuationService({
+	bankedOf: (userId) => economy.balanceOf(userId).banked,
+	installedCostOf: (userId) => installedCosts.get(userId) ?? 0,
+	techSpendOf: (userId) => contexts.get(userId)?.techSpend ?? 0,
+	lifetimeContractsOf: (userId) => economy.lifetimeContracts(userId),
+});
+
+const build = new BuildService({
+	gridFor: (i) => plots.gridFor(i),
+	guard,
+	canPlaceKind: (kind, plotIndex) => {
+		const owner = plotOwners.get(plotIndex);
+		return owner !== undefined ? tech.canPlaceKind(kind as NodeKind, owner) : "no_plot";
+	},
+	chargeFor: (kind, plotIndex) => {
+		const owner = plotOwners.get(plotIndex);
+		if (owner === undefined) return false;
+		const price = nodeCost(kind as NodeKind);
+		if (!economy.charge(owner, price, "construct")) return false;
+		installedCosts.set(owner, (installedCosts.get(owner) ?? 0) + price);
+		return true;
+	},
+	refundFor: (kind, plotIndex) => {
+		const owner = plotOwners.get(plotIndex);
+		const refund = math.floor(nodeCost(kind as NodeKind) * 0.8);
+		if (owner !== undefined && refund > 0) {
+			economy.credit(owner, refund, "refund", true);
+			installedCosts.set(owner, math.max(0, (installedCosts.get(owner) ?? 0) - nodeCost(kind as NodeKind)));
+		}
+	},
+});
 
 // ── Replication wiring ─────────────────────────────────────────────────────
 
@@ -67,28 +126,26 @@ const broadcaster = new Broadcaster(
 		const grid = plots.gridFor(plotIndex);
 		if (grid !== undefined) {
 			for (const node of grid.getNodes()) {
-				if (node.kind === NodeKind.Conveyor) {
-					conveyors.set(node.id, (node as Conveyor).packItems());
-				} else {
-					states.set(node.id, node.state);
-				}
+				if (node.kind === NodeKind.Conveyor) conveyors.set(node.id, (node as Conveyor).packItems());
+				else states.set(node.id, node.state);
 			}
 		}
 		return { conveyors, states };
 	},
-	(): ContractsUpdate => contracts.getUpdate(),
+	(player) => contexts.get(player.UserId)?.contracts.getUpdate(),
 	remotes,
 );
 
-// ── Simulation: one heartbeat over all plot grids ──────────────────────────
+// ── Simulation: one heartbeat over all plot grids + contracts ──────────────
 
 const simulation = new Simulation(plots.orderedGrids());
-simulation.onTick((dt) => contracts.tick(dt));
+simulation.onTick((dt) => {
+	for (const [, context] of contexts) context.contracts.tick(dt);
+});
 
 broadcaster.start(
 	(cb) => simulation.onTick(cb),
 	(cb) => {
-		// Proximity polling rides Heartbeat directly at ~1 Hz.
 		const runService = game.GetService("RunService");
 		let acc = 0;
 		runService.Heartbeat.Connect((dt) => {
@@ -109,9 +166,7 @@ const buildResult = remotes.get(RemoteName.BuildResult)!;
 
 function wireRemote(name: RemoteName, handler: (player: Player, args: unknown[]) => void): void {
 	const remote = remotes.get(name)!;
-	remote.OnServerEvent.Connect((player, ...args: unknown[]) => {
-		handler(player, args);
-	});
+	remote.OnServerEvent.Connect((player, ...args: unknown[]) => handler(player, args));
 }
 
 wireRemote(RemoteName.BuildPlace, (player, args) => {
@@ -157,15 +212,6 @@ wireRemote(RemoteName.BuildRemove, (player, args) => {
 	buildResult.FireClient(player, verdict);
 });
 
-wireRemote(RemoteName.Inspect, (player, args) => {
-	const [cellX, cellZ, tag] = args as [number, number, number | undefined];
-	const playerPlot = plots.plotOfPlayer(player.UserId);
-	if (playerPlot === undefined) return;
-	if (!guard.allow(player, "inspect")) return;
-	const verdict = build.inspect(playerPlot, cellX, cellZ);
-	remotes.get(RemoteName.Inspect)!.FireClient(player, { ...verdict, tag });
-});
-
 wireRemote(RemoteName.ConfigureSplitter, (player, args) => {
 	const [cellX, cellZ, rules, defaultSide, tag] = args as [number, number, unknown, number, number | undefined];
 	const playerPlot = plots.plotOfPlayer(player.UserId);
@@ -176,44 +222,203 @@ wireRemote(RemoteName.ConfigureSplitter, (player, args) => {
 	buildResult.FireClient(player, verdict);
 });
 
+function spreadOwned(set: ReadonlySet<string>): Array<string> {
+	const out: Array<string> = [];
+	for (const id of set) out.push(id);
+	return out;
+}
+
+wireRemote(RemoteName.Economy, (player, args) => {
+	const [payload] = args as [unknown];
+	const userId = player.UserId;
+	if (!typeIs(payload, "table")) return;
+	const rec = payload as Record<string, unknown>;
+	const action = typeIs(rec.action, "string") ? rec.action : "";
+	const respond = (
+		result: Partial<{ ok: boolean; reason: string; action: string; collected: number }> & Record<string, unknown>,
+	) => {
+		const balance = economy.balanceOf(userId);
+		remotes.get(RemoteName.Economy)!.FireClient(player, {
+			banked: balance.banked,
+			vault: balance.vault,
+			valuation: valuations.valuationOf(userId),
+			unlockedTech: spreadOwned(tech.ownedTechs(userId)),
+			...result,
+		});
+	};
+	if (!guard.allow(player, "economy")) return respond({ ok: false, reason: "rate", action });
+
+	if (action === "collect") {
+		const collected = economy.collect(userId);
+		return respond({ ok: true, action, collected });
+	}
+	if (action === "tech") {
+		const techId = typeIs(rec.techId, "string") ? rec.techId : "";
+		const verdict = tech.purchase(userId, techId);
+		if (verdict.ok) {
+			const def = techById(techId);
+			if (def !== undefined) contexts.get(userId)?.notifyTechPurchased(def.cost);
+		}
+		return respond({ ok: verdict.ok, reason: verdict.reason, action });
+	}
+	respond({ ok: false, reason: "unknown_action", action });
+});
+
+wireRemote(RemoteName.Inspect, (player, args) => {
+	const [cellX, cellZ, tag] = args as [number, number, number | undefined];
+	const playerPlot = plots.plotOfPlayer(player.UserId);
+	if (playerPlot === undefined) return;
+	if (!guard.allow(player, "inspect")) return;
+	const verdict = build.inspect(playerPlot, cellX, cellZ);
+	remotes.get(RemoteName.Inspect)!.FireClient(player, { ...verdict, tag });
+});
+
 // ── Player lifecycle ───────────────────────────────────────────────────────
 
-const players = game.GetService("Players");
-players.PlayerAdded.Connect((player) => {
+function onJoin(player: Player): void {
+	economy.openAccount(player.UserId);
+	tech.ensurePlayer(player.UserId);
+
+	const profile = profiles.acquire(player.UserId);
+	if (profile.banked > 0 || profile.vault > 0) {
+		// Restore persisted balances into the session ledger.
+		economy.credit(player.UserId, profile.banked, "onboarding", true);
+		economy.credit(player.UserId, profile.vault, "onboarding");
+		for (const techId of profile.tech) tech.restoreOwned(player.UserId, techId);
+	}
+
 	const plotIndex = plots.assign(player.UserId);
-	if (plotIndex >= 0) {
-		broadcaster.assignOwnPlot(player, plotIndex);
-		// Teleport the character onto the claimed plot once it spawns.
-		player.CharacterAdded.Connect((character) => {
-			const root = character.WaitForChild("HumanoidRootPart") as BasePart;
-			const spawnCell = plots.spawnCellFor(plotIndex);
-			root.CFrame = new CFrame(spawnCell.position);
+	if (plotIndex < 0) {
+		warn(`[CorpSyndicate] server full: ${player.Name} has no plot`);
+		return;
+	}
+	plotOwners.set(plotIndex, player.UserId);
+	userPlots.set(player.UserId, plotIndex);
+
+	const context = new PlayerContext(player.UserId, plotIndex, economy);
+	contexts.set(player.UserId, context);
+
+	// Wire this plot's delivery terminals into the player's contract pipeline.
+	const grid = plots.gridFor(plotIndex)!;
+	for (const node of grid.getNodes()) {
+		if (node.kind === NodeKind.DeliveryTerminal) {
+			const terminal = node as DeliveryTerminal;
+			terminal.setDeliveryHandler((itemType, count) => context.contracts.onDelivery(itemType, count));
+		}
+	}
+
+	broadcaster.assignOwnPlot(player, plotIndex);
+
+	player.CharacterAdded.Connect((character) => {
+		const root = character.WaitForChild("HumanoidRootPart") as BasePart;
+		root.CFrame = new CFrame(plots.spawnCellFor(plotIndex).position);
+	});
+	const character = player.Character;
+	if (character !== undefined) {
+		const root = character.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+		if (root !== undefined) root.CFrame = new CFrame(plots.spawnCellFor(plotIndex).position);
+	}
+	print(`[CorpSyndicate] ${player.Name} assigned plot ${plotIndex}`);
+}
+
+function onLeave(player: Player): void {
+	const userId = player.UserId;
+	const plotIndex = userPlots.get(userId);
+	if (plotIndex !== undefined) {
+		profiles.markDirty(userId);
+		profiles.save(userId, (profile) => {
+			const balance = economy.balanceOf(userId);
+			profile.banked = balance.banked;
+			profile.vault = balance.vault;
+			profile.tech = [];
+			for (const id of tech.ownedTechs(userId)) profile.tech.push(id);
+			const grid = plots.gridFor(plotIndex);
+			if (grid !== undefined) {
+				const schema = grid.serialize();
+				profile.layoutNodes = schema.nodes as unknown as Array<unknown>;
+				profile.layoutNextId = schema.nextNodeId;
+			}
 		});
-		const character = player.Character;
-		if (character !== undefined) {
-			const root = character.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-			if (root !== undefined) {
-				const spawnCell = plots.spawnCellFor(plotIndex);
-				root.CFrame = new CFrame(spawnCell.position);
+		plots.release(userId);
+		plotOwners.delete(plotIndex);
+		userPlots.delete(userId);
+		contexts.delete(userId);
+		broadcaster.releasePlayer(player);
+		guard.forget(player);
+	}
+}
+
+const players = game.GetService("Players");
+players.PlayerAdded.Connect(onJoin);
+players.PlayerRemoving.Connect(onLeave);
+for (const player of players.GetPlayers()) onJoin(player);
+
+// ── Autosave + shutdown flush ──────────────────────────────────────────────
+
+startAutosave(profiles, 60, (userId) => {
+	return (profile) => {
+		const plotIndex = userPlots.get(userId);
+		const balance = economy.balanceOf(userId);
+		profile.banked = balance.banked;
+		profile.vault = balance.vault;
+		profile.tech = [];
+		for (const id of tech.ownedTechs(userId)) profile.tech.push(id);
+		if (plotIndex !== undefined) {
+			const grid = plots.gridFor(plotIndex);
+			if (grid !== undefined) {
+				const schema = grid.serialize();
+				profile.layoutNodes = schema.nodes as unknown as Array<unknown>;
+				profile.layoutNextId = schema.nextNodeId;
 			}
 		}
-		print(`[CorpSyndicate] ${player.Name} assigned plot ${plotIndex}`);
-	} else {
-		warn(`[CorpSyndicate] server full: ${player.Name} has no plot`);
+	};
+});
+bindCloseSave(profiles, (userId) => {
+	return (profile) => {
+		const balance = economy.balanceOf(userId);
+		profile.banked = balance.banked;
+		profile.vault = balance.vault;
+	};
+});
+
+// ── Scheduled PvE audits (M4): every 8 minutes per owned plot ──────────────
+
+task.spawn(() => {
+	while (true) {
+		task.wait(480);
+		for (const [plotIndex, ownerId] of plotOwners) {
+			const grid = plots.gridFor(plotIndex);
+			if (grid === undefined || grid.getNodes().size() === 0) continue;
+			const valuation = valuations.valuationOf(ownerId);
+			const hqCell = findHq(grid);
+			if (hqCell === undefined) continue; // no HQ placed yet → audit waived
+			const result = defense.runAudit(grid, hqCell, valuation, () => {
+				return true; // turret ammo integration lands with munitions lines
+			});
+			const repairFee = result.hqSurvived ? result.repairCost : math.floor(result.repairCost * 1.5);
+			if (
+				repairFee > 0 &&
+				economy.charge(
+					ownerId,
+					math.min(repairFee, economy.balanceOf(ownerId).banked + economy.balanceOf(ownerId).vault),
+					"repair",
+				)
+			) {
+				economy.collect(ownerId);
+			}
+			print(
+				`[Audit] plot ${plotIndex}: ${result.hqSurvived ? "survived" : "HQ breached"} · repairs ${repairFee}`,
+			);
+		}
 	}
 });
 
-players.PlayerRemoving.Connect((player) => {
-	plots.release(player.UserId);
-	broadcaster.releasePlayer(player);
-	guard.forget(player);
-});
-
-for (const player of players.GetPlayers()) {
-	const plotIndex = plots.assign(player.UserId);
-	if (plotIndex >= 0) broadcaster.assignOwnPlot(player, plotIndex);
+function findHq(grid: ReturnType<PlotService["gridFor"]>): { x: number; z: number } | undefined {
+	if (grid === undefined) return undefined;
+	for (const node of grid.getNodes()) {
+		if (node.kind === NodeKind.HQCore) return { x: node.cell.x, z: node.cell.z };
+	}
+	return undefined;
 }
 
-print(
-	`[CorpSyndicate] online: ${PLOT_COUNT} plots ready, ${plotIndexOf({ x: 0, z: 0 }) === 0 ? "world math OK" : "WORLD MATH BROKEN"}, sim ticking.`,
-);
+print(`[CorpSyndicate] online: ${PLOT_COUNT} plots ready, sim ticking.`);

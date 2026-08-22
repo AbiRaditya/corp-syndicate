@@ -33,6 +33,8 @@ export const enum RemoteName {
 	BuildPlaceBatch = "BuildPlaceBatch",
 	/** Client asks for one machine's live data: (cellX, cellZ, tag) → InspectView. */
 	Inspect = "Inspect",
+	/** Economy actions: ({ action: "collect" } | { action: "tech", techId }) → EconomyResult. */
+	Economy = "Economy",
 }
 
 export type AnyRemotePayload = Array<unknown> | number | string | boolean;
@@ -49,6 +51,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.ConfigureSplitter,
 	RemoteName.BuildPlaceBatch,
 	RemoteName.Inspect,
+	RemoteName.Economy,
 ];
 
 /** Server-side: create (or reuse) the remotes folder and all events. */

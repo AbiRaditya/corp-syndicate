@@ -207,3 +207,15 @@ export interface InspectView {
 	/** Schema config echo (recipe id, extracted item, speed...). */
 	readonly config?: NodeConfig;
 }
+
+export interface EconomyResult {
+	readonly ok: boolean;
+	readonly reason?: string;
+	readonly action?: string;
+	/** Post-action balances for instant HUD refresh. */
+	readonly banked?: number;
+	readonly vault?: number;
+	readonly collected?: number;
+	readonly valuation?: number;
+	readonly unlockedTech?: ReadonlyArray<string>;
+}

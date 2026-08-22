@@ -30,6 +30,13 @@ export class TechService {
 		return this.owned.get(userId) ?? new Set<string>();
 	}
 
+	/** Restore a persisted unlock (profile load). */
+	public restoreOwned(userId: number, techId: string): void {
+		this.ensurePlayer(userId);
+		const set = this.owned.get(userId)!;
+		if (techById(techId) !== undefined && !set.has(techId)) set.add(techId);
+	}
+
 	/** BuildService hook: returns true or an error-string reason. */
 	public canPlaceKind = (kind: NodeKind, userId: number): true | string => {
 		this.ensurePlayer(userId);

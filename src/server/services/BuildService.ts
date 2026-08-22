@@ -25,6 +25,10 @@ export interface BuildDeps {
 	readonly guard: RemoteGuard;
 	/** Optional M2 hooks; default allows everything at zero cost. */
 	readonly canPlaceKind?: PolicyHook;
+	/** Charged through the ledger right before a successful placement. */
+	readonly chargeFor?: (kind: NodeKind, plotIndex: number) => boolean;
+	/** Paid out after a successful removal. */
+	readonly refundFor?: (kind: NodeKind, plotIndex: number) => void;
 }
 
 export class BuildService {
@@ -93,6 +97,7 @@ export class BuildService {
 		const node = grid.getNodeAt(guarded.local);
 		if (node === undefined) return { ok: false, reason: "empty_cell", tag };
 		grid.remove(node.id);
+		this.deps.refundFor?.(node.kind, guarded.plotIndex);
 		return { ok: true, tag };
 	}
 

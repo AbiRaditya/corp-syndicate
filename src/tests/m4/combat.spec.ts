@@ -43,7 +43,12 @@ class FakeWorld {
 
 const Number_MAX_SAFE = 1 << 30;
 
-function makeRaid(world: FakeWorld, hq: { x: number; z: number }, seed: number, ammoBudget: number | undefined): RaidInstance {
+function makeRaid(
+	world: FakeWorld,
+	hq: { x: number; z: number },
+	seed: number,
+	ammoBudget: number | undefined,
+): RaidInstance {
 	const defenseCells: Array<{ x: number; z: number; kind: number }> = [];
 	for (const [key, info] of world.cells) {
 		if (info.kind === NodeKind.GunTurret || info.kind === NodeKind.Mortar || info.kind === NodeKind.ArcPylon) {
@@ -52,17 +57,23 @@ function makeRaid(world: FakeWorld, hq: { x: number; z: number }, seed: number, 
 		}
 	}
 	let shotsLeft = ammoBudget ?? Number_MAX_SAFE;
-	return new RaidInstance(BOUNDS, hq, [{ x: 8, z: 15 }], {
-		scan: world.scan,
-		tryConsumeAmmo: () => {
-			if (ammoBudget !== undefined && shotsLeft <= 0) return false;
-			shotsLeft--;
-			return true;
+	return new RaidInstance(
+		BOUNDS,
+		hq,
+		[{ x: 8, z: 15 }],
+		{
+			scan: world.scan,
+			tryConsumeAmmo: () => {
+				if (ammoBudget !== undefined && shotsLeft <= 0) return false;
+				shotsLeft--;
+				return true;
+			},
+			onNodeDamaged: (x, z, amount) => world.damage(x, z, amount),
+			onNodeDestroyed: (x, z) => world.destroyed.add(`${x},${z}`),
+			defenseCells: () => defenseCells,
 		},
-		onNodeDamaged: (x, z, amount) => world.damage(x, z, amount),
-		onNodeDestroyed: (x, z) => world.destroyed.add(`${x},${z}`),
-		defenseCells: () => defenseCells,
-	}, seed);
+		seed,
+	);
 }
 
 /** Symmetric skirmish at equal credit cost; returns surviving HP fraction. */
@@ -144,17 +155,23 @@ describe("Unit-counter triangle", () => {
 		world.place(9, 9, NodeKind.BarrierWall);
 		world.place(8, 8, NodeKind.ArcPylon);
 		let arcShots = 20; // auditor-budgeted rounds
-		const raid = new RaidInstance(BOUNDS, { x: 8, z: 1 }, [{ x: 8, z: 15 }], {
-			scan: world.scan,
-			tryConsumeAmmo: () => {
-				if (arcShots <= 0) return false;
-				arcShots--;
-				return true;
+		const raid = new RaidInstance(
+			BOUNDS,
+			{ x: 8, z: 1 },
+			[{ x: 8, z: 15 }],
+			{
+				scan: world.scan,
+				tryConsumeAmmo: () => {
+					if (arcShots <= 0) return false;
+					arcShots--;
+					return true;
+				},
+				onNodeDamaged: (x, z, amount) => world.damage(x, z, amount),
+				onNodeDestroyed: (x, z) => world.destroyed.add(`${x},${z}`),
+				defenseCells: () => [{ x: 8, z: 8, kind: NodeKind.ArcPylon as number }],
 			},
-			onNodeDamaged: (x, z, amount) => world.damage(x, z, amount),
-			onNodeDestroyed: (x, z) => world.destroyed.add(`${x},${z}`),
-			defenseCells: () => [{ x: 8, z: 8, kind: NodeKind.ArcPylon as number }],
-		}, 99);
+			99,
+		);
 		raid.spawnWave([{ unitId: "auditor", count: 4 }]);
 		for (let i = 0; i < 2400 && !raid.raidOver; i++) raid.tick(0.1);
 		let survivors = 0;

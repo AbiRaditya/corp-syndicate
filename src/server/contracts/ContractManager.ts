@@ -34,8 +34,11 @@ const TIER_BASE_PER_MINUTE: ReadonlyArray<number> = [0, 8, 5, 3, 2, 1];
 const TIER_DEADLINE_MINUTES: ReadonlyArray<number> = [0, 5, 8, 12, 15, 20];
 const REWARD_PER_ITEM_PER_TIER = 25;
 
+export type PayoutHandler = (reward: number, itemType: ItemType, required: number) => void;
+
 export class ContractManager {
 	public readonly profiler = new ThroughputProfiler();
+	private payoutHandler: PayoutHandler | undefined;
 	private readonly active = new Array<Contract>();
 	private readonly rng: Rng;
 	private credits = 0;
@@ -50,6 +53,11 @@ export class ContractManager {
 		}
 		// Map iteration order is not stable in Lua; sort for determinism under a fixed seed.
 		this.deliverablePool.sort((a, b) => a < b);
+	}
+
+	/** Route contract rewards somewhere (the player's vault via the ledger). */
+	public setPayoutHandler(handler: PayoutHandler): void {
+		this.payoutHandler = handler;
 	}
 
 	/** Wire this to every DeliveryTerminal. */
@@ -73,6 +81,7 @@ export class ContractManager {
 			contract.remaining -= dt;
 			if (contract.delivered >= contract.required) {
 				this.credits += contract.reward;
+				this.payoutHandler?.(contract.reward, contract.itemType, contract.required);
 				print(
 					`[Contracts] COMPLETED #${contract.id}: ${contract.required}x ${itemName(contract.itemType)} (+${contract.reward} credits)`,
 				);

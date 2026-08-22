@@ -8,11 +8,14 @@ import { RemoteName, waitForRemote } from "shared/remotes";
 import { ContractsUpdate, FactorySnapshot, PlacedNodeSchema } from "shared/types";
 import { BuildController } from "./controllers/BuildController";
 import { ContractsHud } from "./ContractsHud";
+import { InspectController } from "./controllers/InspectController";
 import { FactoryRenderer } from "./FactoryRenderer";
 
 const renderer = new FactoryRenderer();
 const hud = new ContractsHud();
 const builder = new BuildController();
+
+InspectController.init();
 
 waitForRemote(RemoteName.PlotAssignment).OnClientEvent.Connect((assignment) => {
 	const payload = assignment as { plotIndex: number };

@@ -46,9 +46,24 @@ export class Broadcaster {
 
 	public assignOwnPlot(player: Player, plotIndex: number): void {
 		this.subscriptions.set(player, { own: plotIndex, visiting: new Set<number>() });
-		this.sendLayout(player, plotIndex);
-		const remote = this.remotes.get(RemoteName.PlotAssignment);
-		remote?.FireClient(player, { plotIndex, originX: plotWorldOffsetX(plotIndex), size: PLOT_SIZE });
+		this.sendAssignment(player, plotIndex);
+		// Re-announce shortly after join: remotes fired before client scripts
+		// connect are dropped, so one retry closes that race.
+		task.delay(3, () => {
+			const sub = this.subscriptions.get(player);
+			if (sub !== undefined && sub.own === plotIndex) {
+				this.sendAssignment(player, plotIndex);
+				this.sendLayout(player, plotIndex);
+			}
+		});
+	}
+
+	private sendAssignment(player: Player, plotIndex: number): void {
+		this.remotes.get(RemoteName.PlotAssignment)?.FireClient(player, {
+			plotIndex,
+			originX: plotWorldOffsetX(plotIndex),
+			size: PLOT_SIZE,
+		});
 	}
 
 	public releasePlayer(player: Player): void {

@@ -41,6 +41,24 @@ export enum ItemType {
 	SyntheticTissue = 5,
 	Microchip = 6,
 	NeuralProcessor = 7,
+	// ── Content expansion (GDD §2.3). Append-only: ids are save-data keys. ──
+	Saltpeter = 8,
+	CircuitBoard = 9,
+	Heatsink = 10,
+	SensorArray = 11,
+	Actuator = 12,
+	ServoDrive = 13,
+	ControlUnit = 14,
+	FusionCell = 15,
+	PrecisionGearset = 16,
+	Casings = 17,
+	Propellant = 18,
+	AmmoCrate = 19,
+	Shell = 20,
+	ChargeCell = 21,
+	QuantumLedger = 22,
+	SynapseCore = 23,
+	OrbitalNavModule = 24,
 }
 
 /** Machine state, replicated so clients can visualize bottlenecks. */

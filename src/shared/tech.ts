@@ -49,6 +49,41 @@ export const TECH_TREE: ReadonlyArray<TechDef> = [
 		unlocksRecipes: [1],
 		description: "Unlocks the Neural Processor recipe.",
 	},
+	// ── Content expansion tiers (GDD §2.3). Recipe ids in `unlocksRecipes` are
+	// per-table (see recipes.ts): assembler ids unless noted otherwise;
+	// munitions_1's entry 3 refers to the processor Casings recipe. ──
+	{
+		id: "electronics_1",
+		name: "Printed Electronics",
+		cost: 450,
+		requires: ["assembly_1"],
+		unlocksRecipes: [2, 3, 4, 5],
+		description: "Unlocks Circuit Board, Heatsink, Sensor Array and Actuator assembly.",
+	},
+	{
+		id: "manufacturing_2",
+		name: "Advanced Manufacturing",
+		cost: 1200,
+		requires: ["electronics_1"],
+		unlocksRecipes: [6, 7, 8, 9],
+		description: "Unlocks Servo Drive, Control Unit, Fusion Cell and Precision Gearset production.",
+	},
+	{
+		id: "flagships",
+		name: "Flagship Products",
+		cost: 4000,
+		requires: ["manufacturing_2"],
+		unlocksRecipes: [10, 11, 12],
+		description: "Unlocks the Quantum Ledger, Synapse Core and Orbital Nav Module lines.",
+	},
+	{
+		id: "munitions_1",
+		name: "Munitions Prototyping",
+		cost: 800,
+		requires: ["assembly_1"],
+		unlocksRecipes: [3, 13, 14, 15, 16],
+		description: "Unlocks the defense consumables line: Casings, Propellant, Ammo Crate, Shell and Charge Cell.",
+	},
 ];
 
 /** Kinds every player can always place. */

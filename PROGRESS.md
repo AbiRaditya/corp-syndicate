@@ -142,3 +142,22 @@ strict build clean · `corp-syndicate.rbxlx` builds (482 KB).
 
 4 real security/correctness holes found by workers and fixed with regression tests
 (see "Security fixes" above). 6 worker branches merged; every merge passed the full gate.
+
+## Tutorial + distinct visuals (final feature pass)
+
+- **Central:** 19-beat scripted onboarding (`shared/tutorial.ts`) — purpose → every machine
+  spotlighted in gameplay order → do-it objectives gated SERVER-SIDE (place extractor/
+  assembler/wall, rotate, delete, collect, tech buy, contract complete) → espionage/raids
+  tour → valuation goal. Progress persists via profile (resume mid-tutorial).
+- **Worker `wt/visuals`:** all 14 machine kinds now have unique silhouettes + colors +
+  animated accents (spinning drill, orbiting citadel ring, pulsing beacon, hazard walls);
+  belt items tier-scale with ball/neon at high tiers. Integrity spec: unique names, no
+  duplicate colors, full kind coverage.
+- **Worker `wt/tutorial-ui`:** step panel with progress dots, objective hints, CONTINUE
+  only on manual beats, nearest-machine spotlight via Kind attributes + Highlight outline,
+  skip/restart, celebratory completion card.
+
+One worker overstepped ownership into the main tree (asset-pipeline stray); caught by
+merge-time diff review, quarantined to a stash, out-of-scope bits removed.
+
+**Final automated state:** `153 passed / 0 failed across 44 suites` · lint/build/rojo clean.

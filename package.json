@@ -8,11 +8,7 @@
     "watch": "rbxtsc -w",
     "lint": "eslint src",
     "test": "lune run tools/lune/run_tests",
-    "test:update-goldens": "lune run tools/lune/run_tests -- --update-goldens",
-    "assets": "sh assets/build.sh",
-    "assets:validate": "sh assets/build.sh --validate-only",
-    "assets:export": "sh assets/build.sh",
-    "assets:fast": "sh assets/build.sh --no-previews"
+    "test:update-goldens": "lune run tools/lune/run_tests -- --update-goldens"
   },
   "keywords": [],
   "author": "",

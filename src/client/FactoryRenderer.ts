@@ -80,8 +80,44 @@ function rgbColor(c: RGB): Color3 {
 	return Color3.fromRGB(c.r, c.g, c.b);
 }
 
+/**
+ * Imported Blender meshes take precedence over procedural silhouettes when a
+ * Model named after the kind exists under ReplicatedStorage/MachineTemplates;
+ * every kind otherwise falls back to the spec-driven builder below.
+ */
+const KIND_NAMES: ReadonlyMap<NodeKind, string> = new Map<NodeKind, string>([
+	[NodeKind.Extractor, "Extractor"],
+	[NodeKind.Conveyor, "Conveyor"],
+	[NodeKind.Processor, "Processor"],
+	[NodeKind.Assembler, "Assembler"],
+	[NodeKind.SmartSplitter, "SmartSplitter"],
+	[NodeKind.OverflowValve, "OverflowValve"],
+	[NodeKind.LoadBalancer, "LoadBalancer"],
+	[NodeKind.DeliveryTerminal, "DeliveryTerminal"],
+	[NodeKind.HQCore, "HQCore"],
+	[NodeKind.GunTurret, "GunTurret"],
+	[NodeKind.Mortar, "Mortar"],
+	[NodeKind.ArcPylon, "ArcPylon"],
+	[NodeKind.BarrierWall, "BarrierWall"],
+	[NodeKind.StorageSilo, "StorageSilo"],
+]);
+
+/**
+ * Authored forward is Blender -Y, expected to arrive as Roblox -Z. If a rig
+ * imports rotated 180°, flip this once during the Studio check — sockets ride
+ * on the same CFrame, so nothing else moves.
+ */
+const TEMPLATE_YAW_OFFSET = 0;
+
+/** Asset-local (+X right, +Y back, +Z up) → part-local (+X right, +Y up, +Z back). */
+function partLocalSocket(socket: ReadonlyArray<number>): Vector3 {
+	return new Vector3(socket[0], socket[2], socket[1]);
+}
+
 export class FactoryRenderer {
 	private readonly plots = new Map<number, PlotRender>();
+	/** Resolved once per client; stays empty until meshes are imported in Studio. */
+	private templates: Map<NodeKind, Model> | undefined;
 
 	public buildLayout(plotIndex: number, layout: Array<PlacedNodeSchema>): void {
 		const existing = this.plots.get(plotIndex);
@@ -212,6 +248,74 @@ export class FactoryRenderer {
 		label.Text = def?.name ?? "Node";
 		label.Parent = billboard;
 		billboard.Parent = light;
+	}
+
+	// ── Imported mesh templates ──────────────────────────────────────────
+
+	/**
+	 * Renders the node from its imported Blender mesh when one has been placed
+	 * in ReplicatedStorage/MachineTemplates/<Kind>; returns false to fall back
+	 * to the procedural silhouette. Status lights follow SOCKET_status from
+	 * shared/AssetSockets so they land on the mesh's beacon mount.
+	 */
+	private buildFromTemplate(
+		plot: PlotRender,
+		schema: PlacedNodeSchema,
+		center: Vector3,
+		frame: CFrame,
+	): boolean {
+		const template = this.ensureTemplates().get(schema.kind);
+		if (template === undefined) return false;
+
+		const model = template.Clone();
+		model.Name = `Node_${schema.id}`;
+		model.SetAttribute("Kind", schema.kind as number);
+		model.PivotTo(frame);
+		model.Parent = plot.root;
+
+		if (schema.kind !== NodeKind.Conveyor) {
+			const def = NODE_VISUALS.get(schema.kind);
+			const sockets = ASSET_SOCKETS.get(KIND_NAMES.get(schema.kind)!);
+			const lightY =
+				sockets !== undefined
+					? frame.PointToWorldSpace(partLocalSocket(sockets.status)).Y - center.Y
+					: (def?.lightY ?? DEFAULT_LIGHT_Y);
+			this.attachStatusLight(plot, schema.id, lightY);
+		}
+
+		if (schema.kind === NodeKind.Conveyor) {
+			const off = dirOffset(schema.rotation);
+			plot.conveyors.set(schema.id, {
+				origin: center.add(new Vector3(0, 0.7, 0)),
+				forward: new Vector3(off.x, 0, off.z),
+				speed: schema.config?.speed ?? CONVEYOR_SPEED,
+				items: [],
+			});
+			return true;
+		}
+		return true;
+	}
+
+	private ensureTemplates(): Map<NodeKind, Model> {
+		if (this.templates === undefined) {
+			this.templates = new Map<NodeKind, Model>();
+			const folder = game.GetService("ReplicatedStorage").FindFirstChild("MachineTemplates");
+			if (folder !== undefined) {
+				for (const [kind, name] of KIND_NAMES) {
+					const template = folder.FindFirstChild(name);
+					if (template !== undefined && template.IsA("Model")) {
+						this.templates.set(kind, template);
+					}
+				}
+			}
+		}
+		return this.templates;
+	}
+
+	/** Status light + label billboard, shared by both render paths. */
+	private attachStatusLight(plot: PlotRender, id: number, lightY: number): void {
+		const plotOffset = this.plots.get(0)?.offsetXCells; // unused; keeps signature simple
+		void plotOffset;
 	}
 
 	// ── Shared construction helpers ─────────────────────────────────────

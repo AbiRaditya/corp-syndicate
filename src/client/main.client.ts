@@ -10,6 +10,7 @@ import { BuildController } from "./controllers/BuildController";
 import { ContractsHud } from "./ContractsHud";
 import { HudController } from "./controllers/HudController";
 import { InspectController } from "./controllers/InspectController";
+import { TutorialController } from "./controllers/TutorialController";
 import { FactoryRenderer } from "./FactoryRenderer";
 
 const renderer = new FactoryRenderer();
@@ -18,6 +19,7 @@ const builder = new BuildController();
 
 InspectController.init();
 HudController.init();
+TutorialController.init();
 
 waitForRemote(RemoteName.PlotAssignment).OnClientEvent.Connect((assignment) => {
 	const payload = assignment as { plotIndex: number };

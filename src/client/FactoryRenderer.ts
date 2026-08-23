@@ -111,6 +111,7 @@ export class FactoryRenderer {
 
 		const base = new Instance("Part");
 		base.Name = `Node_${schema.id}`;
+		base.SetAttribute("Kind", schema.kind as number);
 		base.Anchored = true;
 		base.Material = Enum.Material.Metal;
 		base.Color = color;

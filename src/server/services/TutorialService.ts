@@ -35,7 +35,15 @@ export interface TutorialView {
 function viewFor(state: TutorialPlayerState): TutorialView {
 	const index = state.currentIndex;
 	if (index >= TUTORIAL_BEATS.size()) {
-		return { currentIndex: index, total: TUTORIAL_BEATS.size(), skipped: state.skipped, beatId: "done", title: "TUTORIAL COMPLETE", lines: [], done: true };
+		return {
+			currentIndex: index,
+			total: TUTORIAL_BEATS.size(),
+			skipped: state.skipped,
+			beatId: "done",
+			title: "TUTORIAL COMPLETE",
+			lines: [],
+			done: true,
+		};
 	}
 	const beat = TUTORIAL_BEATS[index];
 	return {
@@ -60,7 +68,10 @@ export class TutorialService {
 
 	public ensurePlayer(userId: number, resumeAtIndex = 0): void {
 		if (!this.states.has(userId)) {
-			this.states.set(userId, { currentIndex: math.max(0, math.min(resumeAtIndex, TUTORIAL_BEATS.size())), skipped: false });
+			this.states.set(userId, {
+				currentIndex: math.max(0, math.min(resumeAtIndex, TUTORIAL_BEATS.size())),
+				skipped: false,
+			});
 			this.emit(userId);
 		}
 	}

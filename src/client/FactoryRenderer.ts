@@ -21,6 +21,7 @@ import { dirOffset, dirToYaw } from "shared/grid";
 import { plotWorldOffsetX } from "shared/plot";
 import { ITEM_DEFS } from "shared/items";
 import { FactorySnapshot, ItemType, MachineState, NodeKind, PlacedNodeSchema } from "shared/types";
+import { ASSET_SOCKETS } from "shared/AssetSockets";
 import { NODE_VISUALS, NodeVisualDef, RGB } from "client/NodeVisualSpec";
 
 interface RenderedItem {
@@ -102,13 +103,6 @@ const KIND_NAMES: ReadonlyMap<NodeKind, string> = new Map<NodeKind, string>([
 	[NodeKind.StorageSilo, "StorageSilo"],
 ]);
 
-/**
- * Authored forward is Blender -Y, expected to arrive as Roblox -Z. If a rig
- * imports rotated 180°, flip this once during the Studio check — sockets ride
- * on the same CFrame, so nothing else moves.
- */
-const TEMPLATE_YAW_OFFSET = 0;
-
 /** Asset-local (+X right, +Y back, +Z up) → part-local (+X right, +Y up, +Z back). */
 function partLocalSocket(socket: ReadonlyArray<number>): Vector3 {
 	return new Vector3(socket[0], socket[2], socket[1]);
@@ -159,6 +153,8 @@ export class FactoryRenderer {
 		const yaw = dirToYaw(schema.rotation);
 		const def = NODE_VISUALS.get(schema.kind);
 		const frame = new CFrame(center).mul(CFrame.Angles(0, yaw, 0));
+		if (this.buildFromTemplate(plot, schema, center, frame)) return;
+
 		const isConveyor = schema.kind === NodeKind.Conveyor;
 		const bodyColor = def !== undefined ? rgbColor(def.color) : Color3.fromRGB(120, 122, 126);
 
@@ -258,12 +254,7 @@ export class FactoryRenderer {
 	 * to the procedural silhouette. Status lights follow SOCKET_status from
 	 * shared/AssetSockets so they land on the mesh's beacon mount.
 	 */
-	private buildFromTemplate(
-		plot: PlotRender,
-		schema: PlacedNodeSchema,
-		center: Vector3,
-		frame: CFrame,
-	): boolean {
+	private buildFromTemplate(plot: PlotRender, schema: PlacedNodeSchema, center: Vector3, frame: CFrame): boolean {
 		const template = this.ensureTemplates().get(schema.kind);
 		if (template === undefined) return false;
 
@@ -276,11 +267,15 @@ export class FactoryRenderer {
 		if (schema.kind !== NodeKind.Conveyor) {
 			const def = NODE_VISUALS.get(schema.kind);
 			const sockets = ASSET_SOCKETS.get(KIND_NAMES.get(schema.kind)!);
-			const lightY =
-				sockets !== undefined
-					? frame.PointToWorldSpace(partLocalSocket(sockets.status)).Y - center.Y
-					: (def?.lightY ?? DEFAULT_LIGHT_Y);
-			this.attachStatusLight(plot, schema.id, lightY);
+			const statusWorld =
+				sockets !== undefined ? frame.PointToWorldSpace(partLocalSocket(sockets.status)) : undefined;
+			this.attachStatusLight(
+				plot,
+				schema.id,
+				center,
+				statusWorld !== undefined ? statusWorld.Y - center.Y : (def?.lightY ?? DEFAULT_LIGHT_Y),
+				def?.name ?? KIND_NAMES.get(schema.kind)!,
+			);
 		}
 
 		if (schema.kind === NodeKind.Conveyor) {
@@ -313,9 +308,31 @@ export class FactoryRenderer {
 	}
 
 	/** Status light + label billboard, shared by both render paths. */
-	private attachStatusLight(plot: PlotRender, id: number, lightY: number): void {
-		const plotOffset = this.plots.get(0)?.offsetXCells; // unused; keeps signature simple
-		void plotOffset;
+	private attachStatusLight(plot: PlotRender, id: number, center: Vector3, lightY: number, labelText: string): void {
+		const light = new Instance("Part");
+		light.Anchored = true;
+		light.CanCollide = false;
+		light.Material = Enum.Material.Neon;
+		light.Color = STATE_COLORS.get(MachineState.Idle)!;
+		light.Size = new Vector3(0.8, 0.8, 0.8);
+		light.Position = center.add(new Vector3(0, lightY, 0));
+		light.Parent = plot.root;
+		plot.statusLights.set(id, light);
+
+		const billboard = new Instance("BillboardGui");
+		billboard.Size = UDim2.fromOffset(120, 24);
+		billboard.StudsOffset = new Vector3(0, 2.4, 0);
+		billboard.AlwaysOnTop = true;
+		billboard.MaxDistance = 90;
+		const label = new Instance("TextLabel");
+		label.Size = UDim2.fromScale(1, 1);
+		label.BackgroundTransparency = 1;
+		label.TextScaled = true;
+		label.Font = Enum.Font.Code;
+		label.TextColor3 = Color3.fromRGB(220, 220, 220);
+		label.Text = labelText;
+		label.Parent = billboard;
+		billboard.Parent = light;
 	}
 
 	// ── Shared construction helpers ─────────────────────────────────────

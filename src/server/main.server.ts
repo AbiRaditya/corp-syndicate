@@ -128,13 +128,18 @@ const espionage = new EspionageService({
 	characterCellOf: (userId) => {
 		const player = players.GetPlayerByUserId(userId);
 		const character = player?.Character;
-		const root = character !== undefined ? (character.FindFirstChild("HumanoidRootPart") as BasePart | undefined) : undefined;
+		const root =
+			character !== undefined
+				? (character.FindFirstChild("HumanoidRootPart") as BasePart | undefined)
+				: undefined;
 		if (root === undefined) return undefined;
 		return { x: math.floor(root.Position.X / CELL_SIZE), z: math.floor(root.Position.Z / CELL_SIZE) };
 	},
 	layoutDigestOf: (plotIndex) => {
 		const grid = plots.gridFor(plotIndex);
-		return grid === undefined ? "void" : `${grid.getNodes().size()}:${grid.getSchemaNextId()}:e${plotEditCounters.get(plotIndex) ?? 0}`;
+		return grid === undefined
+			? "void"
+			: `${grid.getNodes().size()}:${grid.getSchemaNextId()}:e${plotEditCounters.get(plotIndex) ?? 0}`;
 	},
 	onLayoutChanged: () => {},
 	economyTransfer: (fromUserId, toUserId, amount) => {
@@ -146,14 +151,21 @@ const espionage = new EspionageService({
 		const grid = plots.gridFor(plotIndex);
 		if (grid === undefined) return false;
 		const node = grid.getNodeAt(localCell);
-		return node !== undefined && (node.kind === NodeKind.HQCore || node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon);
+		return (
+			node !== undefined &&
+			(node.kind === NodeKind.HQCore ||
+				node.kind === NodeKind.GunTurret ||
+				node.kind === NodeKind.Mortar ||
+				node.kind === NodeKind.ArcPylon)
+		);
 	},
 	turretCountOf: (plotIndex) => {
 		const grid = plots.gridFor(plotIndex);
 		if (grid === undefined) return 0;
 		let count = 0;
 		for (const node of grid.getNodes()) {
-			if (node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon) count++;
+			if (node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon)
+				count++;
 		}
 		return count;
 	},
@@ -162,7 +174,9 @@ const espionage = new EspionageService({
 let sessionClock = 0; // advanced by heartbeatStep
 const shieldStore = new Map<number, number>();
 
-function defenseCellsFor(grid: NonNullable<ReturnType<PlotService["gridFor"]>>): Array<{ x: number; z: number; kind: number }> {
+function defenseCellsFor(
+	grid: NonNullable<ReturnType<PlotService["gridFor"]>>,
+): Array<{ x: number; z: number; kind: number }> {
 	const out: Array<{ x: number; z: number; kind: number }> = [];
 	for (const node of grid.getNodes()) {
 		if (node.kind === NodeKind.GunTurret || node.kind === NodeKind.Mortar || node.kind === NodeKind.ArcPylon) {
@@ -434,7 +448,12 @@ wireRemote(RemoteName.RaidAction, (player, args) => {
 	if (isJailed(userId)) return respond({ ok: false, reason: "jailed", action });
 
 	if (action === "scout") {
-		return respond({ ok: true, action, targets: raids.scout(userId), dailyLeft: raids.dailyRaidsLeft(userId) } as unknown as Record<string, unknown>);
+		return respond({
+			ok: true,
+			action,
+			targets: raids.scout(userId),
+			dailyLeft: raids.dailyRaidsLeft(userId),
+		} as unknown as Record<string, unknown>);
 	}
 	if (action === "launch") {
 		const target = RemoteGuard_int(rec.targetUserId);
@@ -570,7 +589,10 @@ function onJoin(player: Player): void {
 function placeStarterKit(grid: ReturnType<PlotService["gridFor"]>): void {
 	if (grid === undefined) return;
 	grid.place(NodeKind.HQCore, { x: 16, z: 16 }, 0);
-	grid.place(NodeKind.Extractor, { x: 4, z: 8 }, NodeKind.Conveyor === NodeKind.Conveyor ? 1 : 1, { extractedItem: 0, extractInterval: 2 });
+	grid.place(NodeKind.Extractor, { x: 4, z: 8 }, NodeKind.Conveyor === NodeKind.Conveyor ? 1 : 1, {
+		extractedItem: 0,
+		extractInterval: 2,
+	});
 	grid.place(NodeKind.Conveyor, { x: 5, z: 8 }, 1);
 	grid.place(NodeKind.Conveyor, { x: 6, z: 8 }, 1);
 	grid.place(NodeKind.Processor, { x: 7, z: 8 }, 1, { recipeId: 0 });

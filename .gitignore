@@ -21,6 +21,7 @@ Thumbs.db
 .lunecache/
 .wt/
 
+# Generated preview renders (regenerate with: pnpm assets:export)
 assets/export/previews/
 
 # Blender backup files & Python cache

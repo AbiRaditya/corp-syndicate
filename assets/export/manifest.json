@@ -1,0 +1,413 @@
+{
+  "generator": "tools/blender/build_assets.py",
+  "machines": {
+    "ArcPylon": {
+      "blend": "assets/blender/ArcPylon.blend",
+      "dimensionsStuds": {
+        "depth": 2.025,
+        "height": 4.44,
+        "width": 2.04
+      },
+      "fbx": "assets/export/fbx/ArcPylon.fbx",
+      "preview": "assets/export/previews/ArcPylon.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -0.95,
+          1.2
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          4.7
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/ArcPylon/baseColor.png",
+        "metalness": "assets/export/textures/ArcPylon/metalness.png",
+        "normal": "assets/export/textures/ArcPylon/normal.png",
+        "roughness": "assets/export/textures/ArcPylon/roughness.png"
+      },
+      "triangles": 2156
+    },
+    "Assembler": {
+      "blend": "assets/blender/Assembler.blend",
+      "dimensionsStuds": {
+        "depth": 3.7,
+        "height": 3.6,
+        "width": 3.7
+      },
+      "fbx": "assets/export/fbx/Assembler.fbx",
+      "preview": "assets/export/previews/Assembler.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.85,
+          0.7
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          3.78
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/Assembler/baseColor.png",
+        "metalness": "assets/export/textures/Assembler/metalness.png",
+        "normal": "assets/export/textures/Assembler/normal.png",
+        "roughness": "assets/export/textures/Assembler/roughness.png"
+      },
+      "triangles": 264
+    },
+    "BarrierWall": {
+      "blend": "assets/blender/BarrierWall.blend",
+      "dimensionsStuds": {
+        "depth": 4.0,
+        "height": 2.68,
+        "width": 0.9
+      },
+      "fbx": "assets/export/fbx/BarrierWall.fbx",
+      "preview": "assets/export/previews/BarrierWall.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -2.0,
+          1.0
+        ],
+        "SOCKET_status": [
+          0.29,
+          0.0,
+          2.85
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/BarrierWall/baseColor.png",
+        "metalness": "assets/export/textures/BarrierWall/metalness.png",
+        "normal": "assets/export/textures/BarrierWall/normal.png",
+        "roughness": "assets/export/textures/BarrierWall/roughness.png"
+      },
+      "triangles": 156
+    },
+    "Conveyor": {
+      "blend": "assets/blender/Conveyor.blend",
+      "dimensionsStuds": {
+        "depth": 4.0,
+        "height": 0.786,
+        "width": 2.12
+      },
+      "fbx": "assets/export/fbx/Conveyor.fbx",
+      "preview": "assets/export/previews/Conveyor.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -2.0,
+          0.63
+        ],
+        "SOCKET_status": [
+          0.98,
+          0.0,
+          1.05
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/Conveyor/baseColor.png",
+        "metalness": "assets/export/textures/Conveyor/metalness.png",
+        "normal": "assets/export/textures/Conveyor/normal.png",
+        "roughness": "assets/export/textures/Conveyor/roughness.png"
+      },
+      "triangles": 392
+    },
+    "DeliveryTerminal": {
+      "blend": "assets/blender/DeliveryTerminal.blend",
+      "dimensionsStuds": {
+        "depth": 3.7,
+        "height": 4.41,
+        "width": 3.7
+      },
+      "fbx": "assets/export/fbx/DeliveryTerminal.fbx",
+      "preview": "assets/export/previews/DeliveryTerminal.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.9,
+          0.5
+        ],
+        "SOCKET_status": [
+          0.6,
+          -0.95,
+          4.5
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/DeliveryTerminal/baseColor.png",
+        "metalness": "assets/export/textures/DeliveryTerminal/metalness.png",
+        "normal": "assets/export/textures/DeliveryTerminal/normal.png",
+        "roughness": "assets/export/textures/DeliveryTerminal/roughness.png"
+      },
+      "triangles": 352
+    },
+    "Extractor": {
+      "blend": "assets/blender/Extractor.blend",
+      "dimensionsStuds": {
+        "depth": 3.7,
+        "height": 4.9,
+        "width": 3.7
+      },
+      "fbx": "assets/export/fbx/Extractor.fbx",
+      "preview": "assets/export/previews/Extractor.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.85,
+          0.7
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.2,
+          4.25
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/Extractor/baseColor.png",
+        "metalness": "assets/export/textures/Extractor/metalness.png",
+        "normal": "assets/export/textures/Extractor/normal.png",
+        "roughness": "assets/export/textures/Extractor/roughness.png"
+      },
+      "triangles": 708
+    },
+    "GunTurret": {
+      "blend": "assets/blender/GunTurret.blend",
+      "dimensionsStuds": {
+        "depth": 3.885,
+        "height": 1.775,
+        "width": 3.0
+      },
+      "fbx": "assets/export/fbx/GunTurret.fbx",
+      "preview": "assets/export/previews/GunTurret.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -2.0,
+          1.6
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          2.0
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/GunTurret/baseColor.png",
+        "metalness": "assets/export/textures/GunTurret/metalness.png",
+        "normal": "assets/export/textures/GunTurret/normal.png",
+        "roughness": "assets/export/textures/GunTurret/roughness.png"
+      },
+      "triangles": 640
+    },
+    "HQCore": {
+      "blend": "assets/blender/HQCore.blend",
+      "dimensionsStuds": {
+        "depth": 3.5,
+        "height": 6.04,
+        "width": 3.5
+      },
+      "fbx": "assets/export/fbx/HQCore.fbx",
+      "preview": "assets/export/previews/HQCore.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.85,
+          0.6
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          6.15
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/HQCore/baseColor.png",
+        "metalness": "assets/export/textures/HQCore/metalness.png",
+        "normal": "assets/export/textures/HQCore/normal.png",
+        "roughness": "assets/export/textures/HQCore/roughness.png"
+      },
+      "triangles": 1432
+    },
+    "LoadBalancer": {
+      "blend": "assets/blender/LoadBalancer.blend",
+      "dimensionsStuds": {
+        "depth": 3.5,
+        "height": 2.76,
+        "width": 3.5
+      },
+      "fbx": "assets/export/fbx/LoadBalancer.fbx",
+      "preview": "assets/export/previews/LoadBalancer.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.78,
+          0.6
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          2.95
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/LoadBalancer/baseColor.png",
+        "metalness": "assets/export/textures/LoadBalancer/metalness.png",
+        "normal": "assets/export/textures/LoadBalancer/normal.png",
+        "roughness": "assets/export/textures/LoadBalancer/roughness.png"
+      },
+      "triangles": 452
+    },
+    "Mortar": {
+      "blend": "assets/blender/Mortar.blend",
+      "dimensionsStuds": {
+        "depth": 2.952,
+        "height": 2.555,
+        "width": 2.679
+      },
+      "fbx": "assets/export/fbx/Mortar.fbx",
+      "preview": "assets/export/previews/Mortar.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.7,
+          0.9
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.95,
+          1.65
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/Mortar/baseColor.png",
+        "metalness": "assets/export/textures/Mortar/metalness.png",
+        "normal": "assets/export/textures/Mortar/normal.png",
+        "roughness": "assets/export/textures/Mortar/roughness.png"
+      },
+      "triangles": 520
+    },
+    "OverflowValve": {
+      "blend": "assets/blender/OverflowValve.blend",
+      "dimensionsStuds": {
+        "depth": 3.2,
+        "height": 2.896,
+        "width": 3.239
+      },
+      "fbx": "assets/export/fbx/OverflowValve.fbx",
+      "preview": "assets/export/previews/OverflowValve.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.6,
+          1.35
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          3.05
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/OverflowValve/baseColor.png",
+        "metalness": "assets/export/textures/OverflowValve/metalness.png",
+        "normal": "assets/export/textures/OverflowValve/normal.png",
+        "roughness": "assets/export/textures/OverflowValve/roughness.png"
+      },
+      "triangles": 876
+    },
+    "Processor": {
+      "blend": "assets/blender/Processor.blend",
+      "dimensionsStuds": {
+        "depth": 3.48,
+        "height": 4.12,
+        "width": 3.7
+      },
+      "fbx": "assets/export/fbx/Processor.fbx",
+      "preview": "assets/export/previews/Processor.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.78,
+          0.7
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.1,
+          4.25
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/Processor/baseColor.png",
+        "metalness": "assets/export/textures/Processor/metalness.png",
+        "normal": "assets/export/textures/Processor/normal.png",
+        "roughness": "assets/export/textures/Processor/roughness.png"
+      },
+      "triangles": 488
+    },
+    "SmartSplitter": {
+      "blend": "assets/blender/SmartSplitter.blend",
+      "dimensionsStuds": {
+        "depth": 3.4,
+        "height": 2.956,
+        "width": 3.4
+      },
+      "fbx": "assets/export/fbx/SmartSplitter.fbx",
+      "preview": "assets/export/previews/SmartSplitter.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.75,
+          0.5
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.35,
+          3.08
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/SmartSplitter/baseColor.png",
+        "metalness": "assets/export/textures/SmartSplitter/metalness.png",
+        "normal": "assets/export/textures/SmartSplitter/normal.png",
+        "roughness": "assets/export/textures/SmartSplitter/roughness.png"
+      },
+      "triangles": 724
+    },
+    "StorageSilo": {
+      "blend": "assets/blender/StorageSilo.blend",
+      "dimensionsStuds": {
+        "depth": 2.944,
+        "height": 5.0,
+        "width": 2.96
+      },
+      "fbx": "assets/export/fbx/StorageSilo.fbx",
+      "preview": "assets/export/previews/StorageSilo.png",
+      "sockets": {
+        "SOCKET_out": [
+          0.0,
+          -1.55,
+          0.6
+        ],
+        "SOCKET_status": [
+          0.0,
+          0.0,
+          5.15
+        ]
+      },
+      "textures": {
+        "baseColor": "assets/export/textures/StorageSilo/baseColor.png",
+        "metalness": "assets/export/textures/StorageSilo/metalness.png",
+        "normal": "assets/export/textures/StorageSilo/normal.png",
+        "roughness": "assets/export/textures/StorageSilo/roughness.png"
+      },
+      "triangles": 1528
+    }
+  },
+  "orientation": "-Y is authored forward; up is +Z; origin at bottom-center",
+  "units": "1 Blender unit = 1 Roblox stud"
+}

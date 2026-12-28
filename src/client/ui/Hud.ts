@@ -1,0 +1,382 @@
+/** Everything on screen. The buttons are for thumbs; PC players see a key list instead. */
+
+import { WeaponId, WEAPONS } from "shared/combat/weapons";
+import { MAX_HEALTH } from "shared/config/balance";
+
+const GuiService = game.GetService("GuiService");
+const Players = game.GetService("Players");
+const StarterGui = game.GetService("StarterGui");
+const UserInputService = game.GetService("UserInputService");
+
+const DARK = Color3.fromRGB(28, 26, 28);
+const LIGHT = Color3.fromRGB(255, 240, 214);
+const READY = Color3.fromRGB(146, 40, 48);
+const GOLD = Color3.fromRGB(236, 182, 44);
+const GREEN = Color3.fromRGB(110, 178, 104);
+const WARNING = Color3.fromRGB(255, 150, 120);
+
+export interface CrewCard {
+	readonly name: string;
+	readonly health: number;
+	readonly weapon: WeaponId;
+	readonly status: string;
+	readonly problem: string;
+	readonly selected: boolean;
+	readonly out: boolean;
+}
+
+type Spot = readonly [number, number, number];
+
+interface Portrait {
+	readonly button: TextButton;
+	readonly weapon: TextButton;
+	readonly name: TextLabel;
+	readonly line: TextLabel;
+	readonly bar: Frame;
+	readonly edge: UIStroke;
+}
+
+function round(target: Instance, radius: UDim): void {
+	const corner = new Instance("UICorner");
+	corner.CornerRadius = radius;
+	corner.Parent = target;
+}
+
+function style(target: TextLabel | TextButton, size: number): void {
+	target.BackgroundColor3 = DARK;
+	target.BackgroundTransparency = 0.25;
+	target.BorderSizePixel = 0;
+	target.TextColor3 = LIGHT;
+	target.Font = Enum.Font.GothamBold;
+	target.TextSize = size;
+}
+
+function makeLabel(parent: Instance, size: number): TextLabel {
+	const label = new Instance("TextLabel");
+	style(label, size);
+	label.Parent = parent;
+	return label;
+}
+
+function plain(label: TextLabel, left = true): TextLabel {
+	label.BackgroundTransparency = 1;
+	if (left) label.TextXAlignment = Enum.TextXAlignment.Left;
+	return label;
+}
+
+function bar(parent: Instance, position: UDim2, size: UDim2): Frame {
+	const back = new Instance("Frame");
+	back.Position = position;
+	back.Size = size;
+	back.BackgroundColor3 = Color3.fromRGB(70, 64, 62);
+	back.BorderSizePixel = 0;
+	back.Parent = parent;
+	const fill = new Instance("Frame");
+	fill.Size = UDim2.fromScale(1, 1);
+	fill.BackgroundColor3 = GREEN;
+	fill.BorderSizePixel = 0;
+	fill.Parent = back;
+	return fill;
+}
+
+export class Hud {
+	private readonly gui = new Instance("ScreenGui");
+	public readonly context = this.roundButton("Context", "Take");
+	public readonly fire = this.roundButton("Fire", "Fire");
+	public readonly shove = this.roundButton("Shove", "Shove");
+	public readonly aim = this.roundButton("Aim", "Aim");
+	public readonly reload = this.roundButton("Reload", "Reload");
+	public readonly shoulder = this.roundButton("Shoulder", "Swap side");
+	public readonly run = this.roundButton("Run", "Run");
+	public readonly portraits: ReadonlyArray<Portrait> = [this.portrait(1), this.portrait(2)];
+	public readonly regroup = new Instance("TextButton");
+	public readonly weapon = new Instance("TextButton");
+	private readonly progress = makeLabel(this.gui, 18);
+	private readonly message = makeLabel(this.gui, 18);
+	private readonly keys = plain(makeLabel(this.gui, 14), false);
+	private readonly hint = makeLabel(this.gui, 18);
+	private readonly crosshair = new Instance("Frame");
+	private readonly blocked = plain(makeLabel(this.gui, 26), false);
+	private readonly status = new Instance("Frame");
+	private readonly statusScale = new Instance("UIScale");
+	private readonly crewScale: ReadonlyArray<UIScale>;
+	private readonly healthBar: Frame;
+	private readonly healthText: TextLabel;
+	private readonly ammo: TextLabel;
+	private carrying = false;
+	private canReload = false;
+
+	constructor() {
+		this.gui.Name = "StreetHud";
+		this.gui.ResetOnSpawn = false;
+		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
+
+		this.progress.Size = UDim2.fromOffset(210, 32);
+		this.progress.Position = new UDim2(0.5, 0, 0, 10);
+		this.progress.AnchorPoint = new Vector2(0.5, 0);
+		round(this.progress, new UDim(0, 8));
+		this.message.Size = UDim2.fromOffset(420, 32);
+		this.message.Position = new UDim2(0.5, 0, 0, 48);
+		this.message.AnchorPoint = new Vector2(0.5, 0);
+		this.message.Visible = false;
+		round(this.message, new UDim(0, 8));
+
+		this.hint.AutomaticSize = Enum.AutomaticSize.X;
+		this.hint.Size = UDim2.fromOffset(0, 30);
+		this.hint.Position = new UDim2(0.5, 0, 0.5, 34);
+		this.hint.AnchorPoint = new Vector2(0.5, 0);
+		this.hint.Visible = false;
+		const inset = new Instance("UIPadding");
+		inset.PaddingLeft = new UDim(0, 12);
+		inset.PaddingRight = new UDim(0, 12);
+		inset.Parent = this.hint;
+		round(this.hint, new UDim(0, 8));
+
+		this.crosshair.Size = UDim2.fromOffset(8, 8);
+		this.crosshair.Position = UDim2.fromScale(0.5, 0.5);
+		this.crosshair.AnchorPoint = new Vector2(0.5, 0.5);
+		this.crosshair.BackgroundColor3 = LIGHT;
+		this.crosshair.Visible = false;
+		this.crosshair.Parent = this.gui;
+		round(this.crosshair, new UDim(0.5, 0));
+		this.blocked.Text = "X";
+		this.blocked.TextColor3 = Color3.fromRGB(255, 70, 60);
+		this.blocked.Size = UDim2.fromOffset(30, 30);
+		this.blocked.Position = UDim2.fromScale(0.5, 0.5);
+		this.blocked.AnchorPoint = new Vector2(0.5, 0.5);
+		this.blocked.Visible = false;
+
+		this.status.Size = UDim2.fromOffset(280, 54);
+		this.status.Position = new UDim2(0.5, 0, 1, -12);
+		this.status.AnchorPoint = new Vector2(0.5, 1);
+		this.status.BackgroundColor3 = DARK;
+		this.status.BackgroundTransparency = 0.25;
+		this.statusScale.Parent = this.status;
+		this.status.Parent = this.gui;
+		round(this.status, new UDim(0, 8));
+		this.healthBar = bar(this.status, UDim2.fromOffset(12, 32), UDim2.fromOffset(256, 12));
+		this.healthText = plain(makeLabel(this.status, 16));
+		this.healthText.Position = UDim2.fromOffset(12, 6);
+		this.healthText.Size = UDim2.fromOffset(70, 20);
+		style(this.weapon, 14);
+		this.weapon.Name = "Weapon";
+		this.weapon.Position = UDim2.fromOffset(82, 4);
+		this.weapon.Size = UDim2.fromOffset(100, 24);
+		this.weapon.Parent = this.status;
+		round(this.weapon, new UDim(0, 6));
+		this.ammo = plain(makeLabel(this.status, 16));
+		this.ammo.TextXAlignment = Enum.TextXAlignment.Right;
+		this.ammo.Position = UDim2.fromOffset(184, 6);
+		this.ammo.Size = UDim2.fromOffset(84, 20);
+
+		style(this.regroup, 14);
+		this.regroup.Name = "Regroup";
+		this.regroup.Text = "Regroup";
+		this.regroup.Size = UDim2.fromOffset(170, 34);
+		this.regroup.Position = UDim2.fromOffset(12, 176);
+		this.regroup.Parent = this.gui;
+		this.crewScale = [this.portraits[0].button, this.portraits[1].button, this.regroup].map((target) => {
+			const shrink = new Instance("UIScale");
+			shrink.Parent = target;
+			return shrink;
+		});
+		round(this.regroup, new UDim(0, 8));
+
+		this.keys.Size = UDim2.fromOffset(330, 60);
+		this.keys.Position = new UDim2(1, -16, 1, -14);
+		this.keys.AnchorPoint = new Vector2(1, 1);
+		this.keys.TextXAlignment = Enum.TextXAlignment.Right;
+		this.keys.TextYAlignment = Enum.TextYAlignment.Bottom;
+		this.keys.TextStrokeTransparency = 0.5;
+		this.keys.Text =
+			"Left click attack   Right click aim   Q swap side\nF shove   R reload   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+
+		this.layout();
+		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.layout());
+		UserInputService.GetPropertyChangedSignal("PreferredInput").Connect(() => this.layout());
+		GuiService.GetPropertyChangedSignal("TopbarInset").Connect(() => this.layout());
+		this.gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
+		// No tools in this game, and the number keys pick recruits.
+		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false);
+	}
+
+	public isTouch(): boolean {
+		return UserInputService.PreferredInput === Enum.PreferredInput.Touch;
+	}
+
+	public setContext(text: string, ready: boolean): void {
+		this.context.Text = this.isTouch() ? text : `${text}\n[E]`;
+		this.context.BackgroundColor3 = ready ? READY : DARK;
+		this.context.TextTransparency = ready ? 0 : 0.5;
+	}
+
+	public setRun(on: boolean, allowed: boolean): void {
+		this.run.Text = on && allowed ? "Running" : "Run";
+		this.run.BackgroundColor3 = on && allowed ? READY : DARK;
+		this.run.TextTransparency = allowed ? 0 : 0.6;
+	}
+
+	public setProgress(delivered: number, total: number): void {
+		this.progress.Text = `In the van: ${delivered} of ${total}`;
+	}
+
+	public setMessage(text: string | undefined): void {
+		this.message.Text = text ?? "";
+		this.message.Visible = text !== undefined;
+	}
+
+	public setBoss(health: number, weapon: WeaponId, ammo: number, reloading: boolean, carrying: boolean): void {
+		const def = WEAPONS[weapon];
+		this.healthText.Text = tostring(health);
+		this.healthBar.Size = UDim2.fromScale(health / MAX_HEALTH, 1);
+		this.healthBar.BackgroundColor3 = health <= 30 ? Color3.fromRGB(206, 74, 62) : GREEN;
+		this.weapon.Text = def.label;
+		if (def.type !== "gun") this.ammo.Text = "";
+		else this.ammo.Text = reloading ? "Reloading" : `${ammo} / ${def.magazine}`;
+		this.carrying = carrying;
+		this.canReload = def.type === "gun";
+		this.showButtons();
+	}
+
+	public setAttackLabel(text: string, ordering: boolean): void {
+		this.fire.Text = text;
+		this.fire.BackgroundColor3 = ordering ? GOLD : READY;
+		this.fire.TextColor3 = ordering ? DARK : LIGHT;
+	}
+
+	public setAim(on: boolean, blocked: boolean, ordering: boolean): void {
+		const show = on && !this.carrying;
+		this.crosshair.Visible = (show && !blocked) || (ordering && this.isTouch());
+		this.crosshair.BackgroundColor3 = ordering ? GOLD : LIGHT;
+		this.blocked.Visible = show && blocked && !ordering;
+		this.aim.BackgroundColor3 = on ? READY : DARK;
+	}
+
+	/** What the selected recruit would do at the place being pointed at. */
+	public setHint(text: string | undefined): void {
+		this.hint.Text = text ?? "";
+		this.hint.Visible = text !== undefined;
+	}
+
+	public setCrew(slot: number, card: CrewCard | undefined): void {
+		const portrait = this.portraits[slot - 1];
+		portrait.button.Visible = card !== undefined;
+		if (card === undefined) return;
+		portrait.name.Text = this.isTouch() ? card.name : `${slot}  ${card.name}`;
+		portrait.weapon.Text = WEAPONS[card.weapon].label;
+		portrait.line.Text = card.problem !== "" ? card.problem : card.status;
+		portrait.line.TextColor3 = card.problem !== "" ? WARNING : LIGHT;
+		portrait.bar.Size = UDim2.fromScale(card.health / MAX_HEALTH, 1);
+		portrait.edge.Enabled = card.selected;
+		portrait.button.BackgroundTransparency = card.out ? 0.6 : 0.25;
+	}
+
+	private roundButton(name: string, text: string): TextButton {
+		const button = new Instance("TextButton");
+		style(button, 14);
+		button.Name = name;
+		button.Text = text;
+		button.TextWrapped = true;
+		button.AnchorPoint = new Vector2(1, 1);
+		button.Parent = this.gui;
+		round(button, new UDim(0.5, 0));
+		return button;
+	}
+
+	private portrait(slot: number): Portrait {
+		const button = new Instance("TextButton");
+		style(button, 14);
+		button.Name = `Crew${slot}`;
+		button.Text = "";
+		button.Size = UDim2.fromOffset(170, 52);
+		button.Position = UDim2.fromOffset(12, 60 + (slot - 1) * 58);
+		button.Visible = false;
+		button.Parent = this.gui;
+		round(button, new UDim(0, 8));
+		const name = plain(makeLabel(button, 15));
+		name.Position = UDim2.fromOffset(10, 4);
+		name.Size = UDim2.fromOffset(80, 18);
+		const line = plain(makeLabel(button, 12));
+		line.Position = UDim2.fromOffset(10, 22);
+		line.Size = UDim2.fromOffset(152, 16);
+		line.TextTruncate = Enum.TextTruncate.AtEnd;
+		const weapon = new Instance("TextButton");
+		style(weapon, 12);
+		weapon.BackgroundColor3 = Color3.fromRGB(70, 64, 62);
+		weapon.Position = UDim2.fromOffset(94, 3);
+		weapon.Size = UDim2.fromOffset(70, 19);
+		weapon.Parent = button;
+		round(weapon, new UDim(0, 5));
+		const edge = new Instance("UIStroke");
+		edge.Color = GOLD;
+		edge.Thickness = 3;
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+		edge.Enabled = false;
+		edge.Parent = button;
+		return {
+			button,
+			weapon,
+			name,
+			line,
+			edge,
+			bar: bar(button, UDim2.fromOffset(10, 42), UDim2.fromOffset(152, 5)),
+		};
+	}
+
+	private showButtons(): void {
+		const touch = this.isTouch();
+		const attack = touch && !this.carrying;
+		this.fire.Visible = attack;
+		this.shove.Visible = attack;
+		this.aim.Visible = attack;
+		this.shoulder.Visible = attack;
+		this.reload.Visible = attack && this.canReload;
+		this.run.Visible = touch;
+		this.keys.Visible = !touch;
+	}
+
+	/**
+	 * [button, phone, tablet], each as [size, from the right, from the bottom].
+	 * Roblox's jump button takes 25 to 95 by 20 to 90 on a phone, and 50 to 170
+	 * by 90 to 210 on anything larger.
+	 */
+	private touchSpots(): ReadonlyArray<readonly [TextButton, Spot, Spot]> {
+		return [
+			[this.fire, [74, 108, 14], [100, 190, 90]],
+			[this.context, [64, 192, 14], [86, 304, 90]],
+			[this.shove, [56, 118, 98], [76, 196, 204]],
+			[this.aim, [56, 26, 102], [76, 72, 224]],
+			[this.run, [50, 186, 88], [68, 290, 190]],
+			[this.reload, [46, 30, 170], [62, 78, 314]],
+			[this.shoulder, [46, 88, 170], [62, 156, 296]],
+		];
+	}
+
+	private layout(): void {
+		const screen = this.gui.AbsoluteSize;
+		const small = math.min(screen.X, screen.Y) <= 500;
+		for (const [button, phone, tablet] of this.touchSpots()) {
+			const [size, right, bottom] = small ? phone : tablet;
+			button.Size = UDim2.fromOffset(size, size);
+			button.Position = new UDim2(1, -right, 1, -bottom);
+			button.TextSize = small ? 13 : 16;
+		}
+		if (!this.isTouch()) {
+			this.context.Size = UDim2.fromOffset(92, 92);
+			this.context.Position = new UDim2(1, -40, 1, -96);
+		}
+		// On a phone, centre the health panel in the space between the thumbstick and the buttons.
+		this.statusScale.Scale = small ? 0.74 : 1;
+		this.status.Position = small ? new UDim2(0.5, -73, 1, -8) : new UDim2(0.5, 0, 1, -12);
+		// Phones steer with the bottom left corner; on PC that corner is free and the chat has the top.
+		const touch = this.isTouch();
+		const top = touch ? new UDim(0, math.max(GuiService.TopbarInset.Height, 48) + 8) : new UDim(1, -166);
+		const shrink = small ? 0.82 : 1;
+		for (const each of this.crewScale) each.Scale = shrink;
+		this.portraits.forEach((portrait, index) => {
+			portrait.button.Position = new UDim2(new UDim(0, 12), top.add(new UDim(0, index * 58 * shrink)));
+		});
+		this.regroup.Position = new UDim2(new UDim(0, 12), top.add(new UDim(0, 116 * shrink)));
+		this.showButtons();
+	}
+}

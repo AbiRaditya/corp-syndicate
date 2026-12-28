@@ -1,42 +1,31 @@
-/**
- * Client entry point: subscribe to per-plot server feeds and render.
- * No simulation logic lives here — only interpolation of replicated math.
- * Build-mode UX (hotbar/ghost) is owned by BuildController.
- */
+/** Client entry point: controls, screen and effects. The server owns every rule. */
 
-import { RemoteName, waitForRemote } from "shared/remotes";
-import { ContractsUpdate, FactorySnapshot, PlacedNodeSchema } from "shared/types";
-import { BuildController } from "./controllers/BuildController";
-import { ContractsHud } from "./ContractsHud";
-import { HudController } from "./controllers/HudController";
-import { InspectController } from "./controllers/InspectController";
-import { FactoryRenderer } from "./FactoryRenderer";
+import { CombatController } from "client/controllers/CombatController";
+import { startEffects } from "client/controllers/EffectsController";
+import { HandsController } from "client/controllers/HandsController";
+import { OrderController } from "client/controllers/OrderController";
+import { PoseController } from "client/controllers/PoseController";
+import { Hud } from "client/ui/Hud";
+import { allFighters } from "client/world";
 
-const renderer = new FactoryRenderer();
-const hud = new ContractsHud();
-const builder = new BuildController();
+const RunService = game.GetService("RunService");
+const REFRESH_SECONDS = 0.05;
 
-InspectController.init();
-HudController.init();
+const hud = new Hud();
+const combat = new CombatController(hud);
+const orders = new OrderController(hud, combat);
+const hands = new HandsController(hud);
+const poses = new PoseController();
+startEffects();
 
-waitForRemote(RemoteName.PlotAssignment).OnClientEvent.Connect((assignment) => {
-	const payload = assignment as { plotIndex: number };
-	print(`[client] you own plot ${payload.plotIndex + 1}`);
-});
-
-waitForRemote(RemoteName.LayoutSync).OnClientEvent.Connect((plotIndex, layout) => {
-	renderer.buildLayout(plotIndex as number, layout as Array<PlacedNodeSchema>);
-});
-
-waitForRemote(RemoteName.Snapshot).OnClientEvent.Connect((plotIndex, snapshot) => {
-	renderer.applySnapshot(plotIndex as number, snapshot as FactorySnapshot);
-});
-
-waitForRemote(RemoteName.Contracts).OnClientEvent.Connect((update) => {
-	hud.update(update as ContractsUpdate);
-});
-
-game.GetService("RunService").RenderStepped.Connect((dt) => {
-	renderer.update(dt);
-	builder.update();
+let elapsed = REFRESH_SECONDS;
+RunService.Heartbeat.Connect((dt) => {
+	elapsed += dt;
+	if (elapsed < REFRESH_SECONDS) return;
+	elapsed = 0;
+	const fighters = allFighters();
+	hands.refresh(fighters);
+	combat.refresh(fighters);
+	orders.refresh(fighters);
+	poses.refresh(fighters);
 });

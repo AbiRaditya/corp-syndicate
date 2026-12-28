@@ -1,95 +1,62 @@
 /**
- * RemoteEvent registry, v2.
- *
- * The server creates every event under ReplicatedStorage/FactoryRemotes at
- * boot; clients WaitForChild the same names. All gameplay requests travel
- * through BuildRequest-style payloads validated server-side by RemoteGuard —
- * clients own only ghosts, camera and UI.
+ * RemoteEvent registry. The server creates every event at boot and clients wait
+ * for the same names. Clients only ask; the server decides.
  */
 
-const FOLDER_NAME = "FactoryRemotes";
+const FOLDER_NAME = "Remotes";
 
 export const enum RemoteName {
-	// ── Server → client ────────────────────────────────────────────────
-	/** Full Array<PlacedNodeSchema> for one plot: (plotIndex, nodes). */
-	LayoutSync = "LayoutSync",
-	/** Per-plot snapshot: (plotIndex, FactorySnapshot). */
-	Snapshot = "Snapshot",
-	/** ContractsUpdate (per-player from M2; global until then). */
-	Contracts = "Contracts",
-	/** Result of a build request: BuildResult. */
-	BuildResult = "BuildResult",
-	/** Which plot the player owns / current visit state: PlotAssignment. */
-	PlotAssignment = "PlotAssignment",
-
-	// ── Client → server ────────────────────────────────────────────────
-	/** PlaceNode at a WORLD cell: BuildPlaceRequest. */
-	BuildPlace = "BuildPlace",
-	/** Remove node at a WORLD cell: BuildRemoveRequest. */
-	BuildRemove = "BuildRemove",
-	/** Edit splitter rules: ConfigureSplitterRequest. */
-	ConfigureSplitter = "ConfigureSplitter",
-	/** Batched drag-paint places: Array<BuildPlaceRequest>. */
-	BuildPlaceBatch = "BuildPlaceBatch",
-	/** Client asks for one machine's live data: (cellX, cellZ, tag) → InspectView. */
-	Inspect = "Inspect",
-	/** Economy actions: ({ action: "collect" } | { action: "tech", techId }) → EconomyResult. */
-	Economy = "Economy",
-	// ── M5 espionage ──
-	/** Spy actions: ({action:"scan"|"detain"|"bail", ...}) → SpyResult. */
-	SpyAction = "SpyAction",
-	/** Owner notifications: suspicion pings { plotIndex, cellX, cellZ, phase }. */
-	SuspicionPing = "SuspicionPing",
-	// ── M6 raids ──
-	/** Raid terminal actions: scout/plan/launch/replay → RaidResult. */
-	RaidAction = "RaidAction",
+	/** Client → server, no payload: do whatever the action button means here. */
+	Action = "Action",
+	/** Client → server: boolean, whether the player wants to sprint. */
+	Sprint = "Sprint",
+	/** Client → server: the Vector3 being aimed at. The server traces the shot itself. */
+	Attack = "Attack",
+	/** Client → server, no payload. */
+	Shove = "Shove",
+	/** Client → server, no payload. */
+	Reload = "Reload",
+	/** Client → server: (slot 1 | 2, Vector3). The server works out which order that means. */
+	Order = "Order",
+	/** Client → server: slot to call back, or 0 for everyone. */
+	Regroup = "Regroup",
+	/** Client → server: slot 0 (Boss), 1 or 2. Steps to the next weapon. */
+	Loadout = "Loadout",
+	/** Server → client: something to see or hear. Never changes the game. */
+	Effect = "Effect",
 }
 
-export type AnyRemotePayload = Array<unknown> | number | string | boolean;
+export type EffectName = "shot" | "swing" | "hit" | "down" | "shove" | "reload";
 
-/** Names the server must create. Order-stable for deterministic boot. */
 const SERVER_CREATED: ReadonlyArray<RemoteName> = [
-	RemoteName.LayoutSync,
-	RemoteName.Snapshot,
-	RemoteName.Contracts,
-	RemoteName.BuildResult,
-	RemoteName.PlotAssignment,
-	RemoteName.BuildPlace,
-	RemoteName.BuildRemove,
-	RemoteName.ConfigureSplitter,
-	RemoteName.BuildPlaceBatch,
-	RemoteName.Inspect,
-	RemoteName.Economy,
-	RemoteName.SpyAction,
-	RemoteName.SuspicionPing,
-	RemoteName.RaidAction,
+	RemoteName.Action,
+	RemoteName.Sprint,
+	RemoteName.Attack,
+	RemoteName.Shove,
+	RemoteName.Reload,
+	RemoteName.Order,
+	RemoteName.Regroup,
+	RemoteName.Loadout,
+	RemoteName.Effect,
 ];
 
-/** Server-side: create (or reuse) the remotes folder and all events. */
+/** Server-side: create the remotes folder and all events. */
 export function createRemotes(): Map<RemoteName, RemoteEvent> {
-	const replicatedStorage = game.GetService("ReplicatedStorage");
-	let folder = replicatedStorage.FindFirstChild(FOLDER_NAME) as Folder | undefined;
-	if (folder === undefined) {
-		folder = new Instance("Folder");
-		folder.Name = FOLDER_NAME;
-		folder.Parent = replicatedStorage;
-	}
+	const folder = new Instance("Folder");
+	folder.Name = FOLDER_NAME;
 	const remotes = new Map<RemoteName, RemoteEvent>();
 	for (const name of SERVER_CREATED) {
-		let remote = folder.FindFirstChild(name) as RemoteEvent | undefined;
-		if (remote === undefined) {
-			remote = new Instance("RemoteEvent");
-			remote.Name = name;
-			remote.Parent = folder;
-		}
+		const remote = new Instance("RemoteEvent");
+		remote.Name = name;
+		remote.Parent = folder;
 		remotes.set(name, remote);
 	}
+	folder.Parent = game.GetService("ReplicatedStorage");
 	return remotes;
 }
 
 /** Client-side: wait for one remote by name. */
 export function waitForRemote(name: RemoteName): RemoteEvent {
-	const replicatedStorage = game.GetService("ReplicatedStorage");
-	const folder = replicatedStorage.WaitForChild(FOLDER_NAME);
+	const folder = game.GetService("ReplicatedStorage").WaitForChild(FOLDER_NAME);
 	return folder.WaitForChild(name) as RemoteEvent;
 }

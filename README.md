@@ -1,42 +1,47 @@
-# The Corporate Syndicate
+# Mafia Districts
 
-A factory automation game core for Roblox, built with [roblox-ts](https://roblox-ts.com/).
-Factorio-style spatial routing, bottleneck identification, and throughput optimization in a
-high-tech corporate manufacturing setting.
+A Roblox game for phone and PC. You run a mafia family in Ironvale, a late-1990s industrial
+city: hire a crew, build a district, and raid the other families on your server.
 
-The factory is a **server-computed network of logic nodes** — no item physics, no constraints.
-Clients only render interpolated state. See [ARCHITECTURE.md](ARCHITECTURE.md) for the data
-schemas, the conveyor flow algorithm, and the assembler state machine, and [GDD.md](GDD.md) for
-the full game design: corporate valuation meta, world leaderboard, and tower-defense PvP raids.
+Built with [roblox-ts](https://roblox-ts.com/) (TypeScript compiled to Luau) and
+[Rojo](https://rojo.space/). "Mafia Districts" is a working title.
 
-## Systems
+## Where it stands
 
-- **Nodes:** Extractors, Conveyors, Processors, Assemblers, Smart Splitters, Overflow Valves,
-  Load Balancers, Delivery Terminals — all grid-placed, rotation-aware, connected by validated
-  port links ([src/server/factory/](src/server/factory/)).
-- **Deterministic simulation:** fixed 10 Hz tick, downstream-first update order
-  ([Simulation.ts](src/server/factory/Simulation.ts)).
-- **Dynamic contracts:** IPM profiling and scaled production demands
-  ([src/server/contracts/](src/server/contracts/)).
-- **Replication:** 5 Hz packed snapshots, client-side interpolation and bottleneck
-  visualization ([src/client/](src/client/)).
+A greybox street with six districts, carrying and delivery, melee and gun fighting, and two crew
+members who take orders. Two practice rivals guard each occupied district. There are no raids between
+players and no saving yet.
 
-## Getting started
+## Run it
+
+Install the tools with [Rokit](https://github.com/rojo-rbx/rokit) (`rokit install`), then:
 
 ```bash
 pnpm install
-pnpm build        # compile TypeScript → Luau (or: pnpm watch)
-rojo build -o "corp-syndicate.rbxlx"
+pnpm build
+pnpm lint
+pnpm test
+rojo build -o mafia-districts.rbxlx
 ```
 
-Open `corp-syndicate.rbxlx` in Roblox Studio and start the Rojo server for live sync:
+Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 
-```bash
-rojo serve
-```
+| Action | PC | Phone |
+|---|---|---|
+| Fire or strike | Left click | Fire / Strike |
+| Aim, swap shoulder | Hold right click, `Q` | Aim, Swap side |
+| Shove, reload | `F`, `R` | Shove, Reload |
+| Take, load, lift or put down | `E` | Red button |
+| Run | Hold `Shift` | Run |
+| Order a recruit | `1` or `2`, then click | Tap a portrait, then the street |
+| Call everyone back | `G` | Regroup |
+| Change weapon | Click its name | Tap its name |
 
-Press **Play** — the server boots a demo factory exercising every node type, and the HUD shows
-contracts, credits, and live items-per-minute. Status lights mark machines as
-processing (green), starved (yellow), or blocked (red).
+## Where things are
 
-For more help, check out [the Rojo documentation](https://rojo.space/docs).
+- `src/shared/config/balance.ts`: every tuning number.
+- `src/shared/world/`: the district as plain data, and where the six districts sit.
+- `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions.
+- `src/server/`: builds the world and decides everything.
+- `src/client/`: controls and on-screen buttons only.
+- `src/tests/`: tests that run without Studio, using Lune.

@@ -1,5 +1,5 @@
 {
-	"name": "roblox-ts-game",
+	"name": "mafia-districts",
 	"globIgnorePaths": [
 		"**/package.json",
 		"**/tsconfig.json"
@@ -35,6 +35,11 @@
 		},
 		"StarterPlayer": {
 			"$className": "StarterPlayer",
+			"$properties": {
+				"CameraMinZoomDistance": 6,
+				"CameraMaxZoomDistance": 24,
+				"EnableMouseLockOption": false
+			},
 			"StarterPlayerScripts": {
 				"$className": "StarterPlayerScripts",
 				"TS": {
@@ -45,7 +50,12 @@
 		"Workspace": {
 			"$className": "Workspace",
 			"$properties": {
-				"FilteringEnabled": true
+				"FilteringEnabled": true,
+				"StreamingEnabled": true,
+				"SignalBehavior": "Deferred",
+				"AuthorityMode": {
+					"Enum": 0
+				}
 			}
 		},
 		"HttpService": {

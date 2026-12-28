@@ -15,12 +15,17 @@ import {
 	MIN_ACTION_SECONDS,
 	PICKUP_SECONDS,
 	RECOVER_SECONDS,
+	REROUTE_SECONDS,
 	SPRINT_SPEED,
 	SHUTTER_SECONDS,
 	STEP_STUDS,
 	VAN_REACH,
+	WALK_SPEED,
 } from "shared/config/balance";
+import { GarmentId, Kit } from "shared/family/gear";
 import { PLAIN_SKILL } from "shared/combat/melee";
+import { MIDDLE, rerouteAt, Scores, sightAt, stepsOf } from "shared/family/people/attributes";
+import { rankAt } from "shared/family/people/practice";
 import { Recruit, Specialty, TraitId } from "shared/family/familyTypes";
 
 /** How one person performs. */
@@ -29,6 +34,8 @@ export interface CrewStats {
 	sight: number;
 	reaction: number;
 	carrySpeed: number;
+	/** With a wounded teammate over the shoulder. */
+	allySpeed: number;
 	vanReach: number;
 	pickupSeconds: number;
 	loadSeconds: number;
@@ -42,6 +49,8 @@ export interface CrewStats {
 	sprint: number;
 	health: number;
 	armor: number;
+	/** Which protection everyone can see on them. */
+	wears: GarmentId | undefined;
 	/** Percent of a weapon's usual melee damage. */
 	strength: number;
 	/** Seconds they stand open after a heavy strike that hits nothing. */
@@ -57,6 +66,10 @@ export interface CrewStats {
 	flinchDegrees: number;
 	/** Seconds practice takes off a reload. */
 	reloadSooner: number;
+	/** Seconds before they try another way when theirs is blocked. */
+	rerouteSeconds: number;
+	/** Partners nearby act sooner, and rescues they lead go faster. */
+	leadership: number;
 	/** Puts themselves between a teammate and whoever threatens them. */
 	protects: boolean;
 	/** A Lookout tells the Boss where rivals within this range are, and for how long. 0 for everyone else. */
@@ -74,6 +87,7 @@ export const NORMAL_STATS: CrewStats = {
 	sight: CREW_SIGHT,
 	reaction: CREW_REACTION_SECONDS,
 	carrySpeed: CARRY_SPEED,
+	allySpeed: CARRY_SPEED,
 	vanReach: VAN_REACH,
 	pickupSeconds: PICKUP_SECONDS,
 	loadSeconds: LOAD_SECONDS,
@@ -84,11 +98,14 @@ export const NORMAL_STATS: CrewStats = {
 	sprint: SPRINT_SPEED,
 	health: MAX_HEALTH,
 	armor: 0,
+	wears: undefined,
 	...PLAIN_SKILL,
 	stepStuds: STEP_STUDS,
 	aimDegrees: CREW_AIM_DEGREES,
 	flinchDegrees: CREW_FLINCH_DEGREES,
 	reloadSooner: 0,
+	rerouteSeconds: REROUTE_SECONDS,
+	leadership: MIDDLE,
 	protects: false,
 	markRange: 0,
 	markSeconds: 0,
@@ -187,7 +204,7 @@ const SPECIALTY_PERKS: Record<Specialty, readonly [Perk, Perk]> = {
 			title: "Quick recovery",
 			text: "Recovers from a missed heavy strike 0.15 seconds sooner",
 			apply: (s) => {
-				s.heavyMissSeconds = math.max(LEAST_HEAVY_MISS, s.heavyMissSeconds - 0.15);
+				s.heavyMissSeconds -= 0.15;
 			},
 		},
 		{
@@ -283,8 +300,56 @@ export function perkTitle(specialty: Specialty, id: string): string {
 export type Gear = "radio" | "gloves" | "none";
 export const GLOVES_SECONDS = 0.25;
 
+/** What somebody was born with and has trained since. Before traits and perks. */
+function applyScores(stats: CrewStats, scores: Scores): void {
+	stats.strength = 100 + stepsOf(scores.strength);
+	stats.sprint += 0.1 * stepsOf(scores.agility);
+	stats.health += stepsOf(scores.endurance);
+	stats.aimDegrees -= 0.2 * stepsOf(scores.accuracy);
+	stats.reaction -= 0.02 * stepsOf(scores.reflexes);
+	stats.rerouteSeconds = rerouteAt(scores.intelligence);
+	stats.sight = sightAt(scores.perception);
+	stats.flinchDegrees -= 0.2 * stepsOf(scores.composure);
+	stats.leadership = scores.leadership;
+}
+
+/** What they have learned by doing it. */
+function applyPractice(stats: CrewStats, { melee, firearms }: Recruit): void {
+	const [fighting, shooting] = [rankAt(melee), rankAt(firearms)];
+	stats.heavyMissSeconds -= 0.025 * fighting;
+	stats.guardResetSeconds -= 0.05 * fighting;
+	stats.aimDegrees *= 1 - 0.05 * shooting;
+	stats.reloadSooner = 0.05 * shooting;
+}
+
+/** What they have on. A vest weighs them down before their legs can make up for it. */
+function applyKit(stats: CrewStats, { garment, accessory }: Kit): void {
+	stats.wears = garment;
+	if (garment === "padded") stats.armor = 15;
+	else if (garment === "vest") {
+		stats.armor = 30;
+		stats.sprint = 16;
+	} else if (garment === "heavy") {
+		stats.armor = 50;
+		stats.sprint = 14;
+		stats.stepStuds = 2;
+	}
+	if (accessory === "wraps") stats.blocks = 3;
+	else if (accessory === "harness") stats.allySpeed = WALK_SPEED;
+}
+
+/** The Boss fights with standard timings and their own aim, in whatever protection they own. */
+export function bossStats(kit: Kit): CrewStats {
+	const stats = { ...NORMAL_STATS, pickupSeconds: NORMAL_STATS.pickupSeconds - GLOVES_SECONDS };
+	applyKit(stats, kit);
+	return stats;
+}
+
 export function statsOf(recruit: Recruit, gear: Gear = "gloves"): CrewStats {
 	const stats = { ...NORMAL_STATS };
+	applyKit(stats, recruit.kit);
+	applyScores(stats, recruit.scores);
+	applyPractice(stats, recruit);
 	SPECIALTIES[recruit.specialty].apply(stats);
 	TRAITS[recruit.trait].apply(stats);
 	for (const id of recruit.perks) findPerk(recruit.specialty, id)?.apply(stats);
@@ -293,6 +358,9 @@ export function statsOf(recruit: Recruit, gear: Gear = "gloves"): CrewStats {
 		if (stats.markSeconds > 0) stats.markSeconds += 2;
 		stats.longRange = true;
 	}
+	stats.heavyMissSeconds = math.max(LEAST_HEAVY_MISS, stats.heavyMissSeconds);
+	// A clever head helps with whatever the perks have left to do.
+	stats.shutterSeconds *= 1 - 0.02 * stepsOf(recruit.scores.intelligence);
 	stats.pickupSeconds = math.max(MIN_ACTION_SECONDS, stats.pickupSeconds);
 	stats.loadSeconds = math.max(MIN_ACTION_SECONDS, stats.loadSeconds);
 	return stats;

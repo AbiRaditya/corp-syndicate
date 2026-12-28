@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "../framework";
-import { cardItems, familyCard, storyOf } from "shared/family/card";
+import { bestStory } from "shared/family/home/memories";
+import { knownFamily, plainFace } from "../people";
+import { cardItems, familyCard } from "shared/family/card";
 import { FamilyState } from "shared/family/familyTypes";
-import { expire, fall, hire, MAX_LEVEL, newFamily, retire, REVIVE_SECONDS } from "shared/family/familyRules";
+import { expire, fall, hire, MAX_LEVEL, retire, REVIVE_SECONDS } from "shared/family/familyRules";
 import { whyNot } from "shared/family/familyText";
 import { applyOutcome, lineupOf } from "shared/family/operations";
 import { portraitOf } from "shared/family/portrait";
@@ -38,6 +40,7 @@ function job(hurt: ReadonlyArray<number> = [], rescuers: ReadonlyArray<number> =
 			pay: { cash: 300, crates: 1 },
 			hurt: hurt.map((id) => ({ id, misses: 1 })),
 			rescuers,
+			rescues: rescuers.map((by) => ({ by, who: state.recruits[1].id })),
 			now: 1000,
 		},
 		new Rng(3),
@@ -45,7 +48,7 @@ function job(hurt: ReadonlyArray<number> = [], rescuers: ReadonlyArray<number> =
 }
 
 function opened(): void {
-	state = newFamily("Kings", 0);
+	state = knownFamily("Kings", 0);
 	job();
 }
 
@@ -53,7 +56,7 @@ describe("Style: the first look", () => {
 	beforeEach(opened);
 
 	it("waits for the first job, and is free once", () => {
-		const fresh = newFamily("Vales", 0);
+		const fresh = knownFamily("Vales", 0);
 		expect(pickFirstLook(fresh, PICKS) ?? "").toContain("first job");
 		const { wallet, cash } = state;
 		expect(pickFirstLook(state, PICKS)).toBe(undefined);
@@ -157,7 +160,7 @@ describe("First Four", () => {
 		hire(state, 0, free, 0);
 		const names = state.recruits.map((each) => each.name);
 		expect(portraitOf(state)?.people.map((each) => each.name)).toEqual(names);
-		state.candidates = [{ name: "Dom Hale", specialty: "lookout", trait: "cautious", look: 2 }];
+		state.candidates = [plainFace({ name: "Dom Hale", specialty: "lookout", trait: "cautious", look: 2 })];
 		hire(state, 0, free, 0);
 		state.recruits[0].assignment = "reserve";
 		retire(state, 1, 0);
@@ -203,14 +206,15 @@ describe("Family card", () => {
 	it("tells the best story, without saying who got hurt", () => {
 		const [frankie, lou] = state.recruits;
 		job([frankie.id]);
-		expect(storyOf(frankie)).toBe("Came through Payroll Run");
+		expect(bestStory(frankie)).toBe("Came through Payroll Run");
 		frankie.injury = 0;
 		frankie.assignment = "field";
 		job([], [frankie.id]);
 		job();
-		expect(storyOf(frankie)).toBe("Carried a teammate out of Payroll Run");
-		lou.memories = ["Came back when everyone had given up"];
-		expect(storyOf(lou)).toBe(undefined);
+		expect(bestStory(frankie)).toBe("Carried Lou Kowal out of Payroll Run");
+		expect(bestStory(lou)).toBe("Carried out of Payroll Run by Frankie Marino");
+		lou.memories = [];
+		expect(bestStory(lou)).toBe(undefined);
 	});
 
 	it("shows titles and trophies as they are earned", () => {

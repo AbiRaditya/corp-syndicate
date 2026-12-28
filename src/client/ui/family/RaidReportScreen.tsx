@@ -4,13 +4,14 @@ import React from "@rbxts/react";
 import { DeskContext, TabId } from "client/ui/family/desk";
 import { Figures } from "client/ui/family/Figures";
 import { useFolded } from "client/ui/family/folded";
-import { Beside, Button, Card, Columns, Dialog, Face, Items, Placed, Stack, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Columns, Dialog, Face, Items, Placed, Stack, Text, picture } from "client/ui/family/kit";
 import { FADED, GOLD, LIGHT, RAISED, useSizes, WARNING } from "client/ui/family/theme";
 import { localDeadline, useNow } from "client/ui/family/time";
 import { REVIVE_SECONDS, treat } from "shared/family/familyRules";
 import { firstName, plural, whyNot } from "shared/family/familyText";
 import { Keepsake } from "shared/family/familyTypes";
 import {
+	shotsLine,
 	clockText,
 	collectionText,
 	fateText,
@@ -61,7 +62,18 @@ function Person({ person, practice, theirs, at, order }: PersonProps) {
 	const fallen = fate === "fallen";
 	return (
 		<Card order={order} gap={6}>
-			<Beside sideWidth={36} side={<Face name={person.name} look={recruit?.look ?? 0} size={36} grey={fallen} />}>
+			<Beside
+				sideWidth={36}
+				side={
+					<Face
+						name={person.name}
+						look={recruit?.look ?? 0}
+						person={recruit && picture(recruit)}
+						size={36}
+						grey={fallen}
+					/>
+				}
+			>
 				<Text size="small" text={person.name} />
 				<Text
 					size="small"
@@ -170,6 +182,7 @@ function Money({ report, order }: { readonly report: RaidReport } & Placed) {
 			{goods.size() > 0 && (
 				<Text size="small" light={true} color={FADED} text="Values are estimates, and not part of the cash." />
 			)}
+			{shotsLine(report) !== undefined && <Text size="small" light={true} text={shotsLine(report)!} />}
 			{report.recovered > 0 && (
 				<Text
 					size="small"

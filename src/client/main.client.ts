@@ -3,6 +3,7 @@
 import { BodyPoser } from "client/combat/BodyPoser";
 import { Impact } from "client/combat/Impact";
 import { CombatController } from "client/controllers/CombatController";
+import { startDriveCamera } from "client/controllers/DriveController";
 import { FallController } from "client/controllers/FallController";
 import { FamilyController } from "client/controllers/FamilyController";
 import { HandsController } from "client/controllers/HandsController";
@@ -29,6 +30,7 @@ const waypoints = new WaypointController();
 const raids = new RaidController();
 new FamilyController(hud);
 startMovers();
+startDriveCamera();
 
 let elapsed = REFRESH_SECONDS;
 RunService.Heartbeat.Connect((dt) => {

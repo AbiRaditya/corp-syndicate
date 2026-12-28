@@ -15,6 +15,9 @@ import {
 	SIGNS,
 } from "shared/world/districtLayout";
 import { BAYS, STRIP_BLOCKS } from "shared/world/stripLayout";
+import { Framed } from "shared/family/home/goals";
+import { HouseSigns } from "shared/family/house";
+import { Rgb } from "shared/family/style";
 import { Placement, toWorld } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
@@ -104,6 +107,12 @@ export interface DistrictSetup {
 	readonly plan: DefensePlan;
 	/** Hang the Untouchable sign over the pool hall door. */
 	readonly untouchable?: boolean;
+	readonly signs?: HouseSigns;
+	/** What people's goals left behind. */
+	readonly marks?: ReadonlyArray<Framed>;
+	readonly garageName?: string;
+	/** The Art Deco look for the pool hall. Only color and light: cover and doors stay as they are. */
+	readonly deco?: boolean;
 }
 
 export interface BuiltDistrict {
@@ -209,12 +218,155 @@ export function arrange(district: BuiltDistrict, setup: DistrictSetup): void {
 	if (hasPerch && plan.perch === "roof") for (const block of ROOF_PERCH) pieces.push(block);
 	buildGroup("Defense", pieces, placement).Parent = folder;
 	folder.FindFirstChild("Trophies")?.Destroy();
-	if (setup.untouchable !== true) return;
 	const trophies = new Instance("Folder");
 	trophies.Name = "Trophies";
-	const door = toWorld(placement, TROPHY_SIGN);
-	buildSign("UNTOUCHABLE", new Vector3(door.x, TROPHY_SIGN.y, door.z), new Vector3(-1, 0, 0), 22, trophies);
+	if (setup.untouchable === true) {
+		const door = toWorld(placement, TROPHY_SIGN);
+		buildSign("UNTOUCHABLE", new Vector3(door.x, TROPHY_SIGN.y, door.z), TO_ROAD, 22, trophies);
+	}
+	if (setup.signs !== undefined) paintSigns(placement, setup.signs, ROOF_HEIGHTS[setup.floors], trophies);
+	if (setup.marks !== undefined) hangMarks(placement, setup.marks, trophies);
+	if (setup.garageName !== undefined) {
+		const at = toWorld(placement, { x: -50, z: -75.4 });
+		buildSign(setup.garageName, new Vector3(at.x, 12.2, at.z), new Vector3(0, 0, 1), 20, trophies);
+	}
+	if (setup.deco === true) hangDeco(placement, trophies);
 	trophies.Parent = folder;
+}
+
+const DECO_GOLD = Color3.fromRGB(206, 164, 78);
+/** Thin gold lines along the walls, a dark floor and a fan of light over the door. Nothing to hide behind. */
+function hangDeco(placement: Placement, parent: Instance): void {
+	const strip = (x: number, y: number, z: number, size: Vector3, color: Color3, neon: boolean) => {
+		const at = toWorld(placement, { x, z });
+		const part = new Instance("Part");
+		part.Name = "Deco";
+		part.Anchored = true;
+		part.CanCollide = false;
+		part.CanQuery = false;
+		part.CanTouch = false;
+		part.CastShadow = false;
+		part.Size = size;
+		part.Position = new Vector3(at.x, y, at.z);
+		part.Color = color;
+		part.Material = neon ? Enum.Material.Neon : Enum.Material.SmoothPlastic;
+		part.Parent = parent;
+	};
+	strip(58, 0.12, -106.5, new Vector3(51.6, 0.06, 56.6), Color3.fromRGB(34, 38, 48), false);
+	for (const y of [6, 6.6, 14]) {
+		strip(58, y, -78.35, new Vector3(51.6, 0.2, 0.2), DECO_GOLD, y === 14);
+		strip(83.65, y, -106.5, new Vector3(0.2, 0.2, 56.6), DECO_GOLD, y === 14);
+	}
+	for (let i = -3; i <= 3; i++)
+		strip(
+			30.4,
+			15 + (3 - math.abs(i)) * 0.7,
+			-106 + i * 1.6,
+			new Vector3(0.3, 3 + (3 - math.abs(i)) * 1.4, 0.4),
+			DECO_GOLD,
+			true,
+		);
+}
+
+/** Small framed things on the wall by the front door, the newest nearest to it. */
+function hangMarks(placement: Placement, marks: ReadonlyArray<Framed>, parent: Instance): void {
+	const newest = marks.map((_, index) => marks[marks.size() - 1 - index]).filter((_, index) => index < MARKS_SHOWN);
+	newest.forEach(({ text, name }, index) => {
+		const at = toWorld(placement, { x: 32.5, z: -116.4 - (index % 5) * 3.8 });
+		const y = 9.6 - math.floor(index / 5) * 3;
+		const frame = new Instance("Part");
+		frame.Name = "Mark";
+		frame.Anchored = true;
+		frame.CanCollide = false;
+		frame.Material = Enum.Material.Wood;
+		frame.Color = Color3.fromRGB(150, 110, 62);
+		frame.Size = new Vector3(3.3, 2.5, 0.25);
+		frame.CFrame = CFrame.lookAt(new Vector3(at.x, y, at.z), new Vector3(at.x + 1, y, at.z));
+		const gui = new Instance("SurfaceGui");
+		gui.Face = Enum.NormalId.Front;
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud;
+		gui.PixelsPerStud = 60;
+		gui.MaxDistance = 50;
+		const card = new Instance("TextLabel");
+		card.Size = UDim2.fromScale(0.9, 0.86);
+		card.Position = UDim2.fromScale(0.05, 0.07);
+		card.BackgroundColor3 = Color3.fromRGB(236, 228, 208);
+		card.BorderSizePixel = 0;
+		card.Font = Enum.Font.GothamMedium;
+		card.TextColor3 = Color3.fromRGB(48, 40, 36);
+		card.TextScaled = true;
+		card.Text = `${text}\n${name}`;
+		card.Parent = gui;
+		gui.Parent = frame;
+		frame.Parent = parent;
+	});
+}
+const MARKS_SHOWN = 10;
+
+const TO_ROAD = new Vector3(-1, 0, 0);
+/** The top of the pool hall with this many floors added, and how far its front stands back. */
+const ROOF_HEIGHTS: ReadonlyArray<{ readonly y: number; readonly x: number }> = [
+	{ y: 19, x: 34 },
+	{ y: 32, x: 33 },
+	{ y: 44, x: 41 },
+	{ y: 55, x: 49 },
+];
+
+function rgb([r, g, b]: Rgb): Color3 {
+	return Color3.fromRGB(r, g, b);
+}
+
+/** A strip of the family's colors for everyone, and names in paint and light for those who earned them. */
+function paintSigns(
+	placement: Placement,
+	signs: HouseSigns,
+	roof: { readonly y: number; readonly x: number },
+	parent: Instance,
+): void {
+	const band = (name: string, y: number, color: Rgb) => {
+		const at = toWorld(placement, { x: 29.7, z: -106 });
+		const part = new Instance("Part");
+		part.Name = name;
+		part.Anchored = true;
+		part.CanCollide = false;
+		part.Material = Enum.Material.SmoothPlastic;
+		part.Color = rgb(color);
+		part.Size = new Vector3(0.5, 0.7, 56);
+		part.CFrame = new CFrame(at.x, y, at.z);
+		part.Parent = parent;
+	};
+	band("MainColor", 17.6, signs.main);
+	band("AccentColor", 16.8, signs.accent);
+	if (signs.shop) {
+		const at = toWorld(placement, { x: 28.9, z: -88 });
+		const label = buildSign(signs.text, new Vector3(at.x, 9.5, at.z), TO_ROAD, 18, parent);
+		label.TextColor3 = rgb(signs.main);
+		const board = label.FindFirstAncestorOfClass("Part");
+		if (board !== undefined) board.Color = rgb(signs.accent).Lerp(Color3.fromRGB(20, 18, 20), 0.72);
+	}
+	if (!signs.rooftop) return;
+	const at = toWorld(placement, { x: roof.x, z: -106 });
+	const label = buildSign(signs.text, new Vector3(at.x, roof.y + 4.4, at.z), TO_ROAD, 34, parent);
+	label.TextColor3 = rgb(signs.main);
+	const board = label.FindFirstAncestorOfClass("Part");
+	if (board === undefined) return;
+	board.Size = new Vector3(34, 6, 0.5);
+	const glow = new Instance("PointLight");
+	glow.Color = rgb(signs.main);
+	glow.Range = 26;
+	glow.Brightness = 1.4;
+	glow.Parent = board;
+	for (const side of [-14, 14]) {
+		const post = new Instance("Part");
+		post.Name = "SignPost";
+		post.Anchored = true;
+		post.CanCollide = false;
+		post.Material = Enum.Material.Metal;
+		post.Color = Color3.fromRGB(70, 72, 78);
+		post.Size = new Vector3(0.5, 3, 0.5);
+		post.CFrame = new CFrame(at.x + 0.6, roof.y + 1.2, at.z + side);
+		post.Parent = parent;
+	}
 }
 
 /** In front of the pool hall, just above its lit name. */

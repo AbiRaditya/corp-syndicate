@@ -73,6 +73,24 @@ describe("A rival up close", () => {
 	});
 
 	/** Two of them, for a minute. Nobody may get stuck, turtle or strike without pause. */
+	it("covers up after two quick blows, then hits back", () => {
+		const mind = newMind();
+		mind.nextAt = 99;
+		think(mind, view({ now: 1, struckAgo: 0 }));
+		expect(think(mind, view({ now: 1.1, struckAgo: 0.1 })).guard).toBe(false);
+		think(mind, view({ now: 1.6, struckAgo: 0 }));
+		expect(think(mind, view({ now: 1.8, struckAgo: 0.2 })).guard).toBe(true);
+		expect(think(mind, view({ now: 2.9, struckAgo: 1.3 })).strike).toBe("light");
+	});
+
+	it("does not count blows that are long past", () => {
+		const mind = newMind();
+		mind.nextAt = 99;
+		think(mind, view({ now: 1, struckAgo: 0 }));
+		think(mind, view({ now: 8, struckAgo: 0 }));
+		expect(think(mind, view({ now: 8.1, struckAgo: 0.1 })).guard).toBe(false);
+	});
+
 	it("keeps a fight moving: strikes, guards and pauses", () => {
 		const rng = new Rng(77);
 		const [a, b] = [newStance(), newStance()];

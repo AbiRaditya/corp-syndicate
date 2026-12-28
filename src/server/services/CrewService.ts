@@ -2,17 +2,17 @@
 
 import { CarryService } from "server/services/CarryService";
 import { CombatService } from "server/services/CombatService";
-import { Body, FighterService } from "server/services/FighterService";
+import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
-import { createCrewModel } from "server/world/CrewModels";
+import { createCrewModel, Dress } from "server/world/CrewModels";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
-import { canHurt, isUp } from "shared/combat/combatRules";
+import { canHurt, isUp, roundsLeft } from "shared/combat/combatRules";
 import { GunWeapon, isGun, MELEE, usefulRange, WeaponId, WEAPONS } from "shared/combat/weapons";
 import {
 	AIM_CUE_SECONDS,
 	CREW_FLINCH_SECONDS,
 	CREW_WARNING_SECONDS,
-	SPRINT_SPEED,
+	LEADER_REACH,
 	VAN_REACH,
 	WALK_SPEED,
 } from "shared/config/balance";
@@ -20,6 +20,7 @@ import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
 import { DuelMind, newMind, think } from "shared/crew/meleeBrain";
 import { AllyOption, CrewOrder, describeOrder, LootOption, orderFromPoint } from "shared/crew/orders";
 import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
+import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attributes";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
 
 const PathfindingService = game.GetService("PathfindingService");
@@ -29,11 +30,12 @@ const FLAT = new Vector3(1, 0, 1);
 const EYES = new Vector3(0, 1.5, 0);
 const KNEES = new Vector3(0, -0.6, 0);
 const REPATH_SECONDS = 2.5;
-const STUCK_SECONDS = 2.5;
 const HELP_REACH = 4;
 /** A rival this close to somebody carrying is a threat, and this is how far in front a protector stands. */
 const THREAT_REACH = 16;
 const SHIELD_GAP = 5;
+/** How long the very first punch is drawn back for. */
+const LESSON_SECONDS = 1.5;
 /** A goal this close to their target means they came to fight. */
 const FIGHTING_REACH = 9;
 /** They close in this long before their next strike. */
@@ -72,11 +74,16 @@ interface Member {
 	/** Since when they have been pointing a gun at their target. */
 	aimSince: number | undefined;
 	readonly mind: DuelMind;
+	/** An order they have been given and are about to act on. */
+	heard: { readonly order: CrewOrder; readonly at: number } | undefined;
+	/** Times in a row that no way through was found. */
+	misses: number;
 	/** Which way round they are circling, and until when. */
 	circling: number;
 	turnsAt: number;
 	/** Longer breaks between attacks when above 1. */
 	readonly patience: number;
+	teaches: boolean;
 	/** Leaves the post to carry a teammate out. */
 	rescues: boolean;
 	alarm: Point | undefined;
@@ -96,6 +103,8 @@ export interface CrewSetup {
 	readonly slot: number;
 	readonly weapon: WeaponId;
 	readonly jacket: Color3;
+	/** Somebody in particular. Anyone else gets a face of their own. */
+	readonly dress?: Dress;
 	readonly at: Point;
 	readonly stats?: CrewStats;
 	/** Guards hold a post; the others follow their Boss. */
@@ -104,8 +113,12 @@ export interface CrewSetup {
 	readonly patrolTo?: Point;
 	readonly rescues?: boolean;
 	readonly savable?: boolean;
+	/** The gun they were issued before they had a body. */
+	readonly arms?: Loadout;
 	/** Longer breaks between attacks when above 1. */
 	readonly patience?: number;
+	/** Draws back very slowly the first time, so a new Boss can learn to guard. */
+	readonly teaches?: boolean;
 }
 
 /** A guard's post in world coordinates. */
@@ -147,7 +160,9 @@ export class CrewService {
 	/** Yields while the body loads. */
 	public hire(setup: CrewSetup): void {
 		this.wanted.set(setup.id, setup);
-		const [ok, result] = pcall(() => createCrewModel(setup.name, setup.jacket));
+		const [ok, result] = pcall(() =>
+			createCrewModel(setup.name, setup.dress === undefined ? setup.jacket : undefined, setup.dress),
+		);
 		if (!ok) {
 			warn(`[Crew] could not create ${setup.name}: ${result}`);
 			return;
@@ -184,9 +199,12 @@ export class CrewService {
 			nextAttackAt: 0,
 			aimSince: undefined,
 			mind: newMind(),
+			heard: undefined,
+			misses: 0,
 			circling: 1,
 			turnsAt: 0,
 			patience: setup.patience ?? 1,
+			teaches: setup.teaches ?? false,
 			rescues: setup.rescues ?? false,
 			alarm: undefined,
 			alarmUntil: 0,
@@ -218,8 +236,24 @@ export class CrewService {
 		const allies = this.allyOptions(member.body);
 		const order = orderFromPoint(member.body.setup.id, point, loot, allies);
 		const holdingLoot = this.holding(member) === "loot";
-		this.setOrder(member, order);
+		// They nod at once, and get going a moment later. Sooner beside a good leader.
+		const leader = this.leaderNear(member.body, false);
+		const delay = orderDelayBeside(leader?.stats.leadership ?? MIDDLE);
+		member.heard = { order, at: os.clock() + delay };
+		this.markOrder(member, order);
 		this.report(member, `On it: ${describeOrder(order, loot, allies, holdingLoot)}`, "");
+	}
+
+	/** The best leader among the family's recruits who are standing nearby. */
+	private leaderNear(body: Body, orThemselves: boolean): Body | undefined {
+		let best = orThemselves ? body : undefined;
+		const here = this.fighters.pointOf(body);
+		for (const other of this.fighters.alongside(body)) {
+			if (other === body || other.setup.isPlayer || !isUp(other.fighter)) continue;
+			if (distance(here, this.fighters.pointOf(other)) > LEADER_REACH) continue;
+			if (best === undefined || other.stats.leadership > best.stats.leadership) best = other;
+		}
+		return best;
 	}
 
 	/** Back to following, or back to their post. */
@@ -271,17 +305,46 @@ export class CrewService {
 		const now = os.clock();
 		for (const [, member] of this.members) {
 			if (!isUp(member.body.fighter)) continue;
+			const { heard } = member;
+			if (heard !== undefined && now >= heard.at) this.setOrder(member, heard.order);
 			if (this.helpBoss(member, now)) continue;
+			this.chooseWeapon(member);
 			const view = this.look(member);
 			const decision = decide(view);
 			this.useHands(member, decision);
 			if (decision.turn === true) this.turnRound(member);
 
 			this.fight(member, decision.attackId, now);
-			this.walk(member, this.footwork(member, decision, now), now);
-			if (member.body.setup.owner !== 0) this.report(member, decision.status, decision.problem ?? "");
+			const saving = decision.goal !== view.self && this.isGoingToSave(member, decision);
+			const leader = saving ? this.leaderNear(member.body, true) : undefined;
+			this.walk(member, this.footwork(member, decision, now), now, leader);
+			const status = leader !== undefined ? this.rallyLine(leader, member.body) : decision.status;
+			if (member.body.setup.owner !== 0) this.report(member, status, decision.problem ?? "");
 			if (decision.finished === true) this.setOrder(member, member.standing);
 		}
+	}
+
+	/** On the way to someone who is down, with empty hands. */
+	private isGoingToSave(member: Member, { hands }: CrewDecision): boolean {
+		if (hands !== undefined || this.fighters.isHolding(member.body.setup.id)) return false;
+		return member.order.kind === "rescue" || (member.rescues && this.woundedNear(member.body) !== undefined);
+	}
+
+	private rallyLine(leader: Body, body: Body): string {
+		const speed = body.stats.sprint + rallyOf(leader.stats.leadership);
+		return "Rally · %s, %.1f studs a second".format(leader.setup.name, speed);
+	}
+
+	/** Out comes the gun when their orders allow it and there is somebody to point it at. */
+	private chooseWeapon({ body, targetId }: Member): void {
+		const { fighter, policy, setup } = body;
+		if (fighter.gun === undefined || fighter.encounter === 0) return;
+		const allowed = policy === "will" || (policy === "return" && this.combat.wasFiredUpon(body));
+		const wanted = allowed && roundsLeft(fighter) > 0 && !this.fighters.isHolding(setup.id);
+		const out = isGun(fighter.weapon);
+		// A gun that is out stays out until the fight or the rounds are over.
+		if (wanted && !out && (targetId !== undefined || policy === "will")) this.combat.draw(setup.id, true);
+		else if (!wanted && out && !this.fighters.isHolding(setup.id)) this.combat.draw(setup.id, false);
 	}
 
 	private useHands(member: Member, { hands, liftId }: CrewDecision): void {
@@ -327,8 +390,9 @@ export class CrewService {
 		this.carry.forceDrop(body);
 		if (gap > HELP_REACH) {
 			this.hands.work(body, undefined);
-			this.report(member, "Coming to help you", "");
-			this.walk(member, at, now);
+			const leader = this.leaderNear(body, true)!;
+			this.report(member, this.rallyLine(leader, body), "");
+			this.walk(member, at, now, leader);
 			return true;
 		}
 		body.humanoid.MoveTo(body.root.Position);
@@ -343,10 +407,17 @@ export class CrewService {
 	}
 
 	private setOrder(member: Member, order: CrewOrder): void {
+		member.heard = undefined;
 		member.order = order;
+		member.misses = 0;
 		member.allyLeftVan = false;
 		member.route = undefined;
 		member.blocked = false;
+		this.markOrder(member, order);
+	}
+
+	/** Where they are headed, for the marker on screen. */
+	private markOrder(member: Member, order: CrewOrder): void {
 		const following = order === member.standing;
 		member.body.record.SetAttribute(FighterAttribute.OrderX, following ? undefined : order.point.x);
 		member.body.record.SetAttribute(FighterAttribute.OrderZ, following ? undefined : order.point.z);
@@ -584,10 +655,20 @@ export class CrewService {
 			// To one side, and a little back.
 			const side = away.Unit.Cross(Vector3.yAxis).mul(math.random() < 0.5 ? 1 : -1);
 			this.combat.sidestep(setup.id, side.add(away.Unit.mul(0.5)));
-		} else if (move.strike !== undefined) this.combat.strike(setup.id, move.strike, CREW_WARNING_SECONDS);
+		} else if (move.strike !== undefined) {
+			const teaches = member.teaches && target.setup.isPlayer;
+			const warning = teaches ? LESSON_SECONDS : CREW_WARNING_SECONDS;
+			const verdict = this.combat.strike(
+				setup.id,
+				teaches ? "light" : move.strike,
+				warning,
+				teaches || undefined,
+			);
+			if (teaches && verdict === "ok") member.teaches = false;
+		}
 	}
 
-	private walk(member: Member, goal: Point, now: number): void {
+	private walk(member: Member, goal: Point, now: number, leader?: Body): void {
 		const { body } = member;
 		const { root, humanoid } = body;
 		const here = this.fighters.pointOf(body);
@@ -605,10 +686,13 @@ export class CrewService {
 			member.movedFrom = here;
 			member.movedAt = now;
 		}
-		const stuck = now - member.movedAt > STUCK_SECONDS;
-		const pace = !body.humanoid.AutoRotate ? CIRCLING_SPEED : gap > 14 ? SPRINT_SPEED : WALK_SPEED + 2;
-		if (pace !== body.pace) {
+		const stuck = now - member.movedAt > body.stats.rerouteSeconds;
+		const boost = leader !== undefined ? rallyOf(leader.stats.leadership) : 0;
+		const running = gap > 14 || leader !== undefined;
+		const pace = !humanoid.AutoRotate ? CIRCLING_SPEED : running ? body.stats.sprint : WALK_SPEED + 2;
+		if (pace !== body.pace || boost !== body.boost) {
 			body.pace = pace;
+			body.boost = boost;
 			this.fighters.refresh(body.setup.id);
 		}
 		const target = new Vector3(goal.x, root.Position.Y, goal.z);
@@ -619,6 +703,7 @@ export class CrewService {
 			return;
 		}
 		const stale =
+			(member.misses === 1 && now - member.routeAt > body.stats.rerouteSeconds) ||
 			member.routeGoal === undefined ||
 			distance(member.routeGoal, goal) > 4 ||
 			now - member.routeAt > REPATH_SECONDS;
@@ -671,12 +756,15 @@ export class CrewService {
 			// A newer order makes this answer meaningless.
 			if (member.order !== order) return;
 			if (ok && path.Status === Enum.PathStatus.Success) {
+				member.misses = 0;
 				member.route = path.GetWaypoints().map((waypoint) => waypoint.Position);
 				member.routeStep = math.min(1, member.route.size() - 1);
 				member.blocked = false;
 			} else {
+				// One more try by whatever way is open by then, and only then is the order hopeless.
+				member.misses += 1;
 				member.route = undefined;
-				member.blocked = true;
+				member.blocked = member.misses >= 2;
 			}
 		});
 	}

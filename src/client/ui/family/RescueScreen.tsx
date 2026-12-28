@@ -67,6 +67,15 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 					text={`Bringing them back costs ${money(reviveCost)}${one ? "" : " each"}, any time before the ${hours} hours run out.`}
 				/>
 				<Text color={WARNING} text="The clock keeps running while you're offline." />
+				{people
+					.filter((each) => each.invested > 0)
+					.map((each) => (
+						<Text
+							key={`Risk${each.id}`}
+							size="small"
+							text={`${money(each.invested)} of gear and investments would be lost with ${firstName(each.name)}`}
+						/>
+					))}
 			</Dialog>
 		);
 	}
@@ -106,7 +115,10 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 			)}
 			{people.map((person) => (
 				<Card key={`Person${person.id}`}>
-					<Beside sideWidth={size} side={<Face name={person.name} look={person.look} size={size} />}>
+					<Beside
+						sideWidth={size}
+						side={<Face name={person.name} look={person.look} person={person} size={size} />}
+					>
 						<Text text={person.name} />
 						<Text size="small" color={FADED} text={`${rankOf(person.level)} · level ${person.level}`} />
 						<Text

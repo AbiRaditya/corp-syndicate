@@ -1,6 +1,9 @@
 /** Stand-in bodies and weapons, built from parts until there is real art. */
 
 import { WeaponId } from "shared/combat/weapons";
+import { dressBody } from "shared/family/wardrobe/dress";
+import { drawOutfit, Outfit } from "shared/family/wardrobe/outfit";
+import { Rng } from "shared/rng";
 
 const Players = game.GetService("Players");
 const PhysicsService = game.GetService("PhysicsService");
@@ -32,19 +35,33 @@ export function putInGroup(model: Model, group: string): void {
 	for (const instance of model.GetDescendants()) if (instance.IsA("BasePart")) instance.CollisionGroup = group;
 }
 
-/** Yields while Roblox builds the character. */
-export function createCrewModel(name: string, jacket: Color3): Model {
-	const description = new Instance("HumanoidDescription");
-	const skin = Color3.fromRGB(214, 164, 124);
-	const trousers = Color3.fromRGB(48, 46, 52);
-	description.HeadColor = skin;
-	description.TorsoColor = jacket;
-	description.LeftArmColor = jacket;
-	description.RightArmColor = jacket;
-	description.LeftLegColor = trousers;
-	description.RightLegColor = trousers;
-	const model = Players.CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15);
+/** Somebody in particular. Without this, a stranger gets a face and clothes of their own, always the same for the same name. */
+export interface Dress {
+	readonly outfit: Outfit;
+	readonly complexion: number;
+}
+
+function strangerFrom(name: string): Dress {
+	let seed = 7;
+	for (const [code] of utf8.codes(name)) seed = (seed * 31 + code) % 1_000_003;
+	const rng = new Rng(seed * 7919);
+	return { outfit: drawOutfit(rng.nextInteger(24, 62), rng), complexion: rng.nextInteger(0, 7) };
+}
+
+/** The same stranger with nothing on their head or chest, for parts that bring their own hat. */
+export function plainStranger(name: string): Dress {
+	const { outfit, complexion } = strangerFrom(name);
+	return { outfit: { ...outfit, hat: "none", neck: "none", glasses: "none", jacket: "work" }, complexion };
+}
+
+/** Yields while Roblox builds the character. With a jacket color, that is what they wear, whoever they are. */
+export function createCrewModel(name: string, jacket: Color3 | undefined, dress = strangerFrom(name)): Model {
+	const model = Players.CreateHumanoidModelFromDescription(
+		new Instance("HumanoidDescription"),
+		Enum.HumanoidRigType.R15,
+	);
 	model.Name = name;
+	dressBody(model, dress.outfit, dress.complexion, jacket);
 	putInGroup(model, CREW_GROUP);
 	return model;
 }

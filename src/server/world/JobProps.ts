@@ -252,3 +252,19 @@ export function buildTruck(at: Vector3, stripe: Stripe, parent: Instance): Model
 	truck.PivotTo(CFrame.lookAt(at, at.add(new Vector3(-1, 0, 0))));
 	return truck;
 }
+
+// ── Short Weight and The Night Whistle ─────────────────────────────────────
+
+/** A lever that never hides what it works: its name stands low in front of it. lightSwitch() lights its lamp. */
+export function buildLowLever(text: string, at: Vector3, parent: Instance): Model {
+	const up = (y: number, z = 0) => at.add(new Vector3(0, y, z));
+	const post = box("Post", new Vector3(1.2, 3, 1.2), up(1.5), { color: STEEL, solid: true });
+	const lever = box("Lever", new Vector3(0.4, 2, 0.4), new CFrame(up(3.6)).mul(CFrame.Angles(math.rad(-30), 0, 0)), {
+		color: HAZARD,
+	});
+	const lamp = box("Lamp", new Vector3(1, 1, 1), up(5), { color: UNLIT, material: M.Neon });
+	const model = group("Switch", [post, lever, lamp], parent);
+	const board = buildSign(text, up(1.7, 0.9), new Vector3(0, 0, 1), 6.4, model).FindFirstAncestorOfClass("Part");
+	if (board !== undefined) board.Size = new Vector3(6.4, 1.8, 0.3);
+	return model;
+}

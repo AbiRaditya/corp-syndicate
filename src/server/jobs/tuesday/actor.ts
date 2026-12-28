@@ -6,7 +6,7 @@
 
 import { Scene } from "server/jobs/scene";
 import { between, BodyPose, SEATED, stride, UPRIGHT } from "server/jobs/tuesday/poses";
-import { createCrewModel } from "server/world/CrewModels";
+import { createCrewModel, plainStranger } from "server/world/CrewModels";
 import { box } from "server/world/JobProps";
 import { strike } from "server/world/StripDisplay";
 import { clearTrack } from "shared/jobs/moving";
@@ -83,7 +83,7 @@ export class Actor {
 
 	/** Yields while the body loads. */
 	private load(): void {
-		const model = createCrewModel(this.look.name, this.look.jacket);
+		const model = createCrewModel(this.look.name, this.look.jacket, plainStranger(this.look.name));
 		const root = model.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
 		if (this.gone || this.level.Parent === undefined || root === undefined) {
 			model.Destroy();

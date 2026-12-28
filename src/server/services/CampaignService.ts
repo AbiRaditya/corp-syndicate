@@ -15,6 +15,8 @@ import { SHUTTER_SECONDS } from "shared/config/balance";
 import { ORIGINAL_PLAN } from "shared/defense/plan";
 import { DefenseSheet, sheetOf } from "shared/defense/sheet";
 import { openAreas } from "shared/family/familyRules";
+import { Rescue } from "shared/family/home/settle";
+import { spendRounds } from "shared/family/gear";
 import { applyOutcome, Lineup, lineupOf } from "shared/family/operations";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
@@ -63,6 +65,7 @@ interface Takeover {
 	readonly endsAt: number;
 	readonly saved: Set<string>;
 	readonly rescuers: Set<number>;
+	readonly rescues: Array<Rescue>;
 	/** The gate or shutter still in the way. */
 	gate: Instance | undefined;
 	hasKeys: boolean;
@@ -150,6 +153,7 @@ export class CampaignService {
 			endsAt: now + (lastStand ? LAST_STAND_SECONDS : PATIENCE),
 			saved: new Set<string>(),
 			rescuers: new Set<number>(),
+			rescues: [],
 			gate,
 			hasKeys: false,
 			convoy: undefined,
@@ -173,6 +177,7 @@ export class CampaignService {
 		});
 		this.stages.setLive(stage, true);
 		const rescueAt = toWorld(placement, lastStand ? HOME_RESCUE : VAN_DROP);
+		family.defending = lastStand;
 		const brought = lastStand ? [bossId(family.id)] : [bossId(family.id), ...takeover.crew];
 		brought.forEach((id, index) => {
 			this.stages.enter(stage, id, {
@@ -399,6 +404,8 @@ export class CampaignService {
 		takeover.saved.add(id);
 		const recruit = this.families.recruitOf(takeover.family, carrier);
 		if (recruit !== undefined) takeover.rescuers.add(recruit.id);
+		const saved = this.families.recruitOf(takeover.family, id);
+		if (saved !== undefined) takeover.rescues.push({ by: recruit?.id ?? 0, who: saved.id });
 	}
 
 	private describe(takeover: Takeover): void {
@@ -449,6 +456,11 @@ export class CampaignService {
 			if (takeover.saved.has(body)) hurt.push({ id, misses: 1 });
 			else if (this.fighters.get(body)?.fighter.downSince !== undefined) hurt.push({ id, misses: 2 });
 		});
+		const lastStand = area === "viaduct crossing";
+		const people = [bossId(family.id), ...takeover.crew];
+		const fired = this.fighters.firedBy(people);
+		// At home, rounds come out of what was set aside there.
+		if (lastStand && fired !== undefined) spendRounds(family.state, "home", fired.gun, fired.rounds);
 		this.stages.close(stage, [family]);
 		if (area === "viaduct crossing") this.families.sendGuardsAway(family, false);
 		family.activity = undefined;
@@ -465,6 +477,9 @@ export class CampaignService {
 				pay: { cash: 0, crates: 0 },
 				hurt,
 				rescuers: [...takeover.rescuers],
+				rescues: takeover.rescues,
+				practiced: this.families.practiceOf(family),
+				fired: lastStand ? undefined : fired,
 				now: Workspace.GetServerTimeNow(),
 			},
 			this.rng,

@@ -8,8 +8,12 @@ import { seenPhase } from "shared/combat/events";
 import { blocksLeft, isExposed } from "shared/combat/melee";
 import { GunId, MeleeId, WeaponId } from "shared/combat/weapons";
 import { EXPOSED_SPEED, GUARD_SPEED, WALK_SPEED } from "shared/config/balance";
-import { CrewStats, GLOVES_SECONDS, NORMAL_STATS } from "shared/family/crewTraits";
+import { Skill } from "shared/family/people/practice";
+import { bossStats, CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
+import { FirePolicy } from "shared/family/gear";
+import { Fired } from "shared/family/operations";
 import { HOME, HOME_RESCUE } from "shared/world/districtLayout";
+import { showArmor } from "shared/family/wardrobe/dress";
 import { CAN_STEP, STEP_REACH } from "shared/sim/sidestep";
 import { homeSite, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
@@ -19,7 +23,6 @@ const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const JUMP_HEIGHT = 7.2;
 /** A Boss wears work gloves like everyone else. */
-const BOSS_STATS: CrewStats = { ...NORMAL_STATS, pickupSeconds: NORMAL_STATS.pickupSeconds - GLOVES_SECONDS };
 
 export interface FighterSetup {
 	readonly id: string;
@@ -33,6 +36,8 @@ export interface FighterSetup {
 	readonly slot: number;
 	readonly isPlayer: boolean;
 	/** Can be carried to safety when knocked down. */
+	/** A gun that was decided on before they had a body, as for a guard. */
+	readonly arms?: Loadout;
 	readonly savable?: boolean;
 }
 
@@ -40,6 +45,9 @@ export interface FighterSetup {
 export interface Loadout {
 	readonly gun?: GunId;
 	readonly rounds: number;
+	readonly policy: FirePolicy;
+	/** The Boss's protection. Everyone else brings their own. */
+	readonly stats?: CrewStats;
 }
 
 export interface Body {
@@ -50,6 +58,8 @@ export interface Body {
 	root: BasePart;
 	humanoid: Humanoid;
 	/** Crew only: the speed their current errand needs. */
+	/** What a leader adds on the way to someone who is down. */
+	boost: number;
 	pace: number;
 	/** The numbered place they are in. */
 	site: number;
@@ -58,8 +68,14 @@ export interface Body {
 	/** Where this side carries its wounded. */
 	rescueAt: Point;
 	stats: CrewStats;
+	/** When they may use their gun. A Boss decides for themselves. */
+	policy: FirePolicy;
+	/** Rounds they have fired in this operation. */
+	fired: number;
 	/** When they were last hit. */
 	struckAt: number;
+	/** Skills they have really used since this operation began. */
+	readonly practiced: Set<Skill>;
 	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
 	returns: boolean;
 }
@@ -151,12 +167,16 @@ export class FighterService {
 			model,
 			root,
 			humanoid,
+			boost: 0,
 			pace: WALK_SPEED,
 			site,
 			returnTo: toWorld(SITES[site], HOME),
 			rescueAt: toWorld(SITES[site], HOME_RESCUE),
-			stats: setup.isPlayer ? BOSS_STATS : NORMAL_STATS,
+			stats: setup.isPlayer ? bossStats({ owned: [] }) : NORMAL_STATS,
+			policy: "melee",
+			fired: 0,
 			struckAt: 0,
+			practiced: new Set<Skill>(),
 			returns: true,
 		};
 		this.bodies.set(setup.id, body);
@@ -263,15 +283,35 @@ export class FighterService {
 		this.refresh(id);
 	}
 
+	/** The one gun among these people that went off, and how often. */
+	public firedBy(ids: ReadonlyArray<string>): Fired | undefined {
+		for (const id of ids) {
+			const body = this.bodies.get(id);
+			if (body?.fighter.gun !== undefined && body.fired > 0) return { gun: body.fighter.gun, rounds: body.fired };
+		}
+		return undefined;
+	}
+
+	public practiceOf(id: string): Array<Skill> {
+		const practiced = this.bodies.get(id)?.practiced;
+		return practiced !== undefined ? [...practiced] : [];
+	}
+
 	/** At the start of an operation, and at no other time: whole armor and the rounds they were given. */
 	public arm(id: string): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
-		const { fighter, stats } = body;
+		const { fighter } = body;
+		const loadout = body.setup.arms ?? this.loadoutOf(body);
+		if (loadout?.stats !== undefined) body.stats = loadout.stats;
+		const { stats } = body;
+		body.policy = loadout?.policy ?? "melee";
+		body.fired = 0;
 		fighter.maxHealth = stats.health;
 		fighter.maxArmor = stats.armor;
 		fighter.armor = stats.armor;
-		const loadout = this.loadoutOf(body);
+		body.practiced.clear();
+		showArmor(body.model, stats.wears);
 		issue(fighter, loadout?.gun, loadout?.rounds ?? 0);
 		this.recover(id);
 	}
@@ -305,10 +345,10 @@ export class FighterService {
 		if (!up || this.rooted.has(id)) humanoid.WalkSpeed = 0;
 		else if (isExposed(stance)) humanoid.WalkSpeed = EXPOSED_SPEED;
 		else if (stance.phase === "guard") humanoid.WalkSpeed = GUARD_SPEED;
-		else if (holding) humanoid.WalkSpeed = stats.carrySpeed;
+		else if (holding) humanoid.WalkSpeed = this.isSaving(body) ? stats.allySpeed : stats.carrySpeed;
 		// Nobody sprints and swings at the same time.
 		else if (stance.phase !== "ready") humanoid.WalkSpeed = WALK_SPEED;
-		else if (!body.setup.isPlayer) humanoid.WalkSpeed = math.min(body.pace, stats.sprint);
+		else if (!body.setup.isPlayer) humanoid.WalkSpeed = math.min(body.pace, stats.sprint) + body.boost;
 		else humanoid.WalkSpeed = this.wantsSprint.has(id) ? stats.sprint : WALK_SPEED;
 		// What the player's own screen may start without asking first.
 		if (body.setup.isPlayer) {
@@ -325,6 +365,10 @@ export class FighterService {
 			record.SetAttribute(FighterAttribute.Drawn, armed);
 			showWeapon(body.model, fighter.weapon, armed);
 		}
+	}
+
+	private isSaving({ record }: Body): boolean {
+		return record.GetAttribute(FighterAttribute.Holding) === "person";
 	}
 
 	/** Back on their feet. Their armor and ammunition stay as they were. */

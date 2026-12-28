@@ -13,13 +13,21 @@ import {
 	incomeFor,
 	INVESTMENTS,
 	managerWorked,
-	newCandidates,
 	rankOf,
 	rateOf,
-	remember,
 	VETERAN_LEVEL,
 } from "shared/family/familyRules";
+import { Rescue, settleLesson, settleLives } from "shared/family/home/settle";
+import { ATTRIBUTE_INFO, TALENT } from "shared/family/people/attributes";
+import { applicants, firstWanted, laterWanted } from "shared/family/people/generate";
+import { GunId } from "shared/combat/weapons";
+import { roundPrice, spendRounds } from "shared/family/gear";
+import { rankAt, RANKS, Skill, SKILL_TITLES } from "shared/family/people/practice";
 import { Rng } from "shared/rng";
+
+function plural(count: number, one: string): string {
+	return `${count} ${count === 1 ? one : `${one}s`}`;
+}
 
 const RECEIPTS_KEPT = 60;
 const OPERATIONS_PER_CANDIDATES = 2;
@@ -50,6 +58,16 @@ export function lineupOf(state: FamilyState, crew: "field" | "guard"): Lineup {
  */
 export type Progress = "paid" | "saved" | "takeover" | "raid" | "npc raid" | "none";
 
+export interface Practiced {
+	readonly id: number;
+	readonly skill: Skill;
+}
+
+export interface Fired {
+	readonly gun: GunId;
+	readonly rounds: number;
+}
+
 export interface Outcome {
 	readonly id: string;
 	readonly title: string;
@@ -64,6 +82,16 @@ export interface Outcome {
 	readonly hurt: ReadonlyArray<{ readonly id: number; readonly misses: number }>;
 	/** Recruits who carried a teammate out. */
 	readonly rescuers: ReadonlyArray<number>;
+	/** Who carried whom. 0 is the Boss. */
+	readonly rescues?: ReadonlyArray<Rescue>;
+	/** Left behind on purpose. */
+	readonly abandoned?: ReadonlyArray<number>;
+	/** Nobody went down, not even for a moment. */
+	readonly clean?: boolean;
+	/** Who really used a skill against somebody. */
+	readonly practiced?: ReadonlyArray<Practiced>;
+	/** Rounds the field crew fired. They stay spent, whatever the result. */
+	readonly fired?: Fired;
 	readonly now: number;
 }
 
@@ -89,27 +117,60 @@ export function claimReceipt(state: FamilyState, id: string): boolean {
 	return true;
 }
 
-function promoted(recruit: Recruit): ReportLine {
-	return { text: `${recruit.name} is now level ${recruit.level}, ${rankOf(recruit.level)}`, good: true };
+/** Tell of a promotion, and of anything it brought to light. */
+function promoted(recruit: Recruit, lines: Array<ReportLine>, before: number): void {
+	const points = plural(recruit.points, "point");
+	lines.push({
+		text: `${recruit.name} is now level ${recruit.level}, ${rankOf(recruit.level)}, with ${points} to train`,
+		good: true,
+	});
+	if (recruit.discovered === before) return;
+	const { title } = ATTRIBUTE_INFO[recruit.talents[before]];
+	lines.push({ text: `Hidden talent: ${recruit.name} gains ${TALENT} ${title.lower()}`, good: true });
 }
 
-function train(state: FamilyState, lines: Array<ReportLine>): void {
+/** "Fired 3 rounds, $150 to replace" */
+export function firedText(gun: GunId, rounds: number): string {
+	const what = plural(rounds, gun === "pistol" ? "round" : "shell");
+	return `Fired ${what}, $${rounds * roundPrice(gun)} to replace`;
+}
+
+/** One credit for each skill, however often they used it. */
+function practice(recruit: Recruit, outcome: Outcome, lines: Array<ReportLine>): void {
+	for (const skill of ["melee", "firearms"] as const) {
+		if (outcome.practiced?.some((each) => each.id === recruit.id && each.skill === skill) !== true) continue;
+		const before = rankAt(recruit[skill]);
+		recruit[skill] += 1;
+		const rank = rankAt(recruit[skill]);
+		if (rank === before) continue;
+		lines.push({
+			text: `${recruit.name} is now ${RANKS[rank].title.lower()} in ${SKILL_TITLES[skill].lower()}`,
+			good: true,
+		});
+	}
+}
+
+function train(state: FamilyState, outcome: Outcome, lines: Array<ReportLine>): void {
 	const pair = assignedTo(state, "training");
 	const mentor = pair.find((each) => each.level >= VETERAN_LEVEL);
 	const rookie = pair.find((each) => each.level === 1);
 	if (mentor === undefined || rookie === undefined) return;
-	giveMark(rookie);
+	const before = rookie.discovered;
+	const rose = giveMark(rookie);
 	rookie.mentorName = mentor.name;
 	const gift = mentor.invested > 0 && rookie.invested === 0;
-	if (gift) rookie.invested = 1;
-	remember(rookie, `Trained by ${mentor.name}`);
-	remember(mentor, `Trained ${rookie.name}`);
+	if (gift) {
+		rookie.invested = 1;
+		rookie.gifted = true;
+	}
+	settleLesson(state, mentor, rookie, outcome.now, outcome.id);
 	mentor.assignment = "reserve";
 	rookie.assignment = "reserve";
 	lines.push({
 		text: `${mentor.name} trained ${rookie.name}${gift ? `, who now has ${INVESTMENTS[0].title.lower()}` : ""}`,
 		good: true,
 	});
+	if (rose) promoted(rookie, lines, before);
 }
 
 /** Everyone who was already recovering gets one operation better. */
@@ -132,7 +193,8 @@ function payManagers(state: FamilyState, outcome: Outcome, lines: Array<ReportLi
 		income += earned;
 		manager.earned += earned;
 		lines.push({ text: `${manager.name} brought in $${earned} at the ${manager.assignment}`, good: true });
-		if (managerWorked(manager)) lines.push(promoted(manager));
+		const before = manager.discovered;
+		if (managerWorked(manager)) promoted(manager, lines, before);
 	}
 	return income;
 }
@@ -152,7 +214,7 @@ function bringCandidates(state: FamilyState, rng: Rng, lines: Array<ReportLine>)
 	state.sinceCandidates = 0;
 	// Nobody new until the founders have been chosen.
 	if (state.freeHires > 0) return;
-	state.candidates = newCandidates(state, rng);
+	state.candidates = applicants(state, laterWanted(rng), rng);
 	state.hiredFromGroup = false;
 	lines.push({ text: "New faces are waiting at the pool hall", good: true });
 }
@@ -165,6 +227,11 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 	const counts = progress !== "none";
 	const marks = counts && progress !== "npc raid";
 
+	if (outcome.fired !== undefined && outcome.fired.rounds > 0) {
+		const { gun, rounds } = outcome.fired;
+		spendRounds(state, "field", gun, rounds);
+		lines.push({ text: firedText(gun, rounds), good: true });
+	}
 	// Old injuries advance before anyone new is hurt.
 	if (counts) heal(state, lines);
 	const income = paid ? payManagers(state, outcome, lines) : 0;
@@ -176,12 +243,13 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 		if (marks) {
 			if (progress === "raid") recruit.raids += 1;
 			else recruit.jobs += 1;
-			if (giveMark(recruit)) lines.push(promoted(recruit));
+			const before = recruit.discovered;
+			if (giveMark(recruit)) promoted(recruit, lines, before);
+			practice(recruit, outcome, lines);
 		}
 		if (outcome.rescuers.includes(id)) {
 			recruit.rescues += 1;
-			remember(recruit, `Carried a teammate out of ${outcome.title}`);
-		} else if (marks) remember(recruit, `Came through ${outcome.title}${injury ? " the hard way" : ""}`);
+		}
 		if (injury === undefined || injury.misses === 0) continue;
 		recruit.injury = injury.misses;
 		recruit.assignment = "reserve";
@@ -199,15 +267,41 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 		if (outcome.job !== undefined && state.cleared[outcome.job] !== true) {
 			state.cleared[outcome.job] = true;
 			state.reputation += 1;
+			if (outcome.job === "paid in full") {
+				lines.push({ text: "The merchants framed a signed receipt for your wall", good: true });
+				lines.push({ text: "Sal slides a cup across the counter: “Coffee's on the house. Once.”", good: true });
+			}
 		}
-		train(state, lines);
+		train(state, outcome, lines);
 		awardJewel(state, outcome.now, lines);
 		if (!state.opened) {
 			state.opened = true;
 			state.freeHires = 2;
-			state.candidates = newCandidates(state, rng, ["lookout", "fixer"]);
+			state.candidates = applicants(state, firstWanted(state, rng), rng);
 			lines.push({ text: "Word is out. Two more people want in, for free", good: true });
 		}
+	}
+	if (progress !== "npc raid") {
+		const ready = settleLives(
+			state,
+			{
+				id: outcome.id,
+				title: outcome.title,
+				kind: progress === "raid" ? "raid" : progress === "takeover" ? "takeover" : "job",
+				contract: outcome.job,
+				won: marks,
+				paid,
+				crew: lineup.crew,
+				managers: lineup.managers.map((each) => each.id),
+				rescues: outcome.rescues ?? [],
+				hurt: outcome.hurt.map((each) => each.id),
+				abandoned: outcome.abandoned ?? [],
+				clean: outcome.clean,
+				now: outcome.now,
+			},
+			rng,
+		);
+		for (const name of ready) lines.push({ text: `${name} has something to show you at home`, good: true });
 	}
 	if (counts) {
 		if (state.built.clinic) state.treatment = true;

@@ -8,6 +8,7 @@ import { Tile } from "client/ui/family/Tile";
 import { money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
 import { FOUNDERS } from "shared/family/familyRules";
+import { SHOP_OPEN } from "shared/shop/offers";
 import { firstName, plural } from "shared/family/familyText";
 import {
 	buyProblem,
@@ -20,6 +21,7 @@ import {
 	StyleKind,
 } from "shared/family/style";
 
+const isShopOpen: boolean = SHOP_OPEN;
 const TITLES: Record<StyleKind, string> = { paint: "Car paint", suit: "Suit", pose: "Pose beside the car" };
 
 function colorOf({ color }: StyleItem): Color3 | undefined {
@@ -141,7 +143,7 @@ function Shelf({ kind, order }: { readonly kind: StyleKind } & Placed) {
 		<Stack order={order} gap={6}>
 			<Text text={TITLES[kind]} />
 			<Columns width={width} count={count}>
-				{itemsOf(kind).map((item) => {
+				{itemsOf(kind, state).map((item) => {
 					const own = owns(state, item.id);
 					const on = state.style[kind] === item.id;
 					return (
@@ -206,6 +208,9 @@ export function StyleTab() {
 			{!state.opened && <Text key="Locked" text={firstLookProblem(state) ?? ""} />}
 			{state.opened && !state.style.chosen && <FirstLook key="FirstLook" />}
 			{state.style.chosen && <Shop key="Shop" />}
+			{state.style.chosen && isShopOpen && (
+				<Button key="Offers" text="Collections for Robux" onPress={() => goTo("offers")} />
+			)}
 		</Scroll>
 	);
 }

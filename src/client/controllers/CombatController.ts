@@ -42,6 +42,8 @@ const TOUCH_HIP_DEGREES = 22;
 const TOUCH_ASSIST_RANGE = 75;
 /** A press just before the last strike is over still counts. */
 const EARLY_SECONDS = 0.3;
+/** Close enough for a lesson to be about you. */
+const LESSON_REACH = 14;
 
 export class CombatController {
 	private aiming = false;
@@ -100,6 +102,7 @@ export class CombatController {
 			portrait.weapon.Activated.Connect(() => loadout.FireServer(commandSlots()[index])),
 		);
 		waitForRemote(RemoteName.Fight).OnClientEvent.Connect((event) => {
+			this.teach(event as FightEvent);
 			poser.tell(event as FightEvent);
 			impact.tell(event as FightEvent);
 		});
@@ -229,6 +232,19 @@ export class CombatController {
 				each.root !== undefined &&
 				inMeleeReach(from, facing, flat(each.root.Position), MELEE[weapon].reach),
 		);
+	}
+
+	/** A slow first punch comes with a word about what to do. */
+	private teach(event: FightEvent): void {
+		if (event.kind === "contact" && event.contact === "parried" && event.id === this.me()?.id) {
+			this.hud.setLesson("Parried. Now hit back while they stand open");
+			task.delay(2.5, () => this.hud.setLesson(undefined));
+		}
+		if (event.kind !== "strike" || event.lesson !== true) return;
+		const [from, me] = [this.fighters.find((each) => each.id === event.id)?.root, this.me()?.root];
+		if (from === undefined || me === undefined || from.Position.sub(me.Position).Magnitude > LESSON_REACH) return;
+		this.hud.setLesson(this.hud.isTouch() ? "Hold Guard now" : "Hold right click to guard");
+		task.delay(event.seconds + 0.5, () => this.hud.setLesson(undefined));
 	}
 
 	// ── Guard and aim ──────────────────────────────────────────────────────

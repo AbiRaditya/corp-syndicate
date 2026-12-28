@@ -10,24 +10,25 @@ Built with [roblox-ts](https://roblox-ts.com/) (TypeScript compiled to Luau) and
 
 The whole loop can be played alone or with others:
 
-- **The Strip:** everyone on a server shares one car meet, with a pool hall, a garage and a gate to each family's
-  own private district. Park your car, show off a recruit, look at other families and practice against them.
-- **Jobs:** the pool hall phone offers Payroll Run in three versions, then the first two calls of Sal's story,
-  Twice on Tuesday and Last Fare. All 14 jobs are listed in `src/shared/jobs/catalog.ts`; a job shows up once a
-  version of it is marked as released.
+- **Fighting:** light and heavy strikes, combos, guard, parry and a sidestep, with bodies that react to every hit
+  and go limp when they are knocked down. Guns come from Nell's market, one per crew, with bought ammunition.
+- **People:** every recruit is generated once with a face, a past, ten attributes, a talent to discover, friends,
+  arguments and a goal that leaves something behind in the pool hall. A dressing room gives them three looks.
+- **Jobs:** all 14 jobs in three versions each. All are listed in `src/shared/jobs/catalog.ts`. The first run comes
+  first, then return calls that play differently. Two of the jobs are driven.
 - **Taking the district:** four areas to win, ending in a last stand on the defense you built. Holding all
   five opens raids in both directions.
-- **Defense:** place barriers, the freight fence, a loading bay and a lookout, and give two guards a post or
-  a patrol. Test it for free, then publish it. It defends the block even while you are away.
-- **Raids:** pay for a van and up to two recruits, and steal from another family. Recruits who come along can
-  die if nobody carries them out in time. A block that loses nothing gets cash and a gift from the neighbors.
-- **Family:** hire people with specialties, traits and perks, promote them, invest in them and put them in
-  charge of a business. Everything is saved between sessions.
+- **Defense and raids:** place cover, post guards, test it for free and publish it. It defends the block even while
+  you are away. Recruits who come along on a raid can die if nobody carries them out in time.
+- **Other Bosses:** one shared Strip, visits to each other's blocks, rivalries, friendly practice, a job for two
+  families, alliances and a weekend Motor Show.
 
 Raids are fought on a private copy of the district, so an absent family's raid runs exactly like a live one.
 
-Built but switched off until a later round: Last Pickup. Not built yet: the other jobs and return calls, co-op,
-district visits, alliances, the shop, and final models, sounds and animations.
+Built but switched off: Last Pickup and one version of The Double Cross (`released` in the job catalog, until they
+have been played in Studio), the Robux shelf (`SHOP_OPEN` in `src/shared/shop/offers.ts`, which needs its pass numbers)
+and the Ironvale Cup (`CUP_OPEN` in `src/shared/family/community/cup.ts`, for when enough people play).
+Not built yet: final models, sounds and animations.
 
 ## Run it
 
@@ -45,9 +46,11 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 
 | Action | PC | Phone |
 |---|---|---|
-| Fire or strike | Left click | Fire / Strike |
-| Aim, swap shoulder | Hold right click, `Q` | Aim, Swap side |
-| Shove, reload | `F`, `R` | Shove, Reload |
+| Light strike, heavy strike | Click, hold click | Tap Strike, hold Strike |
+| Guard, or parry just in time | Hold right click | Hold Guard |
+| Sidestep | `F` and a direction | Step |
+| Draw or holster a gun, reload | `V`, `R` | Tap the gun |
+| Drive | The walking keys: point where to go | The stick |
 | Manage the family | `B` | Family |
 | Choose a raid | `T` | Raid |
 | Take, load, lift, recover, open or drive off | Hold `E` | Hold the red button |

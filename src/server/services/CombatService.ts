@@ -64,12 +64,12 @@ interface Blow {
 
 export class CombatService {
 	private readonly rng = new Rng(os.time());
+	/** Which teams have fired a gun, by encounter. */
+	private readonly shooters = new Map<number, Set<string>>();
 	/** Told whenever someone is hit, to break off what they were doing. */
 	public onInterrupted: (id: string) => void = () => {};
 	/** Told when someone who can be carried to safety goes down. */
 	public onDown: (body: Body) => void = () => {};
-	/** Told when a recruit does something that teaches them: "melee" or "firearms". */
-	public onPracticed: (id: string, skill: "melee" | "firearms") => void = () => {};
 
 	constructor(
 		private readonly fighters: FighterService,
@@ -112,7 +112,7 @@ export class CombatService {
 	}
 
 	/** `warning` is extra time to see it coming, which everyone but a player gives. */
-	public strike(id: string, strike: Strike, warning = 0): AttackVerdict {
+	public strike(id: string, strike: Strike, warning = 0, lesson?: boolean): AttackVerdict {
 		const body = this.fighters.get(id);
 		if (body === undefined) return "down";
 		const { fighter } = body;
@@ -131,6 +131,7 @@ export class CombatService {
 			weapon: fighter.melee,
 			step: chainStep(fighter.stance),
 			seconds: lands - now,
+			lesson,
 		});
 		this.fighters.refresh(id);
 		task.delay(lands - now, () => this.land(body, strike, lands));
@@ -166,7 +167,7 @@ export class CombatService {
 		const contact: Contact = holding ? "hit" : meet(target.fighter.stance, strike, front, landed, target.stats);
 		const heavy = strike === "heavy";
 		const at = target.root.Position.add(from.mul(0.9)).add(CHEST.mul(heavy ? 0.6 : 1));
-		this.onPracticed(contact === "blocked" || contact === "parried" ? target.setup.id : body.setup.id, "melee");
+		(contact === "blocked" || contact === "parried" ? target : body).practiced.add("melee");
 		if (contact === "hit") {
 			const damage = strikeDamage(body.fighter.melee, strike, body.stats.strength);
 			this.hurt(target, damage, { by: body, heavy, at });
@@ -256,6 +257,8 @@ export class CombatService {
 		const verdict = tryShoot(body.fighter, os.clock(), this.fighters.isHolding(id));
 		if (verdict === "empty") this.reload(id);
 		if (verdict !== "ok" || !isGun(body.fighter.weapon)) return verdict;
+		body.fired += 1;
+		this.noteFire(body);
 		this.fire(body, GUNS[body.fighter.weapon], aim, cone);
 		if (body.fighter.ammo === 0) this.reload(id);
 		// Nothing left to load: back to what never runs out.
@@ -266,6 +269,20 @@ export class CombatService {
 		}
 		this.fighters.refresh(id);
 		return verdict;
+	}
+
+	private noteFire({ fighter }: Body): void {
+		const teams = this.shooters.get(fighter.encounter) ?? new Set<string>();
+		teams.add(fighter.team);
+		this.shooters.set(fighter.encounter, teams);
+	}
+
+	/** Somebody on the other side has already fired in this fight. */
+	public wasFiredUpon({ fighter }: Body): boolean {
+		const teams = this.shooters.get(fighter.encounter);
+		if (teams === undefined) return false;
+		for (const team of teams) if (team !== fighter.team) return true;
+		return false;
 	}
 
 	public reload(id: string): void {
@@ -323,7 +340,7 @@ export class CombatService {
 			ends,
 			solid,
 		});
-		if (this.isAimedAtSomeone(body, muzzle, direction, gun.maxRange)) this.onPracticed(body.setup.id, "firearms");
+		if (this.isAimedAtSomeone(body, muzzle, direction, gun.maxRange)) body.practiced.add("firearms");
 		for (const [target, { amount, at, part, pellets, near }] of damage) {
 			// Most of a shotgun shell at once throws somebody back like a heavy blow.
 			this.hurt(target, math.round(amount), {

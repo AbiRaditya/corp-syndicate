@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "@rbxts/react";
 import { AreaMap } from "client/ui/family/AreaMap";
 import { Choice } from "client/ui/family/Choice";
 import { useDesk } from "client/ui/family/desk";
+import { ArmsCard } from "client/ui/family/GearParts";
 import { GuardOrders } from "client/ui/family/GuardOrders";
 import { Button, Card, Columns, Placed, Scroll, Text } from "client/ui/family/kit";
 import { FADED, GOLD, useSizes, WARNING } from "client/ui/family/theme";
@@ -123,6 +124,7 @@ function Choices({ plan, onChange, width, onBack }: EditProps & { readonly onBac
 			</Section>
 			<GuardOrders key="First" plan={plan} index={0} width={width} onChange={onChange} />
 			<GuardOrders key="Second" plan={plan} index={1} width={width} onChange={onChange} />
+			<ArmsCard key="Arms" side="home" width={width} />
 		</Scroll>
 	);
 }

@@ -2,7 +2,7 @@
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Beside, Button, Card, Columns, Face, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Columns, Face, Placed, Scroll, Stack, Text, picture } from "client/ui/family/kit";
 import { FADED, GOLD, LIGHT, useSizes, WARNING } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
@@ -15,7 +15,9 @@ import {
 	HIGH_RISK_LABEL,
 	listNames,
 	plural,
+	assignmentTitle,
 } from "shared/family/familyText";
+import { bondLine, pairIdea } from "shared/family/home/bonds";
 import { Recruit } from "shared/family/familyTypes";
 import { JobId, JOBS, JobVersion } from "shared/jobs/catalog";
 import { choices } from "shared/jobs/rotation";
@@ -24,7 +26,11 @@ import { board, clues, jobLocks } from "shared/jobs/unlocks";
 function Member({ recruit, order }: { readonly recruit: Recruit } & Placed) {
 	const { title, text } = SPECIALTIES[recruit.specialty];
 	return (
-		<Beside order={order} sideWidth={36} side={<Face name={recruit.name} look={recruit.look} size={36} />}>
+		<Beside
+			order={order}
+			sideWidth={36}
+			side={<Face name={recruit.name} look={recruit.look} person={picture(recruit)} size={36} />}
+		>
 			<Text size="small" text={`${firstName(recruit.name)} · ${title}`} />
 			<Text size="small" light={true} color={FADED} text={text} />
 		</Beside>
@@ -92,7 +98,7 @@ function ReturnCalls({ job, order }: { readonly job: JobId } & Placed) {
 function Contract({ job, order }: { readonly job: JobId } & Placed) {
 	const { view, send, ask } = useDesk();
 	const { state } = view;
-	const { title, caller, minutes, pay, exit, helps, highRisk = false, versions } = JOBS[job];
+	const { title, caller, minutes, pay, exit, helps, highRisk = false, coop = false, versions } = JOBS[job];
 	const locks = jobLocks(state, job);
 	const locked = locks.size() > 0;
 	const income = expectedIncome(state, minutes);
@@ -130,14 +136,42 @@ function Contract({ job, order }: { readonly job: JobId } & Placed) {
 				<Text key={`Lock${index}`} size="small" color={WARNING} text={lock} />
 			))}
 			{locked && <Button text="Not yet" disabled={true} onPress={() => {}} />}
-			{!locked && cleared && !highRisk && <ReturnCalls job={job} />}
-			{!locked && (!cleared || highRisk) && (
+			{!locked && coop && (
+				<Text size="small" color={GOLD} text="Tap another Boss's car on the Strip to invite them" />
+			)}
+			{!locked && !coop && cleared && !highRisk && <ReturnCalls job={job} />}
+			{!locked && !coop && (!cleared || highRisk) && (
 				<Button
 					kind="primary"
 					text={`Start ${title}`}
 					onPress={highRisk ? startRisky : () => send({ kind: "job", job })}
 				/>
 			)}
+		</Card>
+	);
+}
+
+/** Two people who do better side by side. Only an idea: the Boss sends whoever they like. */
+function PairIdea({ order }: Placed) {
+	const { view, send } = useDesk();
+	const { state } = view;
+	const idea = pairIdea(state);
+	if (idea === undefined) return undefined;
+	const names = listNames(idea.map((each) => each.name));
+	const leaving = idea.filter((each) => each.assignment !== "field" && each.assignment !== "reserve");
+	return (
+		<Card order={order} gap={6}>
+			<Text text={`${names} know each other's moves`} />
+			<Text size="small" light={true} color={FADED} text={bondLine(state, idea[0], idea[1]) ?? ""} />
+			{leaving.map((each) => (
+				<Text
+					key={`Leaves${each.id}`}
+					size="small"
+					color={WARNING}
+					text={`${firstName(each.name)} would leave ${assignmentTitle(each.assignment).lower()}`}
+				/>
+			))}
+			<Button text="Bring the pair" onPress={() => send({ kind: "bring", ids: idea.map((each) => each.id) })} />
 		</Card>
 	);
 }
@@ -168,6 +202,7 @@ export function JobsTab() {
 				</Stack>
 				<Stack gap={gap}>
 					<Lineup />
+					<PairIdea />
 					<ReceiptBook />
 				</Stack>
 			</Columns>

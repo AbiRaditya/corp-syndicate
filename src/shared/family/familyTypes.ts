@@ -1,8 +1,18 @@
 /** A family as it is saved. Plain data only: no maps, classes or functions. */
 
 import { GunId, MeleeId } from "shared/combat/weapons";
+import { Arms, Kit } from "shared/family/gear";
 import { DefensePlan } from "shared/defense/plan";
 import { RaidRecord } from "shared/raid/raidRules";
+import { Purse } from "shared/shop/offers";
+import { Social } from "shared/family/community/ties";
+import { Bond } from "shared/family/home/bonds";
+import { Deeds, Mark } from "shared/family/home/goals";
+import { Memory } from "shared/family/home/memories";
+import { Trust } from "shared/family/home/trust";
+import { House } from "shared/family/house";
+import { AttributeId, Scores } from "shared/family/people/attributes";
+import { Outfit, Wardrobe } from "shared/family/wardrobe/outfit";
 import { CallRecord } from "shared/jobs/rotation";
 import { RaidReport } from "shared/raid/settlement";
 
@@ -13,14 +23,35 @@ export type TraitId = "cautious" | "quick" | "steady";
 /** The five parts of a district. The pool hall is owned from the start. */
 export type Area = "pool hall" | "garage row" | "market square" | "freight yard" | "viaduct crossing";
 
-export interface Recruit {
-	readonly id: number;
+/** Someone looking for work, exactly as they will be when they join. */
+export interface Candidate {
 	readonly name: string;
+	readonly age: number;
+	/** Which of the skin tones they have. */
+	readonly complexion: number;
+	/** Which jacket colour they came in. */
+	readonly look: number;
 	readonly specialty: Specialty;
 	readonly trait: TraitId;
-	/** Which jacket colour they wear. */
-	readonly look: number;
+	/** Their life before the family, by id. See people/stories.ts. */
+	readonly story: string;
+	scores: Scores;
+	/** What they came in, and their three looks. */
+	wardrobe: Wardrobe;
+	/** Two things they do not know about themselves yet. Never sent to a screen before they come out. */
+	talents: Array<AttributeId>;
+}
+
+export interface Recruit extends Candidate {
+	readonly id: number;
 	readonly hiredAt: number;
+	/** Promotion points that have not been spent. */
+	points: number;
+	/** How many of their talents have come out. */
+	discovered: number;
+	/** Operations in which they really used a skill. */
+	melee: number;
+	firearms: number;
 	weapon: MeleeId;
 	assignment: Assignment;
 	level: number;
@@ -29,6 +60,10 @@ export interface Recruit {
 	perks: Array<string>;
 	/** Personal investments bought, 0 to 3. */
 	invested: number;
+	/** The first of them came from a mentor, for free. */
+	gifted?: boolean;
+	/** Protection, accessories and guns that are theirs for good. */
+	kit: Kit;
 	/** Operations they still have to sit out. */
 	injury: number;
 	/** Getting over a revival, which no clinic can hurry. */
@@ -39,16 +74,15 @@ export interface Recruit {
 	rescues: number;
 	earned: number;
 	/** The latest things worth remembering, newest last. */
-	memories: Array<string>;
+	memories: Array<Memory>;
+	/** What they think of the Boss, and why. */
+	trust: Trust;
+	/** What they have done that their own goal may ask for. */
+	deeds: Deeds;
+	/** When their goal came true. */
+	goalDone?: number;
 	/** Server time they fell. Missing while they are alive. */
 	fellAt?: number;
-}
-
-export interface Candidate {
-	readonly name: string;
-	readonly specialty: Specialty;
-	readonly trait: TraitId;
-	readonly look: number;
 }
 
 /** Someone in the founders' portrait, as they looked that day. */
@@ -57,6 +91,9 @@ export interface Founder {
 	readonly name: string;
 	readonly specialty: Specialty;
 	readonly look: number;
+	readonly complexion: number;
+	/** That day's clothes, whatever they wear now. */
+	readonly outfit: Outfit;
 }
 
 /** How the family looks on the Strip. The items are in style.ts. */
@@ -79,6 +116,10 @@ export interface Memorial {
 	readonly specialty: Specialty;
 	readonly level: number;
 	readonly look: number;
+	readonly complexion: number;
+	/** The last thing they were pictured in. */
+	readonly outfit: Outfit;
+	readonly story: string;
 	readonly hiredAt: number;
 	readonly leftAt: number;
 	readonly jobs: number;
@@ -86,6 +127,12 @@ export interface Memorial {
 	readonly earned: number;
 	readonly lastAssignment: Assignment;
 	readonly memory: string;
+	/** Nobody has said goodbye yet. */
+	readonly farewell?: boolean;
+	/** What was left on the stone. */
+	readonly keepsake?: string;
+	/** One of the stones along the path. */
+	readonly onPath?: boolean;
 }
 
 /** Something precious a family earned, or took. Each one exists once. */
@@ -137,6 +184,8 @@ export interface PendingRescue {
 export interface FamilyState {
 	version: number;
 	name: string;
+	/** The family's own name and colors, once the Boss has picked them. */
+	house?: House;
 	cash: number;
 	crates: number;
 	/** The Boss's own money, for looks only. */
@@ -147,10 +196,18 @@ export interface FamilyState {
 	/** Rivals this family lost nothing to, by id, until there are enough for the Untouchable sign. */
 	stopped: Array<number>;
 	nextId: number;
+	/** What the first two remember about each other. */
+	sharedMemory: string;
 	/** What the Boss carries. */
 	bossWeapon: MeleeId;
-	/** For the friends' round: a gun for the Boss, with a full allowance every time. */
-	testGun?: GunId;
+	bossKit: Kit;
+	/** Nell's door is open for good. */
+	metNell?: boolean;
+	/** Rounds the family owns that are not set aside for the guards. */
+	ammo: Record<GunId, number>;
+	/** Who carries the one gun on jobs and raids, and who carries it at home. */
+	fieldArms?: Arms;
+	homeArms?: Arms;
 	/** Fights without flashes, shaking and vibration. */
 	calm?: boolean;
 	recruits: Array<Recruit>;
@@ -193,6 +250,16 @@ export interface FamilyState {
 	/** Pool hall extensions bought, 0 to 3. */
 	seatsBought: number;
 	built: Record<string, boolean>;
+	/** What two people are to each other, by both their ids. */
+	bonds: Record<string, Bond>;
+	/** What people's goals left in the pool hall. */
+	marks: Array<Mark>;
+	/** What they bought with Robux. */
+	purse: Purse;
+	/** What they have with other Bosses. */
+	social: Social;
+	/** The last things anyone said at home. */
+	heard: Array<string>;
 	graves: Array<Memorial>;
 	alumni: Array<Memorial>;
 	raid: RaidRecord;

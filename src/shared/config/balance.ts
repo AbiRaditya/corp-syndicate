@@ -80,6 +80,12 @@ export const BOSS_RETURN_SECONDS = 5;
 export const CREW_SIGHT = 45;
 /** From seeing a threat to doing something about it. */
 export const CREW_REACTION_SECONDS = 0.6;
+/** From being told something to doing it. */
+export const ORDER_SECONDS = 0.5;
+/** Without a way through, they try another after this long. */
+export const REROUTE_SECONDS = 2;
+/** A leader has to be this close for anyone to notice. */
+export const LEADER_REACH = 30;
 /** Half the angle of the cone a recruit's shots land in, and how much a fresh hit widens it. */
 export const CREW_AIM_DEGREES = 4;
 export const CREW_FLINCH_DEGREES = 3;

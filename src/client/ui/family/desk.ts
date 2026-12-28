@@ -14,8 +14,19 @@ export interface Question {
 	readonly request: ManageRequest;
 }
 
-/** "style" is a page of the family tab. */
-export type TabId = "family" | "style" | "hire" | "district" | "jobs" | "raid" | "memorial";
+/** "style", "gear", "house", "club" and "offers" are pages of the family tab. */
+export type TabId =
+	| "family"
+	| "style"
+	| "gear"
+	| "house"
+	| "club"
+	| "offers"
+	| "hire"
+	| "district"
+	| "jobs"
+	| "raid"
+	| "memorial";
 
 export interface Desk {
 	readonly view: FamilyView;

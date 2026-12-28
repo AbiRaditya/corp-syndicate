@@ -36,6 +36,9 @@ export interface DuelMind {
 	nextAt: number;
 	chainLeft: number;
 	guardUntil: number;
+	/** Blows taken without an answer, and when the last one landed. */
+	taken: number;
+	struckAt: number;
 }
 
 export interface DuelMove {
@@ -45,11 +48,24 @@ export interface DuelMove {
 }
 
 export function newMind(): DuelMind {
-	return { seen: "", seenAt: 0, answered: true, nextAt: 0, chainLeft: 0, guardUntil: 0 };
+	return {
+		seen: "",
+		seenAt: 0,
+		answered: true,
+		nextAt: 0,
+		chainLeft: 0,
+		guardUntil: 0,
+		taken: 0,
+		struckAt: -math.huge,
+	};
 }
 
 /** Long enough to meet the next blow of a chain, which they draw back for. */
 const GUARD_SECONDS = 1.05;
+/** After this many blows in a row anybody covers up, and comes back swinging. */
+const ENOUGH = 2;
+const COVER_SECONDS = 1.25;
+const FORGETS_AFTER = 3;
 const BREAK_SECONDS = 0.9;
 const BREAK_VARIES = 1.1;
 
@@ -80,6 +96,18 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 			mind.guardUntil = 0;
 			if (now >= me.stepReadyAt && roll() < 0.6) return { guard: false, step: true };
 		} else if (them.phase === "light" && roll() < 0.65) mind.guardUntil = now + GUARD_SECONDS;
+	}
+	const hitAt = now - view.struckAgo;
+	if (view.struckAgo < 0.5 && hitAt > mind.struckAt + 0.15) {
+		mind.taken = hitAt - mind.struckAt < FORGETS_AFTER ? mind.taken + 1 : 1;
+		mind.struckAt = hitAt;
+		// Someone who is being taught takes a little more of it.
+		if (mind.taken >= ENOUGH && threatened && roll() < 0.85 / view.patience) {
+			mind.taken = 0;
+			mind.guardUntil = now + COVER_SECONDS;
+			mind.nextAt = mind.guardUntil;
+			mind.chainLeft = 2;
+		}
 	}
 	// Nobody sees the first blow of a chain coming in time, but the second is no surprise.
 	const underFire = view.struckAgo < 0.35 && threatened && now >= mind.guardUntil;

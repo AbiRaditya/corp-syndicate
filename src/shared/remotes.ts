@@ -58,12 +58,14 @@ export const enum RemoteName {
 	Card = "Card",
 	/** Client → server: ChallengeRequest. Server → client: Invitation, or nothing to close it. */
 	Challenge = "Challenge",
+	/** Server → client: a Conversation that waits for an answer. */
+	Talk = "Talk",
 	/** Server → client: something to see or hear. Never changes the game. */
 	Effect = "Effect",
 }
 
 /** Screens that a door on the Strip opens. */
-export type ScreenName = "family" | "style";
+export type ScreenName = "family" | "style" | "gear" | "memorial";
 
 /** The families a Boss can look at, those open to a raid first. */
 export interface RaidBoard {
@@ -106,6 +108,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Caption,
 	RemoteName.Card,
 	RemoteName.Challenge,
+	RemoteName.Talk,
 	RemoteName.Effect,
 ];
 

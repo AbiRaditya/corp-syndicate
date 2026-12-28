@@ -1,8 +1,13 @@
 /** One person's page: who they are, what they bring in, and everything the Boss can do for them. */
 
-import React from "@rbxts/react";
+import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Beside, Button, Card, Columns, Face, Placed, Round, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Columns, Face, Placed, Round, Scroll, Stack, Text, picture } from "client/ui/family/kit";
+import { AttributesCard, PracticeCard } from "client/ui/family/Attributes";
+import { KitCard, RiskCard } from "client/ui/family/GearParts";
+import { hasDecision } from "shared/family/home/talk";
+import { LifeStory } from "client/ui/family/LifeStory";
+import { Mirror } from "client/ui/family/Mirror";
 import { Promotion } from "client/ui/family/Promotion";
 import { DARK, FADED, GOLD, LIGHT, RAISED, useSizes, WARNING } from "client/ui/family/theme";
 import { localDate, localDeadline, useNow } from "client/ui/family/time";
@@ -292,7 +297,15 @@ function Profile({ recruit, order }: PartProps) {
 			<Card>
 				<Beside
 					sideWidth={compact ? 56 : 84}
-					side={<Face name={recruit.name} look={recruit.look} size={compact ? 56 : 84} grey={fallen} />}
+					side={
+						<Face
+							name={recruit.name}
+							look={recruit.look}
+							person={picture(recruit)}
+							size={compact ? 56 : 84}
+							grey={fallen}
+						/>
+					}
 				>
 					<Text size="title" text={recruit.name} />
 					<Text size="small" color={FADED} text={`${rankOf(recruit.level)} · level ${recruit.level}`} />
@@ -339,8 +352,10 @@ function Profile({ recruit, order }: PartProps) {
 					<Text size="small" color={FADED} text="Tap to change. Every weapon is free." />
 				</Beside>
 			</Card>
+			<LifeStory face={recruit} />
 			{!fallen && <Income recruit={recruit} />}
 			{!fallen && <Mark recruit={recruit} />}
+			<PracticeCard recruit={recruit} />
 		</Stack>
 	);
 }
@@ -365,7 +380,7 @@ function History({ recruit, order }: PartProps) {
 				<Text text="Memories" />
 				{memories.size() === 0 && <Text size="small" color={FADED} text="Nothing to tell yet" />}
 				{memories.map((memory, index) => (
-					<Text key={`Memory${index}`} size="small" light={true} text={memory} />
+					<Text key={`Memory${index}`} size="small" light={true} text={memory.text} />
 				))}
 			</Card>
 		</Stack>
@@ -374,20 +389,35 @@ function History({ recruit, order }: PartProps) {
 
 export function Ledger({ recruit, onBack }: { readonly recruit: Recruit; readonly onBack: () => void }) {
 	const { width, compact, gap } = useSizes();
+	const [dressing, setDressing] = useState(false);
+	const { view, send } = useDesk();
 	const half = math.floor((width - gap) / 2);
 	const fallen = recruit.fellAt !== undefined;
 	const onDuty = recruit.assignment === "field" || recruit.assignment === "guard";
+	if (dressing && !fallen) return <Mirror recruit={recruit} onBack={() => setDressing(false)} />;
 	return (
 		<Scroll>
-			<Button key="Back" text="Back to the family" width={compact ? 170 : 220} onPress={onBack} />
+			<Columns key="Top" width={width} count={compact ? 3 : 4}>
+				<Button text="Back to the family" onPress={onBack} />
+				<Button text="Dressing room" disabled={fallen} onPress={() => setDressing(true)} />
+				<Button
+					kind={hasDecision(view.state, recruit) ? "gold" : "plain"}
+					text={`Talk to ${firstName(recruit.name)}`}
+					disabled={fallen}
+					onPress={() => send({ kind: "talk", id: recruit.id })}
+				/>
+			</Columns>
 			<Columns width={width} count={2}>
 				<Profile recruit={recruit} />
 				<Stack gap={gap}>
 					{fallen && <Revival recruit={recruit} />}
 					{!fallen && perkChoice(recruit) !== undefined && <Promotion recruit={recruit} width={half} />}
+					{!fallen && <AttributesCard key={`Attributes${recruit.id}`} recruit={recruit} width={half} />}
 					{!fallen && recruit.injury >= 2 && <Treatment recruit={recruit} />}
 					{!fallen && <Moves recruit={recruit} width={half} />}
 					{!fallen && onDuty && <Radio recruit={recruit} />}
+					{!fallen && <KitCard who={recruit.id} />}
+					<RiskCard recruit={recruit} />
 					<History recruit={recruit} />
 					{!fallen && <Retirement recruit={recruit} />}
 				</Stack>

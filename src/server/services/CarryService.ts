@@ -111,7 +111,7 @@ export class CarryService {
 		if (item !== undefined) this.show(item);
 	}
 
-	public allow(district: number, team: string): void {
+	public allow(district: number, team: string | undefined): void {
 		this.board.allow(district, team);
 	}
 
@@ -226,6 +226,12 @@ export class CarryService {
 		if (item.fighterId === body.setup.id || (item.team !== undefined && item.team !== body.setup.team))
 			return false;
 		return distance(this.fighters.pointOf(body), item.position) <= PICKUP_REACH;
+	}
+
+	/** Where this one thing has to go now. */
+	public aim(itemId: number, van: Point): void {
+		const item = this.board.get(itemId);
+		if (item !== undefined) item.van = van;
 	}
 
 	/** The van or car has moved, and everything here goes there now. */

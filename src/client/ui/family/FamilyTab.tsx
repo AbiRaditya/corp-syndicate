@@ -2,9 +2,24 @@
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Beside, Button, Columns, Face, Pad, Placed, Round, Scroll, Text } from "client/ui/family/kit";
+import {
+	Beside,
+	Button,
+	Card,
+	Columns,
+	Face,
+	Pad,
+	Placed,
+	Round,
+	Scroll,
+	Text,
+	picture as pictured,
+} from "client/ui/family/kit";
 import { CARD, DARK, FADED, GOLD, LIGHT, RAISED, WARNING, useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
+import { familyTitle } from "shared/family/house";
+import { hasDecision } from "shared/family/home/talk";
+import { hasToken } from "shared/family/gear";
 import { perkChoice, SPECIALTIES } from "shared/family/crewTraits";
 import { rankOf } from "shared/family/familyRules";
 import { conditionOf, countdown, openSeats, reviveSecondsLeft, seatSummary } from "shared/family/familyText";
@@ -44,6 +59,7 @@ function Portrait({ recruit, now, onOpen, order }: PortraitProps) {
 	const left = reviveSecondsLeft(recruit, now);
 	const fallen = left !== undefined;
 	const promotion = !fallen && perkChoice(recruit) !== undefined;
+	const wantsWord = hasDecision(useDesk().view.state, recruit);
 	const picture = pictureHeight(compact);
 	const line = small + 4;
 	return (
@@ -65,6 +81,7 @@ function Portrait({ recruit, now, onOpen, order }: PortraitProps) {
 			<Face
 				name={recruit.name}
 				look={recruit.look}
+				person={pictured(recruit)}
 				size={picture}
 				wide={true}
 				grey={fallen}
@@ -107,7 +124,13 @@ function Portrait({ recruit, now, onOpen, order }: PortraitProps) {
 			/>
 			<Line
 				y={picture + 5 + line * 2}
-				text={left !== undefined ? `${countdown(left)} to revive` : conditionOf(recruit)}
+				text={
+					left !== undefined
+						? `${countdown(left)} to revive`
+						: wantsWord
+							? "Wants a word"
+							: conditionOf(recruit)
+				}
 				color={fallen || recruit.injury > 0 ? WARNING : GOLD}
 			/>
 		</textbutton>
@@ -149,17 +172,48 @@ export function FamilyTab({ onOpen }: { readonly onOpen: (id: number) => void })
 			<Beside
 				key="Seats"
 				after={true}
-				sideWidth={compact ? 220 : 300}
+				sideWidth={compact ? 390 : 560}
 				side={
-					<Button
-						kind={freeLook ? "gold" : "plain"}
-						text={freeLook ? "Pick your free suit and paint" : "Car, suit and pose"}
-						onPress={() => goTo("style")}
-					/>
+					<Columns width={compact ? 390 : 560} count={state.house !== undefined ? 4 : 3} gap={6}>
+						<Button
+							kind={freeLook ? "gold" : "plain"}
+							text={freeLook ? "Free suit" : "Car and suit"}
+							onPress={() => goTo("style")}
+						/>
+						<Button
+							kind={hasToken(state) ? "gold" : "plain"}
+							text={hasToken(state) ? "Rosa's token" : "Gear"}
+							onPress={() => goTo("gear")}
+						/>
+						<Button text="Friends" onPress={() => goTo("club")} />
+						{state.house !== undefined && <Button text="Name" onPress={() => goTo("house")} />}
+					</Columns>
 				}
 			>
-				<Text text={seatSummary(state)} />
+				<Text text={familyTitle(state)} />
+				<Text size="small" color={FADED} text={seatSummary(state)} />
 			</Beside>
+			{state.house === undefined && (
+				<Card key="House" edge={GOLD}>
+					<Beside
+						after={true}
+						sideWidth={compact ? 150 : 220}
+						side={<Button kind="gold" text="Name the family" onPress={() => goTo("house")} />}
+					>
+						<Text text="Your family has no name yet" />
+						<Text
+							size="small"
+							color={FADED}
+							text="Pick one, and the two colors that go on the pool hall."
+						/>
+					</Beside>
+				</Card>
+			)}
+			{!state.opened && (
+				<Card key="Memory">
+					<Text size="small" light={true} text={state.sharedMemory} />
+				</Card>
+			)}
 			{!saved && <Text key="Unsaved" size="small" color={WARNING} text="This place can't save your progress" />}
 			<Columns key="Wall" width={width} count={compact ? 4 : math.max(4, math.floor(width / 180))}>
 				{state.recruits.map((recruit) => (

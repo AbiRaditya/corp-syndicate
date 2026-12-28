@@ -18,6 +18,7 @@ import {
 	RescueAnswer,
 	RescuePrompt,
 } from "shared/family/messages";
+import { Conversation } from "shared/family/home/talk";
 import { firstLookProblem } from "shared/family/style";
 import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "shared/remotes";
 
@@ -46,6 +47,7 @@ export class FamilyController {
 	private rescue: RescuePrompt | undefined;
 	private raidReport: RaidNews | undefined;
 	private card: CardView | undefined;
+	private talk: Conversation | undefined;
 	private invitation: Invitation | undefined;
 	/** The free suit, paint and pose come up by themselves once. */
 	private offeredLook = false;
@@ -84,6 +86,7 @@ export class FamilyController {
 				this.report = undefined;
 				this.raidReport = undefined;
 				this.card = undefined;
+				this.talk = undefined;
 			} else if (this.view.state.unread > 0 && !this.shownUnread) {
 				// Something happened while they were away: that comes before anything else.
 				const { reports } = this.view.state;
@@ -110,6 +113,11 @@ export class FamilyController {
 		waitForRemote(RemoteName.Card).OnClientEvent.Connect((card) => {
 			if (this.open || this.isReading() || this.view === undefined || this.view.busy) return;
 			this.card = card as CardView;
+			this.render();
+		});
+		waitForRemote(RemoteName.Talk).OnClientEvent.Connect((talk) => {
+			this.open = false;
+			this.talk = talk as Conversation;
 			this.render();
 		});
 		this.challengeRemote.OnClientEvent.Connect((invitation) => {
@@ -148,8 +156,14 @@ export class FamilyController {
 
 	/** Something that has to be put away first covers the screen. */
 	private isReading(): boolean {
-		const { report, rescue, raidReport, card } = this;
-		return report !== undefined || rescue !== undefined || raidReport !== undefined || card !== undefined;
+		const { report, rescue, raidReport, card, talk } = this;
+		return (
+			talk !== undefined ||
+			report !== undefined ||
+			rescue !== undefined ||
+			raidReport !== undefined ||
+			card !== undefined
+		);
 	}
 
 	/** Open the back room on this tab, or close it. Nothing opens over a report or a rescue. */
@@ -214,6 +228,15 @@ export class FamilyController {
 			onRescue: (answer: RescueAnswer) => this.rescueRemote.FireServer(answer),
 			raidReport: this.raidReport,
 			card: this.card,
+			talk: this.talk,
+			onTalk: (choice) => {
+				const { talk } = this;
+				this.talk = undefined;
+				this.render();
+				if (talk !== undefined && choice !== undefined) {
+					this.manage.FireServer({ kind: "answer", id: talk.id, about: talk.about, choice });
+				}
+			},
 			invitation: this.invitation,
 			onCardRead: (goTo?: TabId) => {
 				this.card = undefined;

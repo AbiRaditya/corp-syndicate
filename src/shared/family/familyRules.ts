@@ -16,8 +16,21 @@ import {
 	Memorial,
 	Recruit,
 	Specialty,
-	TraitId,
 } from "shared/family/familyTypes";
+import {
+	ATTRIBUTE_INFO,
+	AttributeId,
+	DISCOVERY_LEVELS,
+	MOST,
+	POINT,
+	POINTS_PER_LEVEL,
+	stepsOf,
+	TALENT,
+} from "shared/family/people/attributes";
+import { firstPair } from "shared/family/people/generate";
+import { newPurse } from "shared/shop/offers";
+import { newSocial } from "shared/family/community/ties";
+import { bestStory, remember } from "shared/family/home/memories";
 import { newRecord } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
 import { Business } from "shared/world/districtLayout";
@@ -31,7 +44,6 @@ export const REVIVE_SECONDS = 21_600;
 /** Two to start with, and two more after the first job. */
 export const FOUNDERS = 4;
 const JOBS_PER_MANAGER_MARK = 3;
-const MEMORIES_KEPT = 8;
 
 export interface Cost {
 	readonly cash: number;
@@ -89,49 +101,6 @@ export const LIMITS: Record<Exclude<Assignment, "reserve">, number> = {
 
 // ── New faces ──────────────────────────────────────────────────────────────
 
-const FIRST_NAMES = [
-	"Frankie",
-	"Lou",
-	"Dom",
-	"Rita",
-	"Sal",
-	"Connie",
-	"Mick",
-	"Gina",
-	"Tony",
-	"Vera",
-	"Artie",
-	"Nell",
-	"Benny",
-	"Rosa",
-	"Eddie",
-	"Carla",
-	"Gus",
-	"Dina",
-	"Leo",
-	"Marge",
-	"Nico",
-	"Stella",
-	"Ray",
-	"Bea",
-];
-const LAST_NAMES = [
-	"Marino",
-	"Kowal",
-	"Doyle",
-	"Rossi",
-	"Petrov",
-	"Lund",
-	"Greco",
-	"Hale",
-	"Moreau",
-	"Vance",
-	"Bruno",
-	"Kane",
-];
-const SPECIALTY_LIST: ReadonlyArray<Specialty> = ["driver", "enforcer", "lookout", "fixer"];
-const TRAIT_LIST: ReadonlyArray<TraitId> = ["cautious", "quick", "steady"];
-export const LOOKS = 8;
 /** Everyone can change it for free. */
 const FIRST_WEAPON: Record<Specialty, MeleeId> = {
 	driver: "crowbar",
@@ -140,64 +109,50 @@ const FIRST_WEAPON: Record<Specialty, MeleeId> = {
 	fixer: "crowbar",
 };
 
-function pick<T extends defined>(list: ReadonlyArray<T>, rng: Rng): T {
-	return list[math.min(list.size() - 1, math.floor(rng.nextNumber() * list.size()))];
-}
-
-/** Three people with different names and specialties, none sharing a name with the family. */
-export function newCandidates(state: FamilyState, rng: Rng, wanted: ReadonlyArray<Specialty> = []): Array<Candidate> {
-	const used = new Set<string>();
-	for (const recruit of state.recruits) used.add(recruit.name.split(" ")[0]);
-	const others = SPECIALTY_LIST.filter((each) => !wanted.includes(each));
-	const out = new Array<Candidate>();
-	while (out.size() < 3) {
-		const first = pick(FIRST_NAMES, rng);
-		if (used.has(first)) continue;
-		used.add(first);
-		let specialty = wanted[out.size()];
-		if (specialty === undefined) {
-			specialty = pick(others, rng);
-			others.remove(others.indexOf(specialty));
-		}
-		out.push({
-			name: `${first} ${pick(LAST_NAMES, rng)}`,
-			specialty,
-			trait: pick(TRAIT_LIST, rng),
-			look: math.floor(rng.nextNumber() * LOOKS) % LOOKS,
-		});
-	}
-	return out;
-}
-
 function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
 	const recruit: Recruit = {
 		...face,
 		id: state.nextId,
 		hiredAt: now,
+		points: 0,
+		discovered: 0,
+		melee: 0,
+		firearms: 0,
 		weapon: FIRST_WEAPON[face.specialty],
 		assignment: "reserve",
 		level: 1,
 		managed: 0,
 		perks: [],
 		invested: 0,
+		kit: { owned: [] },
 		injury: 0,
 		jobs: 0,
 		raids: 0,
 		rescues: 0,
 		earned: 0,
 		memories: [],
+		trust: {},
+		deeds: { contracts: [], shifts: 0, garageShifts: 0, won: 0 },
 	};
+	remember(recruit, { kind: "hired", text: "Joined the family", at: now });
 	state.nextId += 1;
 	state.recruits.push(recruit);
 	if (state.founders.size() < FOUNDERS) {
-		const { id, name, specialty, look } = recruit;
-		state.founders.push({ id, name, specialty, look });
+		const { id, name, specialty, look, complexion, wardrobe } = recruit;
+		state.founders.push({ id, name, specialty, look, complexion, outfit: wardrobe.strip });
+		// The picture is only taken once everyone is there, so they all wear what they have on that day.
+		if (state.founders.size() === FOUNDERS) {
+			state.founders = state.founders.map((each) => {
+				const now = findRecruit(state, each.id);
+				return now !== undefined ? { ...each, outfit: now.wardrobe.strip } : each;
+			});
+		}
 	}
 	return recruit;
 }
 
-/** A new family: a Driver, an Enforcer and a pool hall. Two more founders join after the first job. */
-export function newFamily(name: string, now: number): FamilyState {
+/** A new family: two people who already know each other, and a pool hall. Two more join after the first job. */
+export function newFamily(name: string, now: number, rng: Rng): FamilyState {
 	const state: FamilyState = {
 		version: SAVE_VERSION,
 		name,
@@ -208,7 +163,10 @@ export function newFamily(name: string, now: number): FamilyState {
 		founders: [],
 		stopped: [],
 		nextId: 1,
+		sharedMemory: "",
 		bossWeapon: "bat",
+		bossKit: { owned: [] },
+		ammo: { pistol: 0, shotgun: 0 },
 		recruits: [],
 		candidates: [],
 		freeHires: 0,
@@ -228,6 +186,11 @@ export function newFamily(name: string, now: number): FamilyState {
 		milestones: {},
 		seatsBought: 0,
 		built: {},
+		bonds: {},
+		marks: [],
+		heard: [],
+		social: newSocial(),
+		purse: newPurse(),
 		graves: [],
 		alumni: [],
 		raid: newRecord(),
@@ -236,8 +199,11 @@ export function newFamily(name: string, now: number): FamilyState {
 		paid: [],
 		rescueLesson: false,
 	};
-	enlist(state, { name: "Frankie Marino", specialty: "driver", trait: "quick", look: 0 }, now).assignment = "field";
-	enlist(state, { name: "Lou Kowal", specialty: "enforcer", trait: "steady", look: 1 }, now).assignment = "field";
+	const { pair, memory } = firstPair(state, rng);
+	for (const face of pair) enlist(state, face, now).assignment = "field";
+	state.sharedMemory = memory;
+	const [a, b] = state.recruits;
+	state.bonds[`${a.id}:${b.id}`] = { old: true, contracts: [], together: 0, saves: {} };
 	return state;
 }
 
@@ -269,7 +235,7 @@ export function rankOf(level: number): string {
 export function rateOf(recruit: Recruit): number {
 	let rate = 20 + 5 * (recruit.level - 1);
 	for (let i = 0; i < recruit.invested; i++) rate += INVESTMENTS[i].adds;
-	return rate;
+	return rate + stepsOf(recruit.scores.charisma);
 }
 
 /** What a manager brings in during one contract. */
@@ -410,6 +376,14 @@ export function assign(state: FamilyState, id: number, to: Assignment): string |
 	return undefined;
 }
 
+/** Put these two in the field and nobody else. Whoever was there goes to reserve. */
+export function bringPair(state: FamilyState, first: number, second: number): string | undefined {
+	for (const each of assignedTo(state, "field")) {
+		if (each.id !== first && each.id !== second) each.assignment = "reserve";
+	}
+	return assign(state, first, "field") ?? assign(state, second, "field");
+}
+
 export function setWeapon(state: FamilyState, id: number, weapon: MeleeId): void {
 	const recruit = findRecruit(state, id);
 	if (recruit !== undefined) recruit.weapon = weapon;
@@ -475,13 +449,16 @@ function memorial(recruit: Recruit, now: number): Memorial {
 		specialty: recruit.specialty,
 		level: recruit.level,
 		look: recruit.look,
+		complexion: recruit.complexion,
+		outfit: recruit.wardrobe.strip,
+		story: recruit.story,
 		hiredAt: recruit.hiredAt,
 		leftAt: now,
 		jobs: recruit.jobs,
 		rescues: recruit.rescues,
 		earned: recruit.earned,
 		lastAssignment: recruit.assignment,
-		memory: recruit.memories[recruit.memories.size() - 1] ?? "Always on time",
+		memory: bestStory(recruit) ?? "Always on time",
 	};
 }
 
@@ -496,16 +473,40 @@ export function retire(state: FamilyState, id: number, now: number): string | un
 	return undefined;
 }
 
-export function remember(recruit: Recruit, memory: string): void {
-	recruit.memories.push(memory);
-	while (recruit.memories.size() > MEMORIES_KEPT) recruit.memories.remove(0);
-}
-
-/** One service mark is one level. Returns whether they were promoted. */
+/** One service mark is one level, with points to spend and sometimes a surprise. Returns whether they were promoted. */
 export function giveMark(recruit: Recruit): boolean {
 	if (recruit.level >= MAX_LEVEL) return false;
 	recruit.level += 1;
+	recruit.points += POINTS_PER_LEVEL;
+	const talent = recruit.talents[recruit.discovered];
+	if (DISCOVERY_LEVELS.includes(recruit.level as 3) && talent !== undefined) {
+		recruit.discovered += 1;
+		recruit.scores[talent] = math.min(MOST, recruit.scores[talent] + TALENT);
+	}
 	return true;
+}
+
+/** What has come out about them so far, oldest first. */
+export function talentsOf(recruit: Recruit): Array<AttributeId> {
+	return recruit.talents.filter((_, index) => index < recruit.discovered);
+}
+
+/** Spend promotion points for good: how many on which attribute. */
+export function train(state: FamilyState, id: number, spend: Partial<Record<AttributeId, number>>): string | undefined {
+	const recruit = findRecruit(state, id);
+	if (recruit === undefined || recruit.fellAt !== undefined) return "They can't train now";
+	let total = 0;
+	for (const [attribute, points] of pairs(spend)) {
+		if (points < 0 || points !== math.floor(points)) return "That isn't a whole point";
+		if (recruit.scores[attribute] + points * POINT > MOST)
+			return `${ATTRIBUTE_INFO[attribute].title} can't go higher`;
+		total += points;
+	}
+	if (total === 0) return "Choose what to train first";
+	if (total > recruit.points) return "Not enough points";
+	recruit.points -= total;
+	for (const [attribute, points] of pairs(spend)) recruit.scores[attribute] += points * POINT;
+	return undefined;
 }
 
 export function managerWorked(recruit: Recruit): boolean {
@@ -532,7 +533,7 @@ export function deadlineOf(recruit: Recruit): number | undefined {
 export function expire(state: FamilyState, now: number): Array<Memorial> {
 	const lost = state.recruits.filter((each) => each.fellAt !== undefined && now >= each.fellAt + REVIVE_SECONDS);
 	if (lost.size() === 0) return [];
-	const graves = lost.map((each) => memorial(each, each.fellAt! + REVIVE_SECONDS));
+	const graves = lost.map((each) => ({ ...memorial(each, each.fellAt! + REVIVE_SECONDS), farewell: true }));
 	for (const grave of graves) state.graves.push(grave);
 	state.recruits = state.recruits.filter((each) => !lost.includes(each));
 	return graves;
@@ -549,6 +550,7 @@ export function revive(state: FamilyState, id: number, pay: Pay, now: number): s
 	recruit.injury = 2;
 	recruit.revived = true;
 	recruit.assignment = "reserve";
-	remember(recruit, "Came back when everyone had given up");
+	recruit.trust.broughtBack = true;
+	remember(recruit, { kind: "back", text: "Came back when everyone had given up", at: now });
 	return undefined;
 }

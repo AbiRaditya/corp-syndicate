@@ -1,6 +1,7 @@
 import { describe, expect, it } from "../framework";
+import { knownFamily } from "../people";
 import { perkChoice } from "shared/family/crewTraits";
-import { assign, build, choosePerk, fall, hire, invest, newFamily } from "shared/family/familyRules";
+import { assign, build, choosePerk, fall, hire, invest } from "shared/family/familyRules";
 import { nextStep } from "shared/family/guidance";
 import { board, jobLocks } from "shared/jobs/unlocks";
 import { applyOutcome, lineupOf } from "shared/family/operations";
@@ -9,7 +10,7 @@ import { Rng } from "shared/rng";
 
 describe("Guidance", () => {
 	it("walks a new Boss from the first job to the last stand", () => {
-		const state = newFamily("Kings", 0);
+		const state = knownFamily("Kings", 0);
 		const treasury = new Treasury(state);
 		const pay = (cost: { cash: number; crates: number }) => treasury.spend(cost);
 		expect(nextStep(state)).toContain("Payroll Run");
@@ -62,7 +63,7 @@ describe("Guidance", () => {
 	});
 
 	it("puts someone who can still be saved above everything else", () => {
-		const state = newFamily("Kings", 0);
+		const state = knownFamily("Kings", 0);
 		fall(state, 1, 0);
 		expect(nextStep(state)).toContain("Earn $600");
 		state.cash = 600;

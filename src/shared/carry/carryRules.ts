@@ -109,8 +109,8 @@ export class LootBoard {
 		return held;
 	}
 
-	/** Say who may take the loot in this district. People keep their own side. */
-	public allow(district: number, team: string): void {
+	/** Say who may take the loot in this district, or let everyone. People keep their own side. */
+	public allow(district: number, team: string | undefined): void {
 		for (const item of this.items) if (item.district === district && item.kind !== "person") item.team = team;
 	}
 

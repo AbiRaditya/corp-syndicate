@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
+import { ArmsCard, RiskCard } from "client/ui/family/GearParts";
 import { Figures } from "client/ui/family/Figures";
-import { Beside, Button, Card, Columns, Face, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Columns, Face, Placed, Scroll, Stack, Text, picture } from "client/ui/family/kit";
 import { DARK, FADED, GOLD, RAISED, useSizes, WARNING } from "client/ui/family/theme";
 import { money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
@@ -36,7 +37,10 @@ function Seat({ recruit, price, onLeave, order }: SeatProps) {
 	const name = firstName(recruit.name);
 	return (
 		<Card order={order} color={RAISED} gap={6}>
-			<Beside sideWidth={32} side={<Face name={recruit.name} look={recruit.look} size={32} />}>
+			<Beside
+				sideWidth={32}
+				side={<Face name={recruit.name} look={recruit.look} person={picture(recruit)} size={32} />}
+			>
 				<Text size="small" text={name} />
 				<Text size="small" light={true} text={cost} />
 			</Beside>
@@ -55,7 +59,10 @@ function Waiting({ recruit, onBring, order }: { readonly recruit: Recruit; reado
 			sideWidth={compact ? 124 : 160}
 			side={<Button text={`Bring ${name}`} onPress={onBring} />}
 		>
-			<Beside sideWidth={36} side={<Face name={recruit.name} look={recruit.look} size={36} />}>
+			<Beside
+				sideWidth={36}
+				side={<Face name={recruit.name} look={recruit.look} person={picture(recruit)} size={36} />}
+			>
 				<Text size="small" text={name} />
 				<Text
 					size="small"
@@ -169,7 +176,10 @@ export function Outfitter({ card, onBack }: { readonly card: RivalCard; readonly
 				{npc && <Text size="small" color={GOLD} text={NPC_LABEL} />}
 			</Beside>
 			<Columns width={width} count={2}>
-				<Crew width={half} crew={crew} seats={bill.seats} onChange={setPicked} />
+				<Stack gap={gap}>
+					<Crew width={half} crew={crew} seats={bill.seats} onChange={setPicked} />
+					<ArmsCard side="field" width={half} />
+				</Stack>
 				<Stack gap={gap}>
 					<Card gap={6}>
 						<Text text="The outfitter's price" />
@@ -195,6 +205,10 @@ export function Outfitter({ card, onBack }: { readonly card: RivalCard; readonly
 							crew.map((each) => each.name),
 						)}
 					/>
+					{!npc && crew.map((each) => <RiskCard key={`Risk${each.id}`} recruit={each} />)}
+					{card.armed !== undefined && (
+						<Text size="small" color={WARNING} text={`One of their guards carries a ${card.armed}`} />
+					)}
 					{blocked !== undefined && <Text size="small" color={WARNING} text={blocked} />}
 					{card.seal !== agreed ? (
 						<Changed onAgree={() => setAgreed(card.seal)} />

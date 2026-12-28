@@ -6,21 +6,32 @@
 
 import { SPECIALTIES } from "shared/family/crewTraits";
 import { dollars, rankOf } from "shared/family/familyRules";
-import { FamilyState, Recruit, Specialty } from "shared/family/familyTypes";
+import { BLOCK_CAPTAIN_AT, ROOFTOP_SIGN_AT, SHOP_SIGN_AT } from "shared/family/reputation";
+import { FamilyState, Specialty } from "shared/family/familyTypes";
+import { Outfit } from "shared/family/wardrobe/outfit";
+import { bestStory } from "shared/family/home/memories";
+import { familyTitle } from "shared/family/house";
+import { CUP_PLACES, CUP_WEEKS } from "shared/family/community/cup";
+import { bestKnownFor, NEIGHBORS } from "shared/family/community/ties";
+import { hasPin, hasReceipt, PIN_JOBS } from "shared/family/home/goals";
 import { portraitOf } from "shared/family/portrait";
 import { featured, Rgb, STYLE_PRICES, StyleItem, styleItem, StyleKind } from "shared/family/style";
 import { isUntouchable, UNTOUCHABLE_RIVALS } from "shared/raid/settlement";
 
-/** Reputation needed for each reward. */
-export const SHOP_SIGN_AT = 3;
-export const BLOCK_CAPTAIN_AT = 10;
-export const ROOFTOP_SIGN_AT = 25;
-
-export type Trophy = "shop sign" | "rooftop sign" | "gold portrait" | "untouchable";
+export type Trophy =
+	| "shop sign"
+	| "rooftop sign"
+	| "gold portrait"
+	| "untouchable"
+	| "signed receipt"
+	| "good neighbor"
+	| "ironvale cup";
 
 export interface FamilyCard {
 	readonly id: number;
 	readonly name: string;
+	/** The family's own name, once it has one. */
+	readonly house?: string;
 	readonly title: string;
 	/** Style item ids. */
 	readonly paint?: string;
@@ -29,32 +40,22 @@ export interface FamilyCard {
 	readonly friend?: {
 		readonly name: string;
 		readonly look: number;
+		readonly complexion: number;
+		readonly outfit: Outfit;
 		readonly specialty: Specialty;
 		readonly level: number;
+		/** Wears the gold wheel pin. */
+		readonly pin?: boolean;
 	};
 	/** The best story the recruit beside the car can tell. */
 	readonly story?: string;
+	/** What visitors say most often. */
+	readonly knownFor?: string;
 	readonly trophies: ReadonlyArray<Trophy>;
 }
 
 export function titleOf(reputation: number): string {
 	return reputation >= BLOCK_CAPTAIN_AT ? "Block Captain" : "Boss";
-}
-
-/** Getting hurt is nobody else's business. */
-const HURT = " the hard way";
-
-/** A rescue makes the best story, then the latest job or raid they came through. */
-export function storyOf(recruit: Recruit): string | undefined {
-	const { memories } = recruit;
-	for (const opening of ["Carried", "Came through"]) {
-		for (let i = memories.size() - 1; i >= 0; i--) {
-			const memory = memories[i];
-			if (memory.sub(1, opening.size()) !== opening) continue;
-			return memory.sub(-HURT.size()) === HURT ? memory.sub(1, -HURT.size() - 1) : memory;
-		}
-	}
-	return undefined;
 }
 
 export function familyCard(id: number, name: string, state: FamilyState): FamilyCard {
@@ -65,9 +66,13 @@ export function familyCard(id: number, name: string, state: FamilyState): Family
 	if (portraitOf(state)?.gold === true) trophies.push("gold portrait");
 	if (reputation >= SHOP_SIGN_AT) trophies.push("shop sign");
 	if (reputation >= ROOFTOP_SIGN_AT) trophies.push("rooftop sign");
+	if (hasReceipt(state)) trophies.push("signed receipt");
+	if (state.social.neighborAt !== undefined) trophies.push("good neighbor");
+	if (state.social.cups.size() > 0) trophies.push("ironvale cup");
 	return {
 		id,
 		name,
+		house: state.house !== undefined ? familyTitle(state) : undefined,
 		title: titleOf(reputation),
 		paint: style.paint,
 		suit: style.suit,
@@ -75,10 +80,14 @@ export function familyCard(id: number, name: string, state: FamilyState): Family
 		friend: friend && {
 			name: friend.name,
 			look: friend.look,
+			complexion: friend.complexion,
+			outfit: friend.wardrobe.strip,
 			specialty: friend.specialty,
 			level: friend.level,
+			pin: hasPin(friend) ? true : undefined,
 		},
-		story: friend && storyOf(friend),
+		story: friend && bestStory(friend),
+		knownFor: bestKnownFor(state),
 		trophies,
 	};
 }
@@ -96,6 +105,15 @@ export interface CardItem {
 const REPUTATION = "It comes from paid jobs, from winning raids and from holding on to something when you're raided.";
 
 const TROPHIES: Record<Trophy, { readonly value: string; readonly how: string }> = {
+	"ironvale cup": {
+		value: "Ironvale Cup",
+		how: `Finish a ${CUP_WEEKS}-week season among the first ${CUP_PLACES}, by raids against other players.`,
+	},
+	"good neighbor": {
+		value: "Good Neighbor plate",
+		how: `Finish joint jobs with ${NEIGHBORS} different Bosses. It hangs on the back of the car.`,
+	},
+	"signed receipt": { value: "The merchants' signed receipt", how: "Clear Paid in Full for the first time" },
 	untouchable: {
 		value: "Untouchable sign",
 		how: `Lose nothing while defending against ${UNTOUCHABLE_RIVALS} different rivals. It hangs above the pool hall door.`,
@@ -138,6 +156,20 @@ export function cardItems(card: FamilyCard): Array<CardItem> {
 			label: "Best story",
 			value: story ?? "Nothing to tell yet",
 			how: "Recruits remember the jobs and raids they come through. Carrying a teammate to safety makes the best story.",
+		});
+	}
+	if (friend?.pin === true) {
+		items.push({
+			label: "On the lapel",
+			value: "Gold wheel pin",
+			how: `A Driver earns it on ${PIN_JOBS} different jobs where the Boss and both recruits came home without one knockdown.`,
+		});
+	}
+	if (card.knownFor !== undefined) {
+		items.push({
+			label: "Known for",
+			value: card.knownFor,
+			how: "Visitors leave a card at the pool hall. This one is there most often.",
 		});
 	}
 	for (const trophy of trophies) items.push({ label: "Trophy", ...TROPHIES[trophy] });

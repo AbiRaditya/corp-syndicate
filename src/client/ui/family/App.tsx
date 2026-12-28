@@ -2,11 +2,14 @@
 
 import React, { useEffect, useState } from "@rbxts/react";
 import { Desk, DeskContext, Question, TabId } from "client/ui/family/desk";
+import { ClubTab } from "client/ui/family/ClubTab";
 import { DistrictTab } from "client/ui/family/DistrictTab";
 import { FamilyTab } from "client/ui/family/FamilyTab";
 import { FamilyCardScreen } from "client/ui/family/FamilyCardScreen";
+import { GearTab } from "client/ui/family/GearTab";
 import { HireTab } from "client/ui/family/HireTab";
 import { InvitePrompt } from "client/ui/family/InvitePrompt";
+import { HouseTab } from "client/ui/family/HouseTab";
 import { JobsTab } from "client/ui/family/JobsTab";
 import { Button, Dialog, Pair, Round, Text } from "client/ui/family/kit";
 import { Ledger } from "client/ui/family/Ledger";
@@ -15,6 +18,9 @@ import { RaidNews, RaidReportScreen } from "client/ui/family/RaidReportScreen";
 import { RaidTab } from "client/ui/family/RaidTab";
 import { ReportScreen } from "client/ui/family/ReportScreen";
 import { RescueScreen } from "client/ui/family/RescueScreen";
+import { OffersTab } from "client/ui/family/OffersTab";
+import { TalkScreen } from "client/ui/family/TalkScreen";
+import { Conversation } from "shared/family/home/talk";
 import { StyleTab } from "client/ui/family/StyleTab";
 import {
 	CARD,
@@ -57,6 +63,9 @@ export interface AppProps {
 	readonly board: RaidBoard | undefined;
 	/** Which tab to open on. */
 	readonly startTab: TabId;
+	/** Somebody waits for an answer. */
+	readonly talk: Conversation | undefined;
+	readonly onTalk: (choice: number | undefined) => void;
 	readonly onClose: () => void;
 	readonly onReportRead: () => void;
 	readonly onRequest: (request: ManageRequest) => void;
@@ -77,6 +86,9 @@ const TABS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly
 	{ id: "raid", title: "Raid", share: 50 },
 	{ id: "memorial", title: "History", share: 66 },
 ];
+
+/** Pages inside the family tab. */
+const PAGES: ReadonlyArray<TabId> = ["style", "gear", "house", "club", "offers"];
 
 interface PanelProps {
 	readonly sizes: Sizes;
@@ -115,7 +127,7 @@ function Panel({ sizes, headerLeft, onClose, tab, onTab, chosen, onChoose, desk,
 						key={`Tab${title}`}
 						Position={UDim2.fromOffset(left, compact ? 6 : pad)}
 						Size={UDim2.fromOffset(share * grow, tap)}
-						BackgroundColor3={id === (tab === "style" ? "family" : tab) ? RED : CARD}
+						BackgroundColor3={id === (PAGES.includes(tab) ? "family" : tab) ? RED : CARD}
 						BorderSizePixel={0}
 						Font={Enum.Font.GothamBold}
 						Text={title}
@@ -159,6 +171,10 @@ function Panel({ sizes, headerLeft, onClose, tab, onTab, chosen, onChoose, desk,
 					<Ledger recruit={recruit} onBack={() => onChoose(undefined)} />
 				)}
 				{tab === "style" && <StyleTab />}
+				{tab === "gear" && <GearTab />}
+				{tab === "house" && <HouseTab />}
+				{tab === "club" && <ClubTab />}
+				{tab === "offers" && <OffersTab />}
 				{tab === "hire" && <HireTab />}
 				{tab === "district" && <DistrictTab />}
 				{tab === "jobs" && <JobsTab />}
@@ -182,7 +198,7 @@ function boxFor(screen: Vector2) {
 const SCROLL_ROOM = 14;
 
 export function App(props: AppProps) {
-	const { screen, menuEnd, view, report, rescue, raidReport, card, invitation, startTab, onRequest } = props;
+	const { screen, menuEnd, view, report, rescue, raidReport, card, talk, invitation, startTab, onRequest } = props;
 	const [tab, setTab] = useState<TabId>(startTab);
 	const [chosen, setChosen] = useState<number>();
 	const [question, setQuestion] = useState<Question>();
@@ -211,7 +227,12 @@ export function App(props: AppProps) {
 		raid: props.onRaid,
 	};
 	const covered =
-		open || report !== undefined || rescue !== undefined || raidReport !== undefined || card !== undefined;
+		open ||
+		talk !== undefined ||
+		report !== undefined ||
+		rescue !== undefined ||
+		raidReport !== undefined ||
+		card !== undefined;
 
 	return (
 		<SizesContext.Provider value={sizes}>
@@ -284,6 +305,14 @@ export function App(props: AppProps) {
 				)}
 				{report !== undefined && rescue === undefined && (
 					<ReportScreen key="Report" report={report} onClose={props.onReportRead} />
+				)}
+				{talk !== undefined && !open && rescue === undefined && view !== undefined && (
+					<TalkScreen
+						key={`Talk${talk.id}${talk.about}`}
+						talk={talk}
+						person={view.state.recruits.find((each) => each.id === talk.id)}
+						onAnswer={props.onTalk}
+					/>
 				)}
 				{rescue !== undefined && (
 					<RescueScreen

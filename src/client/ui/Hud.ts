@@ -121,6 +121,7 @@ export class Hud {
 	private readonly keys = plain(makeLabel(this.gui, 14), false);
 	private readonly hint = makeLabel(this.gui, 18);
 	private readonly crosshair = new Instance("Frame");
+	private readonly lesson = makeLabel(this.gui, 24);
 	private readonly blocked = plain(makeLabel(this.gui, 26), false);
 	private readonly status = new Instance("Frame");
 	private readonly statusScale = new Instance("UIScale");
@@ -201,6 +202,18 @@ export class Hud {
 		inset.Parent = this.hint;
 		round(this.hint, new UDim(0, 8));
 
+		this.lesson.AutomaticSize = Enum.AutomaticSize.X;
+		this.lesson.Size = UDim2.fromOffset(0, 44);
+		this.lesson.Position = UDim2.fromScale(0.5, 0.3);
+		this.lesson.AnchorPoint = new Vector2(0.5, 0.5);
+		this.lesson.BackgroundColor3 = READY;
+		this.lesson.BackgroundTransparency = 0.1;
+		this.lesson.Visible = false;
+		const room = new Instance("UIPadding");
+		room.PaddingLeft = new UDim(0, 18);
+		room.PaddingRight = new UDim(0, 18);
+		room.Parent = this.lesson;
+		round(this.lesson, new UDim(0, 10));
 		this.crosshair.Size = UDim2.fromOffset(8, 8);
 		this.crosshair.Position = UDim2.fromScale(0.5, 0.5);
 		this.crosshair.AnchorPoint = new Vector2(0.5, 0.5);
@@ -417,6 +430,12 @@ export class Hud {
 	public setHint(text: string | undefined): void {
 		this.hint.Text = text ?? "";
 		this.hint.Visible = text !== undefined;
+	}
+
+	/** One big line in the middle, only while learning something. */
+	public setLesson(text: string | undefined): void {
+		this.lesson.Text = text ?? "";
+		this.lesson.Visible = text !== undefined;
 	}
 
 	public setCrew(slot: number, card: CrewCard | undefined): void {

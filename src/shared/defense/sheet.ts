@@ -1,6 +1,8 @@
 /** What an attacker faces: made from a saved family, so it is the same whether anyone is home or not. */
 
 import { DefensePlan, GuardPlan, PostId } from "shared/defense/plan";
+import { GunId } from "shared/combat/weapons";
+import { Arms, issuedArms } from "shared/family/gear";
 import { Gear } from "shared/family/crewTraits";
 import { FamilyState, Jewel, Recruit } from "shared/family/familyTypes";
 import { assignedTo, gearOf, staffedBusinesses } from "shared/family/familyRules";
@@ -11,6 +13,8 @@ export interface PostedGuard {
 	readonly recruit: Recruit;
 	readonly plan: GuardPlan;
 	readonly gear: Gear;
+	/** The gun they carry, and the rounds set aside for it. */
+	readonly arms?: Arms;
 }
 
 export interface DefenseSheet {
@@ -55,6 +59,7 @@ export function usablePost(post: PostId, built: Record<string, boolean>): PostId
 
 export function sheetOf(id: number, state: FamilyState, plan: DefensePlan = state.defense): DefenseSheet {
 	const jewel = jewelInCase(state);
+	const arms = issuedArms(state, "home");
 	const piles = planLoot(state, staffedBusinesses(state), jewel !== undefined);
 	return {
 		id,
@@ -66,6 +71,7 @@ export function sheetOf(id: number, state: FamilyState, plan: DefensePlan = stat
 			recruit,
 			plan: plan.guards[index],
 			gear: gearOf(state, recruit),
+			arms: arms?.who === recruit.id ? arms : undefined,
 		})),
 		piles,
 		haul: addUp(piles),
@@ -83,6 +89,8 @@ export interface RivalCard {
 	readonly revenge: boolean;
 	readonly strength: number;
 	readonly guards: number;
+	/** A guard carries this. */
+	readonly armed?: GunId;
 	readonly haul: Haul;
 	readonly value: number;
 	/** The outfitter's price for the Boss alone. Nothing for the NPC block. */
@@ -101,6 +109,7 @@ export function cardFor(
 ): RivalCard {
 	const { barriers, gate, bay } = sheet.plan;
 	const garageOpen = sheet.built.garage === true;
+	const armed = sheet.guards.find((each) => each.arms !== undefined)?.arms?.gun;
 	const seal = [
 		...sheet.piles.map((pile) => `${pile.place}:${pile.amount}`),
 		tostring(sheet.guards.size()),
@@ -108,6 +117,7 @@ export function cardFor(
 		gate,
 		bay,
 		tostring(garageOpen),
+		armed ?? "",
 	].join("|");
 	return {
 		id: sheet.id,
@@ -115,6 +125,7 @@ export function cardFor(
 		...about,
 		strength: sheet.strength,
 		guards: sheet.guards.size(),
+		armed,
 		haul: sheet.haul,
 		value: valueOf(sheet.haul),
 		soloFee: about.npc ? 0 : quoteFor(sheet.haul, 0).total,

@@ -1,6 +1,6 @@
 /** What a family shows on the Strip: its car, and a copy of one recruit who only stands there. */
 
-import { createCrewModel } from "server/world/CrewModels";
+import { createCrewModel, Dress } from "server/world/CrewModels";
 import { drawCar } from "server/world/Dressing";
 import { Pose, PosedPart, Rgb } from "shared/family/style";
 import { BAYS, CAR_SIZE } from "shared/world/stripLayout";
@@ -73,8 +73,8 @@ function bodyParts(model: Model): Array<BasePart> {
 }
 
 /** Yields while the body loads. Anchored, without a weapon, and known to nothing that fights. */
-export function standBeside(home: number, name: string, jacket: Color3, pose: Pose): Model {
-	const model = createCrewModel(name, jacket);
+export function standBeside(home: number, name: string, dress: Dress, pose: Pose): Model {
+	const model = createCrewModel(name, undefined, dress);
 	const { friend, nose } = BAYS[home];
 	const parts = bodyParts(model);
 	for (const part of parts) {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "../framework";
-import { newFamily } from "shared/family/familyRules";
+import { knownFamily } from "../people";
 import { FamilyState } from "shared/family/familyTypes";
 import { attackStrength, collectionFor, Haul, quoteFor, valueOf } from "shared/raid/raidEconomy";
 import {
@@ -85,7 +85,7 @@ describe("raid text: words", () => {
 describe("raid text: before the district is complete", () => {
 	let state: FamilyState;
 	beforeEach(() => {
-		state = newFamily("Kings", 0);
+		state = knownFamily("Kings", 0);
 	});
 
 	it("starts with the first job and the free hires", () => {
@@ -254,7 +254,7 @@ describe("raid text: looking back", () => {
 	});
 
 	it("knows which piece is at stake, and where each one came from", () => {
-		const state = newFamily("Vales", 0);
+		const state = knownFamily("Vales", 0);
 		const watch = { id: "w1", kind: "watch" as const, origin: "Vales", madeAt: 0 };
 		const ring = { id: "r1", kind: "ring" as const, origin: "Kings", madeAt: 5, takenAt: 9 };
 		state.jewelry = [watch, ring];

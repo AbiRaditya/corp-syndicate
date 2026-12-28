@@ -8,9 +8,11 @@ import { ChallengeService } from "server/services/ChallengeService";
 import { Family, FamilyService } from "server/services/FamilyService";
 import { paintCar } from "server/world/Dressing";
 import { parkCar, standBeside, toColor } from "server/world/StripDisplay";
+import { VisitService } from "server/services/VisitService";
+import { recordLine, rivalryWith } from "shared/family/community/ties";
 import { familyCard } from "shared/family/card";
 import { CardView } from "shared/family/messages";
-import { LOOK_COLORS } from "shared/family/looks";
+import { PARTS } from "shared/family/wardrobe/outfit";
 import { featured, PRIMER, STANDING, worn } from "shared/family/style";
 import { RemoteName } from "shared/remotes";
 
@@ -42,6 +44,7 @@ export class StripService {
 	constructor(
 		private readonly families: FamilyService,
 		private readonly challenges: ChallengeService,
+		private readonly visits: VisitService,
 		private readonly remotes: Map<RemoteName, RemoteEvent>,
 		/** Whether this player may ask for another card so soon. */
 		private readonly allow: (userId: number) => boolean,
@@ -76,11 +79,18 @@ export class StripService {
 	public showCard(viewer: Family, owner: Family): void {
 		if (viewer.gone || owner.gone || viewer.activity !== undefined) return;
 		const mine = viewer === owner;
+		const { social } = owner.state;
+		const rivalry = rivalryWith(viewer.state, owner.id);
 		const view: CardView = {
 			card: familyCard(owner.id, owner.name, owner.state),
 			mine,
 			muted: mine && this.challenges.isMuted(owner),
-			problem: mine ? undefined : this.challenges.problem(viewer, owner),
+			problem: mine ? undefined : this.challenges.problem(viewer, owner, "practice"),
+			doors: mine ? { closed: social.closed === true, garden: social.garden === true } : undefined,
+			jobProblem: mine ? undefined : this.challenges.problem(viewer, owner, "two cars"),
+			allianceProblem: mine ? "That's you" : this.challenges.problem(viewer, owner, "alliance"),
+			visitProblem: this.visits.problem(viewer, owner),
+			rivalry: rivalry !== undefined ? recordLine(rivalry) : undefined,
 		};
 		this.remotes.get(RemoteName.Card)!.FireClient(viewer.player, view);
 	}
@@ -113,18 +123,20 @@ export class StripService {
 
 	private showFriend(family: Family, display: Display): void {
 		const recruit = featured(family.state);
-		const suit = worn(family.state, "suit");
 		const pose = worn(family.state, "pose");
-		const key = recruit !== undefined ? `${recruit.id}:${recruit.name}:${suit?.id}:${pose?.id}` : "";
+		const key =
+			recruit !== undefined
+				? `${recruit.id}:${recruit.name}:${pose?.id}:${PARTS.map((part) => recruit.wardrobe.strip[part]).join(",")}`
+				: "";
 		if (display.friendKey === key) return;
 		display.friendKey = key;
 		display.friend?.Destroy();
 		display.friend = undefined;
 		if (recruit === undefined) return;
-		const jacket = toColor(suit?.color ?? LOOK_COLORS[recruit.look % LOOK_COLORS.size()]);
+		const dress = { outfit: recruit.wardrobe.strip, complexion: recruit.complexion };
 		task.spawn(() => {
 			const [ok, result] = pcall(() =>
-				standBeside(family.home, recruit.name.split(" ")[0], jacket, pose?.pose ?? STANDING),
+				standBeside(family.home, recruit.name.split(" ")[0], dress, pose?.pose ?? STANDING),
 			);
 			const wanted = this.displays.get(family.id) === display && display.friendKey === key;
 			if (!ok) {

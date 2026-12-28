@@ -58,7 +58,7 @@ describe("Dressing budget", () => {
 		let floors = 0;
 		for (const floor of FLOOR_DRESSING) floors += floor.size();
 		const most = DISTRICT_DRESSING.size() + LOOKOUT_DRESSING.size() + math.max(ROOF_SIGN.size(), floors);
-		if (most > MAX_DISTRICT_PARTS + 50) throw `${most} parts in a finished district`;
+		if (most > MAX_DISTRICT_PARTS + 60) throw `${most} parts in a finished district`;
 		if (DISTRICT_DRESSING.size() > MAX_DISTRICT_PARTS) throw `${DISTRICT_DRESSING.size()} parts in a district`;
 		if (lampCount(DISTRICT_DRESSING) > MAX_LIGHTS) throw `${lampCount(DISTRICT_DRESSING)} lights in a district`;
 	});

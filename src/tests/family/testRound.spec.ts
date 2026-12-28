@@ -1,5 +1,6 @@
 import { describe, expect, it } from "../framework";
-import { holdsDistrict, newFamily } from "shared/family/familyRules";
+import { knownFamily } from "../people";
+import { holdsDistrict } from "shared/family/familyRules";
 import { MILESTONES, newlyReached } from "shared/family/milestones";
 import { useShortcut } from "shared/family/testRound";
 import { releasedVersions } from "shared/jobs/catalog";
@@ -8,7 +9,7 @@ import { board, jobLocks } from "shared/jobs/unlocks";
 
 describe("The friends' test round", () => {
 	it("starts over in the same record, keeping what was already paid", () => {
-		const state = newFamily("Kings", 0);
+		const state = knownFamily("Kings", 0);
 		const record = state.raid;
 		useShortcut(state, "district", 0);
 		useShortcut(state, "cash", 0);
@@ -26,7 +27,7 @@ describe("The friends' test round", () => {
 	});
 
 	it("opens every job that can be played", () => {
-		const state = newFamily("Kings", 0);
+		const state = knownFamily("Kings", 0);
 		useShortcut(state, "jobs", 0);
 		for (const job of board()) {
 			expect(jobLocks(state, job)).toEqual([]);
@@ -35,7 +36,7 @@ describe("The friends' test round", () => {
 	});
 
 	it("counts each milestone once, in order", () => {
-		const state = newFamily("Kings", 0);
+		const state = knownFamily("Kings", 0);
 		expect(newlyReached(state)).toEqual([]);
 		useShortcut(state, "district", 0);
 		const reached = newlyReached(state).map((index) => MILESTONES[index].title);

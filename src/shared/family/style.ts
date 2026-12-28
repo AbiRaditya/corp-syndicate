@@ -5,6 +5,7 @@
  */
 
 import { dollars, findRecruit } from "shared/family/familyRules";
+import { CollectionId, hasPass } from "shared/shop/offers";
 import { FamilyState, FamilyStyle, Recruit } from "shared/family/familyTypes";
 
 export type StyleKind = "paint" | "suit" | "pose";
@@ -23,6 +24,8 @@ export interface StyleItem {
 	readonly color?: Rgb;
 	/** Poses. */
 	readonly pose?: Pose;
+	/** Comes with this collection, and is never sold on its own. */
+	readonly offer?: CollectionId;
 }
 
 /** In personal cash. */
@@ -41,6 +44,31 @@ export const STYLE_ITEMS: ReadonlyArray<StyleItem> = [
 	{ id: "suit navy", kind: "suit", title: "Navy suit", color: [36, 52, 98] },
 	{ id: "suit cream", kind: "suit", title: "Cream suit", color: [226, 214, 186] },
 	{ id: "suit burgundy", kind: "suit", title: "Burgundy suit", color: [112, 30, 46] },
+	{ id: "paint champagne", kind: "paint", title: "Champagne pearl", color: [214, 190, 142], offer: "motor club" },
+	{ id: "paint lagoon", kind: "paint", title: "Lagoon pearl", color: [40, 132, 148], offer: "motor club" },
+	{ id: "suit velvet", kind: "suit", title: "Midnight velvet", color: [28, 24, 52], offer: "tailor" },
+	{ id: "suit wine", kind: "suit", title: "Wine velvet", color: [84, 18, 44], offer: "tailor" },
+	{
+		id: "pose salute",
+		kind: "pose",
+		title: "At your service",
+		pose: { RightUpperArm: [70, 0, 40], RightLowerArm: [120, 0, -20], LeftUpperArm: [0, 0, -6] },
+		offer: "portraits",
+	},
+	{
+		id: "pose champion",
+		kind: "pose",
+		title: "Champion",
+		pose: { RightUpperArm: [0, 0, 150], LeftUpperArm: [0, 0, -150], Head: [10, 0, 0] },
+		offer: "portraits",
+	},
+	{
+		id: "pose tip",
+		kind: "pose",
+		title: "Tip of the hat",
+		pose: { RightUpperArm: [110, 0, 12], RightLowerArm: [80, 0, -30], LeftUpperArm: [0, 0, -8], Head: [-10, 8, 0] },
+		offer: "portraits",
+	},
 	{
 		id: "pose crossed",
 		kind: "pose",
@@ -91,12 +119,17 @@ export function styleItem(id: string | undefined): StyleItem | undefined {
 	return id !== undefined ? STYLE_ITEMS.find((each) => each.id === id) : undefined;
 }
 
-export function itemsOf(kind: StyleKind): ReadonlyArray<StyleItem> {
-	return STYLE_ITEMS.filter((each) => each.kind === kind);
+/** What this family can pick from. Collections stay out of sight until they are theirs. */
+export function itemsOf(kind: StyleKind, state?: FamilyState): ReadonlyArray<StyleItem> {
+	return STYLE_ITEMS.filter(
+		({ kind: its, offer }) =>
+			its === kind && (offer === undefined || (state !== undefined && hasPass(state, offer))),
+	);
 }
 
 export function owns(state: FamilyState, id: string): boolean {
-	return state.style.owned[id] === true;
+	const offer = styleItem(id)?.offer;
+	return offer !== undefined ? hasPass(state, offer) : state.style.owned[id] === true;
 }
 
 /** What is on now, if anything. */
@@ -120,7 +153,8 @@ export function firstLookProblem(state: FamilyState): string | undefined {
 export function pickFirstLook(state: FamilyState, picks: Record<StyleKind, string>): string | undefined {
 	const problem = firstLookProblem(state);
 	if (problem !== undefined) return problem;
-	if (STYLE_KINDS.some((kind) => styleItem(picks[kind])?.kind !== kind)) {
+	const free = (kind: StyleKind) => itemsOf(kind).some((each) => each.id === picks[kind]);
+	if (STYLE_KINDS.some((kind) => !free(kind))) {
 		return "Pick one suit, one paint and one pose";
 	}
 	for (const kind of STYLE_KINDS) {
@@ -134,7 +168,7 @@ export function pickFirstLook(state: FamilyState, picks: Record<StyleKind, strin
 
 export function buyProblem(state: FamilyState, id: string): string | undefined {
 	const item = styleItem(id);
-	if (item === undefined) return "Nobody sells that";
+	if (item === undefined || (item.offer !== undefined && !owns(state, id))) return "Nobody sells that";
 	if (!state.style.chosen) return firstLookProblem(state) ?? "Make your free picks first";
 	if (owns(state, id)) return "You already own it";
 	const price = STYLE_PRICES[item.kind];

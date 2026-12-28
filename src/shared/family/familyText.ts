@@ -10,6 +10,7 @@ import {
 	assignedTo,
 	capacity,
 	deadlineOf,
+	dollars,
 	findRecruit,
 	incomeFor,
 	INVESTMENTS,
@@ -21,6 +22,7 @@ import {
 	REVIVE_SECONDS,
 } from "shared/family/familyRules";
 import { Assignment, FamilyState, Recruit, Specialty, TraitId } from "shared/family/familyTypes";
+import { atRisk } from "shared/family/gear";
 import { lineupOf } from "shared/family/operations";
 import { JOBS } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
@@ -149,7 +151,7 @@ export function expectedIncome(state: FamilyState, minutes: number): number {
 }
 
 function countMarkJobs(): number {
-	const example = { level: 1, managed: 0 } as unknown as Recruit;
+	const example = { level: 1, managed: 0, points: 0, discovered: 0, talents: [] } as unknown as Recruit;
 	let jobs = 1;
 	while (!managerWorked(example)) jobs += 1;
 	return jobs;
@@ -169,7 +171,7 @@ export function retireLosses(recruit: Recruit): Array<string> {
 	const lost = [`${rankOf(recruit.level)}, level ${recruit.level}`];
 	const perks = recruit.perks.size();
 	if (perks > 0) lost.push(plural(perks, "perk"));
-	if (recruit.invested > 0) lost.push(`$${investedCash(recruit)} of investments`);
+	for (const { text, cost } of atRisk(recruit)) lost.push(`${text}, ${dollars(cost)}`);
 	lost.push(`$${rateOf(recruit)} per two minutes as a manager`);
 	return lost;
 }
@@ -182,9 +184,13 @@ function copyOf(state: FamilyState): FamilyState {
 		recruits: state.recruits.map((each) => ({
 			...each,
 			perks: [...each.perks],
+			kit: { ...each.kit, owned: [...each.kit.owned] },
+			scores: { ...each.scores },
 			memories: [...each.memories],
 		})),
 		candidates: [...state.candidates],
+		ammo: { ...state.ammo },
+		bossKit: { ...state.bossKit, owned: [...state.bossKit.owned] },
 		style: { ...state.style, owned: { ...state.style.owned } },
 		founders: [...state.founders],
 		built: { ...state.built },

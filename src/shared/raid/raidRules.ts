@@ -3,6 +3,7 @@
  * changes hands. Time always comes in as an argument, in seconds.
  */
 
+import { Allied, peaceWith } from "shared/family/community/alliance";
 import {
 	ALL_AREAS,
 	MOST_CRATES,
@@ -132,6 +133,8 @@ export interface Contender {
 	readonly offline: boolean;
 	/** Nothing worth taking. */
 	readonly empty: boolean;
+	/** Allies, and those who were until yesterday. */
+	readonly ties?: { readonly allied?: Allied; readonly apart: Record<string, number> };
 }
 
 function minutes(seconds: number): string {
@@ -148,6 +151,10 @@ export function raidBlocked(attacker: Contender, target: Contender, now: number)
 	if (attacker.id === target.id) return "That's your own district";
 	if (attacker.areas < ALL_AREAS) return `You hold ${attacker.areas} of ${ALL_AREAS} areas. Take them all first`;
 	if (target.areas < ALL_AREAS) return "They don't hold their whole district yet";
+	const peace =
+		(attacker.ties && peaceWith(attacker.ties, target.id, now)) ??
+		(target.ties && peaceWith(target.ties, attacker.id, now));
+	if (peace !== undefined) return peace;
 	if (attacker.busy) return "You're busy";
 	if (target.busy) return "Busy right now";
 	if (target.empty) return "Nothing worth taking";
@@ -183,9 +190,23 @@ export function rememberDefense(
 	if (!revenge) target.revengeOn[tostring(attackerId)] = now + REVENGE_SECONDS;
 }
 
-/** Up to three rivals, the closest in strength first. Falls back to anyone, so friends always find each other. */
-export function matchRivals<T extends { readonly strength: number }>(mine: number, rivals: ReadonlyArray<T>): Array<T> {
-	const near = [...rivals];
+/** A fair fight is within this many strength points, and still acceptable within the second. */
+const BANDS = [10, 20] as const;
+
+/**
+ * Up to three rivals, the closest in strength first. A family owed revenge is
+ * always on the list. `anyone` is for the friends' round, so they always find
+ * each other.
+ */
+export function matchRivals<T extends { readonly strength: number; readonly revenge?: boolean }>(
+	mine: number,
+	rivals: ReadonlyArray<T>,
+	anyone = false,
+): Array<T> {
+	const within = (band: number) =>
+		rivals.filter((each) => each.revenge === true || math.abs(each.strength - mine) <= band);
+	const [close, wide] = [within(BANDS[0]), within(BANDS[1])];
+	const near = anyone ? [...rivals] : close.size() > 0 ? close : wide;
 	near.sort((a, b) => math.abs(a.strength - mine) < math.abs(b.strength - mine));
 	return near.filter((_, index) => index < 3);
 }

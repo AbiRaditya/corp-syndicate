@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "../framework";
+import { knownFamily } from "../people";
 import { RESCUE_SECONDS, SHIELD_SECONDS } from "shared/config/balance";
 import { cardFor, jewelInCase, sheetOf } from "shared/defense/sheet";
 import { FamilyState } from "shared/family/familyTypes";
 import { applyOutcome, lineupOf } from "shared/family/operations";
-import { AREAS, assign, hire, newFamily } from "shared/family/familyRules";
+import { AREAS, assign, hire } from "shared/family/familyRules";
 import { Fate, RescueBoard } from "shared/raid/casualties";
 import { attackStrength, collectionFor, Haul, quoteFor, valueOf } from "shared/raid/raidEconomy";
 import { isUntouchable, keepsakeFor, RaidOutcome, settleRaid } from "shared/raid/settlement";
@@ -16,7 +17,7 @@ let vales: FamilyState;
 /** The GDD's repeatable playtest: $500 and two Soldiers against $1,003, 14 crates, a watch and two Veterans. */
 function setTheTable(): void {
 	const grown = (name: string): FamilyState => {
-		const state = newFamily(name, 0);
+		const state = knownFamily(name, 0);
 		const job = { title: "Payroll Run", minutes: 2, pay: { cash: 300, crates: 1 }, hurt: [], rescuers: [], now: 0 };
 		applyOutcome(state, { ...job, id: `${name}-1`, progress: "paid", lineup: lineupOf(state, "field") }, rng);
 		for (let i = 0; i < 2; i++) hire(state, 0, () => true, 0);

@@ -74,6 +74,7 @@ export class StageService {
 		this.carry.forceDrop(body);
 		this.fighters.arm(id);
 		if (!body.setup.isPlayer) this.crew.station(id, entrance.at, undefined, false);
+		this.families.dress(id, "field");
 		this.fighters.place(id, entrance.at, 0, entrance.facing);
 		this.fighters.draw(id, true);
 		this.fighters.root(id, !stage.live);
@@ -116,7 +117,7 @@ export class StageService {
 		bodyFor: (index: number) => string,
 	): void {
 		const placement = SITES[stage.site];
-		sheet.guards.forEach(({ recruit, plan, gear }, index) => {
+		sheet.guards.forEach(({ recruit, plan, gear, arms }, index) => {
 			const { order } = plan;
 			const patrol = order.kind === "patrol";
 			const spot = patrol
@@ -134,7 +135,9 @@ export class StageService {
 					slot: GUARD_SLOTS[index],
 					weapon: recruit.weapon,
 					jacket: Color3.fromRGB(...LOOK_COLORS[recruit.look % LOOK_COLORS.size()]),
+					dress: { outfit: recruit.wardrobe.field, complexion: recruit.complexion },
 					stats: statsOf(recruit, gear),
+					arms,
 					at,
 					post: at,
 					patrolTo: patrol ? toWorld(placement, CORNERS[order.to]) : undefined,

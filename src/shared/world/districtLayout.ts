@@ -155,6 +155,8 @@ wall("WarehouseFront", "brick", "x", -197, -60, 60, 24, [
 wall("WarehouseWest", "brick", "z", -60, -238, -197, 24);
 wall("WarehouseEast", "brick", "z", 58, -238, -197, 24);
 add("WarehouseRoof", "roof", [-60, 60], [-238, -195], [24, 25]);
+add("NightWindowSill", "stripe", [-5, 5], [-195, -193.4], [3, 3.5]);
+add("NightWindowShutter", "metal", [-4.5, 4.5], [-195, -194.6], [3.5, 8.6]);
 add("BayPillarAL", "stripe", [-37, -35], [-195, -194], [0, 14]);
 add("BayPillarAR", "stripe", [-19, -17], [-195, -194], [0, 14]);
 add("BayPillarBL", "stripe", [17, 19], [-195, -194], [0, 14]);
@@ -254,7 +256,11 @@ export const ROUTE_AREAS = {
 	garden: { x0: 96, x1: 133, z0: -130, z1: -70 } as Rect,
 };
 
+/** In front of Nell's shutter, at the end of the street. */
+export const NIGHT_WINDOW: Spot = { x: 0, z: -190 };
+
 export const SIGNS: ReadonlyArray<Sign> = [
+	{ text: "NIGHT WINDOW", x: 0, y: 11, z: -194.6, facing: "entrance" },
 	{ text: "GARAGE", x: -50, y: 16, z: -75.8, facing: "entrance" },
 	{ text: "BILLIARDS", x: 29.8, y: 15, z: -106, facing: "road" },
 	{ text: "WAREHOUSE", x: 0, y: 19, z: -194.8, facing: "entrance" },

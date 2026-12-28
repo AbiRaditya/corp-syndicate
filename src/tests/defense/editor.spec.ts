@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "../framework";
+import { knownFamily } from "../people";
 import {
 	areaLock,
 	boxOnMap,
@@ -19,14 +20,14 @@ import {
 } from "shared/defense/editor";
 import { BARRIER_SITES, BARRIERS, CORNERS, planProblem, ROOF_POST } from "shared/defense/layout";
 import { DefensePlan, ORIGINAL_PLAN } from "shared/defense/plan";
-import { AREAS, newFamily, openAreas } from "shared/family/familyRules";
+import { AREAS, openAreas } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
 import { DISTRICT_BOUNDS, Spot, VAN_DROP, WAREHOUSE_POST } from "shared/world/districtLayout";
 
 let state: FamilyState;
 
 function reset(): void {
-	state = newFamily("Kings", 0);
+	state = knownFamily("Kings", 0);
 }
 
 function plan(changes: Partial<DefensePlan>): DefensePlan {

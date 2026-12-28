@@ -111,7 +111,7 @@ describe("Who can be raided", () => {
 	it("offers the three closest in strength, and anyone at all when nobody is close", () => {
 		const rivals = [90, 45, 30, 20, 60].map((strength) => ({ strength }));
 		expect(matchRivals(40, rivals).map((each) => each.strength)).toEqual([45, 30, 20]);
-		expect(matchRivals(10, [{ strength: 50 }]).size()).toBe(1);
+		expect(matchRivals(10, [{ strength: 50 }], true).size()).toBe(1);
 	});
 });
 

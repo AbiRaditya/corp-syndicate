@@ -1,18 +1,9 @@
 import { jobLocks } from "shared/jobs/unlocks";
 import { beforeEach, describe, expect, it } from "../framework";
+import { knownFamily, plainFace } from "../people";
 import { TRAITS } from "shared/family/crewTraits";
 import { FamilyState, Recruit, TraitId } from "shared/family/familyTypes";
-import {
-	build,
-	fall,
-	hire,
-	HIRE_COST,
-	INVESTMENTS,
-	invest,
-	newFamily,
-	Pay,
-	REVIVE_SECONDS,
-} from "shared/family/familyRules";
+import { build, fall, hire, HIRE_COST, INVESTMENTS, invest, Pay, REVIVE_SECONDS } from "shared/family/familyRules";
 import {
 	conditionOf,
 	countdown,
@@ -40,12 +31,12 @@ let frankie: Recruit;
 let lou: Recruit;
 
 function reset(): void {
-	state = newFamily("Kings", 0);
+	state = knownFamily("Kings", 0);
 	[frankie, lou] = state.recruits;
 }
 
 function add(): Recruit {
-	state.candidates = [{ name: "Dom Hale", specialty: "lookout", trait: "cautious", look: 2 }];
+	state.candidates = [plainFace({ name: "Dom Hale", specialty: "lookout", trait: "cautious", look: 2 })];
 	state.hiredFromGroup = false;
 	hire(state, 0, () => true, 0);
 	return state.recruits[state.recruits.size() - 1];
@@ -132,7 +123,8 @@ describe("family text: roster and money", () => {
 		expect(retireLosses(lou)).toEqual([
 			"Soldier, level 2",
 			"1 perk",
-			"$280 of investments",
+			"Equipment and training, $100",
+			"Regular clients, $180",
 			"$50 per two minutes as a manager",
 		]);
 	});
@@ -180,13 +172,13 @@ describe("family text: why not", () => {
 
 	it("keeps the reason a face cannot be hired", () => {
 		const first = (copy: FamilyState, pay: Pay) => hire(copy, 0, pay, 0);
-		state.candidates = [{ name: "Vera Lund", specialty: "fixer", trait: "steady", look: 4 }];
+		state.candidates = [plainFace({ name: "Vera Lund", specialty: "fixer", trait: "steady", look: 4 })];
 		state.freeHires = 1;
 		expect(whyNot(state, POOR, first)).toBe(undefined);
 		state.freeHires = 0;
 		expect(whyNot(state, POOR, first)).toBe(`You need $${HIRE_COST}`);
 		while (state.recruits.size() < 6) add();
-		state.candidates = [{ name: "Vera Lund", specialty: "fixer", trait: "steady", look: 4 }];
+		state.candidates = [plainFace({ name: "Vera Lund", specialty: "fixer", trait: "steady", look: 4 })];
 		expect(whyNot(state, RICH, first)).toBe("Every seat is taken");
 		expect(state.candidates.size()).toBe(1);
 	});

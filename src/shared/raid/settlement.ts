@@ -5,11 +5,18 @@
  */
 
 import { FamilyState, Jewel, Keepsake } from "shared/family/familyTypes";
-import { fall, findRecruit, remember } from "shared/family/familyRules";
-import { applyOutcome } from "shared/family/operations";
+import { fall, findRecruit } from "shared/family/familyRules";
+import { remember } from "shared/family/home/memories";
+import { spendRounds } from "shared/family/gear";
+import { CUP_OPEN, newCupCard, rate } from "shared/family/community/cup";
+import { settleTies } from "shared/family/community/ties";
+import { plural } from "shared/family/familyText";
+import { Rescue } from "shared/family/home/settle";
+import { applyOutcome, Fired, Practiced } from "shared/family/operations";
 import { Fate, RaidSide } from "shared/raid/casualties";
 import { Collection, Haul, Quote, valueOf } from "shared/raid/raidEconomy";
 import { rememberDefense, rememberRaid } from "shared/raid/raidRules";
+import { Skill } from "shared/family/people/practice";
 import { Rng } from "shared/rng";
 
 const REPORTS_KEPT = 5;
@@ -23,6 +30,10 @@ export interface Participant {
 	readonly fate: Fate;
 	/** Carried a teammate to safety. */
 	readonly rescuer: boolean;
+	/** Who carried them out: a recruit of the same family, or 0 for their Boss. */
+	readonly savedBy?: number;
+	/** Skills they really used. */
+	readonly practiced?: ReadonlyArray<Skill>;
 }
 
 export interface LogLine {
@@ -59,6 +70,8 @@ export interface RaidOutcome {
 	/** Only when nothing got out. */
 	readonly collection?: Collection;
 	readonly keepsake?: Keepsake;
+	/** What each side fired. */
+	readonly fired?: { readonly attacker?: Fired; readonly defender?: Fired };
 	readonly recovered: number;
 	readonly log: ReadonlyArray<LogLine>;
 }
@@ -104,7 +117,13 @@ function thank(state: FamilyState, outcome: RaidOutcome): void {
 	state.album.push(keepsake);
 	const hero = outcome.guards.find((each) => each.name === keepsake.hero);
 	const recruit = hero !== undefined ? findRecruit(state, hero.id) : undefined;
-	if (recruit !== undefined) remember(recruit, `${keepsake.sender} sent a thank-you for saving the block`);
+	if (recruit !== undefined)
+		remember(recruit, {
+			kind: "raid",
+			text: `${keepsake.sender} sent a thank-you for saving the block`,
+			at: outcome.at,
+			from: outcome.id,
+		});
 }
 
 export function isUntouchable(state: FamilyState): boolean {
@@ -116,12 +135,33 @@ function noteStopped(state: FamilyState, rivalId: number): void {
 	if (!isUntouchable(state) && !state.stopped.includes(rivalId)) state.stopped.push(rivalId);
 }
 
+/** What goes on the frame of their calling card. */
+function scoreOf(role: RaidSide, { taken, exposed }: RaidOutcome): string {
+	if (role === "defender") return `Kept all of $${exposed.cash}`;
+	const crates = taken.crates > 0 ? ` and ${plural(taken.crates, "crate")}` : "";
+	return `Took $${taken.cash}${crates}`;
+}
+
+function rescuesIn(people: ReadonlyArray<Participant>): Array<Rescue> {
+	const out = new Array<Rescue>();
+	for (const { id, savedBy } of people) if (savedBy !== undefined) out.push({ by: savedBy, who: id });
+	return out;
+}
+
+function practicedBy(people: ReadonlyArray<Participant>): Array<Practiced> {
+	const out = new Array<Practiced>();
+	for (const { id, practiced } of people) for (const skill of practiced ?? []) out.push({ id, skill });
+	return out;
+}
+
 /** Returns undefined when this family has already settled this raid. */
 export function settleRaid(state: FamilyState, role: RaidSide, outcome: RaidOutcome, rng: Rng): RaidReport | undefined {
 	if (state.paid.includes(outcome.id)) return undefined;
 	const won = role === "attacker" ? gave(outcome.taken) : !gave(outcome.taken);
 	const people = role === "attacker" ? outcome.attackers : outcome.guards;
 	moveGoods(state, role, outcome);
+	const spent = outcome.fired?.defender;
+	if (role === "defender" && spent !== undefined) spendRounds(state, "home", spent.gun, spent.rounds);
 	if (role === "defender") thank(state, outcome);
 	if (role === "defender" && won) noteStopped(state, outcome.attackerId);
 
@@ -140,11 +180,26 @@ export function settleRaid(state: FamilyState, role: RaidSide, outcome: RaidOutc
 				.filter((each) => each.fate === "rescued" || each.fate === "hurt")
 				.map((each) => ({ id: each.id, misses: each.fate === "rescued" ? 1 : 2 })),
 			rescuers: people.filter((each) => each.rescuer).map((each) => each.id),
+			practiced: practicedBy(people),
+			rescues: rescuesIn(people),
+			fired: role === "attacker" ? outcome.fired?.attacker : undefined,
 			now: outcome.at,
 		},
 		rng,
 	);
 
+	const rivalId = role === "attacker" ? outcome.defenderId : outcome.attackerId;
+	if (CUP_OPEN) {
+		state.social.cup = state.social.cup ?? newCupCard(outcome.at);
+		rate(state.social.cup, { rivalId, won, counts: !outcome.revenge, at: outcome.at });
+	}
+	settleTies(state, {
+		rivalId,
+		rival,
+		won,
+		score: scoreOf(role, outcome),
+		at: outcome.at,
+	});
 	const kept = valueOf(outcome.exposed) - valueOf(outcome.taken);
 	if (role === "attacker" ? won : kept > 0) state.reputation += 1;
 	if (role === "attacker") rememberRaid(state.raid, outcome.defenderId, outcome.at);

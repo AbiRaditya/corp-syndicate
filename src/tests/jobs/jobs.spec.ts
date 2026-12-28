@@ -1,5 +1,5 @@
 import { describe, expect, it } from "../framework";
-import { newFamily } from "shared/family/familyRules";
+import { knownFamily } from "../people";
 import { FamilyState } from "shared/family/familyTypes";
 import { JOB_ORDER, JobId, JOBS, releasedVersions } from "shared/jobs/catalog";
 import { choices, commit, recordOf, rememberFailure } from "shared/jobs/rotation";
@@ -8,7 +8,7 @@ import { board, clues, jobLocks } from "shared/jobs/unlocks";
 import { Rng } from "shared/rng";
 
 function family(): FamilyState {
-	return newFamily("Test", 0);
+	return knownFamily("Test", 0);
 }
 
 /** A family with every area and no free hires left. */
@@ -57,7 +57,7 @@ describe("Job catalog", () => {
 	it("keeps unfinished calls off the board", () => {
 		for (const id of board()) expect(releasedVersions(id).size()).toBeGreaterThan(0);
 		expect(board().includes("payroll")).toBe(true);
-		expect(board().includes("two cars")).toBe(false);
+		expect(board().includes("pickup")).toBe(JOBS.pickup.versions[0].released);
 	});
 });
 

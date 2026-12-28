@@ -4,41 +4,58 @@ import { Track } from "shared/jobs/track";
 
 export const MOVER_TAG = "Mover";
 
-const COUNT = "Stops";
+/** The stops in one piece of text. Attributes have no room for a long railway. */
+const ROUTE = "Route";
 const SPEED = "Speed";
 const STARTED = "StartedAt";
 const SHUTTLE = "Shuttle";
 
+/** Read once, not on every frame. */
+const known = new Map<string, ReadonlyArray<Vector3>>();
+const MOST_KNOWN = 200;
+
+function textOf(points: ReadonlyArray<Vector3>): string {
+	return points.map(({ X, Y, Z }) => string.format("%.2f,%.2f,%.2f", X, Y, Z)).join(";");
+}
+
+function pointsIn(text: string): ReadonlyArray<Vector3> {
+	const before = known.get(text);
+	if (before !== undefined) return before;
+	const points = text.split(";").map((each) => {
+		const [x, y, z] = each.split(",");
+		return new Vector3(tonumber(x) ?? 0, tonumber(y) ?? 0, tonumber(z) ?? 0);
+	});
+	if (known.size() >= MOST_KNOWN) known.clear();
+	known.set(text, points);
+	return points;
+}
+
 export function writeTrack(mover: PVInstance, track: Track): void {
-	const old = mover.GetAttribute(COUNT);
-	track.points.forEach((point, index) => mover.SetAttribute(`Stop${index}`, point));
-	for (let i = track.points.size(); i < (typeIs(old, "number") ? old : 0); i++) {
-		mover.SetAttribute(`Stop${i}`, undefined);
+	let route = mover.FindFirstChild(ROUTE) as StringValue | undefined;
+	if (route === undefined) {
+		route = new Instance("StringValue");
+		route.Name = ROUTE;
+		route.Parent = mover;
 	}
+	route.Value = textOf(track.points);
 	mover.SetAttribute(SPEED, track.speed);
 	mover.SetAttribute(SHUTTLE, track.shuttle === true);
 	mover.SetAttribute(STARTED, track.startedAt);
-	mover.SetAttribute(COUNT, track.points.size());
 	mover.AddTag(MOVER_TAG);
 }
 
 export function clearTrack(mover: PVInstance): void {
 	mover.RemoveTag(MOVER_TAG);
-	mover.SetAttribute(COUNT, undefined);
+	mover.SetAttribute(STARTED, undefined);
 }
 
 export function readTrack(mover: Instance): Track | undefined {
-	const count = mover.GetAttribute(COUNT);
+	const route = mover.FindFirstChild(ROUTE);
 	const speed = mover.GetAttribute(SPEED);
 	const startedAt = mover.GetAttribute(STARTED);
-	if (!typeIs(count, "number") || !typeIs(speed, "number") || !typeIs(startedAt, "number")) return undefined;
-	const points = new Array<Vector3>();
-	for (let i = 0; i < count; i++) {
-		const point = mover.GetAttribute(`Stop${i}`);
-		if (!typeIs(point, "Vector3")) return undefined;
-		points.push(point);
-	}
-	return { points, speed, startedAt, shuttle: mover.GetAttribute(SHUTTLE) === true };
+	if (route === undefined || !route.IsA("StringValue")) return undefined;
+	if (!typeIs(speed, "number") || !typeIs(startedAt, "number")) return undefined;
+	return { points: pointsIn(route.Value), speed, startedAt, shuttle: mover.GetAttribute(SHUTTLE) === true };
 }
 
 /** Upright, facing the way it goes. */

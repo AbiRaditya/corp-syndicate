@@ -8,6 +8,7 @@ import ProfileStore from "server/vendor/ProfileStore";
 import { FamilyState } from "shared/family/familyTypes";
 import { newFamily, SAVE_VERSION } from "shared/family/familyRules";
 import { SAVE_ROUND } from "shared/family/testRound";
+import { Rng } from "shared/rng";
 import { RaidOutcome } from "shared/raid/settlement";
 
 const DataStoreService = game.GetService("DataStoreService");
@@ -67,7 +68,7 @@ export function openSave(player: Player): OpenSave | undefined {
 	}
 	if (player.UserId > 0) profile.AddUserId(player.UserId);
 	const now = Workspace.GetServerTimeNow();
-	const state = profile.Data.family ?? newFamily(player.DisplayName, now);
+	const state = profile.Data.family ?? newFamily(player.DisplayName, now, new Rng(os.clock() * 1e6 + player.UserId));
 	profile.Data.family = state;
 	let closing = false;
 	profile.OnSessionEnd.Connect(() => {

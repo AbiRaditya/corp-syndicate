@@ -11,6 +11,7 @@ import { FamilyState, Jewel, Keepsake } from "shared/family/familyTypes";
 import { Fate } from "shared/raid/casualties";
 import { CRATE_VALUE, CrewSize, Haul, JEWELRY_VALUE, Quote, quoteFor, valueOf } from "shared/raid/raidEconomy";
 import { RaidOutcome, RaidReport } from "shared/raid/settlement";
+import { firedText } from "shared/family/operations";
 import { AREA_INFO, Target } from "shared/world/campaign";
 
 const REVIVE_HOURS = REVIVE_SECONDS / 3600;
@@ -148,6 +149,14 @@ export function riskText(npc: boolean, names: ReadonlyArray<string>): string {
 	if (npc) return "Nobody can die here, but anyone who goes down can get hurt.";
 	if (names.size() === 0) return "You're going alone, so none of your people are at risk.";
 	return `${listNames(names)} can die on this raid if they go down and nobody carries them out within ${RESCUE_SECONDS} seconds. You would then have ${REVIVE_HOURS} hours to bring them back for ${dollars(REVIVE_COST)}.`;
+}
+
+/** What this side fired and what that costs to replace. Nothing is bought automatically. */
+export function shotsLine(report: RaidReport): string | undefined {
+	const fired = report.role === "attacker" ? report.fired?.attacker : report.fired?.defender;
+	return fired !== undefined && fired.rounds > 0
+		? `${firedText(fired.gun, fired.rounds)}. Not part of the cash above.`
+		: undefined;
 }
 
 // ── How it ended ───────────────────────────────────────────────────────────

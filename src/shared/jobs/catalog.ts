@@ -96,7 +96,26 @@ export const JOBS: Record<JobId, JobInfo> = {
 		exit: "Out of the yard, at the wheel",
 		helps: "fixer",
 		after: ["payroll"],
-		versions: [version("side", "Out through the side"), version("hook", "Tow hook"), version("decoy", "The decoy")],
+		versions: [
+			version(
+				"side",
+				"Out through the side",
+				"They towed my sedan with the parking ticket still wet. Get in, start her up, and don't wait for the gate.",
+				true,
+			),
+			version(
+				"hook",
+				"Tow hook",
+				"Her engine is on my bench and the rest of her is in the yard. Borrow their wrecker.",
+				true,
+			),
+			version(
+				"decoy",
+				"The decoy",
+				"The night watchman parks across the gate and chases every noise. So let's make some.",
+				true,
+			),
+		],
 	},
 	"double cross": {
 		title: "The Double Cross",
@@ -107,9 +126,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		helps: "lookout",
 		after: ["tow yard"],
 		versions: [
-			version("places", "Trade places"),
-			version("down", "Going down"),
-			version("counter", "Counteroffer"),
+			version(
+				"places",
+				"Trade places",
+				"One case for you, one for Nico on the deck across. Get yours to safety, take the lift over the wall and be at the toll counter before he has counted his coins.",
+				true,
+			),
+			version(
+				"down",
+				"Going down",
+				"Both cases are upstairs tonight. Put each on its own car lift, ride one down and turn the other round so they land together. Otherwise it comes out on Nico's side of the wall.",
+				true,
+			),
+			// Off until the swap has been played in Studio.
+			version(
+				"counter",
+				"Counteroffer",
+				"You have Nico's case and he has yours. Swap them at the ramp, grab both while he counts, or lose his down the return chute and let him go looking.",
+			),
 		],
 	},
 	tuesday: {
@@ -128,8 +162,18 @@ export const JOBS: Record<JobId, JobInfo> = {
 				"Two men at my booths say they collect for you. One has the other half of this receipt. Make them nervous and watch who checks his pocket.",
 				true,
 			),
-			version("counter", "Behind the counter"),
-			version("regulars", "The regulars"),
+			version(
+				"counter",
+				"Behind the counter",
+				"Two men stamp receipts at my counter, and one of them stamps a second copy. Take an apron. Slide him my marked bill, turn it at the corner and catch his stamp on it.",
+				true,
+			),
+			version(
+				"regulars",
+				"The regulars",
+				"Two of my regulars saw an envelope change hands, half of it each. Put what they remember on my map. There's one seat in here that sees it all.",
+				true,
+			),
 		],
 	},
 	"last fare": {
@@ -149,8 +193,18 @@ export const JOBS: Record<JobId, JobInfo> = {
 				"I drove those two on Tuesday. I'll take the road, you cut across the block. Listen for where I'm going, get there first, and watch which door they use.",
 				true,
 			),
-			version("backseat", "Backseat Boss"),
-			version("radio", "Radio dispatch"),
+			version(
+				"backseat",
+				"Backseat Boss",
+				"Get in the back, I'll drive. I only remember that ride in pieces, so you call the turns. And if somebody follows us, we lose him behind the bus.",
+				true,
+			),
+			version(
+				"radio",
+				"Radio dispatch",
+				"Come up to the depot and take my microphone. Bell Street wants to pick up my fare first. Block them with the nearer cab, and tell us which door he uses.",
+				true,
+			),
 		],
 	},
 	"house cut": {
@@ -163,9 +217,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		after: ["last fare"],
 		area: "market square",
 		versions: [
-			version("ring", "Ringside scramble"),
-			version("purse", "The fake purse"),
-			version("corner", "Corner team"),
+			version(
+				"ring",
+				"Ringside scramble",
+				"Bell Street wants the benefit's cashbox, and it's sitting in the middle of the ring. Slide under the ropes, beat their runners to it, and get it to my hatch or down the corner chute.",
+				true,
+			),
+			version(
+				"purse",
+				"The fake purse",
+				"I had a second box made, full of old handbills. Let the runners see money in one of them. When the bell goes, swap them or hide ours. They run to the place, not to the box.",
+				true,
+			),
+			version(
+				"corner",
+				"Corner team",
+				"They have the box already. The crowd is on our side and will fill one aisle for you. Send the runner the long way round, or wait and drop the crowd right on him.",
+				true,
+			),
 		],
 	},
 	"seat for sal": {
@@ -177,9 +246,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		helps: "lookout",
 		after: ["house cut"],
 		versions: [
-			version("table", "A seat at the table"),
-			version("toast", "The toast"),
-			version("two", "Table for two"),
+			version(
+				"table",
+				"A seat at the table",
+				"I'm having dinner with three people, and one of them is the voice on my phone. Take a chair where you can see or hear something, put a paper on the table, and catch who gets it wrong.",
+				true,
+			),
+			version(
+				"toast",
+				"The toast",
+				"You give the toast tonight. Pass the word round until two guests tell the same hour differently, tap the glass, and stop the one who never heard what he says he heard.",
+				true,
+			),
+			version(
+				"two",
+				"Table for two",
+				"The collector eats out tonight with whoever sends him. Move the place cards before they sit down: me next to him, him away from the door. Then we listen.",
+				true,
+			),
 		],
 	},
 	"short weight": {
@@ -192,9 +276,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		after: ["last fare"],
 		area: "freight yard",
 		versions: [
-			version("crane", "The crane test"),
-			version("balance", "Balance the books"),
-			version("stock", "Rolling stock"),
+			version(
+				"crane",
+				"The crane test",
+				"I paid for three engines a crate, and one crate is short. Take the big magnet, lift one, and watch the needle. Then swing the short one onto the pad.",
+				true,
+			),
+			version(
+				"balance",
+				"Balance the books",
+				"Three pallets, and one has a false bottom. Roll them onto the old beam scale and push the counterweight. Whatever hangs lighter than its tag, tip it out.",
+				true,
+			),
+			version(
+				"stock",
+				"Rolling stock",
+				"The short load is riding round the yard on a dolly. The bridge weighs them as they pass. Take the forklift, block the light one, and get it across the lanes.",
+				true,
+			),
 		],
 	},
 	"night whistle": {
@@ -206,9 +305,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		helps: "fixer",
 		after: ["short weight"],
 		versions: [
-			version("line", "Change the line"),
-			version("caboose", "Loose caboose"),
-			version("signal", "Signal box"),
+			version(
+				"line",
+				"Change the line",
+				"I have the freight book, but I only open it under a lamp. Ride on my running board and throw the switches. There's a patrol on the fast line, so mind their light.",
+				true,
+			),
+			version(
+				"caboose",
+				"Loose caboose",
+				"Somebody cut a caboose loose at the top of the grade, and you're the one on it. There's one brake. Stop at my platform and the book is yours.",
+				true,
+			),
+			version(
+				"signal",
+				"Signal box",
+				"Two trains are standing in my way. Go up to the signal box. Only one of us moves at a time, so clear the crossings and bring me in under the lamp.",
+				true,
+			),
 		],
 	},
 	"familiar voice": {
@@ -219,7 +333,27 @@ export const JOBS: Record<JobId, JobInfo> = {
 		exit: "The depot console",
 		helps: "lookout",
 		after: ["seat for sal", "night whistle"],
-		versions: [version("tape", "Cut the tape"), version("air", "On the air"), version("dead", "Dead channel")],
+		clue: "The man who sent the collectors books cabs for the Bell Street Company. Mrs. Vega circled his number: 417.",
+		versions: [
+			version(
+				"tape",
+				"Cut the tape",
+				"Three calls on cassette, and Sal is on one of them. Line up the bells behind him and we'll see who answered.",
+				true,
+			),
+			version(
+				"air",
+				"On the air",
+				"One dispatcher sends my drivers to empty streets. Call him, name the wrong address, and let him correct you.",
+				true,
+			),
+			version(
+				"dead",
+				"Dead channel",
+				"Somebody whispers on my dead channel. I'll drive through town and listen. You find the corner that hears it all.",
+				true,
+			),
+		],
 	},
 	"empty chair": {
 		title: "The Empty Chair",
@@ -231,9 +365,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		after: ["familiar voice"],
 		area: "viaduct crossing",
 		versions: [
-			version("rolling", "Rolling pickup"),
-			version("double", "Body double"),
-			version("wheels", "No wheels"),
+			version(
+				"rolling",
+				"Rolling pickup",
+				"I'll be on one of the decks. The pager says which. Flash your lights and don't stop on my account.",
+				true,
+			),
+			version(
+				"double",
+				"Body double",
+				"They're looking for a blue sedan. So we'll give them one, with nobody in it.",
+				true,
+			),
+			version(
+				"wheels",
+				"No wheels",
+				"They've boxed your car in and I'm in the lift. Bring me down to the taxi, floor by floor.",
+				true,
+			),
 		],
 	},
 	"paid in full": {
@@ -245,9 +394,24 @@ export const JOBS: Record<JobId, JobInfo> = {
 		helps: "fixer",
 		after: ["empty chair"],
 		versions: [
-			version("press", "Stop the presses"),
-			version("extra", "Extra edition"),
-			version("live", "Live correction"),
+			version(
+				"press",
+				"Stop the presses",
+				"I have the real ledger. Print it on the big press and race it over the street, or do it quietly and carry it.",
+				true,
+			),
+			version(
+				"extra",
+				"Extra edition",
+				"The paper's out, and Bell Street is closing the shops. Two windows are still open. Fill them, and keep one for me.",
+				true,
+			),
+			version(
+				"live",
+				"Live correction",
+				"Two call boxes, one market, one yard. Read the proof out on both. They'll make noise, so pick your moment.",
+				true,
+			),
 		],
 	},
 	pickup: {
@@ -259,9 +423,22 @@ export const JOBS: Record<JobId, JobInfo> = {
 		helps: "driver",
 		highRisk: true,
 		versions: [
-			version("case", "One more case"),
-			version("floor", "Split floor"),
-			version("way", "The long way home"),
+			// Built. They stay off until a run in Studio has shown the fights and a rescue, because people can be lost here.
+			version(
+				"case",
+				"One more case",
+				"Two cases in the vault, and a car with two spaces. The first is easy. The second has a guard. Anyone who gets hurt needs a space too.",
+			),
+			version(
+				"floor",
+				"Split floor",
+				"A cold store with one case up and one down, and a single lift between them. Bring one floor level with your car. The other one's stairs.",
+			),
+			version(
+				"way",
+				"The long way home",
+				"You're in the vault already, and your car isn't. Open the near bay and they'll hear it. The far one's quiet, but it's a long way to carry anyone.",
+			),
 		],
 	},
 	"two cars": {
@@ -272,7 +449,21 @@ export const JOBS: Record<JobId, JobInfo> = {
 		exit: "The shared exit",
 		helps: "driver",
 		coop: true,
-		versions: [version("gap", "Across the gap"), version("convoy", "Convoy"), version("relay", "The relay")],
+		versions: [
+			version(
+				"gap",
+				"Across the gap",
+				"Your case has to get to their side, and theirs to yours. There's one bridge, and it only leans one way at a time.",
+				true,
+			),
+			version("convoy", "Convoy", "One flatbed, one tug and a yard full of junk. Decide who drives what.", true),
+			version(
+				"relay",
+				"The relay",
+				"One of you will be locked in. Their case fits through the hatch. They don't.",
+				true,
+			),
+		],
 	},
 };
 

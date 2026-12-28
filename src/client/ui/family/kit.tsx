@@ -15,6 +15,9 @@ import {
 	useSizes,
 } from "client/ui/family/theme";
 import { initials } from "shared/family/familyText";
+import { Candidate } from "shared/family/familyTypes";
+import { buildFigure } from "shared/family/wardrobe/dress";
+import { Outfit, PARTS } from "shared/family/wardrobe/outfit";
 
 /** `false` leaves something out, so a screen can write `condition && <Thing />`. */
 type Item = React.Element | false;
@@ -301,13 +304,78 @@ interface FaceProps extends Placed {
 	readonly wide?: boolean;
 	/** Pixels at the bottom taken by something else. */
 	readonly low?: number;
+	/** Who it is. Without this, only their initials show. */
+	readonly person?: Pictured;
 	readonly children?: React.ReactNode;
 }
 
-/** A coloured tile with initials, standing in for a portrait. */
-export function Face({ name, look, size, grey = false, wide = false, low = 0, order, children }: FaceProps) {
+/** What a portrait needs to know about somebody. */
+export interface Pictured {
+	readonly complexion: number;
+	readonly outfit: Outfit;
+}
+
+export function picture({ complexion, wardrobe }: Pick<Candidate, "complexion" | "wardrobe">): Pictured {
+	return { complexion, outfit: wardrobe.strip };
+}
+
+interface LikenessProps {
+	readonly person: Pictured;
+	/** Head and shoulders, or all of them. */
+	readonly whole?: boolean;
+	/** Degrees they have been turned. */
+	readonly turn?: number;
+	readonly zoom?: number;
+	readonly grey?: boolean;
+}
+
+/** Somebody's likeness, drawn from what they wear. */
+export function Likeness({ person, whole = false, turn = 0, zoom = 1, grey = false }: LikenessProps) {
+	const ref = React.useRef<ViewportFrame>();
+	const { complexion, outfit } = person;
+	const key = PARTS.map((part) => outfit[part]).join(",");
+	React.useEffect(() => {
+		const frame = ref.current;
+		if (frame === undefined) return;
+		const figure = buildFigure(outfit, complexion, whole);
+		figure.Name = "Figure";
+		figure.Parent = frame;
+		return () => figure.Destroy();
+	}, [key, complexion, whole]);
+	React.useEffect(() => {
+		const frame = ref.current;
+		if (frame === undefined) return;
+		const camera = (frame.FindFirstChild("Eye") as Camera | undefined) ?? new Instance("Camera");
+		camera.Name = "Eye";
+		camera.FieldOfView = whole ? 30 : 24;
+		const middle = whole ? new Vector3(0, 2.7 + (zoom - 1) * 1.7, 0) : new Vector3(0, zoom > 1 ? 4.6 : 4.42, 0);
+		const far = (whole ? 12.4 : 6.6) / zoom;
+		const angle = math.rad(turn + (whole ? 0 : 14));
+		camera.CFrame = CFrame.lookAt(
+			middle.add(new Vector3(math.sin(angle) * far, whole ? 0.5 : 0.12, -math.cos(angle) * far)),
+			middle,
+		);
+		camera.Parent = frame;
+		frame.CurrentCamera = camera;
+	}, [turn, zoom, whole]);
+	return (
+		<viewportframe
+			ref={ref}
+			Size={UDim2.fromScale(1, 1)}
+			BackgroundTransparency={1}
+			Ambient={Color3.fromRGB(168, 160, 156)}
+			LightColor={Color3.fromRGB(255, 236, 206)}
+			LightDirection={new Vector3(0.5, -0.8, 1)}
+			ImageColor3={grey ? Color3.fromRGB(120, 124, 132) : new Color3(1, 1, 1)}
+		/>
+	);
+}
+
+/** Somebody's portrait, or a tile with their initials when nobody knows what they looked like. */
+export function Face({ name, look, size, person, grey = false, wide = false, low = 0, order, children }: FaceProps) {
 	const jacket = jacketColor(look);
-	const color = grey ? jacket.Lerp(STONE, 0.8) : jacket;
+	const base = person !== undefined ? jacket.Lerp(DARK, 0.55) : jacket;
+	const color = grey ? base.Lerp(STONE, 0.6) : base;
 	const pale = color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > 0.5;
 	return (
 		<frame
@@ -317,14 +385,26 @@ export function Face({ name, look, size, grey = false, wide = false, low = 0, or
 			BorderSizePixel={0}
 		>
 			<Round radius={6} />
-			<textlabel
-				Size={new UDim2(1, 0, 1, -low)}
-				BackgroundTransparency={1}
-				Font={Enum.Font.GothamBold}
-				Text={initials(name)}
-				TextColor3={pale ? DARK : LIGHT}
-				TextSize={math.max(12, math.floor(size * 0.42))}
-			/>
+			{person !== undefined && (
+				<frame
+					key="Likeness"
+					Size={new UDim2(1, 0, 1, -low)}
+					BackgroundTransparency={1}
+					ClipsDescendants={true}
+				>
+					<Likeness person={person} grey={grey} zoom={wide ? 1.55 : 1} />
+				</frame>
+			)}
+			{person === undefined && (
+				<textlabel
+					Size={new UDim2(1, 0, 1, -low)}
+					BackgroundTransparency={1}
+					Font={Enum.Font.GothamBold}
+					Text={initials(name)}
+					TextColor3={pale ? DARK : LIGHT}
+					TextSize={math.max(12, math.floor(size * 0.42))}
+				/>
+			)}
 			{children}
 		</frame>
 	);

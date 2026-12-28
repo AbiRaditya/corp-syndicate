@@ -77,6 +77,8 @@ export interface Rival {
 	readonly at: Post;
 	readonly walksTo?: Spot;
 	readonly jacket?: Color3;
+	/** Less than usual for someone who isn't here to fight. */
+	readonly health?: number;
 }
 
 interface Moving {
@@ -177,7 +179,7 @@ export class Scene {
 	}
 
 	public hire(rivals: ReadonlyArray<Rival>): void {
-		for (const { name, weapon, at, walksTo, jacket } of rivals) {
+		for (const { name, weapon, at, walksTo, jacket, health } of rivals) {
 			const id = `job:${this.family.id}:${this.rivals.size()}`;
 			this.rivals.push(id);
 			const post = { ...this.world(at), floor: at.y };
@@ -196,16 +198,27 @@ export class Scene {
 					post,
 					patrolTo: walksTo !== undefined ? this.world(walksTo) : undefined,
 					patience: this.easy ? EASY_PATIENCE : 1,
+					// Whoever is nearest on the first job teaches the guard.
+					teaches: this.tutorial,
 				},
 				{
 					rescueAt: post,
 					defending: true,
 					ready: () => {
+						if (health !== undefined) this.weaken(id, health);
 						if (this.calm) this.on.fighters.setEncounter(id, 0);
 					},
 				},
 			);
 		}
+	}
+
+	private weaken(id: string, health: number): void {
+		const fighter = this.on.fighters.get(id)?.fighter;
+		if (fighter === undefined) return;
+		fighter.maxHealth = health;
+		fighter.health = health;
+		this.on.fighters.refresh(id);
 	}
 
 	/** Rivals hear something here and come to look. */

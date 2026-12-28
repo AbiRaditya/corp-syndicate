@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "../framework";
+import { knownFamily, plainFace } from "../people";
 import { NORMAL_STATS, perkChoice, statsOf } from "shared/family/crewTraits";
 import { Candidate, FamilyState, Recruit } from "shared/family/familyTypes";
 import {
@@ -18,7 +19,6 @@ import {
 	holdsDistrict,
 	incomeFor,
 	invest,
-	newFamily,
 	openAreas,
 	rankOf,
 	rateOf,
@@ -74,7 +74,7 @@ function settle(): void {
 }
 
 function reset(): void {
-	state = newFamily("Kings", 0);
+	state = knownFamily("Kings", 0);
 	treasury = new Treasury(state);
 	frankie = state.recruits[0];
 	lou = state.recruits[1];
@@ -140,7 +140,7 @@ describe("Starting a family", () => {
 	it("stops hiring when every seat is taken, until the pool hall grows", () => {
 		settle();
 		give(9000, 40);
-		const face: Candidate = { name: "Vera Lund", specialty: "fixer", trait: "steady", look: 2 };
+		const face: Candidate = plainFace({ name: "Vera Lund", specialty: "fixer", trait: "steady", look: 2 });
 		for (let i = 0; i < 2; i++) {
 			state.candidates = [face];
 			state.hiredFromGroup = false;
@@ -277,6 +277,7 @@ describe("Finishing an operation", () => {
 			give(0);
 			const [patient, manager] = [state.recruits[2], state.recruits[3]];
 			patient.injury = 2;
+			manager.scores.charisma = 50;
 			assign(state, manager.id, "pool hall");
 			applyOutcome(state, job({ progress, ...(progress === "paid" ? {} : nothing) }), rng);
 			expect(2 - patient.injury).toBe(healed);

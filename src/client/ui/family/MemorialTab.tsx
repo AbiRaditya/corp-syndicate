@@ -3,13 +3,14 @@
  * remembers. The memorial is kept quiet: no counts, no colour, nothing to buy.
  */
 
-import React from "@rbxts/react";
+import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { FirstFour, Gifts, Jewelry, newestFirst, PastRaids } from "client/ui/family/HistorySections";
 import { Beside, Button, Card, Columns, Face, Placed, Round, Scroll, Text } from "client/ui/family/kit";
 import { DARK, FADED, STONE, useSizes } from "client/ui/family/theme";
 import { localDate } from "client/ui/family/time";
 import { money } from "client/world";
+import { stonesInOrder } from "shared/family/home/farewell";
 import { SPECIALTIES } from "shared/family/crewTraits";
 import { rankOf } from "shared/family/familyRules";
 import { assignmentTitle, plural } from "shared/family/familyText";
@@ -65,11 +66,15 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 }
 
 function Entry({ person, gone, order }: { readonly person: Memorial; readonly gone: boolean } & Placed) {
+	const { send } = useDesk();
 	const { compact } = useSizes();
 	const size = compact ? 44 : 64;
 	return (
 		<Card order={order}>
-			<Beside sideWidth={size} side={<Face name={person.name} look={person.look} size={size} grey={gone} />}>
+			<Beside
+				sideWidth={size}
+				side={<Face name={person.name} look={person.look} person={person} size={size} grey={gone} />}
+			>
 				<Text text={person.name} />
 				<Text
 					size="small"
@@ -82,7 +87,36 @@ function Entry({ person, gone, order }: { readonly person: Memorial; readonly go
 					text={`${plural(person.jobs, "job")} · ${plural(person.rescues, "rescue")} · ${money(person.earned)} earned · Last assignment: ${assignmentTitle(person.lastAssignment).lower()}`}
 				/>
 				<Text size="small" light={true} color={FADED} text={`"${person.memory}"`} />
+				{person.keepsake !== undefined && (
+					<Text size="small" color={FADED} text={`On the stone: ${person.keepsake}`} />
+				)}
 			</Beside>
+			{gone && (
+				<Button
+					kind={person.onPath === true ? "gold" : "outline"}
+					text={person.onPath === true ? "Along the path" : "Move the stone to the path"}
+					onPress={() => send({ kind: "path", id: person.id })}
+				/>
+			)}
+		</Card>
+	);
+}
+
+/** What people's own goals left in the hall. */
+function Marks() {
+	const { marks } = useDesk().view.state;
+	if (marks.size() === 0) return <frame Size={UDim2.fromOffset(0, 0)} />;
+	return (
+		<Card gap={4}>
+			<Text text="On the wall by the door" />
+			{newestFirst(marks).map((mark, index) => (
+				<Text
+					key={`Mark${index}`}
+					size="small"
+					light={true}
+					text={`${mark.text.sub(1, 1).upper()}${mark.text.sub(2)}. ${mark.name}, ${localDate(mark.at)}. ${mark.choice}.`}
+				/>
+			))}
 		</Card>
 	);
 }
@@ -115,11 +149,15 @@ function Comfort() {
 export function MemorialTab() {
 	const { graves, alumni } = useDesk().view.state;
 	const { width, compact } = useSizes();
-	const lost = newestFirst(graves);
+	const [search, setSearch] = useState("");
+	const wanted = search.lower();
+	const lost = stonesInOrder(graves);
+	const listed = lost.filter((each) => each.name.lower().find(wanted, 1, true)[0] !== undefined);
 	return (
 		<Scroll>
 			<Text size="title" text="History" />
 			<FirstFour />
+			<Marks />
 			<Jewelry />
 			<Gifts />
 			<PastRaids />
@@ -134,8 +172,25 @@ export function MemorialTab() {
 					<Headstone key={`Stone${index}`} grave={grave} />
 				))}
 			</Columns>
-			{lost.map((grave, index) => (
-				<Entry key={`Grave${index}`} person={grave} gone={true} />
+			{lost.size() > 3 && (
+				<textbox
+					key="Search"
+					Size={new UDim2(1, 0, 0, 38)}
+					BackgroundColor3={DARK}
+					BorderSizePixel={0}
+					Font={Enum.Font.GothamMedium}
+					PlaceholderText="Find somebody in the register"
+					Text={search}
+					TextColor3={FADED}
+					TextSize={16}
+					ClearTextOnFocus={false}
+					Change={{ Text: (box) => setSearch(box.Text) }}
+				>
+					<Round />
+				</textbox>
+			)}
+			{listed.map((grave) => (
+				<Entry key={`Grave${grave.id}`} person={grave} gone={true} />
 			))}
 			<Text text="Alumni" />
 			{alumni.size() === 0 && (

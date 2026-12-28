@@ -194,7 +194,8 @@ const HAYMAKER: Swing = {
 };
 /** From the right shoulder across to the left. */
 const FOREHAND: Swing = {
-	back: { RightWrist: [10, 0, 0],
+	back: {
+		RightWrist: [10, 0, 0],
 		Waist: [0, -56, 0],
 		Neck: [0, 26, 0],
 		RightShoulder: [78, 0, 74],
@@ -202,14 +203,16 @@ const FOREHAND: Swing = {
 		LeftShoulder: [70, 0, 46],
 		LeftElbow: [70, 0, 0],
 	},
-	hit: { RightWrist: [-72, 0, 0],
+	hit: {
+		RightWrist: [-72, 0, 0],
 		Waist: [6, 14, 0],
 		RightShoulder: [84, 0, -4],
 		RightElbow: [8, 0, 0],
 		LeftShoulder: [70, 0, 34],
 		LeftElbow: [44, 0, 0],
 	},
-	through: { RightWrist: [-60, 0, 0],
+	through: {
+		RightWrist: [-60, 0, 0],
 		Waist: [6, 56, 0],
 		Neck: [0, -20, 0],
 		RightShoulder: [78, 0, -52],
@@ -220,7 +223,8 @@ const FOREHAND: Swing = {
 };
 /** And back again. */
 const BACKHAND: Swing = {
-	back: { RightWrist: [0, 0, 0],
+	back: {
+		RightWrist: [0, 0, 0],
 		Waist: [0, 54, 0],
 		Neck: [0, -22, 0],
 		RightShoulder: [84, 0, -58],
@@ -228,14 +232,16 @@ const BACKHAND: Swing = {
 		LeftShoulder: [44, 0, 8],
 		LeftElbow: [70, 0, 0],
 	},
-	hit: { RightWrist: [-72, 0, 0],
+	hit: {
+		RightWrist: [-72, 0, 0],
 		Waist: [6, -8, 0],
 		RightShoulder: [84, 0, 2],
 		RightElbow: [6, 0, 0],
 		LeftShoulder: [36, 0, -8],
 		LeftElbow: [54, 0, 0],
 	},
-	through: { RightWrist: [-50, 0, 0],
+	through: {
+		RightWrist: [-50, 0, 0],
 		Waist: [4, -46, 0],
 		Neck: [0, 18, 0],
 		RightShoulder: [78, 0, 64],
@@ -245,21 +251,24 @@ const BACKHAND: Swing = {
 	},
 };
 const CHOP: Swing = {
-	back: { RightWrist: [20, 0, 0],
+	back: {
+		RightWrist: [20, 0, 0],
 		Waist: [-12, -20, 0],
 		RightShoulder: [168, 0, 8],
 		RightElbow: [58, 0, 0],
 		LeftShoulder: [138, 0, 30],
 		LeftElbow: [66, 0, 0],
 	},
-	hit: { RightWrist: [-70, 0, 0],
+	hit: {
+		RightWrist: [-70, 0, 0],
 		Waist: [18, 12, 0],
 		RightShoulder: [74, 0, -4],
 		RightElbow: [8, 0, 0],
 		LeftShoulder: [66, 0, 32],
 		LeftElbow: [30, 0, 0],
 	},
-	through: { RightWrist: [-80, 0, 0],
+	through: {
+		RightWrist: [-80, 0, 0],
 		Waist: [28, 20, 0],
 		RightShoulder: [36, 0, -14],
 		RightElbow: [10, 0, 0],
@@ -269,7 +278,8 @@ const CHOP: Swing = {
 };
 /** The one you see coming: all the way round, and everything behind it. */
 const BIG_SWING: Swing = {
-	back: { RightWrist: [20, 0, 0],
+	back: {
+		RightWrist: [20, 0, 0],
 		Waist: [-8, -78, 0],
 		Neck: [0, 42, 0],
 		RightShoulder: [112, 0, 88],
@@ -277,14 +287,16 @@ const BIG_SWING: Swing = {
 		LeftShoulder: [96, 0, 58],
 		LeftElbow: [62, 0, 0],
 	},
-	hit: { RightWrist: [-78, 0, 0],
+	hit: {
+		RightWrist: [-78, 0, 0],
 		Waist: [12, 20, 0],
 		RightShoulder: [82, 0, -6],
 		RightElbow: [4, 0, 0],
 		LeftShoulder: [74, 0, 36],
 		LeftElbow: [30, 0, 0],
 	},
-	through: { RightWrist: [-60, 0, 0],
+	through: {
+		RightWrist: [-60, 0, 0],
 		Waist: [16, 84, 0],
 		Neck: [0, -30, 0],
 		RightShoulder: [70, 0, -70],

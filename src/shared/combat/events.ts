@@ -13,6 +13,8 @@ export type FightEvent =
 			/** Which of the three light strikes. */
 			readonly step: number;
 			readonly seconds: number;
+			/** The first punch anyone ever throws at a new Boss: slow, and worth a hint. */
+			readonly lesson?: boolean;
 	  }
 	/** A strike or a shot reached somebody. */
 	| {

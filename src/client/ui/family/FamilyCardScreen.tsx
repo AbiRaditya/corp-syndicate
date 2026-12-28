@@ -19,7 +19,8 @@ interface FamilyCardProps {
 
 export function FamilyCardScreen({ view, onClose, onChallenge }: FamilyCardProps) {
 	const { compact, pad, screen } = useSizes();
-	const { card, mine, problem } = view;
+	const { card, mine, problem, visitProblem, jobProblem, allianceProblem, rivalry } = view;
+	const [doors, setDoors] = useState(view.doors ?? { closed: false, garden: false });
 	const [chosen, setChosen] = useState<number>();
 	const [muted, setMuted] = useState(view.muted);
 	const inner = math.min(compact ? WIDTH : WIDTH * 1.2, screen.X - 24) - pad * 2 - 10;
@@ -28,9 +29,13 @@ export function FamilyCardScreen({ view, onClose, onChallenge }: FamilyCardProps
 		onChallenge({ kind: "mute", on: !muted });
 		setMuted(!muted);
 	};
-	const invite = () => {
-		onChallenge({ kind: "invite", id: card.id });
+	const ask = (request: ChallengeRequest) => {
+		onChallenge(request);
 		onClose();
+	};
+	const choose = (closed: boolean, garden: boolean) => {
+		onChallenge({ kind: "doors", closed, garden });
+		setDoors({ closed, garden });
 	};
 	return (
 		<Dialog
@@ -55,15 +60,68 @@ export function FamilyCardScreen({ view, onClose, onChallenge }: FamilyCardProps
 						}
 					/>
 				),
-				<Columns key="Buttons" width={inner} count={mine ? 3 : 2}>
+				mine ? (
+					<Columns key="Doors" width={inner} count={2} gap={6}>
+						<Button
+							text={doors.closed ? "Visitors: not now" : "Visitors: welcome"}
+							onPress={() => choose(!doors.closed, doors.garden)}
+						/>
+						<Button
+							text={doors.garden ? "Quiet garden: open" : "Quiet garden: private"}
+							disabled={doors.closed}
+							onPress={() => choose(doors.closed, !doors.garden)}
+						/>
+					</Columns>
+				) : (
+					<Columns key="Together" width={inner} count={allianceProblem === undefined ? 3 : 2} gap={6}>
+						<Button
+							kind="gold"
+							text="Visit their block"
+							disabled={visitProblem !== undefined}
+							onPress={() => ask({ kind: "visit", id: card.id })}
+						/>
+						{allianceProblem === undefined && (
+							<Button
+								text="Invite to your alliance"
+								onPress={() => ask({ kind: "invite", id: card.id, about: "alliance" })}
+							/>
+						)}
+						<Button
+							text={rivalry !== undefined ? "End the rivalry" : "Ask to be rivals"}
+							onPress={() =>
+								ask(
+									rivalry !== undefined
+										? { kind: "end rivalry", id: card.id }
+										: { kind: "invite", id: card.id, about: "rivalry" },
+								)
+							}
+						/>
+					</Columns>
+				),
+				<Columns key="Buttons" width={inner} count={3}>
 					{mine && <Button text={muted ? "Allow invitations" : "Mute invitations"} onPress={mute} />}
 					{mine && <Button text="Change your look" onPress={() => onClose("style")} />}
-					{!mine && <Button text="Invite to practice" disabled={problem !== undefined} onPress={invite} />}
+					{!mine && (
+						<Button
+							text="Invite to practice"
+							disabled={problem !== undefined}
+							onPress={() => ask({ kind: "invite", id: card.id, about: "practice" })}
+						/>
+					)}
+					{!mine && (
+						<Button
+							text="Two Cars, One Score"
+							disabled={jobProblem !== undefined}
+							onPress={() => ask({ kind: "invite", id: card.id, about: "two cars" })}
+						/>
+					)}
 					<Button kind="primary" text="Done" onPress={() => onClose()} />
 				</Columns>,
 			]}
 		>
-			<Text size="title" text={mine ? "Your family card" : `${card.name}'s family`} />
+			<Text size="title" text={card.house ?? (mine ? "Your family card" : `${card.name}'s family`)} />
+			{card.house !== undefined && <Text size="small" color={FADED} text={`${card.name} is the Boss`} />}
+			{rivalry !== undefined && <Text size="small" color={GOLD} text={`Rivals. ${rivalry}`} />}
 			<Columns width={inner} count={2} gap={6}>
 				{items.map(({ label, value, color }, index) => (
 					<Tile

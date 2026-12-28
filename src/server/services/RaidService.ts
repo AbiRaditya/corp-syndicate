@@ -32,6 +32,7 @@ import { cardFor, DefenseSheet, PostedGuard, RivalCard, sheetOf, strengthOf } fr
 import { NPC_BAG, RAID_PREPARE_SECONDS, RAID_SECONDS } from "shared/config/balance";
 import { FamilyState, PendingRaid } from "shared/family/familyTypes";
 import { areasHeld, findRecruit, holdsDistrict, isHealthy } from "shared/family/familyRules";
+import { TEST_ROUND } from "shared/family/testRound";
 import { applyOutcome, claimReceipt } from "shared/family/operations";
 import { Fate, RaidSide, RescueBoard } from "shared/raid/casualties";
 import { attackStrength, collectionFor, CrewSize, Quote, quoteFor, valueOf } from "shared/raid/raidEconomy";
@@ -108,6 +109,8 @@ interface Raid {
 	readonly delivered: Array<LootPile>;
 	readonly recovered: Array<Recovery>;
 	readonly rescuers: Set<string>;
+	/** Who carried whom, by body. */
+	readonly savedBy: Map<string, string>;
 	readonly log: Array<LogLine>;
 	/** Which way each carrier last went. */
 	readonly ways: Map<string, string>;
@@ -171,6 +174,7 @@ export class RaidService {
 		const open = matchRivals(
 			mine,
 			cards.filter((card) => card.blocked === undefined),
+			TEST_ROUND,
 		);
 		const rest = cards.filter((card) => card.blocked !== undefined);
 		if (open.size() === 0) {
@@ -203,6 +207,7 @@ export class RaidService {
 			busy: !settled || family.gone || family.activity !== undefined,
 			offline: false,
 			empty: valueOf(sheetOf(family.id, family.state).haul) === 0,
+			ties: family.state.social,
 		};
 	}
 
@@ -214,6 +219,7 @@ export class RaidService {
 			busy: state.pendingRaid !== undefined || state.pendingRescue !== undefined,
 			offline: true,
 			empty: valueOf(sheetOf(id, state).haul) === 0,
+			ties: state.social,
 		};
 	}
 
@@ -363,6 +369,7 @@ export class RaidService {
 			delivered: [],
 			recovered: [],
 			rescuers: new Set<string>(),
+			savedBy: new Map<string, string>(),
 			log: [],
 			ways: new Map<string, string>(),
 			entry: "street",
@@ -457,6 +464,7 @@ export class RaidService {
 			return;
 		}
 		raid.present = true;
+		family.defending = true;
 		const placement = SITES[raid.stage.site];
 		const home = toWorld(placement, HOME);
 		task.spawn(() => {
@@ -569,6 +577,7 @@ export class RaidService {
 		const body = this.fighters.get(id);
 		if (!raid.rescues.rescue(id) || body === undefined) return;
 		raid.rescuers.add(carrier);
+		raid.savedBy.set(id, carrier);
 		body.record.SetAttribute(FighterAttribute.RescueBy, undefined);
 		this.note(raid, `${this.fighters.get(carrier)?.setup.name ?? "Someone"} carried ${body.setup.name} to safety`);
 	}
@@ -690,6 +699,14 @@ export class RaidService {
 		family.save.saveNow();
 	}
 
+	/** The recruit behind a body in this raid, or 0 for a Boss. */
+	private numberOf(raid: Raid, body: string | undefined): number | undefined {
+		if (body === undefined) return undefined;
+		const crew = raid.crew.find((each) => each.body === body);
+		if (crew !== undefined) return crew.id;
+		return raid.guards.find((each) => each.body === body)?.posted?.recruit.id ?? 0;
+	}
+
 	private outcomeOf(raid: Raid, now: number): RaidOutcome {
 		const { sheet, rescues, attacker, quote } = raid;
 		const taken = addUp(raid.delivered);
@@ -698,6 +715,8 @@ export class RaidService {
 			name,
 			fate: rescues.fateOf(body) as Fate,
 			rescuer: raid.rescuers.has(body),
+			savedBy: this.numberOf(raid, raid.savedBy.get(body)),
+			practiced: this.fighters.practiceOf(body),
 		});
 		const attackers = new Array<Participant>();
 		const levels = new Array<number>();
@@ -735,6 +754,10 @@ export class RaidService {
 			districtStrength: sheet.strength,
 			collection: stopped ? collectionFor(valueOf(sheet.haul), strength, sheet.strength, standing) : undefined,
 			keepsake: stopped ? keepsakeFor(raid.recovered, sheet.name, now) : undefined,
+			fired: {
+				attacker: this.fighters.firedBy([bossId(attacker.id), ...raid.crew.map((each) => each.body)]),
+				defender: this.fighters.firedBy([bossId(sheet.id), ...raid.guards.map((each) => each.body)]),
+			},
 			recovered: raid.recovered.size(),
 			log: raid.log,
 		};
@@ -812,6 +835,7 @@ export class RaidService {
 					.filter((each) => each.fate !== "fine")
 					.map((each) => ({ id: each.id, misses: each.fate === "rescued" ? 1 : 2 })),
 				rescuers: outcome.attackers.filter((each) => each.rescuer).map((each) => each.id),
+				fired: outcome.fired?.attacker,
 				now,
 			},
 			this.rng,

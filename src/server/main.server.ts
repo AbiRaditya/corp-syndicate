@@ -1,6 +1,8 @@
 /** Server entry point: build Ironvale, then wire players to the services. */
 
 import { CarryService } from "server/services/CarryService";
+import { CommunityService } from "server/services/CommunityService";
+import { CoopService } from "server/services/CoopService";
 import { ChallengeService } from "server/services/ChallengeService";
 import { CombatService } from "server/services/CombatService";
 import { CampaignService } from "server/services/CampaignService";
@@ -11,22 +13,28 @@ import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
 import { HandsService } from "server/services/HandsService";
 import { noteProgress } from "server/services/InsightService";
+import { HomeLifeService } from "server/services/HomeLifeService";
 import { JobService } from "server/services/JobService";
 import { RaidService } from "server/services/RaidService";
 import { RemoteGuard } from "server/services/RemoteGuard";
 import { openSave } from "server/services/SaveService";
+import { ShopService } from "server/services/ShopService";
 import { StageService } from "server/services/StageService";
+import { VisitService } from "server/services/VisitService";
+import { endRivalry, startRivalry } from "shared/family/community/ties";
 import { StripService } from "server/services/StripService";
 import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewModels";
 import { buildWorld } from "server/world/WorldBuilder";
 import { planProblem } from "shared/defense/layout";
 import { parsePlan } from "shared/defense/plan";
+import { startDriving } from "shared/sim/driving";
 import { giveControls, startSidestep } from "shared/sim/sidestep";
 import { createRemotes, RaidRequest, RemoteName } from "shared/remotes";
 import { AREA_INFO, Target } from "shared/world/campaign";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
+const Workspace = game.GetService("Workspace");
 const STEP_SECONDS = 0.15;
 /** Farther than any weapon reaches; anything past this is not a real aim point. */
 const MAX_COORDINATE = 5000;
@@ -45,16 +53,34 @@ const crew = new CrewService(fighters, carry, combat, hands);
 const families = new FamilyService(fighters, crew, districts, remotes);
 const stages = new StageService(fighters, carry, crew, families);
 const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
-const jobs = new JobService({ fighters, carry, crew, families, stages, remotes }, hands);
+const services = { fighters, carry, crew, families, stages, remotes };
+const jobs = new JobService(services, hands);
+const coop = new CoopService(services, jobs, hands);
 const campaign = new CampaignService(fighters, carry, crew, families, stages, remotes, hands);
 const guard = new RemoteGuard();
-const challenges = new ChallengeService(families, raids, remotes);
-const strip = new StripService(families, challenges, remotes, (userId) => guard.allow(userId, RemoteName.Card));
+const community = new CommunityService(families, remotes);
+const shop = new ShopService(families, remotes);
+coop.onCleared = (both, id) => task.spawn(() => community.cleared(both, id));
+const challenges = new ChallengeService(families, raids, community, remotes, {
+	rivalry: (from, to) => {
+		const now = Workspace.GetServerTimeNow();
+		startRivalry(from.state, to.id, to.name, now);
+		startRivalry(to.state, from.id, from.name, now);
+		tell(from, `It's official: you and ${to.name} are rivals. May the better block win`);
+		tell(to, `It's official: you and ${from.name} are rivals. May the better block win`);
+	},
+	"two cars": (from, to) => coop.start(from, to),
+	alliance: (from, to) => community.welcome(from, to),
+});
+const visits = new VisitService(fighters, families, remotes, hands);
+const strip = new StripService(families, challenges, visits, remotes, (userId) => guard.allow(userId, RemoteName.Card));
+new DoorService(fighters, families, remotes, hands);
+const home = new HomeLifeService(fighters, families, remotes, hands);
 families.onChanged = (family) => {
 	noteProgress(family);
 	strip.refresh(family);
+	home.refresh(family);
 };
-new DoorService(fighters, families, remotes, hands);
 campaign.onDistrictWon = (family) => task.spawn(() => raids.list(family));
 
 function onCharacter(family: Family, character: Model): void {
@@ -85,8 +111,10 @@ function onCharacter(family: Family, character: Model): void {
 		fighters.place(id, body.returnTo);
 		return;
 	}
-	if (jobs.welcomeBack(family)) return;
+	if (jobs.welcomeBack(family) || coop.welcomeBack(family)) return;
 	families.arrive(family);
+	task.spawn(() => community.open(family));
+	task.spawn(() => shop.check(family));
 	jobs.resume(family);
 	raids.resume(family);
 }
@@ -95,7 +123,7 @@ function onJoin(player: Player): void {
 	// Someone who left during a raid and came straight back waits for it to finish. A job waits for them instead.
 	while (families.get(player.UserId) !== undefined) {
 		const waiting = families.get(player.UserId)!;
-		if (jobs.isWaitingFor(waiting)) {
+		if (jobs.isWaitingFor(waiting) || coop.isWaitingFor(waiting)) {
 			waiting.player = player;
 			waiting.gone = false;
 			follow(waiting);
@@ -138,12 +166,15 @@ function onLeave(player: Player): void {
 	if (family === undefined || family.player !== player) return;
 	family.gone = true;
 	strip.remove(family);
+	home.close(family);
 	challenges.forget(family);
+	visits.forget(family);
+	community.forget(family);
 	const boss = fighters.get(bossId(player.UserId));
 	if (boss !== undefined) carry.forceDrop(boss);
 	fighters.remove(bossId(player.UserId));
 	hands.forget(bossId(player.UserId));
-	const waiting = jobs.bossLeft(family);
+	const waiting = jobs.bossLeft(family) || coop.bossLeft(family);
 	campaign.bossLeft(family);
 	task.spawn(() => raids.list(family));
 	// Guards fight on for a Boss who quits, so leaving never saves the money.
@@ -195,6 +226,24 @@ function undertake(family: Family, request: unknown): string | undefined {
 	}
 	if (ask.kind === "takeover" && typeIs(ask.area, "string") && AREA_INFO[ask.area as Target] !== undefined) {
 		return campaign.start(family, ask.area as Target);
+	}
+	if (ask.kind === "buy") shop.buy(family, ask.offer);
+	else if (ask.kind === "party") shop.party(family);
+	if (ask.kind === "found alliance" && typeIs(ask.name, "number")) community.foundAlliance(family, ask.name);
+	else if (ask.kind === "leave alliance") community.leaveAlliance(family);
+	else if (ask.kind === "enter show") community.enterShow(family);
+	else if (ask.kind === "ballot") community.openBallot(family);
+	else if (ask.kind === "vote" && typeIs(ask.choice, "number")) community.vote(family, ask.choice);
+	if (ask.kind === "talk" && typeIs(ask.id, "number")) {
+		home.talk(family, ask.id);
+		return undefined;
+	}
+	if (ask.kind === "answer" && typeIs(ask.id, "number") && typeIs(ask.choice, "number")) {
+		const { about } = ask;
+		if (about === "praise") visits.answer(family, ask.choice);
+		if (about === "concern" || about === "goal" || about === "quarrel" || about === "farewell")
+			home.answer(family, ask.id, about, ask.choice);
+		return undefined;
 	}
 	return families.manage(family, request);
 }
@@ -252,9 +301,23 @@ handle(RemoteName.Rescue, (family, _, answer) => {
 
 handle(RemoteName.Challenge, (family, _, request) => {
 	const ask = typeIs(request, "table") ? (request as Record<string, unknown>) : {};
-	if (ask.kind === "invite" && typeIs(ask.id, "number") && ask.id === ask.id) {
-		const refusal = challenges.invite(family, ask.id);
+	const { id, about } = ask;
+	if (ask.kind === "invite" && typeIs(id, "number") && id === id) {
+		if (about !== "practice" && about !== "rivalry" && about !== "two cars" && about !== "alliance") return;
+		const refusal = challenges.invite(family, id, about);
 		if (refusal !== undefined) tell(family, refusal);
+	} else if (ask.kind === "visit" && typeIs(id, "number") && id === id) {
+		const refusal = visits.visit(family, id);
+		if (refusal !== undefined) tell(family, refusal);
+	} else if (ask.kind === "end rivalry" && typeIs(id, "number")) {
+		// Either of them can end it, and then it is over for both.
+		endRivalry(family.state, id);
+		const other = families.get(id);
+		if (other !== undefined) endRivalry(other.state, family.id);
+		tell(family, "The rivalry is over. No hard feelings");
+	} else if (ask.kind === "doors" && typeIs(ask.closed, "boolean") && typeIs(ask.garden, "boolean")) {
+		family.state.social.closed = ask.closed ? true : undefined;
+		family.state.social.garden = ask.garden ? true : undefined;
 	} else if (ask.kind === "answer" && typeIs(ask.yes, "boolean")) challenges.answer(family, ask.yes);
 	else if (ask.kind === "mute" && typeIs(ask.on, "boolean")) challenges.mute(family, ask.on);
 });
@@ -272,6 +335,7 @@ handleHeld(RemoteName.Action, (id, on) => hands.press(id, on));
 
 // Told outside the simulation, where messages may be sent.
 startSidestep((player, way) => task.defer(() => combat.tellStep(bossId(player.UserId), way)));
+startDriving();
 Players.PlayerAdded.Connect(giveControls);
 for (const player of Players.GetPlayers()) giveControls(player);
 
@@ -288,6 +352,8 @@ RunService.Heartbeat.Connect((dt) => {
 	crew.step();
 	raids.step();
 	jobs.step();
+	coop.step();
+	community.step();
 	campaign.step();
 	challenges.step();
 	hands.step();

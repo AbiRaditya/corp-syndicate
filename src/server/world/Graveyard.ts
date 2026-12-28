@@ -1,6 +1,7 @@
 /** The family's quiet corner: a stone for everyone lost, and a candle for anyone who can still come back. */
 
 import { Memorial, Recruit } from "shared/family/familyTypes";
+import { stonesInOrder } from "shared/family/home/farewell";
 import { rankOf } from "shared/family/familyRules";
 import { Placement, toWorld } from "shared/world/worldMap";
 
@@ -101,9 +102,9 @@ export function buildGraveyard(
 		);
 		engrave(card, `For ${recruit.name}`);
 	}
-	// The newest stones stand along the path. The register keeps every one of them.
+	// The stones the Boss chose stand along the path, then the newest. The register keeps every one of them.
 	const room = COLUMNS * ROWS - index;
-	const shown = graves.size() > room ? graves.filter((_, i) => i >= graves.size() - room) : graves;
+	const shown = stonesInOrder(graves).filter((_, i) => i < room);
 	for (const grave of shown) {
 		const base = plot(index);
 		index += 1;
@@ -125,6 +126,16 @@ export function buildGraveyard(
 			Enum.Material.Slate,
 			folder,
 		);
+		if (grave.keepsake === undefined) continue;
+		const left = block(
+			"Keepsake",
+			new Vector3(1.3, 0.5, 0.5),
+			CFrame.lookAt(base.add(new Vector3(0, 0.65, 0.95)), base.add(new Vector3(0, 0.65, 0.95)).add(facing)),
+			Color3.fromRGB(196, 158, 84),
+			Enum.Material.SmoothPlastic,
+			folder,
+		);
+		engrave(left, grave.keepsake);
 	}
 	return folder;
 }

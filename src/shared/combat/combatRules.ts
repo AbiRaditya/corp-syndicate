@@ -8,8 +8,8 @@ export interface Fighter {
 	readonly id: string;
 	readonly name: string;
 	readonly team: string;
-	/** Only people in the same encounter can touch each other. */
-	readonly encounter: number;
+	/** Only people in the same encounter can touch each other. 0 is peace: nobody can. */
+	encounter: number;
 	health: number;
 	weapon: WeaponId;
 	ammo: number;
@@ -22,7 +22,7 @@ export interface Fighter {
 	sittingOut: boolean;
 }
 
-export type AttackVerdict = "ok" | "down" | "carrying" | "staggered" | "cooldown" | "reloading" | "empty";
+export type AttackVerdict = "ok" | "peace" | "down" | "carrying" | "staggered" | "cooldown" | "reloading" | "empty";
 
 function magazineOf(weapon: WeaponId): number {
 	const def = WEAPONS[weapon];
@@ -52,7 +52,8 @@ export function isUp(fighter: Fighter): boolean {
 }
 
 export function canHurt(attacker: Fighter, target: Fighter): boolean {
-	return attacker.encounter === target.encounter && attacker.team !== target.team && isUp(attacker) && isUp(target);
+	if (attacker.encounter === 0 || attacker.encounter !== target.encounter) return false;
+	return attacker.team !== target.team && isUp(attacker) && isUp(target);
 }
 
 export function equip(fighter: Fighter, weapon: WeaponId): void {
@@ -101,9 +102,9 @@ export function tickReload(fighter: Fighter, now: number): boolean {
 	return true;
 }
 
-export function tryShove(fighter: Fighter, now: number, carrying: boolean): boolean {
+export function tryShove(fighter: Fighter, now: number, carrying: boolean, cooldown = SHOVE_COOLDOWN): boolean {
 	if (!isUp(fighter) || carrying || now < fighter.staggeredUntil || now < fighter.nextShoveAt) return false;
-	fighter.nextShoveAt = now + SHOVE_COOLDOWN;
+	fighter.nextShoveAt = now + cooldown;
 	return true;
 }
 

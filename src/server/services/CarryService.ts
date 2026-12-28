@@ -1,79 +1,229 @@
 /** Puts the carry rules into the world: loot parts, people, and who holds them. */
 
 import { Body, FighterService } from "server/services/FighterService";
-import { ActionResult, LootBoard, LootItem, LootKind, LootSetup } from "shared/carry/carryRules";
+import { Chore } from "server/services/HandsService";
+import { ActionResult, distance, LootBoard, LootItem, LootKind, Point } from "shared/carry/carryRules";
+import { PICKUP_REACH } from "shared/config/balance";
+import { crateSpots } from "shared/defense/layout";
+import { DefensePlan } from "shared/defense/plan";
+import { dollars } from "shared/family/familyRules";
+import { LootPile, LootPlace } from "shared/raid/raidRules";
 import { FighterAttribute, LootAttribute, LOOT_TAG } from "shared/tags";
-import { LOOT_SPOTS, VAN_DROP } from "shared/world/districtLayout";
-import { PLACEMENTS, toWorld } from "shared/world/worldMap";
+import { JEWELRY_SPOT, SAFE_SPOTS, Spot, TILL_SPOTS, VAN_DROP } from "shared/world/districtLayout";
+import { SITES } from "shared/world/sites";
+import { toWorld } from "shared/world/worldMap";
 
 const CollectionService = game.GetService("CollectionService");
 const Workspace = game.GetService("Workspace");
 
-const SIZES: Record<LootKind, Vector3> = { cash: new Vector3(2.4, 1.8, 1.6), crate: new Vector3(3, 3, 3) };
-const COLORS: Record<LootKind, Color3> = { cash: Color3.fromRGB(58, 130, 74), crate: Color3.fromRGB(176, 124, 66) };
+const SIZES: Record<LootKind, Vector3> = {
+	cash: new Vector3(2.4, 1.8, 1.6),
+	crate: new Vector3(3, 3, 3),
+	jewel: new Vector3(1.8, 1, 1.4),
+};
+const COLORS: Record<LootKind, Color3> = {
+	cash: Color3.fromRGB(74, 104, 72),
+	crate: Color3.fromRGB(176, 124, 66),
+	jewel: Color3.fromRGB(236, 182, 44),
+};
+const MATERIALS: Record<LootKind, Enum.Material> = {
+	cash: Enum.Material.Leather,
+	crate: Enum.Material.WoodPlanks,
+	jewel: Enum.Material.Metal,
+};
 /** Where a carried item sits, relative to the carrier. */
-const HOLD: Record<LootKind, CFrame> = { cash: new CFrame(1.6, -0.4, -0.6), crate: new CFrame(0, 0.2, -2.6) };
+const HOLD: Record<LootKind, CFrame> = {
+	cash: new CFrame(1.6, -0.4, -0.6),
+	crate: new CFrame(0, 0.2, -2.6),
+	jewel: new CFrame(0, 0.2, -1.8),
+};
+const LOCKED = "locked";
+
+function spotsFor(place: LootPlace, plan: DefensePlan): ReadonlyArray<Spot> {
+	if (place === "safe") return SAFE_SPOTS;
+	if (place === "jewelry case") return [JEWELRY_SPOT];
+	return place === "warehouse" ? crateSpots(plan) : [TILL_SPOTS[place]];
+}
+
+function titleOf(pile: LootPile): string {
+	if (pile.kind === "cash") return dollars(pile.amount);
+	return pile.kind === "crate" ? "the crate" : "the jewelry";
+}
+
+/** What the raid or job at one site wants to know. */
+export interface SiteWatch {
+	/** Loot reached the van. */
+	readonly delivered: (itemId: number, pile: LootPile) => void;
+	/** Someone was carried to safety, and by whom. */
+	readonly saved: (fighterId: string, carrierId: string) => void;
+	/** Whether there is room for this. Everything fits when missing. */
+	readonly hasRoom?: (person: boolean) => boolean;
+	/** The side that may put dropped loot back where it belongs. Nobody can when missing. */
+	readonly defending?: string;
+	readonly recovered?: (pile: LootPile, fighterId: string) => void;
+}
 
 export class CarryService {
-	public readonly board: LootBoard;
+	public readonly board = new LootBoard([]);
 	public readonly folder: Folder;
 	private readonly parts = new Map<number, Part>();
-	private nextPersonId = 1000;
+	private readonly piles = new Map<number, LootPile>();
+	private readonly titles = new Map<number, string>();
+	private lastId = 0;
+	private readonly watches = new Map<number, SiteWatch>();
 
 	constructor(private readonly fighters: FighterService) {
-		const setups = new Array<LootSetup>();
-		PLACEMENTS.forEach((placement, district) => {
-			for (const spot of LOOT_SPOTS) {
-				setups.push({
-					id: setups.size() + 1,
-					district,
-					kind: spot.kind,
-					home: toWorld(placement, spot),
-					van: toWorld(placement, VAN_DROP),
-				});
-			}
-		});
-		this.board = new LootBoard(setups);
 		this.folder = new Instance("Folder");
 		this.folder.Name = "Loot";
-		for (const item of this.board.all()) {
-			const kind = item.kind as LootKind;
-			const part = new Instance("Part");
-			part.Name = kind;
-			part.Size = SIZES[kind];
-			part.Color = COLORS[kind];
-			part.Material = kind === "cash" ? Enum.Material.Fabric : Enum.Material.WoodPlanks;
-			part.CanCollide = false;
-			part.Massless = true;
-			part.SetAttribute(LootAttribute.Id, item.id);
-			part.SetAttribute(LootAttribute.District, item.district);
-			part.SetAttribute(LootAttribute.Kind, kind);
-			this.parts.set(item.id, part);
-			this.show(item);
-			part.Parent = this.folder;
-			CollectionService.AddTag(part, LOOT_TAG);
-		}
 		this.folder.Parent = Workspace;
 		fighters.isHolding = (id) => this.board.carriedBy(id) !== undefined;
 	}
 
-	/** The action button. The client sends no target; the server works it out. */
-	public act(body: Body): void {
-		if (!this.canUseHands(body)) return;
-		this.followPeople();
-		this.apply(body, this.board.act(body.setup.id, this.fighters.pointOf(body), body.setup.team));
+	/** Lay out what a raid can take. Nobody can touch it until allow() is called. */
+	public stock(site: number, piles: ReadonlyArray<LootPile>, plan: DefensePlan): void {
+		const used = new Map<LootPlace, number>();
+		const placement = SITES[site];
+		for (const pile of piles) {
+			const index = used.get(pile.place) ?? 0;
+			used.set(pile.place, index + 1);
+			const spots = spotsFor(pile.place, plan);
+			this.put(site, pile, toWorld(placement, spots[index % spots.size()]), toWorld(placement, VAN_DROP));
+		}
 	}
 
-	public take(body: Body, itemId: number): boolean {
-		if (!this.canUseHands(body)) return false;
-		this.followPeople();
-		const result = this.board.take(body.setup.id, itemId, this.fighters.pointOf(body), body.setup.team);
-		this.apply(body, result);
-		return result.item !== undefined;
+	/** Leave one thing to be picked up. Nobody can touch it until allow() is called. */
+	public put(site: number, pile: LootPile, home: Point, van: Point, title = titleOf(pile)): number {
+		const item = this.board.add({ id: ++this.lastId, district: site, kind: pile.kind, home, van, team: LOCKED });
+		this.piles.set(item.id, pile);
+		this.parts.set(item.id, this.buildPart(item, pile, title));
+		this.show(item);
+		return item.id;
 	}
 
-	public deliver(body: Body): void {
-		if (this.canUseHands(body)) this.apply(body, this.board.deliver(body.setup.id, this.fighters.pointOf(body)));
+	public watch(site: number, watch: SiteWatch | undefined): void {
+		if (watch === undefined) this.watches.delete(site);
+		else this.watches.set(site, watch);
+	}
+
+	/** Take something out of the van again and leave it beside it. */
+	public unload(itemId: number, at: Point): void {
+		const item = this.board.unload(itemId, at);
+		if (item !== undefined) this.show(item);
+	}
+
+	public allow(district: number, team: string): void {
+		this.board.allow(district, team);
+	}
+
+	public clear(district: number): void {
+		for (const item of [...this.board.all()]) {
+			if (item.district !== district) continue;
+			if (item.fighterId !== undefined) {
+				this.removePerson(item.fighterId);
+				continue;
+			}
+			const carrier = item.carrier !== undefined ? this.fighters.get(item.carrier) : undefined;
+			this.board.remove(item.id);
+			this.parts.get(item.id)?.Destroy();
+			this.parts.delete(item.id);
+			this.piles.delete(item.id);
+			this.titles.delete(item.id);
+			if (carrier !== undefined) this.describeHands(carrier);
+		}
+	}
+
+	// ── What hands can do ──────────────────────────────────────────────────
+
+	/** What the action button does for this Boss, as far as carrying goes. */
+	public choreFor(body: Body): Chore | undefined {
+		this.followPeople();
+		const held = this.board.carriedBy(body.setup.id);
+		if (held !== undefined) {
+			return (
+				this.loadChore(body) ?? {
+					key: `drop:${held.id}`,
+					label: "Put down",
+					seconds: 0,
+					done: () => this.forceDrop(body),
+				}
+			);
+		}
+		const here = this.fighters.pointOf(body);
+		let best: LootItem | undefined;
+		for (const item of this.board.all()) {
+			if (item.district !== body.site || !this.canTake(body, item)) continue;
+			if (best === undefined || distance(here, item.position) < distance(here, best.position)) best = item;
+		}
+		return best !== undefined ? this.takeChore(body, best.id) : this.recoverChore(body);
+	}
+
+	/** Pick up one thing or person within reach. */
+	public takeChore(body: Body, itemId: number): Chore | undefined {
+		const item = this.board.get(itemId);
+		if (item === undefined || !this.canTake(body, item)) return undefined;
+		const person = item.fighterId !== undefined ? this.fighters.get(item.fighterId) : undefined;
+		const what = person !== undefined ? `Lift ${person.setup.name}` : `Take ${this.titles.get(item.id) ?? "it"}`;
+		return {
+			key: `take:${item.id}`,
+			label: what,
+			seconds: body.stats.pickupSeconds,
+			done: () =>
+				this.apply(body, this.board.take(body.setup.id, item.id, this.fighters.pointOf(body), body.setup.team)),
+		};
+	}
+
+	/** Put what they hold into the van, or bring a teammate to safety. */
+	public loadChore(body: Body): Chore | undefined {
+		const held = this.board.carriedBy(body.setup.id);
+		if (held === undefined || distance(this.fighters.pointOf(body), held.van) > body.stats.vanReach)
+			return undefined;
+		const person = held.fighterId !== undefined;
+		return {
+			key: `load:${held.id}`,
+			label: person ? "To safety" : "Load it",
+			seconds: body.stats.loadSeconds,
+			done: () => {
+				const hasRoom = this.watches.get(held.district)?.hasRoom;
+				if (hasRoom !== undefined && !hasRoom(person)) return;
+				this.apply(body, this.board.deliver(body.setup.id, this.fighters.pointOf(body), body.stats.vanReach));
+			},
+		};
+	}
+
+	/** A defender puts dropped loot back where it came from. */
+	public recoverChore(body: Body): Chore | undefined {
+		const watch = this.watches.get(body.site);
+		if (watch?.defending !== body.setup.team || this.board.carriedBy(body.setup.id) !== undefined) return undefined;
+		const item = this.droppedNear(body.site, this.fighters.pointOf(body));
+		if (item === undefined) return undefined;
+		return {
+			key: `recover:${item.id}`,
+			label: `Recover ${this.titles.get(item.id) ?? "it"}`,
+			seconds: body.stats.recoverSeconds,
+			done: () => {
+				const back = this.board.returnHome(item.id);
+				if (back === undefined) return;
+				this.show(back);
+				watch.recovered?.(this.piles.get(item.id)!, body.setup.id);
+			},
+		};
+	}
+
+	/** Where something was before anyone touched it. */
+	public placeOf(itemId: number): LootPlace | undefined {
+		return this.piles.get(itemId)?.place;
+	}
+
+	private canTake(body: Body, item: LootItem): boolean {
+		if (item.state !== "home" && item.state !== "dropped") return false;
+		if (item.fighterId === body.setup.id || (item.team !== undefined && item.team !== body.setup.team))
+			return false;
+		return distance(this.fighters.pointOf(body), item.position) <= PICKUP_REACH;
+	}
+
+	/** The van or car has moved, and everything here goes there now. */
+	public moveVan(site: number, van: Point): void {
+		for (const item of this.board.all()) if (item.district === site) item.van = van;
 	}
 
 	/** A shove, a knockdown, an order or leaving: whatever is held falls here. */
@@ -85,14 +235,25 @@ export class CarryService {
 		return true;
 	}
 
+	/** The nearest dropped loot within this distance. */
+	public droppedNear(district: number, at: Point, reach = PICKUP_REACH): LootItem | undefined {
+		let best: LootItem | undefined;
+		for (const item of this.board.all()) {
+			if (item.district !== district || item.kind === "person" || item.state !== "dropped") continue;
+			const gap = distance(at, item.position);
+			if (gap <= reach && (best === undefined || gap < distance(at, best.position))) best = item;
+		}
+		return best;
+	}
+
 	/** A downed crew member can now be lifted by their own side. */
 	public addPerson(body: Body): void {
 		this.board.add({
-			id: this.nextPersonId++,
-			district: body.setup.district,
+			id: ++this.lastId,
+			district: body.site,
 			kind: "person",
 			home: this.fighters.pointOf(body),
-			van: toWorld(PLACEMENTS[body.setup.district], VAN_DROP),
+			van: body.rescueAt,
 			team: body.setup.team,
 			fighterId: body.setup.id,
 		});
@@ -111,11 +272,23 @@ export class CarryService {
 		if (carrier !== undefined) this.describeHands(carrier);
 	}
 
-	public resetDistrict(district: number): void {
-		const people = this.board.all().filter((item) => item.district === district && item.kind === "person");
-		for (const person of people) this.removePerson(person.fighterId!);
-		for (const item of this.board.resetDistrict(district)) this.show(item);
-		for (const body of this.fighters.inDistrict(district)) this.describeHands(body);
+	private buildPart(item: LootItem, pile: LootPile, title: string): Part {
+		this.titles.set(item.id, title);
+		const part = new Instance("Part");
+		part.Name = pile.kind;
+		part.Size = SIZES[pile.kind];
+		part.Color = COLORS[pile.kind];
+		part.Material = MATERIALS[pile.kind];
+		part.CanCollide = false;
+		part.Massless = true;
+		part.SetAttribute(LootAttribute.Id, item.id);
+		part.SetAttribute(LootAttribute.District, item.district);
+		part.SetAttribute(LootAttribute.Kind, pile.kind);
+		part.SetAttribute(LootAttribute.Amount, pile.amount);
+		part.SetAttribute(LootAttribute.Title, title);
+		part.Parent = this.folder;
+		CollectionService.AddTag(part, LOOT_TAG);
+		return part;
 	}
 
 	/** Someone knocked down can slide a little, so go by where they are now. */
@@ -124,10 +297,6 @@ export class CarryService {
 			const lying = item.fighterId !== undefined ? this.fighters.get(item.fighterId) : undefined;
 			if (lying !== undefined && item.carrier === undefined) item.position = this.fighters.pointOf(lying);
 		}
-	}
-
-	private canUseHands(body: Body): boolean {
-		return body.fighter.downSince === undefined && !body.fighter.sittingOut && body.humanoid.Health > 0;
 	}
 
 	private apply(body: Body, result: ActionResult): void {
@@ -140,9 +309,13 @@ export class CarryService {
 				saved.fighter.sittingOut = true;
 				saved.fighter.downSince = undefined;
 				this.fighters.refresh(item.fighterId);
+				this.watches.get(item.district)?.saved(item.fighterId, body.setup.id);
 			}
 		}
 		this.describeHands(body);
+		const pile = this.piles.get(item.id);
+		if (pile !== undefined && result.action === "deliver")
+			this.watches.get(item.district)?.delivered(item.id, pile);
 	}
 
 	private describeHands(body: Body): void {
@@ -158,7 +331,8 @@ export class CarryService {
 			this.fighters.hang(item.fighterId, item.state === "carried" ? carrierRoot : undefined, item.position);
 			return;
 		}
-		const part = this.parts.get(item.id)!;
+		const part = this.parts.get(item.id);
+		if (part === undefined) return;
 		part.FindFirstChildOfClass("WeldConstraint")?.Destroy();
 		part.SetAttribute(LootAttribute.State, item.state);
 		part.Transparency = item.state === "delivered" ? 1 : 0;

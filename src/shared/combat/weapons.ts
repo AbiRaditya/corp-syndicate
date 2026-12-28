@@ -1,5 +1,5 @@
 /**
- * The five launch weapons from GDD v0.9. Everyone has all of them for free,
+ * The five launch weapons from the GDD. Everyone has all of them for free,
  * and no rank, wealth or purchase changes these numbers.
  */
 
@@ -21,10 +21,10 @@ export interface GunWeapon {
 	readonly label: string;
 	readonly pellets: number;
 	readonly pelletDamage: number;
-	/** Full damage up to here, then falling to farShare at maxRange. */
+	/** Full damage up to here, farDamage up to maxRange, and nothing beyond. */
 	readonly fullRange: number;
+	readonly farDamage: number;
 	readonly maxRange: number;
-	readonly farShare: number;
 	readonly spreadDegrees: number;
 	readonly interval: number;
 	readonly magazine: number;
@@ -34,32 +34,32 @@ export interface GunWeapon {
 export type Weapon = MeleeWeapon | GunWeapon;
 
 export const WEAPONS: Record<WeaponId, Weapon> = {
-	fists: { type: "melee", label: "Fists", damage: 15, reach: 5.5, windup: 0.12, interval: 0.45 },
-	bat: { type: "melee", label: "Bat", damage: 20, reach: 8, windup: 0.35, interval: 0.9 },
-	crowbar: { type: "melee", label: "Crowbar", damage: 25, reach: 6.5, windup: 0.45, interval: 1.2 },
+	fists: { type: "melee", label: "Fists", damage: 15, reach: 4, windup: 0.12, interval: 0.45 },
+	bat: { type: "melee", label: "Bat", damage: 20, reach: 7, windup: 0.3, interval: 0.75 },
+	crowbar: { type: "melee", label: "Crowbar", damage: 25, reach: 5, windup: 0.4, interval: 1 },
 	pistol: {
 		type: "gun",
 		label: "Pistol",
 		pellets: 1,
 		pelletDamage: 20,
-		fullRange: 90,
-		maxRange: 160,
-		farShare: 0.5,
+		fullRange: 60,
+		farDamage: 10,
+		maxRange: 90,
 		spreadDegrees: 0.6,
-		interval: 0.4,
+		interval: 0.35,
 		magazine: 8,
 		reload: 1.5,
 	},
 	shotgun: {
 		type: "gun",
 		label: "Shotgun",
-		pellets: 8,
-		pelletDamage: 5,
-		fullRange: 18,
-		maxRange: 70,
-		farShare: 0.15,
+		pellets: 5,
+		pelletDamage: 8,
+		fullRange: 12,
+		farDamage: 4,
+		maxRange: 30,
 		spreadDegrees: 5,
-		interval: 0.8,
+		interval: 0.9,
 		magazine: 2,
 		reload: 2,
 	},
@@ -73,10 +73,8 @@ export function nextWeapon(current: WeaponId): WeaponId {
 
 /** Damage of one pellet after travelling this far. */
 export function pelletDamageAt(gun: GunWeapon, range: number): number {
-	if (range > gun.maxRange) return 0;
 	if (range <= gun.fullRange) return gun.pelletDamage;
-	const faded = (range - gun.fullRange) / (gun.maxRange - gun.fullRange);
-	return gun.pelletDamage * (1 - faded * (1 - gun.farShare));
+	return range <= gun.maxRange ? gun.farDamage : 0;
 }
 
 /** How far away this weapon is worth using. */

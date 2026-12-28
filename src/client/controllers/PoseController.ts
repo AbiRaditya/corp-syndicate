@@ -45,8 +45,7 @@ export class PoseController {
 			const arm = this.armOf(fighter);
 			if (arm === undefined) continue;
 			present.add(fighter.id);
-			const free = fighter.holding === "" && !fighter.down && !fighter.sittingOut;
-			if (!free || fighter.weapon === "fists") arm.rest = undefined;
+			if (!fighter.drawn || fighter.weapon === "fists") arm.rest = undefined;
 			else arm.rest = WEAPONS[fighter.weapon].type === "gun" ? GUN : READY;
 		}
 		for (const [id] of this.arms) if (!present.has(id)) this.arms.delete(id);

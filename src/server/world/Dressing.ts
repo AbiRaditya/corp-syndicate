@@ -1,0 +1,343 @@
+/**
+ * Draws Ironvale over the greybox: light, sky, scenery and new paint.
+ *
+ * Every part made here is anchored and ignored by collisions, raycasts, touch
+ * and pathfinding, so a raid plays the same with or without it. What goes where
+ * is data in dressingLayout and cityLayout; this file only turns it into parts.
+ */
+
+import { CITY_DRESSING } from "shared/world/cityLayout";
+import {
+	DISTRICT_DRESSING,
+	FACTORY_DRESSING,
+	FLOOR_DRESSING,
+	HIDDEN,
+	Lamp,
+	Lettering,
+	LOOKOUT_DRESSING,
+	Paint,
+	Piece,
+	REPAINT,
+	REPAINT_EXACT,
+	ROOF_SIGN,
+	Shape,
+	Side,
+} from "shared/world/dressingLayout";
+import { FACTORY_PLACEMENTS } from "shared/world/factoryLayout";
+import { Placement } from "shared/world/worldMap";
+
+const Lighting = game.GetService("Lighting");
+const Workspace = game.GetService("Workspace");
+const M = Enum.Material;
+
+interface Finish {
+	readonly color: Color3;
+	readonly material: Enum.Material;
+	readonly transparency?: number;
+	readonly reflectance?: number;
+}
+
+function finish(
+	r: number,
+	g: number,
+	b: number,
+	material: Enum.Material,
+	extra?: Pick<Finish, "transparency" | "reflectance">,
+): Finish {
+	return { color: Color3.fromRGB(r, g, b), material, ...extra };
+}
+
+const FINISHES: Record<Paint, Finish> = {
+	brickRed: finish(148, 82, 68, M.Brick),
+	brickWine: finish(112, 58, 60, M.Brick),
+	brickSoot: finish(104, 88, 86, M.Brick),
+	brickTan: finish(158, 124, 96, M.Brick),
+	plaster: finish(196, 202, 198, M.Plaster),
+	teal: finish(74, 128, 122, M.Metal),
+	tealDark: finish(38, 78, 78, M.Metal),
+	concrete: finish(158, 154, 148, M.Concrete),
+	concreteDark: finish(98, 96, 98, M.Concrete),
+	pavement: finish(162, 158, 156, M.Pavement),
+	asphalt: finish(124, 124, 136, M.Asphalt, { reflectance: 0.06 }),
+	trim: finish(74, 70, 74, M.Concrete),
+	steel: finish(118, 124, 132, M.DiamondPlate),
+	iron: finish(48, 48, 54, M.Metal),
+	rust: finish(142, 84, 56, M.CorrodedMetal),
+	hazard: finish(244, 190, 40, M.SmoothPlastic),
+	black: finish(26, 25, 28, M.SmoothPlastic),
+	rubber: finish(30, 30, 34, M.Rubber),
+	wood: finish(134, 88, 54, M.WoodPlanks),
+	woodDark: finish(82, 54, 38, M.WoodPlanks),
+	crate: finish(166, 122, 76, M.WoodPlanks),
+	felt: finish(28, 116, 78, M.Fabric),
+	stone: finish(150, 146, 140, M.Cobblestone),
+	path: finish(182, 170, 150, M.Pebble),
+	lawn: finish(84, 112, 66, M.Grass),
+	leaf: finish(74, 108, 62, M.LeafyGrass),
+	trunk: finish(92, 70, 54, M.Wood),
+	flower: finish(206, 120, 132, M.LeafyGrass),
+	gold: finish(206, 164, 78, M.Metal),
+	canvas: finish(150, 134, 112, M.Fabric),
+	toolRed: finish(160, 48, 44, M.SmoothPlastic),
+	ivory: finish(232, 224, 204, M.SmoothPlastic),
+	roadPaint: finish(206, 204, 196, M.SmoothPlastic),
+	roadYellow: finish(218, 168, 62, M.SmoothPlastic),
+	puddle: finish(58, 62, 84, M.SmoothPlastic, { reflectance: 0.5, transparency: 0.45 }),
+	glassDark: finish(34, 42, 54, M.SmoothPlastic, { reflectance: 0.16 }),
+	litWarm: finish(152, 106, 66, M.Neon),
+	litCool: finish(108, 136, 144, M.Neon),
+	litDim: finish(134, 100, 64, M.Neon),
+	neonRed: finish(255, 48, 52, M.Neon),
+	neonAmber: finish(156, 102, 52, M.Neon),
+	neonTeal: finish(60, 190, 178, M.Neon),
+	neonBlue: finish(64, 116, 206, M.SmoothPlastic),
+	brake: finish(255, 32, 30, M.Neon),
+	glowRed: finish(255, 40, 36, M.Neon, { transparency: 0.7 }),
+	shade: finish(52, 50, 60, M.SmoothPlastic),
+	signBlue: finish(34, 62, 104, M.SmoothPlastic),
+	tower: finish(84, 80, 104, M.SmoothPlastic),
+	towerFar: finish(92, 90, 114, M.SmoothPlastic),
+	accent: finish(196, 148, 52, M.SmoothPlastic),
+	car: finish(120, 44, 50, M.SmoothPlastic, { reflectance: 0.08 }),
+	van: finish(44, 42, 50, M.SmoothPlastic, { reflectance: 0.06 }),
+};
+
+/** Neon paint is mixed dark because the glow brightens it. The light it throws is not. */
+const LAMP_COLORS: Partial<Record<Paint, Color3>> = {
+	neonAmber: Color3.fromRGB(255, 176, 92),
+	litCool: Color3.fromRGB(206, 228, 236),
+	litWarm: Color3.fromRGB(255, 206, 140),
+};
+
+/** Each family's cars, and the stripe on the van parked at their gate. */
+const FAMILY_COLORS: ReadonlyArray<{ readonly car: Color3; readonly accent: Color3 }> = [
+	{ car: Color3.fromRGB(128, 40, 46), accent: Color3.fromRGB(206, 62, 58) },
+	{ car: Color3.fromRGB(54, 78, 112), accent: Color3.fromRGB(78, 128, 196) },
+	{ car: Color3.fromRGB(116, 104, 82), accent: Color3.fromRGB(222, 170, 64) },
+	{ car: Color3.fromRGB(50, 88, 80), accent: Color3.fromRGB(62, 172, 158) },
+	{ car: Color3.fromRGB(96, 66, 104), accent: Color3.fromRGB(162, 104, 188) },
+	{ car: Color3.fromRGB(142, 142, 148), accent: Color3.fromRGB(214, 214, 220) },
+];
+
+/** Turns that stand a cylinder or wedge the way its shape name says. */
+const SHAPE_TURNS: Partial<Record<Shape, CFrame>> = {
+	tubeY: CFrame.Angles(0, 0, math.rad(90)),
+	tubeZ: CFrame.Angles(0, math.rad(90), 0),
+	wedgeN: CFrame.Angles(0, math.rad(180), 0),
+	wedgeE: CFrame.Angles(0, math.rad(90), 0),
+	wedgeW: CFrame.Angles(0, math.rad(-90), 0),
+};
+const FACES: Record<Side, Enum.NormalId> = {
+	N: Enum.NormalId.Front,
+	S: Enum.NormalId.Back,
+	E: Enum.NormalId.Right,
+	W: Enum.NormalId.Left,
+};
+
+function sizeOf(piece: Piece): Vector3 {
+	const [x, y, z] = [piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0];
+	if (piece.shape === "tubeY") return new Vector3(y, x, z);
+	if (piece.shape === "tubeZ" || piece.shape === "wedgeE" || piece.shape === "wedgeW") return new Vector3(z, y, x);
+	return new Vector3(x, y, z);
+}
+
+function frameOf(piece: Piece): CFrame {
+	const middle = new CFrame((piece.x0 + piece.x1) / 2, (piece.y0 + piece.y1) / 2, (piece.z0 + piece.z1) / 2);
+	const [x, y, z] = piece.turn ?? [0, 0, 0];
+	const turned = middle.mul(CFrame.Angles(math.rad(x), math.rad(y), math.rad(z)));
+	const shapeTurn = SHAPE_TURNS[piece.shape];
+	return shapeTurn !== undefined ? turned.mul(shapeTurn) : turned;
+}
+
+function addLamp(part: BasePart, lamp: Lamp, color: Color3): void {
+	const light = lamp.toward !== undefined ? new Instance("SpotLight") : new Instance("PointLight");
+	if (light.IsA("SpotLight") && lamp.toward !== undefined) {
+		light.Face = lamp.toward === "down" ? Enum.NormalId.Bottom : FACES[lamp.toward];
+		light.Angle = 140;
+	}
+	light.Range = lamp.range;
+	light.Brightness = lamp.brightness;
+	light.Color = color;
+	light.Shadows = false;
+	light.Parent = part;
+}
+
+function addLettering(part: BasePart, lettering: Lettering): void {
+	const gui = new Instance("SurfaceGui");
+	gui.Face = FACES[lettering.side];
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud;
+	gui.PixelsPerStud = 20;
+	gui.LightInfluence = 0.2;
+	const label = new Instance("TextLabel");
+	label.Size = UDim2.fromScale(0.92, 0.8);
+	label.Position = UDim2.fromScale(0.04, 0.1);
+	label.BackgroundTransparency = 1;
+	label.Font = Enum.Font.GothamBold;
+	label.TextScaled = true;
+	label.TextColor3 = FINISHES[lettering.color ?? "ivory"].color;
+	label.Text = lettering.text;
+	label.Parent = gui;
+	gui.Parent = part;
+}
+
+function applyFinish(part: BasePart, look: Finish): void {
+	part.Color = look.color;
+	part.Material = look.material;
+	part.Reflectance = look.reflectance ?? 0;
+	part.Transparency = look.transparency ?? 0;
+}
+
+/** Build pieces into a model. Nothing made here can be hit, stood on or bumped into. */
+function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, family: number): Model {
+	const model = new Instance("Model");
+	model.Name = name;
+	const colors = FAMILY_COLORS[family % FAMILY_COLORS.size()];
+	for (const piece of pieces) {
+		const part = piece.shape.sub(1, 5) === "wedge" ? new Instance("WedgePart") : new Instance("Part");
+		if (part.IsA("Part")) {
+			if (piece.shape === "ball") part.Shape = Enum.PartType.Ball;
+			else if (piece.shape !== "box") part.Shape = Enum.PartType.Cylinder;
+		}
+		part.Name = piece.name;
+		part.Anchored = true;
+		part.CanCollide = false;
+		part.CanQuery = false;
+		part.CanTouch = false;
+		part.CastShadow = piece.shadow === true;
+		part.TopSurface = Enum.SurfaceType.Smooth;
+		part.BottomSurface = Enum.SurfaceType.Smooth;
+		applyFinish(part, FINISHES[piece.paint]);
+		if (piece.paint === "car") part.Color = colors.car;
+		if (piece.paint === "accent") part.Color = colors.accent;
+		part.Size = sizeOf(piece);
+		part.CFrame = origin.mul(frameOf(piece));
+		if (piece.light !== undefined)
+			addLamp(part, piece.light, LAMP_COLORS[piece.paint] ?? FINISHES[piece.paint].color);
+		if (piece.lettering !== undefined) addLettering(part, piece.lettering);
+		part.Parent = model;
+	}
+	return model;
+}
+
+function paintFor(blockName: string): Paint | undefined {
+	return REPAINT_EXACT.get(blockName) ?? REPAINT.find(([start]) => blockName.sub(1, start.size()) === start)?.[1];
+}
+
+/** The hall's sign is the way home, so it glows red; the others keep their amber lettering. */
+function restyleSign(board: BasePart): void {
+	const label = board.FindFirstChildWhichIsA("TextLabel", true);
+	if (label !== undefined && label.Text === "BILLIARDS") label.TextColor3 = FINISHES.neonRed.color;
+	if (label !== undefined && label.Text === "CLINIC") label.TextColor3 = FINISHES.neonTeal.color;
+}
+
+/** Paint the blocks directly inside this folder. */
+function repaint(folder: Instance): void {
+	for (const block of folder.GetChildren()) {
+		if (!block.IsA("BasePart")) continue;
+		if (block.Name === "Sign") {
+			restyleSign(block);
+			continue;
+		}
+		if (block.Transparency === 1) continue;
+		const paint = paintFor(block.Name);
+		if (HIDDEN.includes(block.Name)) block.Transparency = 1;
+		else if (paint !== undefined) applyFinish(block, FINISHES[paint]);
+	}
+}
+
+/** The parts of a block that only stand there once the family has built them. */
+export interface UpgradeFolders {
+	readonly lookout: Folder;
+	readonly shutters: Folder;
+	readonly floors: ReadonlyArray<Folder>;
+}
+
+/** Paint one district's blocks and hang its scenery. Returns the sign that sits on the pool hall's first roof. */
+export function dressDistrict(placement: Placement, index: number, folder: Instance, upgrades: UpgradeFolders): Model {
+	const origin = new CFrame(placement.originX, 0, placement.originZ).mul(
+		CFrame.Angles(0, placement.turned ? math.pi : 0, 0),
+	);
+	for (const each of [folder, upgrades.lookout, upgrades.shutters, ...upgrades.floors]) repaint(each);
+	build("Dressing", DISTRICT_DRESSING, origin, index).Parent = folder;
+	build("LookoutDressing", LOOKOUT_DRESSING, origin, index).Parent = upgrades.lookout;
+	upgrades.floors.forEach((floor, i) => {
+		build("FloorDressing", FLOOR_DRESSING[i], origin, index).Parent = floor;
+	});
+	return build("RoofSign", ROOF_SIGN, origin, index);
+}
+
+/** Darken a factory's brick to suit the dusk and draw its car. */
+export function dressFactory(index: number, folder: Instance): void {
+	const placement = FACTORY_PLACEMENTS[index];
+	for (const block of folder.GetChildren()) {
+		if (!block.IsA("BasePart") || block.Transparency === 1) continue;
+		if (block.Name === "Car") block.Transparency = 1;
+		else if (block.Material === M.Brick) applyFinish(block, FINISHES.brickSoot);
+	}
+	const origin = new CFrame(placement.originX, 0, placement.originZ).mul(
+		CFrame.Angles(0, placement.turned ? math.pi : 0, 0),
+	);
+	build("Dressing", FACTORY_DRESSING, origin, index).Parent = folder;
+}
+
+/**
+ * The sun on the horizon: a pink west, a blue east, and lamps that matter.
+ * Ambient light stays high so a phone screen outdoors can still read the
+ * streets. LightingStyle keeps its default, Soft: it is the cheaper one, and
+ * only Studio may change it, not scripts.
+ */
+function lightCity(): void {
+	Lighting.ClockTime = 17.65;
+	Lighting.GeographicLatitude = 32;
+	Lighting.Brightness = 2.2;
+	Lighting.GlobalShadows = true;
+	Lighting.Ambient = Color3.fromRGB(158, 146, 160);
+	Lighting.OutdoorAmbient = Color3.fromRGB(180, 168, 186);
+	Lighting.ColorShift_Top = Color3.fromRGB(60, 30, 0);
+	Lighting.EnvironmentDiffuseScale = 0.4;
+	Lighting.EnvironmentSpecularScale = 0.6;
+	Lighting.ExposureCompensation = 0.35;
+	const sky = new Instance("Sky");
+	sky.SunAngularSize = 14;
+	// The stock moon fills half the sky opposite the sunset.
+	sky.MoonAngularSize = 0;
+	sky.StarCount = 0;
+	sky.Parent = Lighting;
+
+	const air = new Instance("Atmosphere");
+	air.Density = 0.33;
+	air.Offset = 0.08;
+	air.Color = Color3.fromRGB(236, 170, 138);
+	air.Decay = Color3.fromRGB(192, 126, 156);
+	air.Glare = 0.7;
+	air.Haze = 2.8;
+	air.Parent = Lighting;
+
+	const bloom = new Instance("BloomEffect");
+	bloom.Intensity = 0.3;
+	bloom.Size = 14;
+	bloom.Threshold = 1.8;
+	bloom.Parent = Lighting;
+
+	const grade = new Instance("ColorCorrectionEffect");
+	grade.Contrast = 0.06;
+	grade.Saturation = 0.05;
+	grade.Parent = Lighting;
+
+	const clouds = new Instance("Clouds");
+	clouds.Cover = 0.58;
+	clouds.Density = 0.45;
+	clouds.Color = Color3.fromRGB(236, 176, 176);
+	clouds.Parent = Workspace.Terrain;
+}
+
+/** Light and sky, the expressway over the Strip, and the skyline. */
+export function dressCity(): void {
+	lightCity();
+	const road = Workspace.FindFirstChild("Ironvale")?.FindFirstChild("StripRoad");
+	if (road !== undefined && road.IsA("BasePart")) applyFinish(road, FINISHES.asphalt);
+	const city = build("IronvaleSkyline", CITY_DRESSING, new CFrame(), 1);
+	// Few parts, and landmarks are only useful if they never stream out.
+	city.ModelStreamingMode = Enum.ModelStreamingMode.Persistent;
+	city.Parent = Workspace;
+}

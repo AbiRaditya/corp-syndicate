@@ -70,7 +70,7 @@ describe("Collect", () => {
 	const loot = { position: cash.position, state: "home" as const, mine: false };
 	it("goes to the loot, takes it, brings it back and finishes", () => {
 		expect(decide(view({ order, loot })).goal).toEqual(cash.position);
-		expect(decide(view({ order, loot, self: { x: 97, z: 0 } })).hands).toBe("take");
+		expect(decide(view({ order, loot, self: { x: 98, z: 0 } })).hands).toBe("take");
 		const carrying = { order, holding: "loot" as const, loot: { ...loot, state: "carried" as const, mine: true } };
 		expect(decide(view(carrying)).goal).toEqual(VAN);
 		const home = decide(view({ ...carrying, self: { x: 3, z: 0 } }));
@@ -120,5 +120,62 @@ describe("Cover and regroup", () => {
 		const decision = decide(view({ holding: "loot" }));
 		expect(decision.hands).toBeUndefined();
 		expect(decision.goal).toEqual({ x: 38, z: 0 });
+	});
+});
+
+describe("Guarding", () => {
+	const order = { kind: "hold" as const, point: POST };
+	it("shoves a carrier who comes within reach, but not with full hands", () => {
+		expect(decide(view({ order, self: POST, carrierId: "thief" })).shoveId).toBe("thief");
+		expect(decide(view({ order, self: POST, carrierId: "thief", holding: "person" })).shoveId).toBeUndefined();
+	});
+	it("puts dropped loot back once nobody is in sight, then returns", () => {
+		const loose = { x: 70, z: 0 };
+		expect(decide(view({ order, self: POST, loose, rivals: seen(75) })).goal).toEqual(POST);
+		expect(decide(view({ order, self: POST, loose })).goal).toEqual(loose);
+		expect(decide(view({ order, self: { x: 68, z: 0 }, loose })).hands).toBe("recover");
+		expect(decide(view({ order, self: { x: 68, z: 0 } })).goal).toEqual(POST);
+	});
+	it("leaves the post to stop a thief close by, unlike a recruit told to hold", () => {
+		const thief = { x: 70, z: 0 };
+		const scene = { order, self: POST, rivals: seen(70), thieves: [thief] };
+		expect(decide(view({ ...scene, guarding: true })).goal).toEqual(thief);
+		expect(decide(view(scene)).goal).toEqual(POST);
+		expect(decide(view({ ...scene, guarding: true, thieves: [{ x: 95, z: 0 }] })).goal).toEqual(POST);
+	});
+	it("does not wander across the district for it", () => {
+		expect(decide(view({ order, self: POST, loose: { x: 150, z: 0 } })).goal).toEqual(POST);
+	});
+});
+
+describe("Guards with a plan", () => {
+	const corners = { kind: "patrol" as const, point: { x: 80, z: 0 }, to: { x: 0, z: 0 } };
+	const post = { kind: "hold" as const, point: POST };
+
+	it("walks to its corner, then turns round", () => {
+		expect(decide(view({ order: corners })).goal).toEqual({ x: 80, z: 0 });
+		expect(decide(view({ order: corners })).turn).toBe(false);
+		expect(decide(view({ order: corners, self: { x: 78, z: 0 } })).turn).toBe(true);
+		expect(decide(view({ order: corners, routeBlocked: true })).turn).toBe(true);
+	});
+
+	it("checks a bell on patrol, but not from a post", () => {
+		const alarm = { x: 10, z: 30 };
+		expect(decide(view({ order: corners, alarm })).goal).toEqual(alarm);
+		expect(decide(view({ order: post, alarm, guarding: true })).goal).toEqual(POST);
+	});
+
+	it("deals with a rival it can see before the bell", () => {
+		const decision = decide(view({ order: corners, alarm: { x: 10, z: 30 }, rivals: seen(60) }));
+		expect(decision.attackId).toBe("rival");
+		expect(decision.goal).toEqual({ x: 40, z: 0 });
+	});
+
+	it("leaves its post to carry a teammate home", () => {
+		const wounded = { id: "lou", name: "Lou", position: { x: 70, z: 0 } };
+		expect(decide(view({ order: post, wounded })).goal).toEqual({ x: 70, z: 0 });
+		const beside = decide(view({ order: post, wounded, self: { x: 69, z: 0 } }));
+		expect([beside.hands, beside.liftId]).toEqual(["lift", "lou"]);
+		expect(decide(view({ order: post, holding: "person" })).goal).toEqual(VAN);
 	});
 });

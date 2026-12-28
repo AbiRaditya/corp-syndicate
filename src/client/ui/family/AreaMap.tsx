@@ -1,0 +1,328 @@
+/** The district from above, with the entrance at the bottom and everything the plan puts on it. */
+
+import React from "@rbxts/react";
+import { Round } from "client/ui/family/kit";
+import { CARD, DARK, FADED, GOLD, LIGHT, RAISED, RED, STONE, useSizes } from "client/ui/family/theme";
+import {
+	boxOnMap,
+	GuardIndex,
+	guardMark,
+	lineOnMap,
+	MAP_BLOCKS,
+	MapBlock,
+	middleOf,
+	pieceLock,
+	pointOnMap,
+} from "shared/defense/editor";
+import {
+	ALARMS,
+	BARRIER_SITES,
+	BARRIERS,
+	crateSpots,
+	FENCE_GATES,
+	MOST_BARRIERS,
+	planBlocks,
+} from "shared/defense/layout";
+import { AlarmSite, BarrierSite, DefensePlan } from "shared/defense/plan";
+import { usablePlan } from "shared/defense/sheet";
+import { assignedTo } from "shared/family/familyRules";
+import { FamilyState } from "shared/family/familyTypes";
+import { JEWELRY_SPOT, Rect, SAFE_SPOTS, Spot, TILL_SPOTS } from "shared/world/districtLayout";
+
+/** Later ones are drawn over earlier ones. */
+const LAYERS = { street: 1, floor: 2, wall: 3, name: 4, piece: 5, guard: 6, tap: 7 };
+const WALLS = STONE.Lerp(LIGHT, 0.15);
+const GRASS = Color3.fromRGB(70, 84, 62);
+
+/** Next to the thing they name, clear of posts and patrols. */
+const NAMES: ReadonlyArray<readonly [string, Spot]> = [
+	["Entrance", { x: 9, z: -7 }],
+	["Van", { x: 27, z: -47 }],
+	["Clinic", { x: -50, z: -32 }],
+	["Gym", { x: 54, z: -35 }],
+	["Lane", { x: -87, z: -96 }],
+	["Garage", { x: -50, z: -117 }],
+	["Till", { x: -58, z: -100 }],
+	["Pool hall", { x: 58, z: -68 }],
+	["Till", { x: 61, z: -126 }],
+	["Safe", { x: 78, z: -107 }],
+	["Jewelry", { x: 58, z: -87 }],
+	["Warehouse", { x: 0, z: -228 }],
+];
+/** Above the crates, and above the opening in the fence. */
+const CRATES_NAME = { x: -31, z: -214 };
+const GATE_NAME_Z = -165;
+const BELL_NAMES: Record<AlarmSite, Spot> = {
+	"front entrance": { x: 21, z: -79 },
+	"garage shutter": { x: -50, z: -78 },
+};
+/** Beside the post, clear of the patrols that pass it. */
+const PERCH_NAMES: Record<DefensePlan["perch"], Spot> = { road: { x: 15, z: -94 }, roof: { x: 0, z: -209 } };
+const NAME_WIDTH = 80;
+
+function colorOf({ block, layer }: MapBlock): Color3 {
+	if (layer === "floor") return DARK;
+	if (layer === "street") return block.look === "grass" ? GRASS : RAISED;
+	return block.look === "van" ? RED : WALLS;
+}
+
+interface AreaProps {
+	readonly area: Rect;
+	readonly color: Color3;
+	readonly layer: number;
+}
+
+function Area({ area, color, layer }: AreaProps) {
+	const { x, y, width, height } = boxOnMap(area);
+	return (
+		<frame
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromScale(width, height)}
+			BackgroundColor3={color}
+			BorderSizePixel={0}
+			ZIndex={layer}
+		>
+			<uisizeconstraint MinSize={new Vector2(2, 2)} />
+		</frame>
+	);
+}
+
+interface NameProps {
+	readonly text: string;
+	readonly at: Spot;
+	/** Something the Boss placed, rather than part of the block. */
+	readonly placed?: boolean;
+}
+
+function Name({ text, at, placed = false }: NameProps) {
+	const { small } = useSizes();
+	const { x, y } = pointOnMap(at);
+	return (
+		<textlabel
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromOffset(NAME_WIDTH, small + 2)}
+			BackgroundTransparency={1}
+			Font={Enum.Font.GothamBold}
+			Text={text}
+			TextColor3={placed ? GOLD : LIGHT}
+			TextSize={small}
+			TextStrokeColor3={DARK}
+			TextStrokeTransparency={0.3}
+			ZIndex={placed ? LAYERS.piece : LAYERS.name}
+		/>
+	);
+}
+
+function Dot({ at, size, layer }: { readonly at: Spot; readonly size: number; readonly layer: number }) {
+	const { x, y } = pointOnMap(at);
+	return (
+		<frame
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromOffset(size, size)}
+			BackgroundColor3={LIGHT}
+			BorderSizePixel={0}
+			ZIndex={layer}
+		>
+			<Round radius={size} />
+		</frame>
+	);
+}
+
+/** Everything that never changes, so a tap does not draw it again. */
+const Streets = React.memo(() => (
+	<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={LAYERS.street}>
+		{MAP_BLOCKS.map((each, index) => (
+			<Area key={`Block${index}`} area={each.block} color={colorOf(each)} layer={LAYERS[each.layer]} />
+		))}
+		{[...SAFE_SPOTS, JEWELRY_SPOT, TILL_SPOTS.garage, TILL_SPOTS["pool hall"]].map((at, index) => (
+			<Dot key={`Loot${index}`} at={at} size={5} layer={LAYERS.name} />
+		))}
+		{NAMES.map(([text, at], index) => (
+			<Name key={`Name${index}`} text={text} at={at} />
+		))}
+	</frame>
+));
+
+/** Fence, crates, perch and bell, wherever the plan has them. */
+function Pieces({ plan, hasPerch }: { readonly plan: DefensePlan; readonly hasPerch: boolean }) {
+	const { gate, alarm, bay } = plan;
+	const opening = gate !== "open" ? FENCE_GATES[gate] : undefined;
+	return (
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={LAYERS.piece}>
+			{planBlocks(plan)
+				.filter((block) => block.name === "FreightFence")
+				.map((block, index) => (
+					<Area key={`Fence${index}`} area={block} color={GOLD} layer={1} />
+				))}
+			{opening !== undefined && (
+				<Name
+					key="Gate"
+					text="Gate"
+					placed={true}
+					at={{ x: (opening.from + opening.to) / 2, z: GATE_NAME_Z }}
+				/>
+			)}
+			{crateSpots(plan).map((at, index) => (
+				<Dot key={`Crate${index}`} at={at} size={5} layer={1} />
+			))}
+			<Name key="Crates" text="Crates" at={bay === "far" ? { ...CRATES_NAME, x: -CRATES_NAME.x } : CRATES_NAME} />
+			{hasPerch && <Name key="Perch" text="Perch" placed={true} at={PERCH_NAMES[plan.perch]} />}
+			{alarm !== undefined && <Area key="Bell" area={ALARMS[alarm]} color={GOLD} layer={1} />}
+			{alarm !== undefined && <Bell key="BellName" at={BELL_NAMES[alarm]} />}
+		</frame>
+	);
+}
+
+function Bell({ at }: { readonly at: Spot }) {
+	const { small } = useSizes();
+	const { x, y } = pointOnMap(at);
+	return (
+		<textlabel
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromOffset(small * 2.6, small + 3)}
+			BackgroundColor3={GOLD}
+			BorderSizePixel={0}
+			Font={Enum.Font.GothamBold}
+			Text="Bell"
+			TextColor3={DARK}
+			TextSize={small}
+			ZIndex={LAYERS.piece}
+		>
+			<Round radius={4} />
+		</textlabel>
+	);
+}
+
+interface GuardProps {
+	readonly plan: DefensePlan;
+	readonly index: GuardIndex;
+	readonly state: FamilyState;
+}
+
+/** A numbered post, or a walk between two corners. Faint while nobody has the job. */
+function Guard({ plan, index, state }: GuardProps) {
+	const { small } = useSizes();
+	const { stops, at } = guardMark(plan, index, state.built);
+	const faint = assignedTo(state, "guard").size() > index ? 0 : 0.5;
+	const line = stops.size() > 1 ? lineOnMap(stops[0], stops[1]) : undefined;
+	const { x, y } = pointOnMap(at);
+	return (
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={LAYERS.guard}>
+			{line !== undefined && (
+				<frame
+					key="Walk"
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={UDim2.fromScale(line.x, line.y)}
+					Size={new UDim2(line.length, 0, 0, 2)}
+					Rotation={line.turn}
+					BackgroundColor3={LIGHT}
+					BackgroundTransparency={faint}
+					BorderSizePixel={0}
+				/>
+			)}
+			{line !== undefined &&
+				stops.map((stop, each) => <Dot key={`Corner${each}`} at={stop} size={8} layer={1} />)}
+			<textlabel
+				key="Number"
+				AnchorPoint={new Vector2(0.5, 0.5)}
+				Position={UDim2.fromScale(x, y)}
+				Size={UDim2.fromOffset(small + 6, small + 6)}
+				BackgroundColor3={LIGHT}
+				BackgroundTransparency={faint}
+				BorderSizePixel={0}
+				Font={Enum.Font.GothamBold}
+				Text={`${index + 1}`}
+				TextColor3={DARK}
+				TextSize={small}
+				ZIndex={2}
+			>
+				<Round radius={small} />
+				<uistroke Color={DARK} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+			</textlabel>
+		</frame>
+	);
+}
+
+interface SiteProps {
+	readonly site: BarrierSite;
+	readonly up: boolean;
+	readonly disabled: boolean;
+	readonly onTap: () => void;
+}
+
+/** A place for a barrier: solid when one stands there. Much larger to tap than it looks. */
+function Site({ site, up, disabled, onTap }: SiteProps) {
+	const { tap } = useSizes();
+	const { area } = BARRIERS[site];
+	const { x, y } = pointOnMap(middleOf(area));
+	const across = area.x1 - area.x0 > area.z1 - area.z0;
+	return (
+		<textbutton
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromOffset(tap, tap)}
+			BackgroundTransparency={1}
+			Active={!disabled}
+			Text=""
+			ZIndex={LAYERS.tap}
+			Event={{
+				Activated: () => {
+					if (!disabled) onTap();
+				},
+			}}
+		>
+			<frame
+				AnchorPoint={new Vector2(0.5, 0.5)}
+				Position={UDim2.fromScale(0.5, 0.5)}
+				Size={across ? UDim2.fromOffset(24, 10) : UDim2.fromOffset(10, 24)}
+				BackgroundColor3={up ? GOLD : DARK}
+				BorderSizePixel={0}
+			>
+				<Round radius={3} />
+				<uistroke Color={disabled ? FADED : GOLD} Thickness={2} Transparency={disabled ? 0.5 : 0} />
+			</frame>
+		</textbutton>
+	);
+}
+
+interface AreaMapProps {
+	readonly plan: DefensePlan;
+	readonly state: FamilyState;
+	readonly width: number;
+	readonly height: number;
+	readonly onBarrier: (site: BarrierSite) => void;
+}
+
+export function AreaMap({ plan, state, width, height, onBarrier }: AreaMapProps) {
+	const shown = usablePlan(state, plan);
+	const locked = pieceLock(state, "barriers") !== undefined;
+	const allUp = shown.barriers.size() >= MOST_BARRIERS;
+	return (
+		<frame
+			Size={UDim2.fromOffset(width, height)}
+			BackgroundColor3={CARD}
+			BorderSizePixel={0}
+			ClipsDescendants={true}
+		>
+			<Streets key="Streets" />
+			<Pieces key="Pieces" plan={shown} hasPerch={pieceLock(state, "perch") === undefined} />
+			<Guard key="First" plan={shown} index={0} state={state} />
+			<Guard key="Second" plan={shown} index={1} state={state} />
+			{BARRIER_SITES.map((site) => {
+				const up = shown.barriers.includes(site);
+				return (
+					<Site
+						key={site}
+						site={site}
+						up={up}
+						disabled={locked || (allUp && !up)}
+						onTap={() => onBarrier(site)}
+					/>
+				);
+			})}
+		</frame>
+	);
+}

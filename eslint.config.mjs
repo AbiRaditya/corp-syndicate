@@ -21,7 +21,7 @@ export default [
 		"plugin:prettier/recommended",
 	),
 	{
-		files: ["src/**/*.ts"],
+		files: ["src/**/*.ts", "src/**/*.tsx"],
 		languageOptions: {
 			parserOptions: {
 				jsx: true,

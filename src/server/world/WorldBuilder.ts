@@ -1,6 +1,18 @@
-/** Turns the plain-data layout into parts. Greybox only: shapes and signs. */
+/** Turns the plain-data layout into parts. What it looks like is added by Dressing. */
 
-import { Block, DISTRICT_BLOCKS, Look, SIGNS, SPAWN } from "shared/world/districtLayout";
+import { dressCity, dressDistrict } from "server/world/Dressing";
+import { planBlocks, ROOF_PERCH } from "shared/defense/layout";
+import { DefensePlan } from "shared/defense/plan";
+import {
+	BAY_LAMPS,
+	Block,
+	DISTRICT_BLOCKS,
+	GARAGE_SHUTTERS,
+	HOME,
+	Look,
+	POOL_HALL_FLOORS,
+	SIGNS,
+} from "shared/world/districtLayout";
 import { Placement, PLACEMENTS, stripBlocks, toWorld } from "shared/world/worldMap";
 
 const LOOKS: Record<Look, { color: Color3; material: Enum.Material }> = {
@@ -16,7 +28,7 @@ const LOOKS: Record<Look, { color: Color3; material: Enum.Material }> = {
 	van: { color: Color3.fromRGB(38, 36, 40), material: Enum.Material.SmoothPlastic },
 };
 
-function buildBlock(block: Block, placement: Placement | undefined, parent: Instance): void {
+export function buildBlock(block: Block, placement: Placement | undefined, parent: Instance): Part {
 	const look = LOOKS[block.look];
 	const centre = { x: (block.x0 + block.x1) / 2, z: (block.z0 + block.z1) / 2 };
 	const at = placement !== undefined ? toWorld(placement, centre) : centre;
@@ -31,6 +43,7 @@ function buildBlock(block: Block, placement: Placement | undefined, parent: Inst
 	part.Position = new Vector3(at.x, (block.y0 + block.y1) / 2, at.z);
 	part.Parent = parent;
 	if (block.look === "van") letCameraThrough(part, parent);
+	return part;
 }
 
 /**
@@ -45,7 +58,13 @@ function letCameraThrough(part: Part, parent: Instance): void {
 	part.CanCollide = false;
 }
 
-function buildSign(text: string, position: Vector3, facing: Vector3, width: number, parent: Instance): TextLabel {
+export function buildSign(
+	text: string,
+	position: Vector3,
+	facing: Vector3,
+	width: number,
+	parent: Instance,
+): TextLabel {
 	const board = new Instance("Part");
 	board.Name = "Sign";
 	board.Anchored = true;
@@ -73,50 +92,143 @@ function buildSign(text: string, position: Vector3, facing: Vector3, width: numb
 	return label;
 }
 
-export interface BuiltDistrict {
-	readonly placement: Placement;
-	readonly spawn: SpawnLocation;
-	readonly nameSign: TextLabel;
+/** What a family has added to its block. */
+export interface DistrictSetup {
+	readonly built: Record<string, boolean>;
+	/** Pool hall extensions, 0 to 3. */
+	readonly floors: number;
+	readonly plan: DefensePlan;
 }
 
-export function buildWorld(): Array<BuiltDistrict> {
+export interface BuiltDistrict {
+	readonly placement: Placement;
+	readonly nameSign: TextLabel;
+	/** Parts of the block that depend on what the family has built. */
+	readonly folder: Folder;
+	readonly lookout: Folder;
+	readonly shutters: Folder;
+	readonly floors: ReadonlyArray<Folder>;
+	/** Stands on the pool hall until a floor is built there. */
+	readonly roofSign: Model;
+	readonly lamps: readonly [Part, Part];
+}
+
+/** A lamp that is dark until someone turns it on. */
+function buildLamp(position: Vector3, parent: Instance): Part {
+	const lamp = new Instance("Part");
+	lamp.Name = "BayLamp";
+	lamp.Anchored = true;
+	lamp.CanCollide = false;
+	lamp.CanQuery = false;
+	lamp.Size = new Vector3(5, 0.8, 1);
+	lamp.Position = position;
+	const light = new Instance("PointLight");
+	light.Color = Color3.fromRGB(255, 170, 70);
+	light.Range = 26;
+	light.Brightness = 2;
+	light.Parent = lamp;
+	lamp.Parent = parent;
+	return lamp;
+}
+
+/** Blocks kept together so they can be shown or taken away as one. */
+function buildGroup(name: string, blocks: ReadonlyArray<Block>, placement: Placement): Folder {
+	const group = new Instance("Folder");
+	group.Name = name;
+	for (const block of blocks) buildBlock(block, placement, group);
+	return group;
+}
+
+/** One family's block, bare. arrange() adds what they have built. */
+export function buildDistrict(placement: Placement, name: string, family: number): BuiltDistrict {
+	const folder = new Instance("Folder");
+	folder.Name = name;
+	const isLookout = (block: Block) => block.name.sub(1, 7) === "Lookout";
+	for (const block of DISTRICT_BLOCKS) if (!isLookout(block)) buildBlock(block, placement, folder);
+	const lookout = buildGroup("Lookout", DISTRICT_BLOCKS.filter(isLookout), placement);
+	const shutters = buildGroup("Shutters", GARAGE_SHUTTERS, placement);
+	const floors = POOL_HALL_FLOORS.map((blocks, floor) => buildGroup(`Floor${floor + 2}`, blocks, placement));
+	const [near, far] = BAY_LAMPS.map((spot) => {
+		const at = toWorld(placement, spot);
+		return buildLamp(new Vector3(at.x, 15, at.z), folder);
+	});
+
+	const turn = placement.turned ? -1 : 1;
+	const towardsEntrance = new Vector3(0, 0, turn);
+	const towardsRoad = new Vector3(-turn, 0, 0);
+	for (const sign of SIGNS) {
+		const at = toWorld(placement, sign);
+		const facing = sign.facing === "entrance" ? towardsEntrance : towardsRoad;
+		buildSign(sign.text, new Vector3(at.x, sign.y, at.z), facing, 24, folder);
+	}
+	const nameAt = toWorld(placement, { x: -85, z: -13.8 });
+	const nameSign = buildSign("Empty block", new Vector3(nameAt.x, 10, nameAt.z), towardsEntrance, 26, folder);
+	const roofSign = dressDistrict(placement, family, folder, { lookout, shutters, floors });
+	return { placement, nameSign, folder, lookout, shutters, floors, roofSign, lamps: [near, far] as const };
+}
+
+/** Put up what the family has built and placed, and leave out what it has not. */
+export function arrange(district: BuiltDistrict, setup: DistrictSetup): void {
+	const { folder, placement, lookout, shutters, floors, roofSign } = district;
+	const { built, plan } = setup;
+	const hasPerch = built.lookout === true;
+	lookout.Parent = hasPerch && plan.perch === "road" ? folder : undefined;
+	shutters.Parent = built.garage === true ? undefined : folder;
+	floors.forEach((floor, i) => {
+		floor.Parent = i < setup.floors ? folder : undefined;
+	});
+	roofSign.Parent = setup.floors === 0 ? folder : undefined;
+	folder.FindFirstChild("Defense")?.Destroy();
+	const pieces = planBlocks(plan);
+	if (hasPerch && plan.perch === "roof") for (const block of ROOF_PERCH) pieces.push(block);
+	buildGroup("Defense", pieces, placement).Parent = folder;
+}
+
+const LAMP_ON = Color3.fromRGB(255, 190, 90);
+const LAMP_OFF = Color3.fromRGB(70, 64, 56);
+
+/** During a raid only the bay with the crates is lit. Otherwise both are. */
+export function lightBay(district: BuiltDistrict, bay: "near" | "far" | undefined): void {
+	district.lamps.forEach((lamp, i) => {
+		const on = bay === undefined || (i === 0) === (bay === "near");
+		lamp.Color = on ? LAMP_ON : LAMP_OFF;
+		lamp.Material = on ? Enum.Material.Neon : Enum.Material.Metal;
+		(lamp.FindFirstChildOfClass("PointLight") as PointLight).Enabled = on;
+	});
+}
+
+function buildSpawn(district: BuiltDistrict): SpawnLocation {
+	const { placement, folder } = district;
+	const at = toWorld(placement, HOME);
+	const spawn = new Instance("SpawnLocation");
+	spawn.Name = "Spawn";
+	spawn.Anchored = true;
+	spawn.CanCollide = false;
+	spawn.Transparency = 1;
+	spawn.Duration = 0;
+	spawn.Size = new Vector3(6, 1, 6);
+	const position = new Vector3(at.x, 0.5, at.z);
+	// Face the front door.
+	spawn.CFrame = CFrame.lookAt(position, position.add(new Vector3(placement.turned ? 1 : -1, 0, 0)));
+	spawn.Parent = folder;
+	return spawn;
+}
+
+export interface HomeDistrict extends BuiltDistrict {
+	readonly spawn: SpawnLocation;
+}
+
+export function buildWorld(): Array<HomeDistrict> {
 	const world = new Instance("Folder");
 	world.Name = "Ironvale";
 	for (const block of stripBlocks()) buildBlock(block, undefined, world);
-
-	const built = PLACEMENTS.map((placement, index) => {
-		const folder = new Instance("Folder");
-		folder.Name = `District${index + 1}`;
-		for (const block of DISTRICT_BLOCKS) buildBlock(block, placement, folder);
-
-		const turn = placement.turned ? -1 : 1;
-		const towardsEntrance = new Vector3(0, 0, turn);
-		const towardsRoad = new Vector3(-turn, 0, 0);
-		for (const sign of SIGNS) {
-			const at = toWorld(placement, sign);
-			const facing = sign.facing === "entrance" ? towardsEntrance : towardsRoad;
-			buildSign(sign.text, new Vector3(at.x, sign.y, at.z), facing, 24, folder);
-		}
-
-		const nameAt = toWorld(placement, { x: -85, z: -13.8 });
-		const nameSign = buildSign("Empty block", new Vector3(nameAt.x, 10, nameAt.z), towardsEntrance, 26, folder);
-
-		const spawnAt = toWorld(placement, SPAWN);
-		const spawn = new Instance("SpawnLocation");
-		spawn.Name = "Spawn";
-		spawn.Anchored = true;
-		spawn.CanCollide = false;
-		spawn.Transparency = 1;
-		spawn.Duration = 0;
-		spawn.Size = new Vector3(6, 1, 6);
-		const spawnPosition = new Vector3(spawnAt.x, 0.5, spawnAt.z);
-		// Face into the district.
-		spawn.CFrame = CFrame.lookAt(spawnPosition, spawnPosition.sub(towardsEntrance));
-		spawn.Parent = folder;
-
-		folder.Parent = world;
-		return { placement, spawn, nameSign };
+	const homes = PLACEMENTS.map((placement, index) => {
+		const district = buildDistrict(placement, `District${index + 1}`, index);
+		const spawn = buildSpawn(district);
+		district.folder.Parent = world;
+		return { ...district, spawn };
 	});
 	world.Parent = game.GetService("Workspace");
-	return built;
+	dressCity();
+	return homes;
 }

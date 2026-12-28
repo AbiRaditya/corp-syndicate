@@ -3,7 +3,7 @@
 import { bind } from "client/input";
 import { CombatController } from "client/controllers/CombatController";
 import { Hud } from "client/ui/Hud";
-import { alliesOf, FighterView, flat, lookAlong, myLoot } from "client/world";
+import { alliesOf, commandSlots, FighterView, flat, isGuarding, lookAlong, myRaid, raidLoot } from "client/world";
 import { describeOrder, orderFromPoint } from "shared/crew/orders";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
@@ -30,6 +30,12 @@ function createMarker(color: Color3): Part {
 function placeMarker(marker: Part, x: number, y: number, z: number): void {
 	marker.CFrame = new CFrame(x, y, z).mul(CFrame.Angles(0, 0, math.rad(90)));
 	marker.Parent = Workspace;
+}
+
+function statusOf(recruit: FighterView): string {
+	if (recruit.sittingOut) return "Out of the fight";
+	if (!recruit.down) return recruit.status;
+	return recruit.rescueIn !== undefined ? `Down · ${recruit.rescueIn} s` : "Down";
 }
 
 export class OrderController {
@@ -67,7 +73,7 @@ export class OrderController {
 					name: recruit.name,
 					health: recruit.health,
 					weapon: recruit.weapon,
-					status: recruit.sittingOut ? "Safe, sitting out" : recruit.down ? "Down" : recruit.status,
+					status: statusOf(recruit),
 					problem: recruit.problem,
 					selected: this.selected === slot,
 					out: recruit.down || recruit.sittingOut,
@@ -109,7 +115,8 @@ export class OrderController {
 	}
 
 	private recruit(slot: number): FighterView | undefined {
-		return this.fighters.find((each) => each.mine && each.slot === slot);
+		const wanted = slot === 0 ? 0 : commandSlots()[slot - 1];
+		return this.fighters.find((each) => each.mine && each.slot === wanted);
 	}
 
 	private canOrder(slot: number): boolean {
@@ -133,10 +140,12 @@ export class OrderController {
 		const recruit = this.selected !== 0 ? this.recruit(this.selected) : undefined;
 		if (recruit === undefined) return;
 		const at = this.target(this.combat.pointer());
-		const loot = myLoot();
+		// Defenders cannot carry their own loot off, so pointing at it means nothing to them.
+		const raid = myRaid();
+		const loot = raid !== undefined && !isGuarding(raid.role) && raid.phase === "raid" ? raidLoot() : [];
 		const allies = alliesOf(this.fighters);
 		const order = orderFromPoint(recruit.id, flat(at), loot, allies);
-		const holdingLoot = recruit.holding === "cash" || recruit.holding === "crate";
+		const holdingLoot = recruit.holding !== "" && recruit.holding !== "person";
 		this.hud.setHint(`${recruit.name}: ${describeOrder(order, loot, allies, holdingLoot)}`);
 		placeMarker(this.preview, at.X, 0.25, at.Z);
 	}

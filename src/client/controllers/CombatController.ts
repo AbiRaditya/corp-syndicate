@@ -2,7 +2,7 @@
 
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
-import { FighterView, lookAlong } from "client/world";
+import { commandSlots, FighterView, lookAlong, myRaid } from "client/world";
 import { WEAPONS } from "shared/combat/weapons";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
@@ -55,7 +55,7 @@ export class CombatController {
 		hud.aim.Activated.Connect(() => this.setAim(!this.aiming));
 		hud.weapon.Activated.Connect(() => loadout.FireServer(0));
 		hud.portraits.forEach((portrait, index) =>
-			portrait.weapon.Activated.Connect(() => loadout.FireServer(index + 1)),
+			portrait.weapon.Activated.Connect(() => loadout.FireServer(commandSlots()[index])),
 		);
 		RunService.RenderStepped.Connect((dt) => this.moveCamera(dt));
 	}
@@ -67,6 +67,7 @@ export class CombatController {
 		if (this.aiming && (me.holding !== "" || me.down)) this.setAim(false);
 		const weapon = WEAPONS[me.weapon];
 		this.hud.setBoss(me.health, me.weapon, me.ammo, me.reloading, me.holding !== "");
+		this.hud.setFighting(myRaid() !== undefined);
 		const ordering = this.onConfirm !== undefined;
 		this.hud.setAttackLabel(ordering ? "Confirm order" : weapon.type === "gun" ? "Fire" : "Strike", ordering);
 		const watching = weapon.type === "gun" && this.aiming;
@@ -103,7 +104,7 @@ export class CombatController {
 		let best = point;
 		let bestDot = math.cos(math.rad(this.aiming ? TOUCH_ASSIST_DEGREES : TOUCH_HIP_DEGREES));
 		for (const each of this.fighters) {
-			if (each.mine || each.down || each.root === undefined) continue;
+			if (each.mine || each.down || each.root === undefined || each.encounter !== me.encounter) continue;
 			const gap = each.root.Position.sub(from);
 			if (gap.Magnitude > TOUCH_ASSIST_RANGE) continue;
 			const dot = gap.Unit.Dot(wanted);
@@ -128,7 +129,8 @@ export class CombatController {
 	}
 
 	private setAim(on: boolean): void {
-		const allowed = on && this.me()?.holding === "" && this.me()?.down === false;
+		const me = this.me();
+		const allowed = on && me?.holding === "" && !me.down && myRaid() !== undefined;
 		this.aiming = allowed;
 		gameSettings.RotationType = allowed ? Enum.RotationType.CameraRelative : Enum.RotationType.MovementRelative;
 		player.CameraMaxZoomDistance = allowed ? AIM_ZOOM : NORMAL_ZOOM;

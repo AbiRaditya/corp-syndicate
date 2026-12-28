@@ -3,11 +3,14 @@
 import { distance, LootKind, LootState, Point } from "shared/carry/carryRules";
 import { ORDER_SNAP } from "shared/config/balance";
 
-export type OrderKind = "hold" | "cover" | "collect" | "rescue" | "regroup";
+/** The Boss gives the first five. Guards also patrol, when their plan says so. */
+export type OrderKind = "hold" | "cover" | "collect" | "rescue" | "regroup" | "patrol";
 
 export interface CrewOrder {
 	readonly kind: OrderKind;
 	readonly point: Point;
+	/** The other end of a patrol. */
+	readonly to?: Point;
 	/** Who to cover or rescue. */
 	readonly allyId?: string;
 	readonly lootId?: number;
@@ -63,6 +66,8 @@ export function orderFromPoint(
 	return { kind: "hold", point };
 }
 
+const LOOT_NAMES: Record<LootKind, string> = { cash: "cash", crate: "crate", jewel: "jewelry" };
+
 export function describeOrder(
 	order: CrewOrder,
 	loot: ReadonlyArray<LootOption>,
@@ -73,7 +78,7 @@ export function describeOrder(
 	if (order.kind === "rescue") return holdingLoot ? `Rescue ${ally} (drops loot)` : `Rescue ${ally}`;
 	if (order.kind === "cover") return `Cover ${ally}`;
 	if (order.kind === "collect") {
-		return loot.find((option) => option.id === order.lootId)?.kind === "crate" ? "Collect crate" : "Collect cash";
+		return `Collect ${LOOT_NAMES[loot.find((option) => option.id === order.lootId)?.kind ?? "cash"]}`;
 	}
 	return order.kind === "hold" ? "Hold here" : "Regroup";
 }

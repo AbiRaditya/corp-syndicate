@@ -3,17 +3,49 @@
 export const FAMILIES_PER_SERVER = 6;
 
 /** Studs per second. */
-export const WALK_SPEED = 14;
-export const SPRINT_SPEED = 22;
+export const WALK_SPEED = 12;
+export const SPRINT_SPEED = 18;
 /** Carriers cannot sprint, whatever they press. */
-export const CARRY_SPEED = 11;
+export const CARRY_SPEED = 9;
 
 /** How close, in studs, a carrier must be to act. */
-export const PICKUP_REACH = 7;
-export const VAN_REACH = 10;
+export const PICKUP_REACH = 4;
+/** Measured from the middle of the loading spot, which is a few studs behind the van itself. */
+export const VAN_REACH = 6;
 
-/** Practice only: pause before everyone recovers and the loot returns. */
-export const ROUND_RESET_SECONDS = 8;
+/** Everything takes a moment, and being hit starts it over. */
+export const PICKUP_SECONDS = 1;
+export const LOAD_SECONDS = 1;
+export const HELP_SECONDS = 2;
+export const SHUTTER_SECONDS = 4;
+export const MIN_ACTION_SECONDS = 0.5;
+
+// ── Raids ──────────────────────────────────────────────────────────────────
+/** The most a raid can take, of cash and of crates. Always rounded down. */
+export const RAID_SHARE = 0.3;
+export const MOST_CRATES = 3;
+/** How much of the cash at risk is shared between staffed tills. The safe holds the rest. */
+export const TILL_SHARE = 0.4;
+export const RAID_PREPARE_SECONDS = 20;
+export const RAID_SECONDS = 180;
+/** Nobody can raid a family again this soon after it was raided. */
+export const SHIELD_SECONDS = 10 * 60;
+/** The same attacker has to wait longer than everyone else. */
+export const REPEAT_SECONDS = 30 * 60;
+/** How long a raided family may hit back. */
+export const REVENGE_SECONDS = 24 * 60 * 60;
+/** Raids, both ways, wait until a family holds its whole district. */
+export const ALL_AREAS = 5;
+/** How long someone who is down in a raid can be carried to safety. */
+export const RESCUE_SECONDS = 30;
+/** A defender must hold this long, untouched, to put dropped loot back. */
+export const RECOVER_SECONDS = 2;
+
+/** A new family has nothing but its people. The first job pays for the first upgrades. */
+export const STARTING_CASH = 0;
+export const STARTING_CRATES = 0;
+/** What the NPC block has lying around: one bag and one crate. */
+export const NPC_BAG = 150;
 
 /** Smallest opening on a loot route: the Boss and two followers side by side, one holding a crate. */
 export const MIN_ROUTE_WIDTH = 14;
@@ -21,17 +53,17 @@ export const MIN_ROUTE_HEIGHT = 12;
 
 // ── Fighting ───────────────────────────────────────────────────────────────
 export const MAX_HEALTH = 100;
-export const SHOVE_REACH = 6;
+export const SHOVE_REACH = 4;
 export const SHOVE_COOLDOWN = 3;
-/** A shove moves someone about 7 studs: this fast, for this long. */
-export const SHOVE_PUSH = 40;
-export const SHOVE_PUSH_SECONDS = 0.18;
+/** How far a shove moves someone, and how fast. */
+export const SHOVE_PUSH_STUDS = 5;
+export const SHOVE_SPEED = 38;
 export const STAGGER_SECONDS = 0.45;
-/** A knocked-out Boss gets up at their own start after this long. */
+/** In a raid, a knocked-out Boss gets up at their own start after this long. */
 export const BOSS_RETURN_SECONDS = 5;
 
 // ── Crew ───────────────────────────────────────────────────────────────────
-export const CREW_SIGHT = 90;
+export const CREW_SIGHT = 45;
 /** Crew shoot slower and wider than a player, so the Boss still matters. */
 export const CREW_ATTACK_SLOWDOWN = 2.5;
 export const CREW_AIM_ERROR_DEGREES = 3.5;

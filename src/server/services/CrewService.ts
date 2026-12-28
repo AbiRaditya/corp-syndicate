@@ -1,8 +1,9 @@
-/** Crew and rivals: their eyes, legs and hands. What to do comes from crewBrain. */
+/** Crew and guards: their eyes, legs and hands. What to do comes from crewBrain. */
 
 import { CarryService } from "server/services/CarryService";
 import { CombatService } from "server/services/CombatService";
 import { Body, FighterService } from "server/services/FighterService";
+import { Chore, HandsService } from "server/services/HandsService";
 import { createCrewModel } from "server/world/CrewModels";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 import { canHurt, isUp } from "shared/combat/combatRules";
@@ -10,17 +11,15 @@ import { usefulRange, WeaponId, WEAPONS } from "shared/combat/weapons";
 import {
 	CREW_AIM_ERROR_DEGREES,
 	CREW_ATTACK_SLOWDOWN,
-	CREW_REACTION_SECONDS,
-	CREW_SIGHT,
+	SHOVE_REACH,
 	SPRINT_SPEED,
 	VAN_REACH,
 	WALK_SPEED,
 } from "shared/config/balance";
-import { CrewView, decide } from "shared/crew/crewBrain";
+import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
 import { AllyOption, CrewOrder, describeOrder, LootOption, orderFromPoint } from "shared/crew/orders";
-import { FighterAttribute } from "shared/tags";
-import { VAN_DROP } from "shared/world/districtLayout";
-import { PLACEMENTS, toWorld } from "shared/world/worldMap";
+import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
+import { FighterAttribute, MOST_TEXT } from "shared/tags";
 
 const PathfindingService = game.GetService("PathfindingService");
 const Workspace = game.GetService("Workspace");
@@ -29,10 +28,24 @@ const EYES = new Vector3(0, 1.5, 0);
 const KNEES = new Vector3(0, -0.6, 0);
 const REPATH_SECONDS = 2.5;
 const STUCK_SECONDS = 2.5;
+const HELP_REACH = 4;
+/** Helped up, but not healed. */
+const HELPED_HEALTH = 50;
+/** How far a guard notices dropped loot. */
+const LOOSE_SIGHT = 45;
+/** A bell is worth looking into for this long, or until someone gets there. */
+const ALARM_SECONDS = 14;
+const ALARM_REACH = 8;
 
 interface Member {
 	readonly body: Body;
 	readonly side: number;
+	/** What they do when nobody has told them anything: follow, or guard a post. */
+	standing: CrewOrder;
+	/** Height of the floor their post is on. */
+	floor: number;
+	/** On the defending side of a raid. */
+	defending: boolean;
 	order: CrewOrder;
 	allyLeftVan: boolean;
 	route: Array<Vector3> | undefined;
@@ -44,6 +57,10 @@ interface Member {
 	targetId: string | undefined;
 	targetSince: number;
 	nextAttackAt: number;
+	/** Leaves the post to carry a teammate out. */
+	rescues: boolean;
+	alarm: Point | undefined;
+	alarmUntil: number;
 	/** Where and when they last made progress, to notice being stuck. */
 	movedFrom: Point;
 	movedAt: number;
@@ -53,14 +70,25 @@ export interface CrewSetup {
 	readonly id: string;
 	readonly name: string;
 	readonly team: string;
-	readonly district: number;
+	/** Their own family's district. */
+	readonly home: number;
 	readonly owner: number;
 	readonly slot: number;
 	readonly weapon: WeaponId;
 	readonly jacket: Color3;
 	readonly at: Point;
-	/** Rivals hold a post; crew start out following their Boss. */
-	readonly post?: Point;
+	readonly stats?: CrewStats;
+	/** Guards hold a post; the others follow their Boss. */
+	readonly post?: GuardPost;
+	/** The other end of a patrol that starts at the post. */
+	readonly patrolTo?: Point;
+	readonly rescues?: boolean;
+	readonly savable?: boolean;
+}
+
+/** A guard's post in world coordinates. */
+export interface GuardPost extends Point {
+	readonly floor: number;
 }
 
 export function bossId(userId: number): string {
@@ -71,15 +99,23 @@ export function crewId(userId: number, slot: number): string {
 	return `crew:${userId}:${slot}`;
 }
 
+function usualOrder(at: Point, post: GuardPost | undefined, patrolTo: Point | undefined): CrewOrder {
+	if (post === undefined) return { kind: "regroup", point: at };
+	return patrolTo !== undefined ? { kind: "patrol", point: patrolTo, to: post } : { kind: "hold", point: post };
+}
+
 export class CrewService {
 	private readonly members = new Map<string, Member>();
-	private readonly wanted = new Set<string>();
+	/** The latest request for each id, so a slow load cannot replace a newer one. */
+	private readonly wanted = new Map<string, CrewSetup>();
 	private readonly folder: Folder;
-
+	/** Lets a place give its own meaning to a spot. Returns what the recruit answers, or nothing. */
+	public onPointed: (body: Body, point: Point) => string | undefined = () => undefined;
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
 		private readonly combat: CombatService,
+		private readonly hands: HandsService,
 	) {
 		this.folder = new Instance("Folder");
 		this.folder.Name = "Crew";
@@ -88,7 +124,7 @@ export class CrewService {
 
 	/** Yields while the body loads. */
 	public hire(setup: CrewSetup): void {
-		this.wanted.add(setup.id);
+		this.wanted.set(setup.id, setup);
 		const [ok, result] = pcall(() => createCrewModel(setup.name, setup.jacket));
 		if (!ok) {
 			warn(`[Crew] could not create ${setup.name}: ${result}`);
@@ -96,18 +132,24 @@ export class CrewService {
 		}
 		const model = result as Model;
 		// Their Boss may have left while the body was loading.
-		if (!this.wanted.has(setup.id)) {
+		if (this.wanted.get(setup.id) !== setup) {
 			model.Destroy();
 			return;
 		}
-		model.PivotTo(new CFrame(setup.at.x, 3.2, setup.at.z));
+		const floor = setup.post?.floor ?? 0;
+		model.PivotTo(new CFrame(setup.at.x, floor + 3.2, setup.at.z));
 		model.Parent = this.folder;
 		const body = this.fighters.add({ ...setup, isPlayer: false }, model);
 		if (body === undefined) return;
+		body.stats = setup.stats ?? NORMAL_STATS;
+		const standing = usualOrder(setup.at, setup.post, setup.patrolTo);
 		this.members.set(setup.id, {
 			body,
 			side: setup.slot === 1 ? 2.5 : -2.5,
-			order: { kind: setup.post !== undefined ? "hold" : "regroup", point: setup.post ?? setup.at },
+			standing,
+			floor,
+			defending: false,
+			order: standing,
 			allyLeftVan: false,
 			route: undefined,
 			routeGoal: undefined,
@@ -118,6 +160,9 @@ export class CrewService {
 			targetId: undefined,
 			targetSince: 0,
 			nextAttackAt: 0,
+			rescues: setup.rescues ?? false,
+			alarm: undefined,
+			alarmUntil: 0,
 			movedFrom: setup.at,
 			movedAt: os.clock(),
 		});
@@ -130,14 +175,19 @@ export class CrewService {
 	}
 
 	/** The Boss points somewhere; work out what that means for this recruit. */
-	public order(userId: number, slot: number, point: Point): void {
-		const member = this.members.get(crewId(userId, slot));
+	public order(id: string, point: Point): void {
+		const member = this.members.get(id);
 		if (member === undefined) return;
 		if (!isUp(member.body.fighter)) {
 			this.report(member, "", "Can't take orders right now");
 			return;
 		}
-		const loot = this.lootOptions(member.body.setup.district);
+		const special = this.onPointed(member.body, point);
+		if (special !== undefined) {
+			this.report(member, special, "");
+			return;
+		}
+		const loot = this.lootOptions(member);
 		const allies = this.allyOptions(member.body);
 		const order = orderFromPoint(member.body.setup.id, point, loot, allies);
 		const holdingLoot = this.holding(member) === "loot";
@@ -145,48 +195,125 @@ export class CrewService {
 		this.report(member, `On it: ${describeOrder(order, loot, allies, holdingLoot)}`, "");
 	}
 
-	/** Slot 0 calls everyone back. */
-	public regroup(userId: number, slot: number): void {
-		for (const each of [1, 2]) {
-			const member = this.members.get(crewId(userId, each));
-			if (member === undefined || (slot !== 0 && slot !== each)) continue;
-			this.setOrder(member, { kind: "regroup", point: this.fighters.pointOf(member.body) });
-			this.report(member, "Coming back", "");
-		}
-	}
-
-	/** Start of a new round: back beside the Boss, or back on post. */
-	public resetPosition(id: string, at: Point): void {
+	/** Back to following, or back to their post. */
+	public recall(id: string): void {
 		const member = this.members.get(id);
 		if (member === undefined) return;
-		if (member.body.setup.owner !== 0) this.setOrder(member, { kind: "regroup", point: at });
-		member.route = undefined;
-		member.blocked = false;
-		member.body.model.PivotTo(new CFrame(at.x, 3.2, at.z));
+		this.setOrder(member, member.standing);
+		this.report(member, "Coming back", "");
+	}
+
+	/** Give someone a new usual place and put them there. Without a post they follow their Boss. */
+	public station(id: string, at: Point, post: GuardPost | undefined, defending: boolean, patrolTo?: Point): void {
+		const member = this.members.get(id);
+		if (member === undefined) return;
+		member.standing = usualOrder(at, post, patrolTo);
+		member.floor = post?.floor ?? 0;
+		member.defending = defending;
+		member.movedAt = os.clock();
+		this.setOrder(member, member.standing);
+		this.fighters.place(id, at, member.floor);
 		this.report(member, "", "");
+	}
+
+	/** Send someone after one thing, unless they already are. Used for rivals without a Boss. */
+	public fetch(id: string, lootId: number, at: Point): void {
+		const member = this.members.get(id);
+		if (member === undefined || member.order.lootId === lootId) return;
+		this.setOrder(member, { kind: "collect", point: at, lootId });
+	}
+
+	/** Go to a place and stay there, unless already told to. */
+	public goHold(id: string, at: Point): void {
+		const member = this.members.get(id);
+		if (member === undefined || (member.order.kind === "hold" && distance(member.order.point, at) < 1)) return;
+		this.setOrder(member, { kind: "hold", point: at });
+	}
+
+	/** A bell rang here. Guards on patrol go and look. */
+	public alert(ids: ReadonlyArray<string>, at: Point): void {
+		for (const id of ids) {
+			const member = this.members.get(id);
+			if (member === undefined) continue;
+			member.alarm = at;
+			member.alarmUntil = os.clock() + ALARM_SECONDS;
+		}
 	}
 
 	public step(): void {
 		const now = os.clock();
 		for (const [, member] of this.members) {
 			if (!isUp(member.body.fighter)) continue;
+			if (this.helpBoss(member, now)) continue;
 			const view = this.look(member);
 			const decision = decide(view);
-			if (decision.hands === "take" && member.order.lootId !== undefined) {
-				this.carry.take(member.body, member.order.lootId);
-			} else if (decision.hands === "lift" && member.order.allyId !== undefined) {
-				const person = this.carry.personItem(member.order.allyId);
-				if (person !== undefined) this.carry.take(member.body, person.id);
-			} else if (decision.hands === "deliver") this.carry.deliver(member.body);
-			else if (decision.hands === "drop") this.carry.forceDrop(member.body);
+			this.useHands(member, decision);
+			if (decision.turn === true) this.turnRound(member);
 
+			if (decision.shoveId !== undefined) this.shove(member, decision.shoveId);
 			this.fight(member, decision.attackId, now);
 			this.walk(member, decision.goal, now);
 			if (member.body.setup.owner !== 0) this.report(member, decision.status, decision.problem ?? "");
-			if (decision.finished === true) {
-				this.setOrder(member, { kind: "regroup", point: view.self });
-			}
+			if (decision.finished === true) this.setOrder(member, member.standing);
 		}
+	}
+
+	private useHands(member: Member, { hands, liftId }: CrewDecision): void {
+		const { body, order } = member;
+		let chore: Chore | undefined;
+		if (hands === "take" && order.lootId !== undefined) chore = this.carry.takeChore(body, order.lootId);
+		else if (hands === "lift") {
+			const person = this.carry.personItem(liftId ?? order.allyId ?? "");
+			if (person !== undefined) chore = this.carry.takeChore(body, person.id);
+		} else if (hands === "deliver") chore = this.carry.loadChore(body);
+		else if (hands === "recover") chore = this.carry.recoverChore(body);
+		else if (hands === "drop") this.carry.forceDrop(body);
+		this.hands.work(body, chore);
+	}
+
+	private turnRound(member: Member): void {
+		const { point, to } = member.order;
+		if (to === undefined) return;
+		const usual = member.order === member.standing;
+		const order: CrewOrder = { kind: "patrol", point: to, to: point };
+		if (usual) member.standing = order;
+		member.order = order;
+		member.route = undefined;
+		member.blocked = false;
+	}
+
+	/** On a job, the nearest teammate still standing drops everything to help the Boss up. */
+	private helpBoss(member: Member, now: number): boolean {
+		const { body } = member;
+		const boss = body.setup.owner !== 0 ? this.fighters.get(bossId(body.setup.owner)) : undefined;
+		const needed =
+			boss !== undefined &&
+			boss.fighter.downSince !== undefined &&
+			!boss.returns &&
+			boss.fighter.encounter === body.fighter.encounter;
+		if (!needed) return false;
+		const at = this.fighters.pointOf(boss);
+		const gap = distance(this.fighters.pointOf(body), at);
+		for (const other of this.fighters.alongside(body)) {
+			if (other === body || other === boss || !isUp(other.fighter)) continue;
+			if (distance(this.fighters.pointOf(other), at) < gap) return false;
+		}
+		this.carry.forceDrop(body);
+		if (gap > HELP_REACH) {
+			this.hands.work(body, undefined);
+			this.report(member, "Coming to help you", "");
+			this.walk(member, at, now);
+			return true;
+		}
+		body.humanoid.MoveTo(body.root.Position);
+		this.report(member, "Helping you up", "");
+		this.hands.work(body, {
+			key: `help:${boss.setup.id}`,
+			label: "Help up",
+			seconds: body.stats.helpSeconds,
+			done: () => this.fighters.recover(boss.setup.id, HELPED_HEALTH),
+		});
+		return true;
 	}
 
 	private setOrder(member: Member, order: CrewOrder): void {
@@ -194,14 +321,14 @@ export class CrewService {
 		member.allyLeftVan = false;
 		member.route = undefined;
 		member.blocked = false;
-		const following = order.kind === "regroup";
+		const following = order === member.standing;
 		member.body.record.SetAttribute(FighterAttribute.OrderX, following ? undefined : order.point.x);
 		member.body.record.SetAttribute(FighterAttribute.OrderZ, following ? undefined : order.point.z);
 	}
 
 	private report(member: Member, status: string, problem: string): void {
-		member.body.record.SetAttribute(FighterAttribute.Status, status);
-		member.body.record.SetAttribute(FighterAttribute.Problem, problem);
+		member.body.record.SetAttribute(FighterAttribute.Status, status.sub(1, MOST_TEXT));
+		member.body.record.SetAttribute(FighterAttribute.Problem, problem.sub(1, MOST_TEXT));
 	}
 
 	private holding(member: Member): "nothing" | "loot" | "person" {
@@ -210,26 +337,25 @@ export class CrewService {
 		return item.kind === "person" ? "person" : "loot";
 	}
 
-	private lootOptions(district: number): Array<LootOption> {
+	/** Loot this member's side is allowed to take. */
+	private lootOptions(member: Member): Array<LootOption> {
+		const { site, setup } = member.body;
 		const out = new Array<LootOption>();
 		for (const item of this.carry.board.all()) {
-			if (item.district !== district || item.kind === "person") continue;
+			if (item.district !== site || item.kind === "person" || item.team !== setup.team) continue;
 			out.push({ id: item.id, kind: item.kind as LootKind, position: item.position, state: item.state });
 		}
 		return out;
 	}
 
 	private allyOptions(body: Body): Array<AllyOption> {
-		return this.fighters
-			.inDistrict(body.setup.district)
-			.filter((other) => other.setup.team === body.setup.team)
-			.map((other) => ({
-				id: other.setup.id,
-				name: other.setup.name,
-				position: this.fighters.pointOf(other),
-				down: other.fighter.downSince !== undefined && !other.setup.isPlayer,
-				sittingOut: other.fighter.sittingOut,
-			}));
+		return this.fighters.alongside(body).map((other) => ({
+			id: other.setup.id,
+			name: other.setup.name,
+			position: this.fighters.pointOf(other),
+			down: other.fighter.downSince !== undefined && other.setup.savable === true,
+			sittingOut: other.fighter.sittingOut,
+		}));
 	}
 
 	private look(member: Member): CrewView {
@@ -237,15 +363,30 @@ export class CrewService {
 		const here = this.fighters.pointOf(body);
 		const eyes = body.root.Position.add(EYES);
 		const rivals = this.fighters
-			.inDistrict(body.setup.district)
+			.inFightWith(body)
 			.filter((other) => canHurt(body.fighter, other.fighter))
 			.map((other) => ({ id: other.setup.id, position: this.fighters.pointOf(other), other }))
-			.filter((seen) => distance(here, seen.position) <= CREW_SIGHT)
+			.filter((seen) => distance(here, seen.position) <= body.stats.sight)
 			.filter((seen) => this.combat.clearLine(eyes, seen.other.root.Position.add(EYES)));
 		rivals.sort((a, b) => distance(here, a.position) < distance(here, b.position));
 
+		if (body.stats.markSeconds > 0) {
+			const markedUntil = Workspace.GetServerTimeNow() + body.stats.markSeconds;
+			for (const { other } of rivals) {
+				other.record.SetAttribute(FighterAttribute.MarkOwner, body.setup.owner);
+				other.record.SetAttribute(FighterAttribute.MarkUntil, markedUntil);
+				other.record.SetAttribute(FighterAttribute.MarkAt, other.root.Position);
+			}
+		}
+
 		const weapon = WEAPONS[body.fighter.weapon];
-		const van = toWorld(PLACEMENTS[body.setup.district], VAN_DROP);
+		const van = body.rescueAt;
+		const carrier = rivals.find(
+			(seen) =>
+				(body.stats.protects || this.fighters.isHolding(seen.id)) &&
+				distance(here, seen.position) <= SHOVE_REACH - 0.5,
+		);
+		const loose = member.defending ? this.carry.droppedNear(body.site, here, LOOSE_SIGHT) : undefined;
 		const item = order.lootId !== undefined ? this.carry.board.get(order.lootId) : undefined;
 		const allyBody = order.allyId !== undefined ? this.fighters.get(order.allyId) : undefined;
 		const person = order.allyId !== undefined ? this.carry.personItem(order.allyId) : undefined;
@@ -266,11 +407,39 @@ export class CrewService {
 			weaponRange: usefulRange(weapon),
 			melee: weapon.type === "melee",
 			van,
+			vanReach: body.stats.vanReach,
 			loot: item && { position: item.position, state: item.state, mine: item.carrier === body.setup.id },
 			ally,
 			allyLeftVan: member.allyLeftVan,
 			routeBlocked: member.blocked,
+			carrierId: carrier?.id,
+			guarding: member.defending && member.floor === 0 && order === member.standing,
+			thieves: rivals.filter((seen) => this.fighters.isHolding(seen.id)).map((seen) => seen.position),
+			loose: loose?.position,
+			alarm: this.alarmFor(member, here),
+			wounded: member.defending && member.rescues ? this.woundedNear(body) : undefined,
 		};
+	}
+
+	private alarmFor(member: Member, here: Point): Point | undefined {
+		if (member.alarm === undefined) return undefined;
+		if (os.clock() > member.alarmUntil || distance(here, member.alarm) < ALARM_REACH) member.alarm = undefined;
+		return member.alarm;
+	}
+
+	/** The nearest teammate who is down and in nobody's arms. */
+	private woundedNear(body: Body): CrewView["wounded"] {
+		const here = this.fighters.pointOf(body);
+		let best: CrewView["wounded"];
+		for (const other of this.fighters.alongside(body)) {
+			if (other.fighter.downSince === undefined || other.setup.savable !== true) continue;
+			const item = this.carry.personItem(other.setup.id);
+			if (item === undefined || item.carrier !== undefined) continue;
+			const position = this.fighters.pointOf(other);
+			if (best !== undefined && distance(here, position) >= distance(here, best.position)) continue;
+			best = { id: other.setup.id, name: other.setup.name, position };
+		}
+		return best;
 	}
 
 	/** Behind the Boss and to one side, unless a wall is there. */
@@ -283,13 +452,22 @@ export class CrewService {
 		return { x: target.X, z: target.Z };
 	}
 
+	private shove(member: Member, targetId: string): void {
+		const target = this.fighters.get(targetId);
+		const root = member.body.root;
+		if (target === undefined || os.clock() < member.body.fighter.nextShoveAt) return;
+		const ahead = target.root.Position.sub(root.Position).mul(new Vector3(1, 0, 1));
+		if (ahead.Magnitude > 0.1) root.CFrame = CFrame.lookAt(root.Position, root.Position.add(ahead));
+		this.combat.shove(member.body.setup.id);
+	}
+
 	private fight(member: Member, targetId: string | undefined, now: number): void {
 		if (targetId !== member.targetId) {
 			member.targetId = targetId;
 			member.targetSince = now;
 		}
 		const target = targetId !== undefined ? this.fighters.get(targetId) : undefined;
-		if (target === undefined || now - member.targetSince < CREW_REACTION_SECONDS || now < member.nextAttackAt)
+		if (target === undefined || now - member.targetSince < member.body.stats.reaction || now < member.nextAttackAt)
 			return;
 		const { body } = member;
 		const weapon = WEAPONS[body.fighter.weapon];
@@ -312,7 +490,9 @@ export class CrewService {
 		const { root, humanoid } = body;
 		const here = this.fighters.pointOf(body);
 		const gap = distance(here, goal);
-		if (gap < 1.5) {
+		const height = this.floorAt(member, goal);
+		const wrongFloor = math.abs(root.Position.Y - 3 - height) > 5;
+		if (gap < 1.5 && !wrongFloor) {
 			humanoid.MoveTo(root.Position);
 			member.route = undefined;
 			member.blocked = false;
@@ -330,7 +510,7 @@ export class CrewService {
 			this.fighters.refresh(body.setup.id);
 		}
 		const target = new Vector3(goal.x, root.Position.Y, goal.z);
-		if (!stuck && this.laneClear(root.Position, target)) {
+		if (!stuck && !wrongFloor && this.laneClear(root.Position, target)) {
 			member.route = undefined;
 			member.blocked = false;
 			humanoid.MoveTo(target);
@@ -340,7 +520,7 @@ export class CrewService {
 			member.routeGoal === undefined ||
 			distance(member.routeGoal, goal) > 4 ||
 			now - member.routeAt > REPATH_SECONDS;
-		if (stale && !member.thinking) this.plan(member, goal, now);
+		if (stale && !member.thinking) this.plan(member, goal, height, now);
 		const route = member.route;
 		if (route === undefined) return;
 		if (stuck) this.unstick(member, route, now);
@@ -356,7 +536,7 @@ export class CrewService {
 	private unstick(member: Member, route: ReadonlyArray<Vector3>, now: number): void {
 		const { root, model } = member.body;
 		const free = route.find((step) => step.sub(root.Position).mul(new Vector3(1, 0, 1)).Magnitude > 4);
-		if (free !== undefined) model.PivotTo(new CFrame(free.X, 3.2, free.Z).mul(root.CFrame.Rotation));
+		if (free !== undefined) model.PivotTo(new CFrame(free.X, free.Y + 3.2, free.Z).mul(root.CFrame.Rotation));
 		member.movedAt = now;
 	}
 
@@ -371,7 +551,12 @@ export class CrewService {
 		return true;
 	}
 
-	private plan(member: Member, goal: Point, now: number): void {
+	/** Only a guard's own post can be upstairs. */
+	private floorAt(member: Member, goal: Point): number {
+		return distance(goal, member.standing.point) < 0.1 ? member.floor : 0;
+	}
+
+	private plan(member: Member, goal: Point, height: number, now: number): void {
 		member.thinking = true;
 		member.routeGoal = goal;
 		member.routeAt = now;
@@ -379,7 +564,7 @@ export class CrewService {
 		const order = member.order;
 		task.spawn(() => {
 			const path = PathfindingService.CreatePath({ AgentRadius: 2, AgentHeight: 5, AgentCanJump: false });
-			const [ok] = pcall(() => path.ComputeAsync(from, new Vector3(goal.x, 1, goal.z)));
+			const [ok] = pcall(() => path.ComputeAsync(from, new Vector3(goal.x, height + 1, goal.z)));
 			member.thinking = false;
 			// A newer order makes this answer meaningless.
 			if (member.order !== order) return;

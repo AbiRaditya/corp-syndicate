@@ -1,5 +1,8 @@
 /** Names the server writes on instances and the client reads back. */
 
+/** Roblox refuses longer text in an attribute while Server Authority is on. */
+export const MOST_TEXT = 50;
+
 /** CollectionService tag on every loot part. */
 export const LOOT_TAG = "Loot";
 
@@ -8,11 +11,33 @@ export const enum LootAttribute {
 	District = "District",
 	Kind = "Kind",
 	State = "State",
+	/** Dollars, or 1. */
+	Amount = "Amount",
+	/** What it is called on screen. */
+	Title = "Title",
 }
 
-/** Player attributes. */
-export const DISTRICT_ATTRIBUTE = "District";
-export const ROUND_MESSAGE_ATTRIBUTE = "RoundMessage";
+/** What the server tells each player about their own family and raid. */
+export const enum PlayerAttribute {
+	District = "District",
+	Cash = "Cash",
+	Crates = "Crates",
+	/** "attacker", "defender", "job", "away" while the guards fight without their Boss, or missing. */
+	RaidRole = "RaidRole",
+	RaidPhase = "RaidPhase",
+	/** Server time at which this phase ends. */
+	RaidEndsAt = "RaidEndsAt",
+	RaidRival = "RaidRival",
+	/** The district being raided, or the job's factory. */
+	RaidSite = "RaidSite",
+	/** Where the van or getaway car is loaded. */
+	CarX = "CarX",
+	CarZ = "CarZ",
+	/** What to do next on a job. */
+	Task = "Task",
+	/** While preparing an attack: "street" or "lane". */
+	Entry = "Entry",
+}
 
 /**
  * ReplicatedStorage folder with one record per fighter. State lives here and
@@ -26,7 +51,7 @@ export const FIGHTER_BODY = "Body";
 export const enum FighterAttribute {
 	/** UserId of the Boss this fighter works for, or 0 for a rival. */
 	Owner = "Owner",
-	/** 0 for the Boss, then 1 and 2 for the crew. */
+	/** 0 for the Boss, 1 and 2 for the crew who come along, 3 and 4 for the guards. */
 	Slot = "Slot",
 	Name = "Name",
 	Team = "Team",
@@ -36,7 +61,7 @@ export const enum FighterAttribute {
 	Reloading = "Reloading",
 	Down = "Down",
 	SittingOut = "SittingOut",
-	/** "" , "cash", "crate" or "person". */
+	/** "" , "cash", "crate", "jewel" or "person". */
 	Holding = "Holding",
 	VanX = "VanX",
 	VanZ = "VanZ",
@@ -44,6 +69,21 @@ export const enum FighterAttribute {
 	Carried = "Carried",
 	Status = "Status",
 	Problem = "Problem",
+	/** The fight they are in, or 0. */
+	Encounter = "Encounter",
+	/** Set while a Lookout has this rival marked: for whom, until when and where they were last seen. */
+	MarkOwner = "MarkOwner",
+	MarkUntil = "MarkUntil",
+	MarkAt = "MarkAt",
+	/** Whether their weapon is out. */
+	Drawn = "Drawn",
+	/** Bosses only: what holding the action button would do here. */
+	Offer = "Offer",
+	/** Server time at which the current action finishes, and how long it takes in all. */
+	WorkDoneAt = "WorkDoneAt",
+	WorkSeconds = "WorkSeconds",
+	/** Server time by which someone who is down has to be carried to safety. */
+	RescueBy = "RescueBy",
 	/** Where the current order points. Missing when just following. */
 	OrderX = "OrderX",
 	OrderZ = "OrderZ",

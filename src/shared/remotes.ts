@@ -3,10 +3,12 @@
  * for the same names. Clients only ask; the server decides.
  */
 
+import { RivalCard } from "shared/defense/sheet";
+
 const FOLDER_NAME = "Remotes";
 
 export const enum RemoteName {
-	/** Client → server, no payload: do whatever the action button means here. */
+	/** Client → server: boolean, whether the action button is held. The server knows what it does here. */
 	Action = "Action",
 	/** Client → server: boolean, whether the player wants to sprint. */
 	Sprint = "Sprint",
@@ -20,13 +22,46 @@ export const enum RemoteName {
 	Order = "Order",
 	/** Client → server: slot to call back, or 0 for everyone. */
 	Regroup = "Regroup",
-	/** Client → server: slot 0 (Boss), 1 or 2. Steps to the next weapon. */
+	/** Client → server: slot 0 (Boss) or 1 to 4. Steps to the next weapon. */
 	Loadout = "Loadout",
+	/** Client → server, no payload: who can I raid? Server → client: RaidBoard. */
+	RaidList = "RaidList",
+	/** Client → server: RaidRequest. A refusal comes back as a Notice. */
+	RaidStart = "RaidStart",
+	/** Client → server, no payload: raiders switch to the other way in while preparing. */
+	Entry = "Entry",
+	/** Client → server, no payload: the owner joins the defense. */
+	Defend = "Defend",
+	/** Server → client: a RaidReport, or a RaidOutcome with practice set. */
+	RaidResult = "RaidResult",
+	/** Server → client: a short message for this player. */
+	Notice = "Notice",
+	/** Server → client: FamilyView. */
+	Family = "Family",
+	/** Client → server: ManageRequest. A refusal comes back as a Notice. */
+	Manage = "Manage",
+	/** Server → client: the Report of a finished job or raid. */
+	Report = "Report",
+	/** Server → client: RescuePrompt, or nothing to close it. Client → server: RescueAnswer. */
+	Rescue = "Rescue",
 	/** Server → client: something to see or hear. Never changes the game. */
 	Effect = "Effect",
 }
 
-export type EffectName = "shot" | "swing" | "hit" | "down" | "shove" | "reload";
+/** The families a Boss can look at, those open to a raid first. */
+export interface RaidBoard {
+	readonly cards: ReadonlyArray<RivalCard>;
+}
+
+export interface RaidRequest {
+	readonly target: number;
+	/** Up to two recruits from the field crew. */
+	readonly crew: ReadonlyArray<number>;
+	/** The seal of the card the Boss agreed to. */
+	readonly seal: string;
+}
+
+export type EffectName = "alarm" | "shot" | "swing" | "hit" | "down" | "shove" | "reload";
 
 const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Action,
@@ -37,6 +72,16 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Order,
 	RemoteName.Regroup,
 	RemoteName.Loadout,
+	RemoteName.RaidList,
+	RemoteName.RaidStart,
+	RemoteName.Entry,
+	RemoteName.Defend,
+	RemoteName.RaidResult,
+	RemoteName.Notice,
+	RemoteName.Family,
+	RemoteName.Manage,
+	RemoteName.Report,
+	RemoteName.Rescue,
 	RemoteName.Effect,
 ];
 

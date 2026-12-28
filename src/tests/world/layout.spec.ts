@@ -1,15 +1,26 @@
 import { describe, expect, it } from "../framework";
 import { MIN_ROUTE_HEIGHT, MIN_ROUTE_WIDTH } from "shared/config/balance";
 import {
+	ATTACK_START,
+	CRATE_SPOTS,
 	DISTRICT_BLOCKS,
 	DISTRICT_BOUNDS,
-	LOOT_SPOTS,
+	HOME,
+	HOME_RESCUE,
+	inFarBay,
+	DOOR_POST,
+	GARAGE_SHUTTERS,
+	LOOKOUT_FOOT,
+	LOOKOUT_POST,
 	PASSAGES,
 	Rect,
 	ROUTE_AREAS,
-	SPAWN,
+	SAFE_SPOTS,
 	Spot,
+	STANDBY,
+	TILL_SPOTS,
 	VAN_DROP,
+	WAREHOUSE_POST,
 } from "shared/world/districtLayout";
 import { PLACEMENTS, STRIP, stripBlocks, toWorld, worldBounds } from "shared/world/worldMap";
 
@@ -62,7 +73,30 @@ function reachable(from: Spot, closed: ReadonlyArray<Rect> = []): (spot: Spot) =
 	return (spot) => seen[indexOf(spot)];
 }
 
-const crates = LOOT_SPOTS.filter((spot) => spot.kind === "crate");
+const crates = CRATE_SPOTS;
+const allLoot: ReadonlyArray<Spot> = [...SAFE_SPOTS, TILL_SPOTS.garage, TILL_SPOTS["pool hall"], ...CRATE_SPOTS];
+
+/** Is the straight line between two points, in three dimensions, free of walls? */
+function canSee(a: readonly [number, number, number], b: readonly [number, number, number]): boolean {
+	return DISTRICT_BLOCKS.every((block) => {
+		let enter = 0;
+		let leave = 1;
+		const low = [block.x0, block.y0, block.z0];
+		const high = [block.x1, block.y1, block.z1];
+		for (let i = 0; i < 3; i++) {
+			const delta = b[i] - a[i];
+			if (math.abs(delta) < 1e-6) {
+				if (a[i] < low[i] || a[i] > high[i]) return true;
+				continue;
+			}
+			const t0 = (low[i] - a[i]) / delta;
+			const t1 = (high[i] - a[i]) / delta;
+			enter = math.max(enter, math.min(t0, t1));
+			leave = math.min(leave, math.max(t0, t1));
+		}
+		return enter > leave;
+	});
+}
 
 describe("District openings", () => {
 	it("are wide and tall enough for three people with a crate", () => {
@@ -101,10 +135,24 @@ describe("District cover", () => {
 });
 
 describe("District routes", () => {
-	it("reach every loot spot and the van from the spawn", () => {
-		const canReach = reachable(SPAWN);
-		for (const spot of LOOT_SPOTS) if (!canReach(spot)) throw `${spot.name} cannot be reached`;
-		expect(canReach(VAN_DROP)).toBe(true);
+	it("reach every loot spot, both start points and the lookout stairs", () => {
+		const canReach = reachable(ATTACK_START);
+		for (const spot of [...allLoot, VAN_DROP, HOME, HOME_RESCUE, LOOKOUT_FOOT, WAREHOUSE_POST]) {
+			if (!canReach(spot)) throw `(${spot.x}, ${spot.z}) cannot be reached`;
+		}
+	});
+
+	it("reach the crates in the other loading bay and the guard posts there", () => {
+		const canReach = reachable(ATTACK_START);
+		for (const spot of [...CRATE_SPOTS, WAREHOUSE_POST].map(inFarBay)) expect(canReach(spot)).toBe(true);
+		expect(canReach(DOOR_POST)).toBe(true);
+	});
+
+	it("go round by the lane while the garage is still shut", () => {
+		const shut = [ROUTE_AREAS.mainRoad, ...GARAGE_SHUTTERS];
+		const canReach = reachable(VAN_DROP, shut);
+		for (const spot of crates) expect(canReach(spot)).toBe(true);
+		expect(canReach(TILL_SPOTS.garage)).toBe(false);
 	});
 
 	it("still reach the warehouse with the main road closed", () => {
@@ -131,8 +179,24 @@ describe("District routes", () => {
 
 	it("keep the memorial garden off the way to any loot, but open to visitors", () => {
 		const withoutGarden = reachable(VAN_DROP, [ROUTE_AREAS.garden]);
-		for (const spot of LOOT_SPOTS) expect(withoutGarden(spot)).toBe(true);
-		expect(reachable(SPAWN)({ x: 115, z: -100 })).toBe(true);
+		for (const spot of allLoot) expect(withoutGarden(spot)).toBe(true);
+		for (const spot of STANDBY) expect(reachable(HOME)(spot)).toBe(true);
+	});
+});
+
+describe("Lines of sight", () => {
+	const eyes = [LOOKOUT_POST.x, LOOKOUT_POST.y + 4.5, LOOKOUT_POST.z] as const;
+
+	it("let the lookout watch the main road but not the garage exit", () => {
+		expect(canSee(eyes, [0, 3, -40])).toBe(true);
+		expect(canSee(eyes, [0, 3, -140])).toBe(true);
+		for (const x of [-56, -50, -44]) expect(canSee(eyes, [x, 3, -130])).toBe(false);
+	});
+
+	it("hide the first steps out of both start points", () => {
+		expect(canSee(eyes, [ATTACK_START.x, 3, ATTACK_START.z])).toBe(false);
+		expect(canSee(eyes, [HOME.x, 3, HOME.z])).toBe(false);
+		expect(canSee([0, 3, -140], [HOME.x, 3, HOME.z])).toBe(false);
 	});
 });
 

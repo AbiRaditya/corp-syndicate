@@ -19,6 +19,8 @@ export interface CrewView {
 	readonly weaponRange: number;
 	readonly melee: boolean;
 	readonly van: Point;
+	/** How close to the van they can load from. */
+	readonly vanReach?: number;
 	readonly loot?: { readonly position: Point; readonly state: LootState; readonly mine: boolean };
 	readonly ally?: {
 		readonly name: string;
@@ -30,15 +32,33 @@ export interface CrewView {
 	/** The covered ally has been away from the van, so reaching it means something. */
 	readonly allyLeftVan: boolean;
 	readonly routeBlocked: boolean;
+	/** A rival close enough to shove: a carrier, or anyone when this member protects the others. */
+	readonly carrierId?: string;
+	/** Where the bell last rang, for a guard on patrol. */
+	readonly alarm?: Point;
+	/** A teammate who is down and needs carrying, for guards told to rescue. */
+	readonly wounded?: { readonly id: string; readonly name: string; readonly position: Point };
+	/** A home guard on the ground floor, who leaves their post for a thief close by. */
+	readonly guarding?: boolean;
+	/** Rivals with loot in their hands, nearest first. */
+	readonly thieves?: ReadonlyArray<Point>;
+	/** Loot of ours that someone dropped nearby. Only defenders are told about it. */
+	readonly loose?: Point;
 }
 
-export type Hands = "take" | "deliver" | "lift" | "drop";
+export type Hands = "take" | "deliver" | "lift" | "drop" | "recover";
 
 export interface CrewDecision {
 	readonly goal: Point;
 	readonly status: string;
 	readonly attackId?: string;
+	/** Shove this carrier to make them drop what they hold. */
+	readonly shoveId?: string;
 	readonly hands?: Hands;
+	/** Who to lift, when nobody ordered it. */
+	readonly liftId?: string;
+	/** Reached this end of the patrol. */
+	readonly turn?: boolean;
 	/** Shown beside the portrait when an order cannot be carried out. */
 	readonly problem?: string;
 	/** The order is over, one way or the other: go back to following. */
@@ -46,6 +66,8 @@ export interface CrewDecision {
 }
 
 const COVER_DISTANCE = 7;
+const RECOVER_LEASH = 45;
+const GUARD_LEASH = 28;
 const LIFT_REACH = PICKUP_REACH - 1.5;
 
 function targetInRange(view: CrewView): string | undefined {
@@ -60,7 +82,7 @@ function stepOut(view: CrewView, post: Point): Point | undefined {
 }
 
 function deliver(view: CrewView, status: string): CrewDecision {
-	if (distance(view.self, view.van) <= VAN_REACH - 1) {
+	if (distance(view.self, view.van) <= (view.vanReach ?? VAN_REACH) - 1) {
 		return { goal: view.self, status: "Loaded", hands: "deliver", finished: true };
 	}
 	if (view.routeBlocked) return { goal: view.self, status, problem: "Route blocked" };
@@ -113,18 +135,71 @@ function cover(view: CrewView): CrewDecision {
 	return { goal, status: `Covering ${ally.name}`, attackId };
 }
 
+/** A guard told to rescue drops everything for a teammate, and carries them home. */
+function carryHome(view: CrewView): CrewDecision | undefined {
+	if (view.holding === "person") return deliver(view, "Carrying them home");
+	const wounded = view.wounded;
+	if (wounded === undefined || view.holding !== "nothing") return undefined;
+	const attackId = targetInRange(view);
+	if (distance(view.self, wounded.position) <= LIFT_REACH) {
+		return { goal: view.self, status: `Lifting ${wounded.name}`, hands: "lift", liftId: wounded.id, attackId };
+	}
+	return view.routeBlocked ? undefined : { goal: wounded.position, status: `Going to ${wounded.name}`, attackId };
+}
+
+/** Back and forth between two corners. A bell or a thief close by comes first. */
+function patrol(view: CrewView): CrewDecision {
+	const attackId = targetInRange(view);
+	const thief = view.thieves?.find((at) => distance(view.self, at) <= GUARD_LEASH);
+	if (thief !== undefined) return { goal: thief, status: "Stopping the thief", attackId };
+	const rival = stepOut(view, view.self);
+	if (rival !== undefined) return { goal: rival, status: "Seeing them off", attackId };
+	if (attackId !== undefined) return { goal: view.self, status: "Seeing them off", attackId };
+	if (view.alarm !== undefined && !view.routeBlocked) return { goal: view.alarm, status: "Checking the alarm" };
+	const turn = view.routeBlocked || distance(view.self, view.order.point) <= 3;
+	return { goal: view.order.point, status: "On patrol", turn };
+}
+
+/** With nobody in sight, a guard puts dropped loot back before returning to their place. */
+function tidyUp(view: CrewView, post: Point): CrewDecision | undefined {
+	const loose = view.loose;
+	if (loose === undefined || view.holding !== "nothing" || view.rivals.size() > 0) return undefined;
+	if (distance(post, loose) > RECOVER_LEASH) return undefined;
+	if (distance(view.self, loose) <= LIFT_REACH) {
+		return { goal: view.self, status: "Putting it back", hands: "recover" };
+	}
+	return view.routeBlocked ? undefined : { goal: loose, status: "Getting our loot back" };
+}
+
 export function decide(view: CrewView): CrewDecision {
+	const decision = carryOut(view);
+	// A shove costs nothing but a moment, so it goes with whatever else they are doing.
+	if (view.carrierId === undefined || view.holding !== "nothing") return decision;
+	return { ...decision, shoveId: view.carrierId };
+}
+
+function carryOut(view: CrewView): CrewDecision {
 	const kind = view.order.kind;
 	if (kind === "collect") return collect(view);
 	if (kind === "rescue") return rescue(view);
 	if (kind === "cover") return cover(view);
+	const saving = carryHome(view);
+	if (saving !== undefined) return saving;
+	const tidy = tidyUp(view, kind === "hold" ? view.order.point : kind === "patrol" ? view.self : view.formation);
+	if (tidy !== undefined) return tidy;
+	if (kind === "patrol") return patrol(view);
 	const attackId = targetInRange(view);
 	if (kind === "hold") {
 		const arrived = distance(view.self, view.order.point) <= 2;
 		if (view.routeBlocked && !arrived) {
 			return { goal: view.self, status: "Waiting", problem: "Can't get there", attackId };
 		}
-		// Holding never chases: the goal stays the post whatever is in sight.
+		if (view.guarding === true) {
+			const thief = view.thieves?.find((at) => distance(view.order.point, at) <= GUARD_LEASH);
+			const goal = thief ?? stepOut(view, view.order.point);
+			if (goal !== undefined) return { goal, status: thief ? "Stopping the thief" : "Seeing them off", attackId };
+		}
+		// Anyone else who holds never chases: the goal stays the post whatever is in sight.
 		return { goal: view.order.point, status: arrived ? "Holding" : "Moving up", attackId };
 	}
 	return { goal: stepOut(view, view.formation) ?? view.formation, status: "With you", attackId };

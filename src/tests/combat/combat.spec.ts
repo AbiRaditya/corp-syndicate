@@ -16,7 +16,7 @@ import {
 } from "shared/combat/combatRules";
 import { GunWeapon, nextWeapon, pelletDamageAt, WEAPON_ORDER, WEAPONS } from "shared/combat/weapons";
 import { attackAllowed, crosses, isCombatSpot } from "shared/combat/zones";
-import { RIVAL_POSTS, SPAWN, VAN_DROP } from "shared/world/districtLayout";
+import { ATTACK_START, HOME, LOOKOUT_POST, STANDBY, VAN_DROP, WAREHOUSE_POST } from "shared/world/districtLayout";
 
 const pistol = WEAPONS.pistol as GunWeapon;
 const shotgun = WEAPONS.shotgun as GunWeapon;
@@ -39,10 +39,10 @@ describe("Weapons match the GDD", () => {
 		expect(applyDamage(target, blast, 0)).toBe(true);
 	});
 
-	it("fades the shotgun across the street but not the pistol", () => {
-		expect(shotgun.pellets * pelletDamageAt(shotgun, 40)).toBeLessThan(28);
-		expect(pelletDamageAt(pistol, 40)).toBe(20);
-		expect(pelletDamageAt(shotgun, shotgun.maxRange + 1)).toBe(0);
+	it("follows the GDD's range table", () => {
+		expect([60, 61, 90, 91].map((range) => pelletDamageAt(pistol, range))).toEqual([20, 10, 10, 0]);
+		expect([12, 13, 30, 31].map((range) => pelletDamageAt(shotgun, range))).toEqual([8, 4, 4, 0]);
+		expect(WEAPON_ORDER.map((id) => WEAPONS[id].interval)).toEqual([0.35, 0.9, 0.75, 1, 0.45]);
 	});
 
 	it("gives each melee weapon its own strength", () => {
@@ -109,6 +109,11 @@ describe("Attacking", () => {
 		expect(canHurt(boss, rival)).toBe(true);
 		expect(canHurt(boss, createFighter("c", "Lou", "a", 1, "bat"))).toBe(false);
 		expect(canHurt(createFighter("d", "Third", "d", 2, "bat"), rival)).toBe(false);
+		rival.encounter = 0;
+		boss.encounter = 0;
+		expect(canHurt(boss, rival)).toBe(false);
+		rival.encounter = 1;
+		boss.encounter = 1;
 		applyDamage(rival, 100, 0);
 		expect(canHurt(boss, rival)).toBe(false);
 		expect(applyDamage(rival, 20, 1)).toBe(false);
@@ -141,8 +146,11 @@ describe("Attacking", () => {
 });
 
 describe("Protected areas", () => {
-	it("allows fighting on the street, at the van and at the rival posts", () => {
-		for (const spot of [SPAWN, VAN_DROP, ...RIVAL_POSTS]) expect(isCombatSpot(spot)).toBe(true);
+	it("allows fighting on the street, at the van, at home and at the posts", () => {
+		for (const spot of [ATTACK_START, VAN_DROP, HOME, LOOKOUT_POST, WAREHOUSE_POST]) {
+			expect(isCombatSpot(spot)).toBe(true);
+		}
+		for (const spot of STANDBY) expect(isCombatSpot(spot)).toBe(false);
 	});
 
 	it("keeps the memorial garden and the Strip out of it", () => {

@@ -3,14 +3,7 @@
 import { LootKind, LootState, Point } from "shared/carry/carryRules";
 import { WeaponId } from "shared/combat/weapons";
 import { AllyOption, LootOption } from "shared/crew/orders";
-import {
-	DISTRICT_ATTRIBUTE,
-	FIGHTER_BODY,
-	FighterAttribute,
-	FIGHTERS_FOLDER,
-	LootAttribute,
-	LOOT_TAG,
-} from "shared/tags";
+import { PlayerAttribute, FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER, LootAttribute, LOOT_TAG } from "shared/tags";
 
 const CollectionService = game.GetService("CollectionService");
 const Players = game.GetService("Players");
@@ -33,6 +26,14 @@ export interface FighterView {
 	readonly down: boolean;
 	readonly sittingOut: boolean;
 	readonly carried: boolean;
+	readonly encounter: number;
+	readonly drawn: boolean;
+	/** What holding the action button would do. Bosses only. */
+	readonly offer: string;
+	/** How far along the current action is, 0 to 1. */
+	readonly progress: number | undefined;
+	/** Seconds left to carry them to safety. */
+	readonly rescueIn: number | undefined;
 	readonly holding: "" | LootKind | "person";
 	readonly van: Point | undefined;
 	readonly status: string;
@@ -45,6 +46,15 @@ export interface FighterView {
 
 function pointFrom(x: unknown, z: unknown): Point | undefined {
 	return typeIs(x, "number") && typeIs(z, "number") ? { x, z } : undefined;
+}
+
+function secondsUntil(time: unknown): number | undefined {
+	return typeIs(time, "number") ? math.max(0, math.ceil(time - Workspace.GetServerTimeNow())) : undefined;
+}
+
+function progressOf(doneAt: unknown, seconds: unknown): number | undefined {
+	if (!typeIs(doneAt, "number") || !typeIs(seconds, "number") || seconds <= 0) return undefined;
+	return math.clamp(1 - (doneAt - Workspace.GetServerTimeNow()) / seconds, 0, 1);
 }
 
 export function allFighters(): Array<FighterView> {
@@ -65,6 +75,11 @@ export function allFighters(): Array<FighterView> {
 			down: get(FighterAttribute.Down) === true,
 			sittingOut: get(FighterAttribute.SittingOut) === true,
 			carried: get(FighterAttribute.Carried) === true,
+			encounter: (get(FighterAttribute.Encounter) as number | undefined) ?? 0,
+			drawn: get(FighterAttribute.Drawn) === true,
+			offer: (get(FighterAttribute.Offer) as string | undefined) ?? "",
+			progress: progressOf(get(FighterAttribute.WorkDoneAt), get(FighterAttribute.WorkSeconds)),
+			rescueIn: secondsUntil(get(FighterAttribute.RescueBy)),
 			holding: (get(FighterAttribute.Holding) as FighterView["holding"] | undefined) ?? "",
 			van: pointFrom(get(FighterAttribute.VanX), get(FighterAttribute.VanZ)),
 			status: (get(FighterAttribute.Status) as string | undefined) ?? "",
@@ -81,26 +96,94 @@ export function flat(position: Vector3): Point {
 	return { x: position.X, z: position.Z };
 }
 
-/** The loot in the player's own district. */
-export function myLoot(): Array<LootOption> {
-	const district = player.GetAttribute(DISTRICT_ATTRIBUTE);
-	const out = new Array<LootOption>();
+/** "away" means the guards are fighting without their Boss. */
+export type RaidRole = "attacker" | "defender" | "job" | "takeover" | "last stand" | "away";
+
+/** On the side that keeps loot where it is. */
+export function isGuarding(role: RaidRole | undefined): boolean {
+	return role === "defender" || role === "last stand" || role === "away";
+}
+
+export interface RaidView {
+	readonly role: RaidRole;
+	readonly phase: "prepare" | "raid";
+	readonly rival: string;
+	readonly secondsLeft: number;
+	readonly site: number;
+	/** Where loot and the wounded go. */
+	readonly car: Point | undefined;
+	/** What to do next, on a job or a takeover. */
+	readonly task: string;
+	/** Which way in raiders have picked, while they can still change it. */
+	readonly entry: "street" | "lane" | undefined;
+}
+
+/** The raid or job this player is in. */
+export function myRaid(): RaidView | undefined {
+	const role = player.GetAttribute(PlayerAttribute.RaidRole) as RaidRole | undefined;
+	if (role === undefined) return undefined;
+	const endsAt = player.GetAttribute(PlayerAttribute.RaidEndsAt) as number;
+	return {
+		role,
+		phase: player.GetAttribute(PlayerAttribute.RaidPhase) as "prepare" | "raid",
+		rival: player.GetAttribute(PlayerAttribute.RaidRival) as string,
+		secondsLeft: math.max(0, math.ceil(endsAt - Workspace.GetServerTimeNow())),
+		site: player.GetAttribute(PlayerAttribute.RaidSite) as number,
+		car: pointFrom(player.GetAttribute(PlayerAttribute.CarX), player.GetAttribute(PlayerAttribute.CarZ)),
+		task: (player.GetAttribute(PlayerAttribute.Task) as string | undefined) ?? "",
+		entry: player.GetAttribute(PlayerAttribute.Entry) as "street" | "lane" | undefined,
+	};
+}
+
+export function myBalance(): { cash: number; crates: number } {
+	return {
+		cash: (player.GetAttribute(PlayerAttribute.Cash) as number | undefined) ?? 0,
+		crates: (player.GetAttribute(PlayerAttribute.Crates) as number | undefined) ?? 0,
+	};
+}
+
+export interface LootView extends LootOption {
+	readonly amount: number;
+	readonly title: string;
+}
+
+/** The loot in the raid this player is in. */
+export function raidLoot(): Array<LootView> {
+	const site = player.GetAttribute(PlayerAttribute.RaidSite);
+	const out = new Array<LootView>();
+	if (site === undefined) return out;
 	for (const instance of CollectionService.GetTagged(LOOT_TAG)) {
-		if (instance.GetAttribute(LootAttribute.District) !== district) continue;
+		if (instance.GetAttribute(LootAttribute.District) !== site) continue;
 		out.push({
 			id: instance.GetAttribute(LootAttribute.Id) as number,
 			kind: instance.GetAttribute(LootAttribute.Kind) as LootKind,
 			state: instance.GetAttribute(LootAttribute.State) as LootState,
+			amount: instance.GetAttribute(LootAttribute.Amount) as number,
+			title: instance.GetAttribute(LootAttribute.Title) as string,
 			position: flat((instance as BasePart).Position),
 		});
 	}
 	return out;
 }
 
+/** The two crew the Boss can order about right now: guards when defending, the others otherwise. */
+export function commandSlots(): readonly [number, number] {
+	const role = player.GetAttribute(PlayerAttribute.RaidRole);
+	return role === "defender" || role === "last stand" ? [3, 4] : [1, 2];
+}
+
+export { dollars as money } from "shared/family/familyRules";
+
+export function crateCount(crates: number): string {
+	return crates === 1 ? "1 crate" : `${crates} crates`;
+}
+
+/** Fighters on this player's side who are in the same fight, or at home together. */
 export function alliesOf(fighters: ReadonlyArray<FighterView>): Array<AllyOption> {
 	const out = new Array<AllyOption>();
+	const encounter = fighters.find((each) => each.mine && each.slot === 0)?.encounter ?? 0;
 	for (const each of fighters) {
-		if (!each.mine || each.root === undefined) continue;
+		if (!each.mine || each.root === undefined || each.encounter !== encounter) continue;
 		out.push({
 			id: each.id,
 			name: each.name,
@@ -126,4 +209,17 @@ export function lookAlong(screen: Vector2, ignored: Array<Instance>): { position
 	return hit !== undefined
 		? { position: hit.Position, part: hit.Instance }
 		: { position: origin.add(ray.Direction.mul(200)) };
+}
+
+const FRIEND = Color3.fromRGB(255, 240, 214);
+const RIVAL = Color3.fromRGB(255, 120, 110);
+
+/** Name tags are shared by everyone, so each screen decides for itself who is a rival. */
+export function colorPlates(fighters: ReadonlyArray<FighterView>): void {
+	const encounter = fighters.find((each) => each.mine && each.slot === 0)?.encounter ?? 0;
+	for (const each of fighters) {
+		const label = each.model?.FindFirstChild("Plate", true)?.FindFirstChildOfClass("TextLabel");
+		const rival = encounter !== 0 && each.encounter === encounter && !each.mine;
+		if (label !== undefined) label.TextColor3 = rival ? RIVAL : FRIEND;
+	}
 }

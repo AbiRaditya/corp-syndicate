@@ -2,11 +2,15 @@
 
 import { CombatController } from "client/controllers/CombatController";
 import { startEffects } from "client/controllers/EffectsController";
+import { FamilyController } from "client/controllers/FamilyController";
 import { HandsController } from "client/controllers/HandsController";
+import { MarkController } from "client/controllers/MarkController";
 import { OrderController } from "client/controllers/OrderController";
 import { PoseController } from "client/controllers/PoseController";
+import { RaidController } from "client/controllers/RaidController";
+import { WaypointController } from "client/controllers/WaypointController";
 import { Hud } from "client/ui/Hud";
-import { allFighters } from "client/world";
+import { allFighters, colorPlates } from "client/world";
 
 const RunService = game.GetService("RunService");
 const REFRESH_SECONDS = 0.05;
@@ -16,6 +20,10 @@ const combat = new CombatController(hud);
 const orders = new OrderController(hud, combat);
 const hands = new HandsController(hud);
 const poses = new PoseController();
+const marks = new MarkController();
+const waypoints = new WaypointController();
+const raids = new RaidController();
+new FamilyController(hud);
 startEffects();
 
 let elapsed = REFRESH_SECONDS;
@@ -28,4 +36,8 @@ RunService.Heartbeat.Connect((dt) => {
 	combat.refresh(fighters);
 	orders.refresh(fighters);
 	poses.refresh(fighters);
+	marks.refresh(fighters);
+	waypoints.refresh(fighters);
+	raids.refresh();
+	colorPlates(fighters);
 });

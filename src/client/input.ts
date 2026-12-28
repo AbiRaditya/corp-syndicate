@@ -6,6 +6,9 @@ const context = new Instance("InputContext");
 context.Name = "StreetInput";
 context.Parent = Players.LocalPlayer;
 
+/** Roblox sometimes reports one press twice within a few frames, which would pick loot up and drop it again. */
+const REPEAT_SECONDS = 0.2;
+
 export interface Control {
 	readonly name: string;
 	readonly key: Enum.KeyCode;
@@ -24,7 +27,18 @@ export function bind(control: Control, pressed: () => void, released?: () => voi
 		touch.UIButton = control.button;
 		touch.Parent = action;
 	}
-	action.Pressed.Connect(pressed);
-	if (released !== undefined) action.Released.Connect(released);
+	let held = false;
+	let pressedAt = 0;
+	action.Pressed.Connect(() => {
+		const now = os.clock();
+		if (held && now - pressedAt < REPEAT_SECONDS) return;
+		held = true;
+		pressedAt = now;
+		pressed();
+	});
+	action.Released.Connect(() => {
+		held = false;
+		released?.();
+	});
 	action.Parent = context;
 }

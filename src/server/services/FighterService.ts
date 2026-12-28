@@ -4,23 +4,31 @@ import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, putInGroup, showWeapon } from "s
 import { Point } from "shared/carry/carryRules";
 import { createFighter, equip, Fighter, isUp, recover } from "shared/combat/combatRules";
 import { WeaponId } from "shared/combat/weapons";
-import { CARRY_SPEED, MAX_HEALTH, SPRINT_SPEED, WALK_SPEED } from "shared/config/balance";
+import { MAX_HEALTH, SPRINT_SPEED, WALK_SPEED } from "shared/config/balance";
+import { CrewStats, GLOVES_SECONDS, NORMAL_STATS } from "shared/family/crewTraits";
+import { HOME, HOME_RESCUE } from "shared/world/districtLayout";
+import { PLACEMENTS, toWorld } from "shared/world/worldMap";
 import { FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
 
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const JUMP_HEIGHT = 7.2;
+/** A Boss wears work gloves like everyone else. */
+const BOSS_STATS: CrewStats = { ...NORMAL_STATS, pickupSeconds: NORMAL_STATS.pickupSeconds - GLOVES_SECONDS };
 
 export interface FighterSetup {
 	readonly id: string;
 	readonly name: string;
 	readonly team: string;
-	readonly district: number;
+	/** Their own family's district. */
+	readonly home: number;
 	readonly weapon: WeaponId;
 	/** UserId of the Boss they work for, or 0 for a rival. */
 	readonly owner: number;
 	readonly slot: number;
 	readonly isPlayer: boolean;
+	/** Can be carried to safety when knocked down. */
+	readonly savable?: boolean;
 }
 
 export interface Body {
@@ -32,10 +40,19 @@ export interface Body {
 	humanoid: Humanoid;
 	/** Crew only: the speed their current errand needs. */
 	pace: number;
+	/** The district they are in for this raid, or their own. */
+	site: number;
+	/** Where a knocked-out Boss gets up. */
+	returnTo: Point;
+	/** Where this side carries its wounded. */
+	rescueAt: Point;
+	stats: CrewStats;
+	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
+	returns: boolean;
 }
 
-/** Name and health over someone's head. Your own is already on your screen. */
-function buildPlate(name: string, rival: boolean, head: Instance, hideFrom: Player | undefined): void {
+/** Name and health over someone's head. Each player's screen turns their rivals' red. */
+function buildPlate(name: string, head: Instance, hideFrom: Player | undefined): void {
 	const gui = new Instance("BillboardGui");
 	gui.Name = "Plate";
 	gui.PlayerToHideFrom = hideFrom;
@@ -48,7 +65,7 @@ function buildPlate(name: string, rival: boolean, head: Instance, hideFrom: Play
 	label.Font = Enum.Font.GothamBold;
 	label.TextScaled = true;
 	label.TextStrokeTransparency = 0.4;
-	label.TextColor3 = rival ? Color3.fromRGB(255, 120, 110) : Color3.fromRGB(255, 240, 214);
+	label.TextColor3 = Color3.fromRGB(255, 240, 214);
 	label.Text = name;
 	label.Parent = gui;
 	const back = new Instance("Frame");
@@ -61,7 +78,7 @@ function buildPlate(name: string, rival: boolean, head: Instance, hideFrom: Play
 	bar.Name = "Bar";
 	bar.Size = UDim2.fromScale(1, 1);
 	bar.BorderSizePixel = 0;
-	bar.BackgroundColor3 = rival ? Color3.fromRGB(196, 62, 56) : Color3.fromRGB(110, 178, 104);
+	bar.BackgroundColor3 = Color3.fromRGB(110, 178, 104);
 	bar.Parent = back;
 	gui.Parent = head;
 }
@@ -70,6 +87,11 @@ export class FighterService {
 	private readonly bodies = new Map<string, Body>();
 	private readonly folder: Folder;
 	private readonly wantsSprint = new Set<string>();
+	/** Held in place while both sides prepare. */
+	private readonly rooted = new Set<string>();
+	/** Weapons are only out during a raid, not on the Strip or at home. */
+	private readonly drawn = new Set<string>();
+	private lastEncounter = 0;
 	/** Set by CarryService, which knows whose hands are full. */
 	public isHolding: (id: string) => boolean = () => false;
 
@@ -105,8 +127,22 @@ export class FighterService {
 		pointer.Name = FIGHTER_BODY;
 		pointer.Value = model;
 		pointer.Parent = record;
-		const fighter = createFighter(setup.id, setup.name, setup.team, setup.district, setup.weapon);
-		const body: Body = { setup, fighter, record, model, root, humanoid, pace: WALK_SPEED };
+		const fighter = createFighter(setup.id, setup.name, setup.team, 0, setup.weapon);
+		const home = PLACEMENTS[setup.home];
+		const body: Body = {
+			setup,
+			fighter,
+			record,
+			model,
+			root,
+			humanoid,
+			pace: WALK_SPEED,
+			site: setup.home,
+			returnTo: toWorld(home, HOME),
+			rescueAt: toWorld(home, HOME_RESCUE),
+			stats: setup.isPlayer ? BOSS_STATS : NORMAL_STATS,
+			returns: true,
+		};
 		this.bodies.set(setup.id, body);
 		this.dress(body);
 		record.Parent = this.folder;
@@ -118,6 +154,8 @@ export class FighterService {
 		if (body === undefined) return;
 		this.bodies.delete(id);
 		this.wantsSprint.delete(id);
+		this.rooted.delete(id);
+		this.drawn.delete(id);
 		body.record.Destroy();
 		if (!body.setup.isPlayer) body.model.Destroy();
 	}
@@ -126,10 +164,58 @@ export class FighterService {
 		return this.bodies.get(id);
 	}
 
-	public inDistrict(district: number): Array<Body> {
+	public all(): Array<Body> {
 		const out = new Array<Body>();
-		for (const [, body] of this.bodies) if (body.setup.district === district) out.push(body);
+		for (const [, body] of this.bodies) out.push(body);
 		return out;
+	}
+
+	/** Everyone in the same fight, both sides. */
+	public inFightWith(body: Body): Array<Body> {
+		if (body.fighter.encounter === 0) return [];
+		return this.all().filter((other) => other.fighter.encounter === body.fighter.encounter);
+	}
+
+	/** Teammates in the same place and the same situation. */
+	public alongside(body: Body): Array<Body> {
+		return this.all().filter(
+			(other) =>
+				other.setup.team === body.setup.team &&
+				other.site === body.site &&
+				other.fighter.encounter === body.fighter.encounter,
+		);
+	}
+
+	public newEncounter(): number {
+		this.lastEncounter += 1;
+		return this.lastEncounter;
+	}
+
+	public setEncounter(id: string, encounter: number): void {
+		const body = this.bodies.get(id);
+		if (body === undefined) return;
+		body.fighter.encounter = encounter;
+		this.refresh(id);
+	}
+
+	public root(id: string, held: boolean): void {
+		if (held) this.rooted.add(id);
+		else this.rooted.delete(id);
+		this.refresh(id);
+	}
+
+	public draw(id: string, out: boolean): void {
+		if (out) this.drawn.add(id);
+		else this.drawn.delete(id);
+		this.refresh(id);
+	}
+
+	/** Move someone to a spot, facing a direction if given. */
+	public place(id: string, at: Point, floor = 0, facing?: Vector3): void {
+		const body = this.bodies.get(id);
+		if (body === undefined) return;
+		const position = new Vector3(at.x, floor + 3.2, at.z);
+		body.model.PivotTo(facing !== undefined ? CFrame.lookAt(position, position.add(facing)) : new CFrame(position));
 	}
 
 	public models(): Array<Instance> {
@@ -174,27 +260,32 @@ export class FighterService {
 		record.SetAttribute(FighterAttribute.Reloading, fighter.reloadEndsAt !== undefined);
 		record.SetAttribute(FighterAttribute.Down, fighter.downSince !== undefined);
 		record.SetAttribute(FighterAttribute.SittingOut, fighter.sittingOut);
+		record.SetAttribute(FighterAttribute.Encounter, fighter.encounter);
 		const bar = body.model.FindFirstChild("Bar", true) as Frame | undefined;
 		if (bar !== undefined) bar.Size = UDim2.fromScale(fighter.health / MAX_HEALTH, 1);
 
-		if (!up || os.clock() < fighter.staggeredUntil) humanoid.WalkSpeed = 0;
-		else if (holding) humanoid.WalkSpeed = CARRY_SPEED;
+		const still = !up || this.rooted.has(id) || os.clock() < fighter.staggeredUntil;
+		if (still) humanoid.WalkSpeed = 0;
+		else if (holding) humanoid.WalkSpeed = body.stats.carrySpeed;
 		else if (!body.setup.isPlayer) humanoid.WalkSpeed = body.pace;
 		else humanoid.WalkSpeed = this.wantsSprint.has(id) ? SPRINT_SPEED : WALK_SPEED;
-		humanoid.JumpHeight = up ? JUMP_HEIGHT : 0;
+		humanoid.JumpHeight = up && !this.rooted.has(id) ? JUMP_HEIGHT : 0;
 		if (humanoid.Sit === up) humanoid.Sit = !up;
 
-		const armed = up && !holding;
+		const armed = up && !holding && this.drawn.has(id);
 		if (record.GetAttribute("Armed") !== `${armed}${fighter.weapon}`) {
 			record.SetAttribute("Armed", `${armed}${fighter.weapon}`);
+			record.SetAttribute(FighterAttribute.Drawn, armed);
 			showWeapon(body.model, fighter.weapon, armed);
 		}
 	}
 
-	public recover(id: string): void {
+	/** Back on their feet with a full magazine. */
+	public recover(id: string, health = MAX_HEALTH): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		recover(body.fighter);
+		body.fighter.health = health;
 		this.refresh(id);
 	}
 
@@ -219,7 +310,7 @@ export class FighterService {
 			return;
 		}
 		putInGroup(body.model, body.setup.isPlayer ? BOSS_GROUP : CREW_GROUP);
-		if (at !== undefined) body.model.PivotTo(new CFrame(at.x, 3.2, at.z));
+		if (at !== undefined) this.place(id, at);
 	}
 
 	private dress(body: Body): void {
@@ -227,7 +318,7 @@ export class FighterService {
 		body.humanoid.BreakJointsOnDeath = false;
 		const head = body.model.FindFirstChild("Head");
 		const own = body.setup.isPlayer ? Players.GetPlayerByUserId(body.setup.owner) : undefined;
-		if (head !== undefined) buildPlate(body.setup.name, body.setup.owner === 0, head, own);
+		if (head !== undefined) buildPlate(body.setup.name, head, own);
 		body.record.SetAttribute("Armed", "");
 		this.refresh(body.setup.id);
 	}

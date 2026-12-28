@@ -15,6 +15,10 @@ const GOLD = Color3.fromRGB(236, 182, 44);
 const GREEN = Color3.fromRGB(110, 178, 104);
 const WARNING = Color3.fromRGB(255, 150, 120);
 
+const FIGHT_KEYS =
+	"Left click attack   Right click aim   Q swap side\nF shove   R reload   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+const HOME_KEYS = "B family   T raid   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+
 export interface CrewCard {
 	readonly name: string;
 	readonly health: number;
@@ -91,7 +95,8 @@ export class Hud {
 	public readonly portraits: ReadonlyArray<Portrait> = [this.portrait(1), this.portrait(2)];
 	public readonly regroup = new Instance("TextButton");
 	public readonly weapon = new Instance("TextButton");
-	private readonly progress = makeLabel(this.gui, 18);
+	public readonly raid = new Instance("TextButton");
+	private readonly progress = makeLabel(this.gui, 16);
 	private readonly message = makeLabel(this.gui, 18);
 	private readonly keys = plain(makeLabel(this.gui, 14), false);
 	private readonly hint = makeLabel(this.gui, 18);
@@ -103,22 +108,60 @@ export class Hud {
 	private readonly healthBar: Frame;
 	private readonly healthText: TextLabel;
 	private readonly ammo: TextLabel;
+	private readonly work = new Instance("Frame");
+	private readonly workFill = new Instance("Frame");
 	private carrying = false;
 	private canReload = false;
+	private fighting = false;
+	private ordering = false;
 
 	constructor() {
 		this.gui.Name = "StreetHud";
 		this.gui.ResetOnSpawn = false;
 		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
 
-		this.progress.Size = UDim2.fromOffset(210, 32);
+		this.progress.Size = UDim2.fromOffset(250, 32);
 		this.progress.Position = new UDim2(0.5, 0, 0, 10);
 		this.progress.AnchorPoint = new Vector2(0.5, 0);
 		round(this.progress, new UDim(0, 8));
-		this.message.Size = UDim2.fromOffset(420, 32);
-		this.message.Position = new UDim2(0.5, 0, 0, 48);
+		style(this.raid, 16);
+		this.raid.Name = "Raid";
+		this.raid.Text = "Raid";
+		this.raid.BackgroundColor3 = READY;
+		this.raid.Size = UDim2.fromOffset(84, 32);
+		this.raid.Position = new UDim2(0.5, 133, 0, 10);
+		this.raid.Parent = this.gui;
+		round(this.raid, new UDim(0, 8));
+		// In the middle of the screen: a thumb hides the button itself.
+		this.work.Name = "Work";
+		this.work.AnchorPoint = new Vector2(0.5, 0);
+		this.work.Position = new UDim2(0.5, 0, 0.62, 0);
+		this.work.Size = UDim2.fromOffset(170, 10);
+		this.work.BackgroundColor3 = DARK;
+		this.work.BorderSizePixel = 0;
+		this.work.Visible = false;
+		this.work.Parent = this.gui;
+		round(this.work, new UDim(0.5, 0));
+		this.workFill.BackgroundColor3 = GOLD;
+		this.workFill.BorderSizePixel = 0;
+		this.workFill.Parent = this.work;
+		round(this.workFill, new UDim(0.5, 0));
+		this.message.Size = UDim2.fromOffset(340, 28);
+		this.message.Position = new UDim2(0.5, 0, 0, 46);
 		this.message.AnchorPoint = new Vector2(0.5, 0);
 		this.message.Visible = false;
+		// Advice can be a long sentence, so it shrinks to fit rather than spilling out.
+		this.message.TextScaled = true;
+		const fit = new Instance("UITextSizeConstraint");
+		fit.MaxTextSize = 18;
+		fit.MinTextSize = 11;
+		fit.Parent = this.message;
+		const sides = new Instance("UIPadding");
+		sides.PaddingLeft = new UDim(0, 10);
+		sides.PaddingRight = new UDim(0, 10);
+		sides.PaddingTop = new UDim(0, 5);
+		sides.PaddingBottom = new UDim(0, 5);
+		sides.Parent = this.message;
 		round(this.message, new UDim(0, 8));
 
 		this.hint.AutomaticSize = Enum.AutomaticSize.X;
@@ -188,8 +231,6 @@ export class Hud {
 		this.keys.TextXAlignment = Enum.TextXAlignment.Right;
 		this.keys.TextYAlignment = Enum.TextYAlignment.Bottom;
 		this.keys.TextStrokeTransparency = 0.5;
-		this.keys.Text =
-			"Left click attack   Right click aim   Q swap side\nF shove   R reload   Shift run\n1 / 2 pick a recruit, then click   G regroup";
 
 		this.layout();
 		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.layout());
@@ -204,10 +245,17 @@ export class Hud {
 		return UserInputService.PreferredInput === Enum.PreferredInput.Touch;
 	}
 
-	public setContext(text: string, ready: boolean): void {
-		this.context.Text = this.isTouch() ? text : `${text}\n[E]`;
+	public setContext(text: string, ready: boolean, hold = false): void {
+		const key = this.isTouch() ? "" : hold ? "\n[hold E]" : "\n[E]";
+		this.context.Text = `${hold && this.isTouch() ? "Hold: " : ""}${text}${key}`;
 		this.context.BackgroundColor3 = ready ? READY : DARK;
 		this.context.TextTransparency = ready ? 0 : 0.5;
+	}
+
+	/** How far along the action is, 0 to 1, or undefined when nothing is being done. */
+	public setProgress(share: number | undefined): void {
+		this.work.Visible = share !== undefined;
+		this.workFill.Size = UDim2.fromScale(share ?? 0, 1);
 	}
 
 	public setRun(on: boolean, allowed: boolean): void {
@@ -216,8 +264,15 @@ export class Hud {
 		this.run.TextTransparency = allowed ? 0 : 0.6;
 	}
 
-	public setProgress(delivered: number, total: number): void {
-		this.progress.Text = `In the van: ${delivered} of ${total}`;
+	/** The line at the top: the family's balance, or how a raid is going. */
+	public setHeadline(text: string): void {
+		this.progress.Text = text;
+	}
+
+	/** Attack controls only show during a raid. */
+	public setFighting(on: boolean): void {
+		this.fighting = on;
+		this.showButtons();
 	}
 
 	public setMessage(text: string | undefined): void {
@@ -239,6 +294,7 @@ export class Hud {
 	}
 
 	public setAttackLabel(text: string, ordering: boolean): void {
+		this.ordering = ordering;
 		this.fire.Text = text;
 		this.fire.BackgroundColor3 = ordering ? GOLD : READY;
 		this.fire.TextColor3 = ordering ? DARK : LIGHT;
@@ -325,14 +381,15 @@ export class Hud {
 
 	private showButtons(): void {
 		const touch = this.isTouch();
-		const attack = touch && !this.carrying;
-		this.fire.Visible = attack;
+		const attack = touch && this.fighting && !this.carrying;
+		this.fire.Visible = attack || (touch && this.ordering);
 		this.shove.Visible = attack;
 		this.aim.Visible = attack;
 		this.shoulder.Visible = attack;
 		this.reload.Visible = attack && this.canReload;
 		this.run.Visible = touch;
 		this.keys.Visible = !touch;
+		this.keys.Text = this.fighting ? FIGHT_KEYS : HOME_KEYS;
 	}
 
 	/**

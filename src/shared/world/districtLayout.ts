@@ -6,8 +6,6 @@
  * Floors are at y = 0. Everything here can be tested without Studio.
  */
 
-import { LootKind } from "shared/carry/carryRules";
-
 export type Look = "brick" | "concrete" | "asphalt" | "garage" | "metal" | "stripe" | "roof" | "grass" | "car" | "van";
 
 export interface Block {
@@ -38,11 +36,6 @@ export interface Passage extends Rect {
 export interface Spot {
 	readonly x: number;
 	readonly z: number;
-}
-
-export interface LootSpot extends Spot {
-	readonly name: string;
-	readonly kind: LootKind;
 }
 
 export interface Sign {
@@ -166,31 +159,77 @@ add("BayPillarBL", "stripe", [17, 19], [-195, -194], [0, 14]);
 add("BayPillarBR", "stripe", [35, 37], [-195, -194], [0, 14]);
 
 // ── Cover, always leaving a full-width way past ────────────────────────────
-add("ParkedCarA", "car", [12, 20], [-66, -48], [0, 5]);
+add("ParkedCarA", "car", [-20, -12], [-50, -32], [0, 5]);
 add("ParkedCarB", "car", [-24, -16], [-118, -100], [0, 5]);
 add("YardBarrier", "concrete", [-8, 8], [-172, -168], [0, 4]);
 add("LaneCrates", "metal", [-98, -92], [-112, -104], [0, 5]);
 
+// ── Lookout post over the road: a simple version, there for every family ─────
+add("LookoutFloor", "metal", [-24, 30], [-94, -84], [13, 14]);
+for (const x of [-24, 22]) {
+	for (const z of [-94, -86]) add("LookoutLeg", "stripe", [x, x + 2], [z, z + 2], [0, 13]);
+}
+add("LookoutRailSouth", "metal", [-24, 24], [-85, -84], [14, 16.5]);
+add("LookoutRailNorth", "metal", [-24, 30], [-94, -93], [14, 16.5]);
+// Taller on this side, so the post cannot watch the garage as well as the road.
+add("LookoutScreen", "metal", [-24, -23], [-94, -84], [14, 22]);
+const STAIRS = 14;
+for (let i = 0; i < STAIRS; i++) {
+	const depth = 20 / STAIRS;
+	add("LookoutStair", "metal", [24, 30], [-64 - (i + 1) * depth, -64 - i * depth], [0, i + 1]);
+}
+
 // ── Getaway van ────────────────────────────────────────────────────────────
-add("Van", "van", [4, 14], [-26, -8], [0, 9]);
+add("Van", "van", [4, 14], [-56, -38], [0, 9]);
 
 export const DISTRICT_BLOCKS: ReadonlyArray<Block> = blocks;
 
 /** Behind the van's rear doors, on the side facing the district. */
-export const VAN_DROP: Spot = { x: 9, z: -31 };
-export const SPAWN: Spot = { x: -8, z: -12 };
-
-export const LOOT_SPOTS: ReadonlyArray<LootSpot> = [
-	{ name: "Safe", kind: "cash", x: 78, z: -112 },
-	{ name: "Safe", kind: "cash", x: 78, z: -102 },
-	{ name: "Garage till", kind: "cash", x: -32, z: -100 },
-	{ name: "Warehouse", kind: "crate", x: -27, z: -214 },
+export const VAN_DROP: Spot = { x: 9, z: -61 };
+/** Where raiders start and return: the van hides their first steps from the road. */
+export const ATTACK_START: Spot = { x: 9, z: -33 };
+/** The other way in: up the service lane, round the clinic. The van is the same. */
+export const LANE_START: Spot = { x: -84, z: -60 };
+/** Where the family lives and its Boss returns: inside the pool hall, out of sight of the street. */
+export const HOME: Spot = { x: 46, z: -106 };
+/** Where defenders carry their own wounded. */
+export const HOME_RESCUE: Spot = { x: 36, z: -106 };
+/** Crew who are not in the fight wait in the garden, where nobody can be hurt. */
+export const STANDBY: ReadonlyArray<Spot> = [
+	{ x: 112, z: -90 },
+	{ x: 118, z: -90 },
 ];
 
-/** Where the practice rivals stand guard. */
-export const RIVAL_POSTS: ReadonlyArray<Spot> = [
-	{ x: -27, z: -186 },
-	{ x: -64, z: -112 },
+/** A guard's post. y is the floor they stand on. */
+export interface Post extends Spot {
+	readonly y: number;
+}
+export const LOOKOUT_POST: Post = { x: 0, y: 14, z: -89 };
+export const WAREHOUSE_POST: Post = { x: -27, y: 0, z: -186 };
+export const POOL_HALL_POST: Post = { x: 68, y: 0, z: -107 };
+/** Where the second guard stands until the observation post is built. */
+export const DOOR_POST: Post = { x: 22, y: 0, z: -100 };
+/** The other loading bay is a mirror image across the road. */
+export function inFarBay<T extends Spot>(spot: T): T {
+	return { ...spot, x: -spot.x };
+}
+/** Foot of the lookout stairs. */
+export const LOOKOUT_FOOT: Spot = { x: 27, z: -61 };
+
+export const SAFE_SPOTS: ReadonlyArray<Spot> = [
+	{ x: 54, z: -112 },
+	{ x: 54, z: -102 },
+];
+export const JEWELRY_SPOT: Spot = { x: 40, z: -98 };
+export type Business = "garage" | "pool hall";
+export const TILL_SPOTS: Record<Business, Spot> = {
+	garage: { x: -32, z: -100 },
+	"pool hall": { x: 38, z: -126 },
+};
+export const CRATE_SPOTS: ReadonlyArray<Spot> = [
+	{ x: -27, z: -203 },
+	{ x: -35, z: -205 },
+	{ x: -19, z: -205 },
 ];
 
 export const PASSAGES: ReadonlyArray<Passage> = [
@@ -217,4 +256,32 @@ export const SIGNS: ReadonlyArray<Sign> = [
 	{ text: "WAREHOUSE", x: 0, y: 19, z: -194.8, facing: "entrance" },
 	{ text: "CLINIC", x: -50, y: 12, z: -13.8, facing: "entrance" },
 	{ text: "GYM", x: 54, y: 12, z: -13.8, facing: "entrance" },
+];
+
+/** Shut across both garage openings until the family improves it. */
+export const GARAGE_SHUTTERS: ReadonlyArray<Block> = [
+	{ name: "GarageShutterFront", look: "metal", x0: -58, x1: -42, z0: -76, z1: -75, y0: 0, y1: 14 },
+	{ name: "GarageShutterRear", look: "metal", x0: -58, x1: -42, z0: -128, z1: -127, y0: 0, y1: 14 },
+];
+
+/** Floors added to the pool hall, one per extension. */
+export const POOL_HALL_FLOORS: ReadonlyArray<ReadonlyArray<Block>> = [
+	[
+		{ name: "SecondFloor", look: "brick", x0: 32, x1: 84, z0: -135, z1: -78, y0: 19, y1: 31 },
+		{ name: "SecondFloorRoof", look: "roof", x0: 31, x1: 85, z0: -136, z1: -77, y0: 31, y1: 32 },
+	],
+	[
+		{ name: "Apartment", look: "concrete", x0: 40, x1: 84, z0: -135, z1: -90, y0: 32, y1: 43 },
+		{ name: "ApartmentRoof", look: "roof", x0: 39, x1: 85, z0: -136, z1: -89, y0: 43, y1: 44 },
+	],
+	[
+		{ name: "Clubhouse", look: "brick", x0: 48, x1: 82, z0: -133, z1: -98, y0: 44, y1: 54 },
+		{ name: "ClubhouseRoof", look: "stripe", x0: 47, x1: 83, z0: -134, z1: -97, y0: 54, y1: 55 },
+	],
+];
+
+/** Lamps over the two loading bays. The lit one gives the crates away. */
+export const BAY_LAMPS: readonly [Spot, Spot] = [
+	{ x: -27, z: -193.5 },
+	{ x: 27, z: -193.5 },
 ];

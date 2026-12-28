@@ -2,16 +2,24 @@
 
 import { CarryService } from "server/services/CarryService";
 import { CombatService } from "server/services/CombatService";
-import { bossId, crewId, CrewService } from "server/services/CrewService";
+import { CampaignService } from "server/services/CampaignService";
+import { bossId, CrewService } from "server/services/CrewService";
 import { DistrictService } from "server/services/DistrictService";
+import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
-import { PracticeService } from "server/services/PracticeService";
+import { HandsService } from "server/services/HandsService";
+import { noteProgress } from "server/services/InsightService";
+import { JobService } from "server/services/JobService";
+import { RaidService } from "server/services/RaidService";
 import { RemoteGuard } from "server/services/RemoteGuard";
+import { openSave } from "server/services/SaveService";
+import { StageService } from "server/services/StageService";
 import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewModels";
 import { buildWorld } from "server/world/WorldBuilder";
-import { nextWeapon, WeaponId } from "shared/combat/weapons";
-import { createRemotes, RemoteName } from "shared/remotes";
-import { PLACEMENTS } from "shared/world/worldMap";
+import { planProblem } from "shared/defense/layout";
+import { parsePlan } from "shared/defense/plan";
+import { createRemotes, RaidRequest, RemoteName } from "shared/remotes";
+import { AREA_INFO, Target } from "shared/world/campaign";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
@@ -19,85 +27,113 @@ const STEP_SECONDS = 0.15;
 /** Farther than any weapon reaches; anything past this is not a real aim point. */
 const MAX_COORDINATE = 5000;
 
-const CREW: ReadonlyArray<{ name: string; weapon: WeaponId; jacket: Color3 }> = [
-	{ name: "Frankie", weapon: "pistol", jacket: Color3.fromRGB(226, 214, 184) },
-	{ name: "Lou", weapon: "shotgun", jacket: Color3.fromRGB(150, 104, 48) },
-];
-
 setupCollisionGroups();
 const districts = new DistrictService(buildWorld());
 const remotes = createRemotes();
 const fighters = new FighterService();
 const carry = new CarryService(fighters);
 const combat = new CombatService(fighters, carry, remotes.get(RemoteName.Effect)!);
-const crew = new CrewService(fighters, carry, combat);
-const practice = new PracticeService(fighters, carry, crew);
+const hands = new HandsService(fighters);
+hands.offer((body) => carry.choreFor(body));
+combat.onInterrupted = (id) => hands.interrupt(id);
+const crew = new CrewService(fighters, carry, combat, hands);
+const families = new FamilyService(fighters, crew, districts, remotes);
+const stages = new StageService(fighters, carry, crew, families);
+const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
+const jobs = new JobService(fighters, carry, crew, families, remotes, hands);
+const campaign = new CampaignService(fighters, carry, crew, families, stages, remotes, hands);
+families.onChanged = noteProgress;
+campaign.onDistrictWon = (family) => task.spawn(() => raids.list(family));
 const guard = new RemoteGuard();
 
-function onCharacter(player: Player, character: Model, district: number): void {
+function onCharacter(family: Family, character: Model): void {
 	character.WaitForChild("Humanoid");
 	character.WaitForChild("HumanoidRootPart");
 	character.WaitForChild("Head");
-	const id = bossId(player.UserId);
-	const at = districts.spawnFrameOf(district);
+	const id = bossId(family.id);
 	// Wait a frame: Roblox places the character itself right after this event.
 	task.wait();
-	character.PivotTo(at);
-	const isNew = fighters.get(id) === undefined;
-	const team = `family:${player.UserId}`;
+	if (family.gone) return;
+	const known = fighters.get(id);
 	const setup = {
 		id,
-		name: player.DisplayName,
-		team,
-		district,
-		weapon: "pistol" as WeaponId,
-		owner: player.UserId,
+		name: family.name,
+		team: family.team,
+		home: family.home,
+		weapon: family.state.bossWeapon,
+		owner: family.id,
 		slot: 0,
 		isPlayer: true,
 	};
-	if (fighters.add(setup, character) === undefined) return;
+	const body = fighters.add(setup, character);
+	if (body === undefined) return;
 	putInGroup(character, BOSS_GROUP);
-	fighters.recover(id);
-	if (!isNew) return;
-	CREW.forEach((member, index) => {
-		const beside = at.mul(new CFrame(index === 0 ? 2.5 : -2.5, 0, 6)).Position;
-		task.spawn(() =>
-			crew.hire({
-				id: crewId(player.UserId, index + 1),
-				name: member.name,
-				team,
-				district,
-				owner: player.UserId,
-				slot: index + 1,
-				weapon: member.weapon,
-				jacket: member.jacket,
-				at: { x: beside.X, z: beside.Z },
-			}),
-		);
-	});
-	practice.open(player, district);
+	if (known !== undefined) {
+		// A respawn during a raid or a job goes back to that side's start.
+		fighters.recover(id);
+		fighters.place(id, body.returnTo);
+		return;
+	}
+	character.PivotTo(districts.spawnFrameOf(family.home));
+	families.syncCrew(family);
+	families.publish(family);
+	jobs.resume(family);
+	raids.resume(family);
 }
 
 function onJoin(player: Player): void {
-	const district = districts.claim(player);
-	if (district === undefined) {
-		warn(`[Ironvale] no free district for ${player.Name}`);
+	// Someone who left during a raid and came straight back waits for it to finish.
+	while (families.get(player.UserId) !== undefined) {
+		task.wait(1);
+		if (player.Parent === undefined) return;
+	}
+	const save = openSave(player);
+	if (save === undefined) {
+		// Never let anyone play on a family that will not be saved.
+		if (player.Parent !== undefined)
+			player.Kick("Your family couldn't be loaded. Nothing is lost. Please join again.");
 		return;
 	}
-	print(`[Ironvale] ${player.Name} owns district ${district + 1}`);
-	player.CharacterAdded.Connect((character) => onCharacter(player, character, district));
+	// Opening the save came first, so nobody can start a raid on them now. One may already be under way.
+	raids.waitForPeace(player);
+	const home = player.Parent !== undefined ? districts.claim(player) : undefined;
+	if (home === undefined) {
+		save.close();
+		return;
+	}
+	print(`[Ironvale] ${player.Name} owns district ${home + 1}`);
+	const family = families.found(player, home, save);
+	player.CharacterAdded.Connect((character) => onCharacter(family, character));
 	player.CharacterRemoving.Connect(() => {
 		const body = fighters.get(bossId(player.UserId));
 		if (body !== undefined) carry.forceDrop(body);
 	});
-	if (player.Character !== undefined) onCharacter(player, player.Character, district);
+	if (player.Character !== undefined) onCharacter(family, player.Character);
 }
 
-/** Run a request for the player's own Boss, if they have one and are not flooding. */
-function handle(name: RemoteName, run: (player: Player, boss: Body, ...payload: Array<unknown>) => void): void {
+function onLeave(player: Player): void {
+	guard.forget(player.UserId);
+	const family = families.get(player.UserId);
+	if (family === undefined || family.player !== player) return;
+	family.gone = true;
+	const boss = fighters.get(bossId(player.UserId));
+	if (boss !== undefined) carry.forceDrop(boss);
+	fighters.remove(bossId(player.UserId));
+	hands.forget(bossId(player.UserId));
+	jobs.bossLeft(family);
+	campaign.bossLeft(family);
+	task.spawn(() => raids.list(family));
+	// Guards fight on for a Boss who quits, so leaving never saves the money.
+	if (!raids.bossLeft(family)) families.disband(family);
+}
+
+/** Run a request for the player's own family, once its Boss exists and if they are not flooding. */
+function handle(name: RemoteName, run: (family: Family, boss: Body, ...payload: Array<unknown>) => void): void {
 	remotes.get(name)!.OnServerEvent.Connect((player, ...payload) => {
+		const family = families.get(player.UserId);
 		const boss = fighters.get(bossId(player.UserId));
-		if (boss !== undefined && guard.allow(player.UserId, name)) run(player, boss, ...payload);
+		if (family === undefined || family.gone || boss === undefined) return;
+		if (guard.allow(player.UserId, name)) run(family, boss, ...payload);
 	});
 }
 
@@ -110,47 +146,93 @@ function readPoint(value: unknown): Vector3 | undefined {
 	return value;
 }
 
-handle(RemoteName.Action, (_, boss) => carry.act(boss));
+function tell(family: Family, message: string): void {
+	if (!family.gone && message !== "") remotes.get(RemoteName.Notice)!.FireClient(family.player, message);
+}
+
+function readRaidRequest(value: unknown): RaidRequest | undefined {
+	if (!typeIs(value, "table")) return undefined;
+	const { target, crew: wanted, seal } = value as Record<string, unknown>;
+	if (!typeIs(target, "number") || target !== target || !typeIs(seal, "string") || !typeIs(wanted, "table")) {
+		return undefined;
+	}
+	const ids = new Array<number>();
+	for (const id of wanted as Array<unknown>) if (typeIs(id, "number")) ids.push(id);
+	return { target, crew: ids, seal };
+}
+
+/** Things that take the Boss out of the back room. The rest is up to the family itself. */
+function undertake(family: Family, request: unknown): string | undefined {
+	const ask = typeIs(request, "table") ? (request as Record<string, unknown>) : {};
+	if (ask.kind === "job" && (ask.job === "payroll" || ask.job === "pickup")) return jobs.start(family, ask.job);
+	if (ask.kind === "practice") {
+		const plan = parsePlan(ask.plan);
+		if (plan === undefined) return undefined;
+		return planProblem(plan) ?? raids.practice(family, plan);
+	}
+	if (ask.kind === "takeover" && typeIs(ask.area, "string") && AREA_INFO[ask.area as Target] !== undefined) {
+		return campaign.start(family, ask.area as Target);
+	}
+	return families.manage(family, request);
+}
+
 handle(RemoteName.Attack, (_, boss, aim) => {
 	const point = readPoint(aim);
 	if (point !== undefined) combat.attack(boss.setup.id, point);
 });
 handle(RemoteName.Shove, (_, boss) => combat.shove(boss.setup.id));
 handle(RemoteName.Reload, (_, boss) => combat.reload(boss.setup.id));
-handle(RemoteName.Order, (player, _, slot, at) => {
+handle(RemoteName.Order, (family, _, slot, at) => {
 	const point = readPoint(at);
 	if ((slot === 1 || slot === 2) && point !== undefined) {
-		crew.order(player.UserId, slot, { x: point.X, z: point.Z });
+		crew.order(raids.commanded(family, slot), { x: point.X, z: point.Z });
 	}
 });
-handle(RemoteName.Regroup, (player, _, slot) => {
-	if (slot === 0 || slot === 1 || slot === 2) crew.regroup(player.UserId, slot);
+handle(RemoteName.Regroup, (family, _, slot) => {
+	for (const portrait of [1, 2] as const) {
+		if (slot === 0 || slot === portrait) crew.recall(raids.commanded(family, portrait));
+	}
 });
-handle(RemoteName.Loadout, (player, boss, slot) => {
-	const id = slot === 0 ? boss.setup.id : slot === 1 || slot === 2 ? crewId(player.UserId, slot) : undefined;
-	const body = id !== undefined ? fighters.get(id) : undefined;
-	if (body !== undefined) fighters.setWeapon(body.setup.id, nextWeapon(body.fighter.weapon));
+handle(RemoteName.Loadout, (family, _, slot) => {
+	if (!raids.canChangeWeapons(family) || family.activity === "job" || family.activity === "takeover") return;
+	if (slot === 0 || slot === 1 || slot === 2 || slot === 3 || slot === 4) families.cycleWeapon(family, slot);
+});
+/** Yields while looking around. */
+function sendBoard(family: Family): void {
+	const board = raids.scout(family);
+	if (!family.gone) remotes.get(RemoteName.RaidList)!.FireClient(family.player, board);
+}
+handle(RemoteName.RaidList, sendBoard);
+handle(RemoteName.RaidStart, (family, _, request) => {
+	const ask = readRaidRequest(request);
+	if (ask === undefined) return;
+	const refusal = raids.start(family, ask.target, ask.crew, ask.seal);
+	if (refusal === undefined) return;
+	tell(family, refusal);
+	sendBoard(family);
+});
+handle(RemoteName.Entry, (family) => raids.switchEntry(family));
+handle(RemoteName.Defend, (family) => raids.defend(family, true));
+handle(RemoteName.Manage, (family, _, request) => {
+	const refusal = undertake(family, request);
+	if (refusal !== undefined) tell(family, refusal);
+});
+handle(RemoteName.Rescue, (family, _, answer) => {
+	if (answer === "return" || answer === "leave" || answer === "forfeit") jobs.answer(family, answer);
 });
 
-remotes.get(RemoteName.Sprint)!.OnServerEvent.Connect((player, wants) => {
-	if (!typeIs(wants, "boolean")) return;
-	// Letting go is always honoured, so a dropped message can never leave sprint stuck on.
-	if (guard.allow(player.UserId, RemoteName.Sprint) || !wants) fighters.setSprint(bossId(player.UserId), wants);
-});
+/** Held buttons: letting go is always honoured, so a dropped message can never leave one stuck on. */
+function handleHeld(name: RemoteName, set: (id: string, on: boolean) => void): void {
+	remotes.get(name)!.OnServerEvent.Connect((player, on) => {
+		if (!typeIs(on, "boolean")) return;
+		if (guard.allow(player.UserId, name) || !on) set(bossId(player.UserId), on);
+	});
+}
+handleHeld(RemoteName.Sprint, (id, on) => fighters.setSprint(id, on));
+handleHeld(RemoteName.Action, (id, on) => hands.press(id, on));
 
 Players.PlayerAdded.Connect(onJoin);
-Players.PlayerRemoving.Connect((player) => {
-	const id = bossId(player.UserId);
-	const body = fighters.get(id);
-	if (body !== undefined) {
-		carry.forceDrop(body);
-		for (const slot of [1, 2]) crew.dismiss(crewId(player.UserId, slot));
-		practice.close(body.setup.district);
-		fighters.remove(id);
-	}
-	districts.release(player);
-	guard.forget(player.UserId);
-});
+Players.PlayerRemoving.Connect(onLeave);
 for (const player of Players.GetPlayers()) task.spawn(onJoin, player);
 
 let elapsed = 0;
@@ -158,9 +240,13 @@ RunService.Heartbeat.Connect((dt) => {
 	elapsed += dt;
 	if (elapsed < STEP_SECONDS) return;
 	elapsed = 0;
-	PLACEMENTS.forEach((_, district) => combat.step(fighters.inDistrict(district)));
+	combat.step(fighters.all());
 	crew.step();
-	practice.step();
+	raids.step();
+	jobs.step();
+	campaign.step();
+	hands.step();
+	families.step();
 });
 
 print("[Ironvale] online: 6 districts ready");

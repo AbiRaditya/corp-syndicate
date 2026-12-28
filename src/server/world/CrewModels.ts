@@ -14,6 +14,8 @@ export function setupCollisionGroups(): void {
 	for (const group of [CREW_GROUP, BOSS_GROUP, CARRIED_GROUP]) PhysicsService.RegisterCollisionGroup(group);
 	PhysicsService.CollisionGroupSetCollidable(CREW_GROUP, CREW_GROUP, false);
 	PhysicsService.CollisionGroupSetCollidable(CREW_GROUP, BOSS_GROUP, false);
+	// Bosses pass through each other, so a bystander cannot block a doorway during a raid.
+	PhysicsService.CollisionGroupSetCollidable(BOSS_GROUP, BOSS_GROUP, false);
 	for (const group of [CREW_GROUP, BOSS_GROUP, CARRIED_GROUP, "Default"]) {
 		PhysicsService.CollisionGroupSetCollidable(CARRIED_GROUP, group, false);
 	}

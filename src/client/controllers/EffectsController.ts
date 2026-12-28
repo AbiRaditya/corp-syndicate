@@ -16,6 +16,7 @@ const SOUNDS: Record<EffectName, readonly [string, number, number]> = {
 	down: ["splat.wav", 0.7, 0.5],
 	shove: ["bass.wav", 1.6, 0.6],
 	reload: ["switch.wav", 0.9, 0.5],
+	alarm: ["electronicpingshort.wav", 0.8, 0.9],
 };
 
 function visual(name: string, size: Vector3, color: Color3, seconds: number): Part {
@@ -50,6 +51,22 @@ function playAt(effect: EffectName, position: Vector3): void {
 	Debris.AddItem(holder, 2);
 }
 
+/** Three rings, heard wherever the player is. */
+function ringAlarm(): void {
+	const [file, speed, volume] = SOUNDS.alarm;
+	for (let i = 0; i < 3; i++) {
+		task.delay(i * 0.8, () => {
+			const sound = new Instance("Sound");
+			sound.SoundId = `rbxasset://sounds/${file}`;
+			sound.PlaybackSpeed = speed;
+			sound.Volume = volume;
+			sound.Parent = Workspace;
+			sound.Play();
+			Debris.AddItem(sound, 2);
+		});
+	}
+}
+
 function drawShot(from: Vector3, ends: ReadonlyArray<Vector3>): void {
 	visual("Flash", new Vector3(0.7, 0.7, 0.7), Color3.fromRGB(255, 214, 130), 0.07).Position = from;
 	for (const to of ends) {
@@ -76,6 +93,10 @@ function flashBody(id: string): void {
 export function startEffects(): void {
 	waitForRemote(RemoteName.Effect).OnClientEvent.Connect((name, position, extra, id) => {
 		const effect = name as EffectName;
+		if (effect === "alarm") {
+			ringAlarm();
+			return;
+		}
 		playAt(effect, position as Vector3);
 		if (effect === "shot") drawShot(position as Vector3, extra as ReadonlyArray<Vector3>);
 		if (effect === "hit" || effect === "down") flashBody(id as string);

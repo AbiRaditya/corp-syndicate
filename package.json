@@ -28,5 +28,9 @@
     "prettier": "^3.8.4",
     "roblox-ts": "^3.0.0",
     "typescript": "=5.5.3"
+  },
+  "dependencies": {
+    "@rbxts/react": "17.3.13-ts.1",
+    "@rbxts/react-roblox": "17.3.13-ts.1"
   }
 }

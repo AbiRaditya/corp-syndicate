@@ -1,0 +1,186 @@
+/**
+ * A private place for one fight: a job, a takeover, practice or a raid. It is
+ * built when needed, far from the city, and taken away afterwards. Knows who
+ * is on it, but not what they are there for.
+ */
+
+import { CarryService } from "server/services/CarryService";
+import { bossId, CrewService, CrewSetup } from "server/services/CrewService";
+import { Family, FamilyService, GUARD_SLOTS } from "server/services/FamilyService";
+import { FighterService } from "server/services/FighterService";
+import { Point } from "shared/carry/carryRules";
+import { CORNERS, postOf } from "shared/defense/layout";
+import { DefenseSheet, usablePost } from "shared/defense/sheet";
+import { statsOf } from "shared/family/crewTraits";
+import { LOOK_COLORS } from "shared/family/looks";
+import { SITES } from "shared/world/sites";
+import { toWorld } from "shared/world/worldMap";
+
+export interface Stage {
+	readonly site: number;
+	readonly encounter: number;
+	/** Everyone brought in or hired. */
+	readonly people: Set<string>;
+	readonly hired: Set<string>;
+	place: Instance | undefined;
+	/** Whether people here can hurt each other yet. */
+	live: boolean;
+	closed: boolean;
+}
+
+export interface Entrance {
+	readonly at: Point;
+	readonly facing?: Vector3;
+	/** Where a Boss who was knocked out gets up. */
+	readonly returnTo: Point;
+	/** Where their wounded are carried. */
+	readonly rescueAt: Point;
+	/** A Boss gets up alone after a moment. Otherwise somebody has to help. */
+	readonly returns: boolean;
+}
+
+export class StageService {
+	constructor(
+		private readonly fighters: FighterService,
+		private readonly carry: CarryService,
+		private readonly crew: CrewService,
+		private readonly families: FamilyService,
+	) {}
+
+	/** Yields while the place is built and sent to the Boss's screen. */
+	public open(site: number, family: Family, build: () => Instance, arrival: Point): Stage {
+		const stage: Stage = {
+			site,
+			encounter: this.fighters.newEncounter(),
+			people: new Set<string>(),
+			hired: new Set<string>(),
+			place: build(),
+			live: false,
+			closed: false,
+		};
+		this.stream(family, arrival);
+		return stage;
+	}
+
+	public stream(family: Family, at: Point): void {
+		pcall(() => family.player.RequestStreamAroundAsync(new Vector3(at.x, 4, at.z), 5));
+	}
+
+	/** Bring in someone who already has a body: a Boss, or crew from home. */
+	public enter(stage: Stage, id: string, entrance: Entrance): void {
+		const body = this.fighters.get(id);
+		if (body === undefined || stage.closed) return;
+		stage.people.add(id);
+		body.site = stage.site;
+		body.returnTo = entrance.returnTo;
+		body.rescueAt = entrance.rescueAt;
+		body.returns = entrance.returns;
+		this.carry.forceDrop(body);
+		this.fighters.recover(id);
+		if (!body.setup.isPlayer) this.crew.station(id, entrance.at, undefined, false);
+		this.fighters.place(id, entrance.at, 0, entrance.facing);
+		this.fighters.draw(id, true);
+		this.fighters.root(id, !stage.live);
+		this.fighters.setEncounter(id, stage.live ? stage.encounter : 0);
+	}
+
+	/** Someone who exists only here. Their body takes a moment to load. */
+	public hire(
+		stage: Stage,
+		setup: CrewSetup,
+		about: { rescueAt: Point; defending: boolean; ready?: () => void },
+	): void {
+		stage.people.add(setup.id);
+		stage.hired.add(setup.id);
+		task.spawn(() => {
+			this.crew.hire(setup);
+			const body = this.fighters.get(setup.id);
+			if (body === undefined) return;
+			if (stage.closed) {
+				this.crew.dismiss(setup.id);
+				return;
+			}
+			body.site = stage.site;
+			body.rescueAt = about.rescueAt;
+			body.returns = false;
+			this.crew.station(setup.id, setup.at, setup.post, about.defending, setup.patrolTo);
+			this.fighters.draw(setup.id, true);
+			this.fighters.root(setup.id, !stage.live);
+			this.fighters.setEncounter(setup.id, stage.live ? stage.encounter : 0);
+			about.ready?.();
+		});
+	}
+
+	/** Put a family's guards where their plan says, with their own names, weapons and skills. */
+	public postGuards(
+		stage: Stage,
+		sheet: DefenseSheet,
+		about: { readonly team: string; readonly owner: number; readonly home: number; readonly rescueAt: Point },
+		bodyFor: (index: number) => string,
+	): void {
+		const placement = SITES[stage.site];
+		sheet.guards.forEach(({ recruit, plan, gear }, index) => {
+			const { order } = plan;
+			const patrol = order.kind === "patrol";
+			const spot = patrol
+				? { ...CORNERS[order.from], y: 0 }
+				: postOf(sheet.plan, usablePost(order.post, sheet.built));
+			const at = { ...toWorld(placement, spot), floor: spot.y };
+			this.hire(
+				stage,
+				{
+					id: bodyFor(index),
+					name: recruit.name.split(" ")[0],
+					team: about.team,
+					home: about.home,
+					owner: about.owner,
+					slot: GUARD_SLOTS[index],
+					weapon: recruit.weapon,
+					jacket: Color3.fromRGB(...LOOK_COLORS[recruit.look % LOOK_COLORS.size()]),
+					stats: statsOf(recruit, gear),
+					at,
+					post: at,
+					patrolTo: patrol ? toWorld(placement, CORNERS[order.to]) : undefined,
+					rescues: plan.rescues,
+					savable: true,
+				},
+				{ rescueAt: about.rescueAt, defending: true },
+			);
+		});
+	}
+
+	/** Let everyone fight, or hold them all still and safe. */
+	public setLive(stage: Stage, live: boolean): void {
+		stage.live = live;
+		for (const id of stage.people) {
+			this.fighters.root(id, !live);
+			this.fighters.setEncounter(id, live ? stage.encounter : 0);
+		}
+	}
+
+	/** Everyone on this side who is still on their feet. */
+	public standing(stage: Stage, team: string): number {
+		let count = 0;
+		for (const id of stage.people) {
+			const body = this.fighters.get(id);
+			if (body === undefined || body.setup.team !== team) continue;
+			if (body.fighter.downSince === undefined && !body.fighter.sittingOut) count += 1;
+		}
+		return count;
+	}
+
+	/** Send the hired hands away, bring the visitors home and take the place down. */
+	public close(stage: Stage, visitors: ReadonlyArray<Family>): void {
+		stage.closed = true;
+		this.carry.watch(stage.site, undefined);
+		for (const id of stage.people) {
+			const body = this.fighters.get(id);
+			if (body !== undefined) this.carry.forceDrop(body);
+		}
+		this.carry.clear(stage.site);
+		for (const id of stage.hired) this.crew.dismiss(id);
+		for (const family of visitors) this.families.bringHome(family, stage.people.has(bossId(family.id)));
+		stage.place?.Destroy();
+		stage.place = undefined;
+	}
+}

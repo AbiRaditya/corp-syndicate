@@ -2,13 +2,14 @@
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Columns, Face, Pad, Placed, Round, Scroll, Text } from "client/ui/family/kit";
+import { Beside, Button, Columns, Face, Pad, Placed, Round, Scroll, Text } from "client/ui/family/kit";
 import { CARD, DARK, FADED, GOLD, LIGHT, RAISED, WARNING, useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
 import { perkChoice, SPECIALTIES } from "shared/family/crewTraits";
 import { rankOf } from "shared/family/familyRules";
 import { conditionOf, countdown, openSeats, reviveSecondsLeft, seatSummary } from "shared/family/familyText";
 import { Recruit } from "shared/family/familyTypes";
+import { firstLookProblem } from "shared/family/style";
 
 function Line({ text, y, color = LIGHT }: { readonly text: string; readonly y: number; readonly color?: Color3 }) {
 	const { small } = useSizes();
@@ -140,11 +141,25 @@ export function FamilyTab({ onOpen }: { readonly onOpen: (id: number) => void })
 	const { compact, width } = useSizes();
 	const { state, saved } = view;
 	const now = useNow(state.recruits.some((each) => each.fellAt !== undefined));
+	const freeLook = firstLookProblem(state) === undefined;
 	const empty = new Array<number>();
 	for (let seat = 1; seat <= openSeats(state); seat++) empty.push(seat);
 	return (
 		<Scroll>
-			<Text key="Seats" text={seatSummary(state)} />
+			<Beside
+				key="Seats"
+				after={true}
+				sideWidth={compact ? 220 : 300}
+				side={
+					<Button
+						kind={freeLook ? "gold" : "plain"}
+						text={freeLook ? "Pick your free suit and paint" : "Car, suit and pose"}
+						onPress={() => goTo("style")}
+					/>
+				}
+			>
+				<Text text={seatSummary(state)} />
+			</Beside>
 			{!saved && <Text key="Unsaved" size="small" color={WARNING} text="This place can't save your progress" />}
 			<Columns key="Wall" width={width} count={compact ? 4 : math.max(4, math.floor(width / 180))}>
 				{state.recruits.map((recruit) => (

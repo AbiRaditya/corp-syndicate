@@ -5,6 +5,7 @@ import { startEffects } from "client/controllers/EffectsController";
 import { FamilyController } from "client/controllers/FamilyController";
 import { HandsController } from "client/controllers/HandsController";
 import { MarkController } from "client/controllers/MarkController";
+import { startMovers } from "client/controllers/MoverController";
 import { OrderController } from "client/controllers/OrderController";
 import { PoseController } from "client/controllers/PoseController";
 import { RaidController } from "client/controllers/RaidController";
@@ -25,6 +26,7 @@ const waypoints = new WaypointController();
 const raids = new RaidController();
 new FamilyController(hud);
 startEffects();
+startMovers();
 
 let elapsed = REFRESH_SECONDS;
 RunService.Heartbeat.Connect((dt) => {

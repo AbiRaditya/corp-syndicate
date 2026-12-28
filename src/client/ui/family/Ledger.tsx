@@ -40,7 +40,7 @@ import {
 	whyNot,
 } from "shared/family/familyText";
 import { Recruit } from "shared/family/familyTypes";
-import { JOBS } from "shared/family/operations";
+import { JOBS } from "shared/jobs/catalog";
 
 interface PartProps extends Placed {
 	readonly recruit: Recruit;

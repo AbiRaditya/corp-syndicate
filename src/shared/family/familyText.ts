@@ -19,10 +19,10 @@ import {
 	rankOf,
 	rateOf,
 	REVIVE_SECONDS,
-	VETERAN_LEVEL,
 } from "shared/family/familyRules";
 import { Assignment, FamilyState, Recruit, Specialty, TraitId } from "shared/family/familyTypes";
-import { JobId, JOBS, lineupOf } from "shared/family/operations";
+import { lineupOf } from "shared/family/operations";
+import { JOBS } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
 
 export const HIGH_RISK_LABEL = `High Risk · ${REVIVE_SECONDS / 3600} hours to revive`;
@@ -185,6 +185,8 @@ function copyOf(state: FamilyState): FamilyState {
 			memories: [...each.memories],
 		})),
 		candidates: [...state.candidates],
+		style: { ...state.style, owned: { ...state.style.owned } },
+		founders: [...state.founders],
 		built: { ...state.built },
 		areas: { ...state.areas },
 		graves: [...state.graves],
@@ -216,24 +218,6 @@ export function tryMove(state: FamilyState, id: number, to: Assignment): Move {
 		(each) => each.id !== id && each.assignment !== findRecruit(state, each.id)?.assignment,
 	);
 	return { replaces: moved?.name };
-}
-
-/** What is still missing before this job opens. Empty when it is open. */
-export function jobLocks(state: FamilyState, job: JobId): Array<string> {
-	const locks = new Array<string>();
-	if (!JOBS[job].open) return ["Opens in a later round"];
-	if (!JOBS[job].highRisk) return locks;
-	let best = 0;
-	for (const recruit of state.recruits) best = math.max(best, recruit.level);
-	if (best < VETERAN_LEVEL) {
-		locks.push(`Someone has to reach ${rankOf(VETERAN_LEVEL)}, level ${VETERAN_LEVEL}. Your best is level ${best}`);
-	}
-	if (state.rescueLesson) return locks;
-	const lesson = "a short rescue lesson";
-	locks.push(
-		best < VETERAN_LEVEL ? `Then ${lesson} follows` : `Your next Payroll Run includes ${lesson}. Finish that first`,
-	);
-	return locks;
 }
 
 export function going(state: FamilyState): Array<Recruit> {

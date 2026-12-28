@@ -2,7 +2,7 @@
 
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
-import { commandSlots, FighterView, lookAlong, myRaid } from "client/world";
+import { commandSlots, FighterView, lookAlong, myRaid, myWhereabouts } from "client/world";
 import { WEAPONS } from "shared/combat/weapons";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
@@ -67,7 +67,9 @@ export class CombatController {
 		if (this.aiming && (me.holding !== "" || me.down)) this.setAim(false);
 		const weapon = WEAPONS[me.weapon];
 		this.hud.setBoss(me.health, me.weapon, me.ammo, me.reloading, me.holding !== "");
-		this.hud.setFighting(myRaid() !== undefined);
+		const raid = myRaid();
+		if (raid !== undefined) this.hud.setSetting(raid.peaceful ? "quiet job" : "fight");
+		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;
 		this.hud.setAttackLabel(ordering ? "Confirm order" : weapon.type === "gun" ? "Fire" : "Strike", ordering);
 		const watching = weapon.type === "gun" && this.aiming;

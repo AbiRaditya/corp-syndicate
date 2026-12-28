@@ -2,16 +2,19 @@
 
 import { FamilyState } from "shared/family/familyTypes";
 import { AREAS, newFamily } from "shared/family/familyRules";
+import { JOBS } from "shared/jobs/catalog";
+import { board } from "shared/jobs/unlocks";
 import { RaidRecord } from "shared/raid/raidRules";
 
 export const TEST_ROUND = true;
 /** Families are saved under this name. A new name starts everyone afresh, and leaves the old saves alone. */
-export const SAVE_ROUND = "round1";
+export const SAVE_ROUND = "round2";
 
 export const SHORTCUTS = {
 	waits: "Clear shields, waits and injuries",
 	cash: "Add $1,000 and 5 crates",
 	district: "Own the whole district",
+	jobs: "Open every job",
 	restart: "Start over with a new family",
 } as const;
 export type Shortcut = keyof typeof SHORTCUTS;
@@ -32,6 +35,15 @@ export function useShortcut(state: FamilyState, shortcut: Shortcut, now: number)
 	} else if (shortcut === "district") {
 		state.opened = true;
 		for (const area of AREAS) state.areas[area] = true;
+	} else if (shortcut === "jobs") {
+		// Everything a job waits for, and return calls to pick from.
+		state.opened = true;
+		state.freeHires = 0;
+		for (const job of board()) {
+			state.cleared[job] = true;
+			const { area } = JOBS[job];
+			if (area !== undefined) state.areas[area] = true;
+		}
 	} else {
 		// The record is changed in place, because the rest of the game holds on to it.
 		const old = state as unknown as Record<string, unknown>;

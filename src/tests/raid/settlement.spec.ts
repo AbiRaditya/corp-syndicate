@@ -6,7 +6,7 @@ import { applyOutcome, lineupOf } from "shared/family/operations";
 import { AREAS, assign, hire, newFamily } from "shared/family/familyRules";
 import { Fate, RescueBoard } from "shared/raid/casualties";
 import { attackStrength, collectionFor, Haul, quoteFor, valueOf } from "shared/raid/raidEconomy";
-import { keepsakeFor, RaidOutcome, settleRaid } from "shared/raid/settlement";
+import { isUntouchable, keepsakeFor, RaidOutcome, settleRaid } from "shared/raid/settlement";
 import { Rng } from "shared/rng";
 
 const rng = new Rng(5);
@@ -133,6 +133,25 @@ describe("Settling a raid", () => {
 		expect(vales.cash).toBe(1003 + 28);
 		expect(defense.net).toBe(28);
 		expect(vales.album.map((each) => each.kind)).toEqual(["block photograph"]);
+	});
+
+	it("makes a family untouchable once five different rivals got nothing", () => {
+		const nothing = { cash: 0, crates: 0, jewelry: 0 };
+		const stop = (attackerId: number, raid: string, taken: Haul = nothing) =>
+			settleRaid(vales, "defender", outcome(taken, { id: raid, attackerId }), rng);
+		for (let rival = 11; rival <= 14; rival++) stop(rival, `first ${rival}`);
+		// The same rival again, a result heard twice, and a raid that got something out.
+		stop(11, "again");
+		stop(15, "again");
+		stop(16, "lost", { cash: 1, crates: 0, jewelry: 0 });
+		expect(vales.stopped).toEqual([11, 12, 13, 14]);
+		expect(isUntouchable(vales)).toBe(false);
+		stop(-2, "fifth");
+		stop(17, "sixth");
+		expect(isUntouchable(vales)).toBe(true);
+		expect(vales.stopped.size()).toBe(5);
+		settleRaid(kings, "attacker", outcome(nothing), rng);
+		expect(kings.stopped.size()).toBe(0);
 	});
 
 	it("moves a jewel once, and applies every result once", () => {

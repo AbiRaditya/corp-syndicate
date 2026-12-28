@@ -1,12 +1,12 @@
 import { describe, expect, it } from "../framework";
-import { FAMILIES_PER_SERVER, MIN_ROUTE_HEIGHT, MIN_ROUTE_WIDTH } from "shared/config/balance";
+import { CARRIER_RADIUS, overlaps } from "../floorplan";
+import { MIN_ROUTE_HEIGHT, MIN_ROUTE_WIDTH } from "shared/config/balance";
 import { Block, Post, Rect, Spot } from "shared/world/districtLayout";
 import {
 	FACTORY_BLOCKS,
 	FACTORY_BOUNDS,
 	FACTORY_CAR,
 	FACTORY_PASSAGES,
-	FACTORY_PLACEMENTS,
 	FACTORY_ROUTES,
 	FACTORY_START,
 	PAYROLL_CASE,
@@ -15,19 +15,12 @@ import {
 	SHUTTER,
 	VAULT_CASES,
 } from "shared/world/factoryLayout";
-import { Placement, PLACEMENTS, toWorld, worldBounds } from "shared/world/worldMap";
 
-/** Half the width a loaded carrier needs. */
-const CARRIER_RADIUS = 2;
 /** Standing eye height, as crew see it. */
 const EYE = 4.5;
 const CLOSED: ReadonlyArray<Block> = [...FACTORY_BLOCKS, SHUTTER.block];
 const COLUMNS = FACTORY_BOUNDS.x1 - FACTORY_BOUNDS.x0;
 const ROWS = FACTORY_BOUNDS.z1 - FACTORY_BOUNDS.z0;
-
-function overlaps(a: Rect, b: Rect): boolean {
-	return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
-}
 
 const cellOf = (spot: Spot) =>
 	math.floor(spot.z - FACTORY_BOUNDS.z0) * COLUMNS + math.floor(spot.x - FACTORY_BOUNDS.x0);
@@ -213,32 +206,5 @@ describe("Factory lines of sight", () => {
 		expect(seenShare(FACTORY_ROUTES.yard, [PAYROLL_RIVALS[0]])).toBeLessThanOrEqual(0.1);
 		expect(seenShare(FACTORY_ROUTES.yard, PAYROLL_RIVALS)).toBeLessThanOrEqual(0.1);
 		expect(seenShare(FACTORY_ROUTES.alley, [PAYROLL_RIVALS[0]])).toBeGreaterThanOrEqual(0.25);
-	});
-});
-
-describe("Factory placements", () => {
-	const boundsOf = (placement: Placement): Rect => {
-		const a = toWorld(placement, { x: FACTORY_BOUNDS.x0, z: FACTORY_BOUNDS.z0 });
-		const b = toWorld(placement, { x: FACTORY_BOUNDS.x1, z: FACTORY_BOUNDS.z1 });
-		return { x0: math.min(a.x, b.x), x1: math.max(a.x, b.x), z0: math.min(a.z, b.z), z1: math.max(a.z, b.z) };
-	};
-	/** Studs between the nearest edges. */
-	const apart = (a: Rect, b: Rect) => {
-		const x = math.max(0, a.x0 - b.x1, b.x0 - a.x1);
-		const z = math.max(0, a.z0 - b.z1, b.z0 - a.z1);
-		return math.sqrt(x * x + z * z);
-	};
-
-	it("give every family its own, far from the city and each other", () => {
-		const factories = FACTORY_PLACEMENTS.map((placement) => boundsOf(placement));
-		expect(factories.size()).toBe(FAMILIES_PER_SERVER);
-		for (let i = 0; i < factories.size(); i++) {
-			for (const placement of PLACEMENTS) {
-				expect(apart(factories[i], worldBounds(placement))).toBeGreaterThanOrEqual(700);
-			}
-			for (let j = i + 1; j < factories.size(); j++) {
-				expect(apart(factories[i], factories[j])).toBeGreaterThanOrEqual(500);
-			}
-		}
 	});
 });

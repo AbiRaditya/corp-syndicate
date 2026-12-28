@@ -7,6 +7,7 @@
 
 import { FACTORY_BLOCKS } from "shared/world/factoryLayout";
 import { Block, DISTRICT_BLOCKS, POOL_HALL_FLOORS, Rect, ROUTE_AREAS } from "shared/world/districtLayout";
+import { CAR_SIZE } from "shared/world/stripLayout";
 
 export type Paint =
 	| "brickRed"
@@ -505,6 +506,16 @@ for (const block of DISTRICT_BLOCKS) {
 /** The getaway car at the factory, with its boot towards the crew. */
 const getaway = new Sketch();
 for (const block of FACTORY_BLOCKS) if (block.name === "Car") saloon(getaway, block, 1);
+
+/** A family's own car, round its middle, with its nose towards +z. Parked, so its brake lights light nothing. */
+const parked = new Sketch();
+const [halfWidth, halfLength] = [CAR_SIZE.width / 2, CAR_SIZE.length / 2];
+saloon(
+	parked,
+	{ name: "Car", look: "car", x0: -halfWidth, x1: halfWidth, z0: -halfLength, z1: halfLength, y0: 0, y1: 5 },
+	1,
+);
+export const PARKED_CAR: ReadonlyArray<Piece> = parked.pieces.filter((piece) => piece.name !== "BrakeGlow");
 
 export const DISTRICT_DRESSING: ReadonlyArray<Piece> = s.pieces;
 export const FACTORY_DRESSING: ReadonlyArray<Piece> = getaway.pieces;

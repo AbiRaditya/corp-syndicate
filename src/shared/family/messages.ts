@@ -1,9 +1,12 @@
 /** What the server and the management screens say to each other. */
 
+import { FamilyCard } from "shared/family/card";
 import { DefensePlan } from "shared/defense/plan";
 import { Assignment, Building, FamilyState } from "shared/family/familyTypes";
-import { JobId, Report } from "shared/family/operations";
+import { Report } from "shared/family/operations";
+import { StyleKind } from "shared/family/style";
 import { Shortcut } from "shared/family/testRound";
+import { JobId } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
 import { Target } from "shared/world/campaign";
 
@@ -41,11 +44,23 @@ export type ManageRequest =
 	/** Attack this plan with copies of everything. */
 	| { readonly kind: "practice"; readonly plan: DefensePlan }
 	| { readonly kind: "takeover"; readonly area: Target }
+	/** The free suit, paint and pose, and who stands beside the car. */
+	| {
+			readonly kind: "first look";
+			readonly picks: Record<StyleKind, string>;
+			readonly friend: number;
+	  }
+	/** Style items, by id. Buying one puts it on. */
+	| { readonly kind: "buy style"; readonly item: string }
+	| { readonly kind: "wear"; readonly item: string }
+	/** Who stands beside the car. Nobody when missing. */
+	| { readonly kind: "feature"; readonly id?: number }
 	/** A shortcut for the friends' test round. */
 	| { readonly kind: "shortcut"; readonly what: Shortcut }
 	/** The latest raid reports are on screen. */
 	| { readonly kind: "seen" }
-	| { readonly kind: "job"; readonly job: JobId };
+	/** A favorite version, "retry" for the setup they failed, or missing for a surprise. */
+	| { readonly kind: "job"; readonly job: JobId; readonly version?: string };
 
 /** Someone who would be left behind on a high-risk job. */
 export interface LeftBehind {
@@ -64,6 +79,29 @@ export interface RescuePrompt {
 	/** True after reconnecting: the only choices are to forfeit the payout or leave them. */
 	readonly resumed: boolean;
 }
+
+/** A family's card, for the Boss who tapped their car. */
+export interface CardView {
+	readonly card: FamilyCard;
+	readonly mine: boolean;
+	/** On the Boss's own card: whether invitations are turned off. */
+	readonly muted: boolean;
+	/** Why the owner cannot be invited to practice. Missing when they can. */
+	readonly problem?: string;
+}
+
+/** Another Boss would like to practice against this family's plan. */
+export interface Invitation {
+	readonly from: string;
+	/** Server time. */
+	readonly endsAt: number;
+}
+
+export type ChallengeRequest =
+	| { readonly kind: "invite"; readonly id: number }
+	| { readonly kind: "answer"; readonly yes: boolean }
+	/** Turn invitations off or on until they leave. */
+	| { readonly kind: "mute"; readonly on: boolean };
 
 export type RescueAnswer = "return" | "leave" | "forfeit";
 

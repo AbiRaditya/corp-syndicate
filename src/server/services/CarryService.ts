@@ -115,6 +115,19 @@ export class CarryService {
 		this.board.allow(district, team);
 	}
 
+	/** Take one thing away for good, wherever it is. */
+	public remove(itemId: number): void {
+		const item = this.board.all().find((each) => each.id === itemId);
+		if (item === undefined || item.fighterId !== undefined) return;
+		const carrier = item.carrier !== undefined ? this.fighters.get(item.carrier) : undefined;
+		this.board.remove(itemId);
+		this.parts.get(itemId)?.Destroy();
+		this.parts.delete(itemId);
+		this.piles.delete(itemId);
+		this.titles.delete(itemId);
+		if (carrier !== undefined) this.describeHands(carrier);
+	}
+
 	public clear(district: number): void {
 		for (const item of [...this.board.all()]) {
 			if (item.district !== district) continue;
@@ -122,13 +135,7 @@ export class CarryService {
 				this.removePerson(item.fighterId);
 				continue;
 			}
-			const carrier = item.carrier !== undefined ? this.fighters.get(item.carrier) : undefined;
-			this.board.remove(item.id);
-			this.parts.get(item.id)?.Destroy();
-			this.parts.delete(item.id);
-			this.piles.delete(item.id);
-			this.titles.delete(item.id);
-			if (carrier !== undefined) this.describeHands(carrier);
+			this.remove(item.id);
 		}
 	}
 

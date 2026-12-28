@@ -4,7 +4,9 @@ import React, { useEffect, useState } from "@rbxts/react";
 import { Desk, DeskContext, Question, TabId } from "client/ui/family/desk";
 import { DistrictTab } from "client/ui/family/DistrictTab";
 import { FamilyTab } from "client/ui/family/FamilyTab";
+import { FamilyCardScreen } from "client/ui/family/FamilyCardScreen";
 import { HireTab } from "client/ui/family/HireTab";
+import { InvitePrompt } from "client/ui/family/InvitePrompt";
 import { JobsTab } from "client/ui/family/JobsTab";
 import { Button, Dialog, Pair, Round, Text } from "client/ui/family/kit";
 import { Ledger } from "client/ui/family/Ledger";
@@ -13,6 +15,7 @@ import { RaidNews, RaidReportScreen } from "client/ui/family/RaidReportScreen";
 import { RaidTab } from "client/ui/family/RaidTab";
 import { ReportScreen } from "client/ui/family/ReportScreen";
 import { RescueScreen } from "client/ui/family/RescueScreen";
+import { StyleTab } from "client/ui/family/StyleTab";
 import {
 	CARD,
 	DARK,
@@ -26,7 +29,16 @@ import {
 	WARNING,
 } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
-import { FamilyView, ManageRequest, OperationReport, RescueAnswer, RescuePrompt } from "shared/family/messages";
+import {
+	CardView,
+	ChallengeRequest,
+	FamilyView,
+	Invitation,
+	ManageRequest,
+	OperationReport,
+	RescueAnswer,
+	RescuePrompt,
+} from "shared/family/messages";
 import { RaidBoard, RaidRequest } from "shared/remotes";
 
 export interface AppProps {
@@ -39,6 +51,9 @@ export interface AppProps {
 	readonly report: OperationReport | undefined;
 	readonly rescue: RescuePrompt | undefined;
 	readonly raidReport: RaidNews | undefined;
+	/** The card of the family whose car was tapped. */
+	readonly card: CardView | undefined;
+	readonly invitation: Invitation | undefined;
 	readonly board: RaidBoard | undefined;
 	/** Which tab to open on. */
 	readonly startTab: TabId;
@@ -48,6 +63,8 @@ export interface AppProps {
 	readonly onRescue: (answer: RescueAnswer) => void;
 	/** The raid report is done with. Open the back room on this tab, or not at all. */
 	readonly onRaidReportRead: (goTo?: TabId) => void;
+	readonly onCardRead: (goTo?: TabId) => void;
+	readonly onChallenge: (request: ChallengeRequest) => void;
 	readonly onScout: () => void;
 	readonly onRaid: (request: RaidRequest) => void;
 }
@@ -98,7 +115,7 @@ function Panel({ sizes, headerLeft, onClose, tab, onTab, chosen, onChoose, desk,
 						key={`Tab${title}`}
 						Position={UDim2.fromOffset(left, compact ? 6 : pad)}
 						Size={UDim2.fromOffset(share * grow, tap)}
-						BackgroundColor3={id === tab ? RED : CARD}
+						BackgroundColor3={id === (tab === "style" ? "family" : tab) ? RED : CARD}
 						BorderSizePixel={0}
 						Font={Enum.Font.GothamBold}
 						Text={title}
@@ -141,6 +158,7 @@ function Panel({ sizes, headerLeft, onClose, tab, onTab, chosen, onChoose, desk,
 				{tab === "family" && recruit !== undefined && (
 					<Ledger recruit={recruit} onBack={() => onChoose(undefined)} />
 				)}
+				{tab === "style" && <StyleTab />}
 				{tab === "hire" && <HireTab />}
 				{tab === "district" && <DistrictTab />}
 				{tab === "jobs" && <JobsTab />}
@@ -164,7 +182,7 @@ function boxFor(screen: Vector2) {
 const SCROLL_ROOM = 14;
 
 export function App(props: AppProps) {
-	const { screen, menuEnd, view, report, rescue, raidReport, startTab, onRequest } = props;
+	const { screen, menuEnd, view, report, rescue, raidReport, card, invitation, startTab, onRequest } = props;
 	const [tab, setTab] = useState<TabId>(startTab);
 	const [chosen, setChosen] = useState<number>();
 	const [question, setQuestion] = useState<Question>();
@@ -192,7 +210,8 @@ export function App(props: AppProps) {
 		scout: props.onScout,
 		raid: props.onRaid,
 	};
-	const covered = open || report !== undefined || rescue !== undefined || raidReport !== undefined;
+	const covered =
+		open || report !== undefined || rescue !== undefined || raidReport !== undefined || card !== undefined;
 
 	return (
 		<SizesContext.Provider value={sizes}>
@@ -248,6 +267,17 @@ export function App(props: AppProps) {
 							<Text key={`Line${index}`} light={true} text={line} />
 						))}
 					</Dialog>
+				)}
+				{card !== undefined && (
+					<FamilyCardScreen
+						key={`Card${card.card.id}`}
+						view={card}
+						onClose={props.onCardRead}
+						onChallenge={props.onChallenge}
+					/>
+				)}
+				{invitation !== undefined && (
+					<InvitePrompt key="Invite" invitation={invitation} onAnswer={props.onChallenge} />
 				)}
 				{raidReport !== undefined && rescue === undefined && (
 					<RaidReportScreen key="RaidReport" news={raidReport} onClose={props.onRaidReportRead} />

@@ -107,6 +107,8 @@ wall("EastWall", "brick", "z", 133, -240, 0, 14);
 wall("BackWall", "brick", "x", -240, -100, 135, 14);
 wall("FrontLeft", "brick", "x", -16, -98, -70, 14);
 wall("FrontRight", "brick", "x", -16, 78, 133, 14);
+// The road goes on to the Strip, but only through the gate at home.
+wall("RoadEnd", "brick", "x", -2, -98, 133, 14);
 
 // ── Clinic and gym: solid for now, they only shape the street ──────────────
 add("Clinic", "concrete", [-70, -30], [-50, -14], [0, 16]);
@@ -193,6 +195,8 @@ export const LANE_START: Spot = { x: -84, z: -60 };
 /** Where the family lives and its Boss returns: inside the pool hall, out of sight of the street. */
 export const HOME: Spot = { x: 46, z: -106 };
 /** Where defenders carry their own wounded. */
+/** Where the road leaves for the Strip. */
+export const HOME_GATE: Spot = { x: 0, z: -6 };
 export const HOME_RESCUE: Spot = { x: 36, z: -106 };
 /** Crew who are not in the fight wait in the garden, where nobody can be hurt. */
 export const STANDBY: ReadonlyArray<Spot> = [

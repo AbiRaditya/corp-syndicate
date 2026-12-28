@@ -3,10 +3,13 @@
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { useFolded } from "client/ui/family/folded";
-import { Button, Card, Columns, Placed, Stack, Text } from "client/ui/family/kit";
-import { FADED, GOLD, LIGHT, useSizes, WARNING } from "client/ui/family/theme";
+import { Button, Card, Columns, Face, Placed, Stack, Text } from "client/ui/family/kit";
+import { FADED, GOLD, LIGHT, RAISED, useSizes, WARNING } from "client/ui/family/theme";
 import { localDate } from "client/ui/family/time";
+import { SPECIALTIES } from "shared/family/crewTraits";
+import { firstName } from "shared/family/familyText";
 import { Jewel, Keepsake } from "shared/family/familyTypes";
+import { portraitOf } from "shared/family/portrait";
 import { giftTitle, JewelPlace, jewelPlace, jewelStory, jewelTitle, raidLine } from "shared/raid/raidText";
 
 const JEWELS_SHOWN = 4;
@@ -48,6 +51,48 @@ function Piece({ jewel, width, order }: { readonly jewel: Jewel; readonly width:
 					onPress={() => send({ kind: "vault", jewel: jewel.id })}
 				/>
 			</Columns>
+		</Card>
+	);
+}
+
+/** The founders, as they looked when they started. It never changes, except for the frame. */
+export function FirstFour({ order }: Placed) {
+	const portrait = portraitOf(useDesk().view.state);
+	const { width, pad, compact } = useSizes();
+	if (portrait === undefined) {
+		return (
+			<Stack order={order}>
+				<Text text="First Four" />
+				<Text
+					size="small"
+					color={FADED}
+					text="After your first job, hire two more founders. The four of them get their picture taken."
+				/>
+			</Stack>
+		);
+	}
+	return (
+		<Card order={order} edge={portrait.gold ? GOLD : RAISED} gap={8}>
+			<Text text="First Four" color={portrait.gold ? GOLD : LIGHT} />
+			<Columns width={width - pad * 2} count={4} gap={4}>
+				{portrait.people.map(({ id, name, look, specialty }) => (
+					<Stack key={`Founder${id}`} gap={4}>
+						<Face name={name} look={look} size={compact ? 64 : 110} wide={true} />
+						<Text size="small" center={true} text={firstName(name)} />
+						<Text size="small" center={true} color={FADED} text={SPECIALTIES[specialty].title} />
+					</Stack>
+				))}
+			</Columns>
+			<Text
+				size="small"
+				light={true}
+				color={FADED}
+				text={
+					portrait.gold
+						? "All four made Capo. The gold frame is theirs."
+						: "Get all four to Capo, level 7, for a gold frame."
+				}
+			/>
 		</Card>
 	);
 }

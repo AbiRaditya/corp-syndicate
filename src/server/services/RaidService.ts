@@ -8,7 +8,7 @@
 import { CarryService } from "server/services/CarryService";
 import { CombatService } from "server/services/CombatService";
 import { bossId, crewId, CrewService } from "server/services/CrewService";
-import { Family, FamilyService, FIELD_SLOTS, GUARD_SLOTS } from "server/services/FamilyService";
+import { Family, FamilyService, FIELD_SLOTS, GUARD_SLOTS, streamTo } from "server/services/FamilyService";
 import { FighterService } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { note } from "server/services/InsightService";
@@ -47,6 +47,7 @@ import {
 	startClock,
 	tickClock,
 } from "shared/raid/raidRules";
+import { practiceText } from "shared/raid/raidText";
 import { keepsakeFor, LogLine, Participant, RaidOutcome, Recovery, settleRaid } from "shared/raid/settlement";
 import { RaidBoard, RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
@@ -284,12 +285,12 @@ export class RaidService {
 		return undefined;
 	}
 
-	/** Attack one's own plan with copies of everything. */
-	public practice(family: Family, plan: DefensePlan): string | undefined {
+	/** Attack one's own plan, or a friend's, with copies of everything. */
+	public practice(family: Family, plan: DefensePlan, owner: Family = family): string | undefined {
 		if (family.activity !== undefined) return "You're busy";
 		family.activity = "practice";
 		const crew = this.families.fieldRecruits(family).map((each) => each.id);
-		const sheet = sheetOf(family.id, family.state, plan);
+		const sheet = sheetOf(owner.id, owner.state, plan);
 		const piles = sheet.piles.size() > 0 ? sheet.piles : NPC_SHEET.piles;
 		this.begin(this.free("practice", family, { ...sheet, piles, haul: addUp(piles) }, crew));
 		return undefined;
@@ -341,6 +342,7 @@ export class RaidService {
 			},
 			arrival,
 		);
+		this.families.muster(attacker, arrival);
 		const crew = about.lineup.map((id) => ({ id, body: this.families.bodyOf(attacker, id)! }));
 		const guards =
 			mode === "npc"
@@ -458,7 +460,7 @@ export class RaidService {
 		const placement = SITES[raid.stage.site];
 		const home = toWorld(placement, HOME);
 		task.spawn(() => {
-			this.stages.stream(family, home);
+			streamTo(family.player, home);
 			if (raid.stage.closed || family.gone) return;
 			this.stages.enter(raid.stage, bossId(family.id), {
 				at: home,
@@ -647,7 +649,7 @@ export class RaidService {
 		if (mode !== "real") {
 			attacker.activity = undefined;
 			if (mode === "npc") this.settleNpc(raid, outcome, now);
-			else this.remotes.get(RemoteName.RaidResult)!.FireClient(attacker.player, { ...outcome, practice: true });
+			else this.endPractice(raid, outcome);
 			this.wrapUp(attacker);
 			return;
 		}
@@ -666,6 +668,15 @@ export class RaidService {
 				if (side.gone) this.families.disband(side);
 			}
 		});
+	}
+
+	/** Nothing changes for anyone. A friend whose plan was tried hears how it did. */
+	private endPractice({ attacker, sheet }: Raid, outcome: RaidOutcome): void {
+		if (!attacker.gone) {
+			this.remotes.get(RemoteName.RaidResult)!.FireClient(attacker.player, { ...outcome, practice: true });
+		}
+		const owner = sheet.id !== attacker.id ? this.families.get(sheet.id) : undefined;
+		if (owner !== undefined) this.tell(owner, `${attacker.name}'s practice is over. ${practiceText(outcome)}`);
 	}
 
 	private sides(raid: Raid): Array<Family> {
@@ -762,6 +773,8 @@ export class RaidService {
 		if (!family.save.isOpen() || family.state.pendingRaid?.id !== outcome.id) return;
 		family.state.pendingRaid = undefined;
 		const report = settleRaid(family.state, role, outcome, this.rng);
+		// A fifth rival stopped puts up a sign, also for a Boss who is standing right there.
+		this.families.showDistrict(family);
 		if (report !== undefined && !family.gone) {
 			this.remotes.get(RemoteName.RaidResult)!.FireClient(family.player, report);
 		}
@@ -878,7 +891,7 @@ export class RaidService {
 			player.SetAttribute(PlayerAttribute.RaidPhase, clock.phase);
 			player.SetAttribute(PlayerAttribute.RaidRole, role);
 		};
-		const target = raid.mode === "practice" ? "your own block" : sheet.name;
+		const target = raid.mode === "practice" && sheet.id === attacker.id ? "your own block" : sheet.name;
 		show(attacker, "attacker", target);
 		if (defender !== undefined) show(defender, raid.present ? "defender" : "away", attacker.name);
 	}

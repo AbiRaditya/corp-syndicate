@@ -14,7 +14,8 @@ export interface Question {
 	readonly request: ManageRequest;
 }
 
-export type TabId = "family" | "hire" | "district" | "jobs" | "raid" | "memorial";
+/** "style" is a page of the family tab. */
+export type TabId = "family" | "style" | "hire" | "district" | "jobs" | "raid" | "memorial";
 
 export interface Desk {
 	readonly view: FamilyView;

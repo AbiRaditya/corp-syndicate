@@ -13,6 +13,8 @@ import { rememberDefense, rememberRaid } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
 
 const REPORTS_KEPT = 5;
+/** How many different rivals a family has to lose nothing to for the Untouchable sign. */
+export const UNTOUCHABLE_RIVALS = 5;
 
 export interface Participant {
 	/** The recruit's id in their own family. */
@@ -105,6 +107,15 @@ function thank(state: FamilyState, outcome: RaidOutcome): void {
 	if (recruit !== undefined) remember(recruit, `${keepsake.sender} sent a thank-you for saving the block`);
 }
 
+export function isUntouchable(state: FamilyState): boolean {
+	return state.stopped.size() >= UNTOUCHABLE_RIVALS;
+}
+
+/** The same rival counts once, however often they come back. */
+function noteStopped(state: FamilyState, rivalId: number): void {
+	if (!isUntouchable(state) && !state.stopped.includes(rivalId)) state.stopped.push(rivalId);
+}
+
 /** Returns undefined when this family has already settled this raid. */
 export function settleRaid(state: FamilyState, role: RaidSide, outcome: RaidOutcome, rng: Rng): RaidReport | undefined {
 	if (state.paid.includes(outcome.id)) return undefined;
@@ -112,6 +123,7 @@ export function settleRaid(state: FamilyState, role: RaidSide, outcome: RaidOutc
 	const people = role === "attacker" ? outcome.attackers : outcome.guards;
 	moveGoods(state, role, outcome);
 	if (role === "defender") thank(state, outcome);
+	if (role === "defender" && won) noteStopped(state, outcome.attackerId);
 
 	for (const each of people) if (each.fate === "fallen") fall(state, each.id, outcome.at);
 	const rival = role === "attacker" ? outcome.defenderName : outcome.attackerName;

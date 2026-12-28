@@ -6,7 +6,7 @@ import { Button, Card, Columns, Placed, Text } from "client/ui/family/kit";
 import { FADED, useSizes } from "client/ui/family/theme";
 import { Shortcut, SHORTCUTS } from "shared/family/testRound";
 
-const HELPERS: ReadonlyArray<Shortcut> = ["waits", "cash", "district"];
+const HELPERS: ReadonlyArray<Shortcut> = ["waits", "cash", "district", "jobs"];
 
 export function TesterTools({ order }: Placed) {
 	const { send, ask } = useDesk();
@@ -19,7 +19,7 @@ export function TesterTools({ order }: Placed) {
 				color={FADED}
 				text="Only during the test round. They skip parts of the game on purpose."
 			/>
-			<Columns width={width - pad * 2} count={3}>
+			<Columns width={width - pad * 2} count={2}>
 				{HELPERS.map((what) => (
 					<Button key={what} text={SHORTCUTS[what]} onPress={() => send({ kind: "shortcut", what })} />
 				))}

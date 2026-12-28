@@ -136,6 +136,7 @@ export class CampaignService {
 			},
 			start,
 		);
+		if (!lastStand) this.families.muster(family, start);
 		const now = Workspace.GetServerTimeNow();
 		const guards = lastStand ? sheet.guards.map((_, index) => crewId(family.id, GUARD_SLOTS[index])) : [];
 		const takeover: Takeover = {

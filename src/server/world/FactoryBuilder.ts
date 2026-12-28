@@ -108,9 +108,8 @@ export function buildFactory(index: number): Folder {
 	folder.Name = factoryName(index);
 	for (const block of FACTORY_BLOCKS) buildBlock(block, placement, folder);
 
-	const turn = placement.turned ? -1 : 1;
 	for (const sign of FACTORY_SIGNS) {
-		const facing = sign.facing === "entrance" ? new Vector3(0, 0, turn) : new Vector3(-turn, 0, 0);
+		const facing = sign.facing === "entrance" ? new Vector3(0, 0, 1) : new Vector3(-1, 0, 0);
 		buildSign(sign.text, at(placement, sign.x, sign.y, sign.z), facing, 24, folder);
 	}
 	buildSmokestacks(placement, folder);

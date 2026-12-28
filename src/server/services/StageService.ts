@@ -6,7 +6,7 @@
 
 import { CarryService } from "server/services/CarryService";
 import { bossId, CrewService, CrewSetup } from "server/services/CrewService";
-import { Family, FamilyService, GUARD_SLOTS } from "server/services/FamilyService";
+import { Family, FamilyService, GUARD_SLOTS, streamTo } from "server/services/FamilyService";
 import { FighterService } from "server/services/FighterService";
 import { Point } from "shared/carry/carryRules";
 import { CORNERS, postOf } from "shared/defense/layout";
@@ -58,12 +58,8 @@ export class StageService {
 			live: false,
 			closed: false,
 		};
-		this.stream(family, arrival);
+		streamTo(family.player, arrival);
 		return stage;
-	}
-
-	public stream(family: Family, at: Point): void {
-		pcall(() => family.player.RequestStreamAroundAsync(new Vector3(at.x, 4, at.z), 5));
 	}
 
 	/** Bring in someone who already has a body: a Boss, or crew from home. */

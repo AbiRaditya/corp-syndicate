@@ -5,7 +5,7 @@
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Gifts, Jewelry, newestFirst, PastRaids } from "client/ui/family/HistorySections";
+import { FirstFour, Gifts, Jewelry, newestFirst, PastRaids } from "client/ui/family/HistorySections";
 import { Beside, Card, Columns, Face, Placed, Round, Scroll, Text } from "client/ui/family/kit";
 import { DARK, FADED, STONE, useSizes } from "client/ui/family/theme";
 import { localDate } from "client/ui/family/time";
@@ -94,6 +94,7 @@ export function MemorialTab() {
 	return (
 		<Scroll>
 			<Text size="title" text="History" />
+			<FirstFour />
 			<Jewelry />
 			<Gifts />
 			<PastRaids />

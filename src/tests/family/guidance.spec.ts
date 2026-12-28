@@ -2,6 +2,7 @@ import { describe, expect, it } from "../framework";
 import { perkChoice } from "shared/family/crewTraits";
 import { assign, build, choosePerk, fall, hire, invest, newFamily } from "shared/family/familyRules";
 import { nextStep } from "shared/family/guidance";
+import { board, jobLocks } from "shared/jobs/unlocks";
 import { applyOutcome, lineupOf } from "shared/family/operations";
 import { Treasury } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
@@ -45,6 +46,12 @@ describe("Guidance", () => {
 		state.areas["garage row"] = true;
 		expect(nextStep(state)).toContain("Open the garage");
 		build(state, "garage", pay);
+		// New calls come before the next area, but nobody has to take them.
+		for (const job of board()) {
+			if (jobLocks(state, job).size() > 0) continue;
+			if (state.cleared[job] !== true) expect(nextStep(state)).toContain("on the phone");
+			state.cleared[job] = true;
+		}
 		expect(nextStep(state)).toContain("Market Square");
 		state.areas["market square"] = true;
 		expect(nextStep(state)).toContain("Freight Yard");

@@ -8,8 +8,18 @@ import { TabId } from "client/ui/family/desk";
 import { RaidNews } from "client/ui/family/RaidReportScreen";
 import { DARK, isCompact, LIGHT } from "client/ui/family/theme";
 import { Hud } from "client/ui/Hud";
-import { FamilyView, ManageRequest, OperationReport, RescueAnswer, RescuePrompt } from "shared/family/messages";
-import { RaidBoard, RaidRequest, RemoteName, waitForRemote } from "shared/remotes";
+import {
+	CardView,
+	ChallengeRequest,
+	FamilyView,
+	Invitation,
+	ManageRequest,
+	OperationReport,
+	RescueAnswer,
+	RescuePrompt,
+} from "shared/family/messages";
+import { firstLookProblem } from "shared/family/style";
+import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "shared/remotes";
 
 const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
@@ -29,11 +39,16 @@ export class FamilyController {
 	private readonly manage = waitForRemote(RemoteName.Manage);
 	private readonly rescueRemote = waitForRemote(RemoteName.Rescue);
 	private readonly listRemote = waitForRemote(RemoteName.RaidList);
+	private readonly challengeRemote = waitForRemote(RemoteName.Challenge);
 	private readonly raidRemote = waitForRemote(RemoteName.RaidStart);
 	private view: FamilyView | undefined;
 	private report: OperationReport | undefined;
 	private rescue: RescuePrompt | undefined;
 	private raidReport: RaidNews | undefined;
+	private card: CardView | undefined;
+	private invitation: Invitation | undefined;
+	/** The free suit, paint and pose come up by themselves once. */
+	private offeredLook = false;
 	private board: RaidBoard | undefined;
 	private startTab: TabId = "family";
 	private scoutedAt = 0;
@@ -68,6 +83,7 @@ export class FamilyController {
 				this.open = false;
 				this.report = undefined;
 				this.raidReport = undefined;
+				this.card = undefined;
 			} else if (this.view.state.unread > 0 && !this.shownUnread) {
 				// Something happened while they were away: that comes before anything else.
 				const { reports } = this.view.state;
@@ -86,6 +102,18 @@ export class FamilyController {
 		});
 		waitForRemote(RemoteName.Report).OnClientEvent.Connect((report) => {
 			this.report = report as OperationReport;
+			this.render();
+		});
+		waitForRemote(RemoteName.Screen).OnClientEvent.Connect((name) => {
+			if (!this.open) this.toggle(name as ScreenName);
+		});
+		waitForRemote(RemoteName.Card).OnClientEvent.Connect((card) => {
+			if (this.open || this.isReading() || this.view === undefined || this.view.busy) return;
+			this.card = card as CardView;
+			this.render();
+		});
+		this.challengeRemote.OnClientEvent.Connect((invitation) => {
+			this.invitation = invitation as Invitation | undefined;
 			this.render();
 		});
 		this.rescueRemote.OnClientEvent.Connect((prompt) => {
@@ -118,10 +146,15 @@ export class FamilyController {
 		bind({ name: "FamilyMenu", key: Enum.KeyCode.B, button: this.button }, () => this.toggle("family"));
 	}
 
+	/** Something that has to be put away first covers the screen. */
+	private isReading(): boolean {
+		const { report, rescue, raidReport, card } = this;
+		return report !== undefined || rescue !== undefined || raidReport !== undefined || card !== undefined;
+	}
+
 	/** Open the back room on this tab, or close it. Nothing opens over a report or a rescue. */
 	private toggle(tab: TabId): void {
-		const covered = this.report !== undefined || this.rescue !== undefined || this.raidReport !== undefined;
-		if (this.view === undefined || this.view.busy || covered) return;
+		if (this.view === undefined || this.view.busy || this.isReading()) return;
 		this.open = !this.open;
 		this.startTab = tab;
 		if (this.open && tab === "raid") this.scout();
@@ -156,9 +189,7 @@ export class FamilyController {
 		this.button.Visible = this.view !== undefined && !this.view.busy;
 		this.face.Text = touch ? "Family" : "Family [B]";
 		this.face.TextSize = touch ? 16 : 14;
-		this.clearTheWay(
-			this.open || this.report !== undefined || this.rescue !== undefined || this.raidReport !== undefined,
-		);
+		this.clearTheWay(this.open || this.isReading());
 		const app = React.createElement(App, {
 			screen: this.gui.AbsoluteSize,
 			menuEnd: isCompact(this.gui.AbsoluteSize) ? GuiService.TopbarInset.Min.X : 0,
@@ -172,11 +203,24 @@ export class FamilyController {
 			},
 			onReportRead: () => {
 				this.report = undefined;
+				if (!this.offeredLook && this.view?.busy === false && firstLookProblem(this.view.state) === undefined) {
+					this.offeredLook = true;
+					this.startTab = "style";
+					this.open = true;
+				}
 				this.render();
 			},
 			onRequest: (request) => this.request(request),
 			onRescue: (answer: RescueAnswer) => this.rescueRemote.FireServer(answer),
 			raidReport: this.raidReport,
+			card: this.card,
+			invitation: this.invitation,
+			onCardRead: (goTo?: TabId) => {
+				this.card = undefined;
+				if (goTo !== undefined) this.toggle(goTo);
+				this.render();
+			},
+			onChallenge: (request: ChallengeRequest) => this.challengeRemote.FireServer(request),
 			board: this.board,
 			startTab: this.startTab,
 			onScout: () => this.scout(),

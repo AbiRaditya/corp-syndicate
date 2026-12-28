@@ -28,6 +28,8 @@ export const VETERAN_LEVEL = 4;
 export const HIRE_COST = 300;
 export const REVIVE_COST = 600;
 export const REVIVE_SECONDS = 21_600;
+/** Two to start with, and two more after the first job. */
+export const FOUNDERS = 4;
 const JOBS_PER_MANAGER_MARK = 3;
 const MEMORIES_KEPT = 8;
 
@@ -180,6 +182,10 @@ function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
 	};
 	state.nextId += 1;
 	state.recruits.push(recruit);
+	if (state.founders.size() < FOUNDERS) {
+		const { id, name, specialty, look } = recruit;
+		state.founders.push({ id, name, specialty, look });
+	}
 	return recruit;
 }
 
@@ -191,6 +197,9 @@ export function newFamily(name: string, now: number): FamilyState {
 		cash: STARTING_CASH,
 		crates: STARTING_CRATES,
 		wallet: 0,
+		style: { owned: {}, chosen: false },
+		founders: [],
+		stopped: [],
 		nextId: 1,
 		bossWeapon: "pistol",
 		recruits: [],
@@ -200,6 +209,7 @@ export function newFamily(name: string, now: number): FamilyState {
 		hiredFromGroup: false,
 		opened: false,
 		cleared: {},
+		calls: {},
 		areas: { "pool hall": true },
 		reputation: 0,
 		treatment: false,
@@ -453,6 +463,7 @@ export function treat(state: FamilyState, id: number): string | undefined {
 
 function memorial(recruit: Recruit, now: number): Memorial {
 	return {
+		id: recruit.id,
 		name: recruit.name,
 		specialty: recruit.specialty,
 		level: recruit.level,
@@ -474,6 +485,7 @@ export function retire(state: FamilyState, id: number, now: number): string | un
 	if (recruit.assignment !== "reserve") return "Move them to reserve first";
 	state.alumni.push(memorial(recruit, now));
 	state.recruits = state.recruits.filter((each) => each !== recruit);
+	if (state.style.friend === id) state.style.friend = undefined;
 	return undefined;
 }
 
@@ -502,6 +514,7 @@ export function fall(state: FamilyState, id: number, now: number): void {
 	const recruit = findRecruit(state, id);
 	if (recruit === undefined || recruit.fellAt !== undefined) return;
 	recruit.fellAt = now;
+	if (state.style.friend === id) state.style.friend = undefined;
 }
 
 export function deadlineOf(recruit: Recruit): number | undefined {

@@ -37,16 +37,18 @@ interface RaidReportProps {
 interface PersonProps extends Placed {
 	readonly person: Participant;
 	readonly practice: boolean;
+	/** Somebody else's recruit, who shares nothing but a number with one of ours. */
+	readonly theirs: boolean;
 	/** When the raid ended, which is when the six hours began. */
 	readonly at: number;
 }
 
-function Person({ person, practice, at, order }: PersonProps) {
+function Person({ person, practice, theirs, at, order }: PersonProps) {
 	const desk = React.useContext(DeskContext);
 	const now = useNow(false);
 	const { fate, id } = person;
 	const view = desk?.view;
-	const recruit = view?.state.recruits.find((each) => each.id === id);
+	const recruit = theirs ? undefined : view?.state.recruits.find((each) => each.id === id);
 	const hurt = fate === "hurt" && !practice;
 	// Everyone sets out healthy, so one operation left means the clinic has already helped.
 	const treated = hurt && recruit?.injury === 1;
@@ -86,18 +88,19 @@ interface PeopleProps extends Placed {
 	readonly title: string;
 	readonly people: ReadonlyArray<Participant>;
 	readonly practice?: boolean;
+	readonly theirs?: boolean;
 	readonly at: number;
 	/** What to say when there was nobody. */
 	readonly nobody: string;
 }
 
-function People({ title, people, practice = false, at, nobody, order }: PeopleProps) {
+function People({ title, people, practice = false, theirs = false, at, nobody, order }: PeopleProps) {
 	return (
 		<Stack order={order} gap={6}>
 			<Text text={title} />
 			{people.size() === 0 && <Text size="small" color={FADED} text={nobody} />}
 			{people.map((person) => (
-				<Person key={`Person${person.id}`} person={person} practice={practice} at={at} />
+				<Person key={`Person${person.id}`} person={person} practice={practice} theirs={theirs} at={at} />
 			))}
 		</Stack>
 	);
@@ -210,10 +213,16 @@ function raidParts(report: RaidReport, width: number, now: number): Items {
 	];
 }
 
+/** Trying out a friend's plan instead of one's own. */
+function isFriendly({ attackerId, defenderId }: RaidOutcome): boolean {
+	return attackerId !== defenderId;
+}
+
 function practiceParts(outcome: RaidOutcome, width: number): Items {
+	const friendly = isFriendly(outcome);
 	return [
 		<Text key="Title" size="title" text="Practice is over" />,
-		<Text key="Reason" text={practiceText(outcome)} />,
+		<Text key="Reason" text={practiceText(outcome, friendly ? outcome.defenderName : undefined)} />,
 		<Card key="Copies" color={RAISED}>
 			<Text size="small" text="Nothing changed. Everything you saw was a copy, and nobody was really hurt." />
 		</Card>,
@@ -229,6 +238,7 @@ function practiceParts(outcome: RaidOutcome, width: number): Items {
 				title="On guard"
 				people={outcome.guards}
 				practice={true}
+				theirs={friendly}
 				at={outcome.at}
 				nobody="Nobody was on guard."
 			/>
@@ -242,7 +252,7 @@ export function RaidReportScreen({ news, onClose }: RaidReportProps) {
 	const now = useNow(false);
 	const inner = math.min(compact ? WIDTH : WIDTH * 1.2, screen.X - 24) - pad * 2 - 10;
 	const report = "practice" in news ? undefined : news;
-	const editable = report === undefined || report.role === "defender";
+	const editable = report === undefined ? !isFriendly(news) : report.role === "defender";
 	const revenge = report?.revengeUntil !== undefined && report.revengeUntil > now;
 	const buttons = 1 + (editable ? 1 : 0) + (revenge ? 1 : 0);
 	return (

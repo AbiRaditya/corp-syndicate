@@ -232,6 +232,7 @@ describe("raid text: how it ended", () => {
 
 	it("sums up a practice", () => {
 		expect(practiceText({ taken: NOTHING, exposed: HAUL })).toBe("Nothing got out. Your plan held.");
+		expect(practiceText({ taken: NOTHING, exposed: HAUL }, "Vales")).toBe("Nothing got out. Vales's plan held.");
 		expect(practiceText({ taken: bag, exposed: HAUL })).toBe(
 			"The attack got $90 out. There was $300, 3 crates and a piece of jewelry to take.",
 		);

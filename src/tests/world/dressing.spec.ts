@@ -1,5 +1,5 @@
 import { describe, expect, it } from "../framework";
-import { CITY_DRESSING, DECK_CLEARANCE } from "shared/world/cityLayout";
+import { contains, grow, overlaps } from "../floorplan";
 import {
 	ATTACK_START,
 	Block,
@@ -28,10 +28,8 @@ import {
 	Piece,
 	ROOF_SIGN,
 } from "shared/world/dressingLayout";
-import { PLACEMENTS, STRIP, stripBlocks, worldBounds } from "shared/world/worldMap";
 
 const MAX_DISTRICT_PARTS = 350;
-const MAX_CITY_PARTS = 500;
 const MAX_LIGHTS = 10;
 /** Paint on the floor: too flat to hide anything. */
 const FLAT = 0.4;
@@ -39,24 +37,6 @@ const HEAD_HEIGHT = 6;
 /** How far a loose prop may stand out from the wall behind it. */
 const PROP_DEPTH = 3.5;
 const SLENDER = 1.3;
-
-function overlaps(a: Rect, b: Rect): boolean {
-	return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
-}
-
-function grow(rect: Rect, by: number): Rect {
-	return { x0: rect.x0 - by, x1: rect.x1 + by, z0: rect.z0 - by, z1: rect.z1 + by };
-}
-
-function contains(outer: Rect, inner: Rect): boolean {
-	const slack = 1e-3;
-	return (
-		inner.x0 >= outer.x0 - slack &&
-		inner.x1 <= outer.x1 + slack &&
-		inner.z0 >= outer.z0 - slack &&
-		inner.z1 <= outer.z1 + slack
-	);
-}
 
 function describePiece(piece: Piece): string {
 	return `${piece.name} at (${piece.x0}, ${piece.y0}, ${piece.z0})`;
@@ -80,13 +60,11 @@ describe("Dressing budget", () => {
 		const most = DISTRICT_DRESSING.size() + LOOKOUT_DRESSING.size() + math.max(ROOF_SIGN.size(), floors);
 		if (most > MAX_DISTRICT_PARTS + 50) throw `${most} parts in a finished district`;
 		if (DISTRICT_DRESSING.size() > MAX_DISTRICT_PARTS) throw `${DISTRICT_DRESSING.size()} parts in a district`;
-		if (CITY_DRESSING.size() > MAX_CITY_PARTS) throw `${CITY_DRESSING.size()} parts in the city`;
 		if (lampCount(DISTRICT_DRESSING) > MAX_LIGHTS) throw `${lampCount(DISTRICT_DRESSING)} lights in a district`;
-		expect(lampCount(CITY_DRESSING)).toBeLessThanOrEqual(MAX_LIGHTS);
 	});
 
 	it("has no inside-out or paper-thin parts", () => {
-		for (const piece of [...DISTRICT_DRESSING, ...CITY_DRESSING]) {
+		for (const piece of DISTRICT_DRESSING) {
 			const size = [piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0];
 			for (const length of size) if (length < 0.035 || length > 2048) throw describePiece(piece);
 		}
@@ -172,29 +150,6 @@ describe("Dressing and routes", () => {
 	it("stays inside its own block", () => {
 		for (const piece of DISTRICT_DRESSING) {
 			if (!contains(grow(DISTRICT_BOUNDS, 1), piece)) throw `${describePiece(piece)} leaves the district`;
-		}
-	});
-});
-
-describe("City scenery", () => {
-	const walls = stripBlocks().filter((block) => block.y1 > 1.5);
-
-	it("puts nothing on the Strip that looks like cover", () => {
-		for (const piece of CITY_DRESSING) {
-			if (!overlaps(piece, STRIP) || piece.y1 <= FLAT || piece.y0 >= DECK_CLEARANCE) continue;
-			if (!walls.some((wall) => contains(grow(wall, 1), piece)))
-				throw `${describePiece(piece)} stands in the road`;
-		}
-	});
-
-	it("keeps out of every district", () => {
-		for (const placement of PLACEMENTS) {
-			const bounds = worldBounds(placement);
-			for (const piece of CITY_DRESSING) {
-				if (piece.y1 <= FLAT || !overlaps(bounds, piece)) continue;
-				// Only roof edges that hang over the wall from next door.
-				if (piece.y0 < 14) throw `${describePiece(piece)} is inside a district`;
-			}
 		}
 	});
 });

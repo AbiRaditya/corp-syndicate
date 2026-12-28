@@ -7,7 +7,8 @@ import { WeaponId } from "shared/combat/weapons";
 import { MAX_HEALTH, SPRINT_SPEED, WALK_SPEED } from "shared/config/balance";
 import { CrewStats, GLOVES_SECONDS, NORMAL_STATS } from "shared/family/crewTraits";
 import { HOME, HOME_RESCUE } from "shared/world/districtLayout";
-import { PLACEMENTS, toWorld } from "shared/world/worldMap";
+import { homeSite, SITES } from "shared/world/sites";
+import { toWorld } from "shared/world/worldMap";
 import { FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
 
 const Players = game.GetService("Players");
@@ -20,7 +21,7 @@ export interface FighterSetup {
 	readonly id: string;
 	readonly name: string;
 	readonly team: string;
-	/** Their own family's district. */
+	/** Their own family's place on this server. */
 	readonly home: number;
 	readonly weapon: WeaponId;
 	/** UserId of the Boss they work for, or 0 for a rival. */
@@ -40,7 +41,7 @@ export interface Body {
 	humanoid: Humanoid;
 	/** Crew only: the speed their current errand needs. */
 	pace: number;
-	/** The district they are in for this raid, or their own. */
+	/** The numbered place they are in. */
 	site: number;
 	/** Where a knocked-out Boss gets up. */
 	returnTo: Point;
@@ -128,7 +129,7 @@ export class FighterService {
 		pointer.Value = model;
 		pointer.Parent = record;
 		const fighter = createFighter(setup.id, setup.name, setup.team, 0, setup.weapon);
-		const home = PLACEMENTS[setup.home];
+		const site = homeSite(setup.home);
 		const body: Body = {
 			setup,
 			fighter,
@@ -137,9 +138,9 @@ export class FighterService {
 			root,
 			humanoid,
 			pace: WALK_SPEED,
-			site: setup.home,
-			returnTo: toWorld(home, HOME),
-			rescueAt: toWorld(home, HOME_RESCUE),
+			site,
+			returnTo: toWorld(SITES[site], HOME),
+			rescueAt: toWorld(SITES[site], HOME_RESCUE),
 			stats: setup.isPlayer ? BOSS_STATS : NORMAL_STATS,
 			returns: true,
 		};

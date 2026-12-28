@@ -1,6 +1,6 @@
 /**
- * Families on this server: the saved record, the treasury, and the people who
- * are out on the street. Recruits in the back room have no body.
+ * Families on this server: the saved record, the treasury, and where the Boss
+ * and crew are. Recruits only have a body at home or on an operation.
  */
 
 import { bossId, crewId, CrewService, GuardPost } from "server/services/CrewService";
@@ -21,6 +21,7 @@ import {
 	choosePerk,
 	expire,
 	findRecruit,
+	FOUNDERS,
 	gearOf,
 	hire,
 	invest,
@@ -31,16 +32,21 @@ import {
 } from "shared/family/familyRules";
 import { LOOK_COLORS } from "shared/family/looks";
 import { Shortcut, SHORTCUTS, TEST_ROUND, useShortcut } from "shared/family/testRound";
+import { buyStyle, feature, pickFirstLook, wear } from "shared/family/style";
 import { FamilyView } from "shared/family/messages";
 import { newRecord, RaidRecord, Treasury } from "shared/raid/raidRules";
-import { settleRaid } from "shared/raid/settlement";
+import { isUntouchable, settleRaid } from "shared/raid/settlement";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
 import { PlayerAttribute } from "shared/tags";
-import { DOOR_POST, HOME, HOME_RESCUE, Post, Spot, TILL_SPOTS } from "shared/world/districtLayout";
-import { PLACEMENTS, toWorld } from "shared/world/worldMap";
+import { DOOR_POST, HOME, Post, Spot, TILL_SPOTS } from "shared/world/districtLayout";
+import { homeSite, SITES, STRIP_SITE } from "shared/world/sites";
+import { ARRIVAL_FACING, BAYS } from "shared/world/stripLayout";
+import { toWorld } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
+/** Longer than bodies ever take to load. */
+const MUSTER_SECONDS = 8;
 
 /** Who stands where on the street: two with the Boss, two guards, two managers. */
 export const FIELD_SLOTS = [1, 2] as const;
@@ -64,14 +70,20 @@ const PASSING: ReadonlyArray<PlayerAttribute> = [
 	PlayerAttribute.CarX,
 	PlayerAttribute.CarZ,
 	PlayerAttribute.Task,
+	PlayerAttribute.GoalX,
+	PlayerAttribute.GoalZ,
+	PlayerAttribute.GoalText,
+	PlayerAttribute.Peaceful,
 	PlayerAttribute.Entry,
 ];
 
 export interface Family {
 	readonly id: number;
-	readonly player: Player;
+	/** Changes only when someone reconnects to a job that waited for them. */
+	player: Player;
 	readonly name: string;
 	readonly team: string;
+	/** Which private places and which parking bay are theirs while they are here. */
 	readonly home: number;
 	readonly save: OpenSave;
 	readonly state: FamilyState;
@@ -79,16 +91,25 @@ export interface Family {
 	readonly record: RaidRecord;
 	/** Which recruit is standing in each slot. */
 	readonly seats: Map<number, number>;
+	/** Slots whose recruit is out on the street, or on the way. */
+	readonly present: Set<number>;
+	/** Where the Boss spends the time between operations. */
+	where: "strip" | "home";
 	/** What they are in the middle of, if anything. */
-	activity: "raid" | "job" | "takeover" | "practice" | "rescue" | "settling" | undefined;
+	activity: "raid" | "job" | "takeover" | "practice" | "rescue" | "settling" | "moving" | undefined;
 	/** The home guards are out defending the block, so nobody stands at home. */
 	guardsAway: boolean;
 	/** The Boss has left, but something is still being played out. */
 	gone: boolean;
 }
 
-export function postIn(district: number, post: Post): GuardPost {
-	return { ...toWorld(PLACEMENTS[district], post), floor: post.y };
+export function postIn(site: number, post: Post): GuardPost {
+	return { ...toWorld(SITES[site], post), floor: post.y };
+}
+
+/** Yields while a place is sent to a player's screen, so they never arrive before it does. */
+export function streamTo(player: Player, at: Spot): void {
+	pcall(() => player.RequestStreamAroundAsync(new Vector3(at.x, 4, at.z), 5));
 }
 
 function isWhole(value: unknown): value is number {
@@ -123,6 +144,8 @@ export class FamilyService {
 			treasury: new Treasury(state),
 			record: state.raid,
 			seats: new Map<number, number>(),
+			present: new Set<number>(),
+			where: "strip",
 			activity: undefined,
 			guardsAway: false,
 			gone: false,
@@ -135,8 +158,48 @@ export class FamilyService {
 			this.syncCrew(family);
 			this.publish(family);
 		});
-		this.showDistrict(family);
 		return family;
+	}
+
+	/** The Boss has a body for the first time. A new family starts at its own pool hall. */
+	public arrive(family: Family): void {
+		if (!family.state.opened) this.openHome(family);
+		this.bringHome(family, true);
+		this.syncCrew(family);
+		this.publish(family);
+	}
+
+	/** Travel between the Strip and the family's own district. Returns why not. */
+	public go(family: Family, to: Family["where"]): string | undefined {
+		if (family.activity !== undefined) return "You're busy";
+		if (family.where === to) return undefined;
+		family.activity = "moving";
+		this.publish(family);
+		task.spawn(() => {
+			if (to === "home") this.openHome(family);
+			streamTo(
+				family.player,
+				to === "home" ? toWorld(SITES[homeSite(family.home)], HOME) : BAYS[family.home].boss,
+			);
+			if (family.gone) return;
+			family.where = to;
+			family.activity = undefined;
+			this.bringHome(family, true);
+			if (to === "strip") {
+				for (const [slot] of SLOTS) this.sendAway(family, slot);
+				this.districts.close(family.home);
+			}
+			this.syncCrew(family);
+			this.publish(family);
+		});
+		return undefined;
+	}
+
+	private openHome(family: Family): void {
+		family.where = "home";
+		this.districts.build(family.home, family.name);
+		this.gravesShown.delete(family.id);
+		this.showDistrict(family);
 	}
 
 	public get(id: number): Family | undefined {
@@ -178,7 +241,7 @@ export class FamilyService {
 	public sendGuardsAway(family: Family, away: boolean): void {
 		family.guardsAway = away;
 		for (const slot of GUARD_SLOTS) {
-			if (away) this.crew.dismiss(crewId(family.id, slot));
+			if (away) this.sendAway(family, slot);
 			family.seats.delete(slot);
 		}
 		if (!away && !family.gone) this.syncCrew(family);
@@ -192,7 +255,12 @@ export class FamilyService {
 		return undefined;
 	}
 
-	/** Bring the bodies in line with the assignments. Loading one takes a moment. */
+	private sendAway(family: Family, slot: number): void {
+		family.present.delete(slot);
+		this.crew.dismiss(crewId(family.id, slot));
+	}
+
+	/** Bring the slots in line with the assignments, and the bodies too while the Boss is at home. */
 	public syncCrew(family: Family): void {
 		const used = new Map<Assignment, number>();
 		for (const [slot, assignment] of SLOTS) {
@@ -200,18 +268,35 @@ export class FamilyService {
 			used.set(assignment, index + 1);
 			if (family.guardsAway && assignment === "guard") continue;
 			const recruit = assignedTo(family.state, assignment)[index];
-			if (family.seats.get(slot) === recruit?.id) continue;
-			this.crew.dismiss(crewId(family.id, slot));
-			if (recruit === undefined) family.seats.delete(slot);
-			else {
-				family.seats.set(slot, recruit.id);
-				task.spawn(() => this.embody(family, slot, recruit));
+			if (family.seats.get(slot) !== recruit?.id) {
+				this.sendAway(family, slot);
+				if (recruit === undefined) family.seats.delete(slot);
+				else family.seats.set(slot, recruit.id);
 			}
+			if (recruit === undefined || family.where !== "home" || family.present.has(slot)) continue;
+			const { at, post } = this.placeOf(family, slot);
+			task.spawn(() => this.embody(family, slot, recruit, at, post));
 		}
 	}
 
-	private embody(family: Family, slot: number, recruit: Recruit): void {
-		const { at, post } = this.placeOf(family, slot);
+	/** Yields until the field crew have arrived at this spot. Someone who can't be loaded is left out. */
+	public muster(family: Family, at: Spot): void {
+		for (const slot of FIELD_SLOTS) {
+			const id = family.seats.get(slot);
+			const recruit = id !== undefined ? findRecruit(family.state, id) : undefined;
+			if (recruit === undefined || family.present.has(slot)) continue;
+			task.spawn(() => this.embody(family, slot, recruit, at));
+		}
+		const deadline = os.clock() + MUSTER_SECONDS;
+		while (os.clock() < deadline && !family.gone) {
+			if (this.fieldCrew(family).every((id) => this.fighters.get(id) !== undefined)) return;
+			task.wait();
+		}
+	}
+
+	/** Yields while the body loads. */
+	private embody(family: Family, slot: number, recruit: Recruit, at: Spot, post?: GuardPost): void {
+		family.present.add(slot);
 		const [r, g, b] = LOOK_COLORS[recruit.look % LOOK_COLORS.size()];
 		this.crew.hire({
 			id: crewId(family.id, slot),
@@ -229,30 +314,33 @@ export class FamilyService {
 		});
 	}
 
-	/** Where someone in this slot spends their time when nothing is going on. */
+	/** Where someone in this slot spends their time while the Boss is at home. */
 	private placeOf(family: Family, slot: number): { at: Spot; post?: GuardPost } {
 		if (slot === 1 || slot === 2) {
-			return { at: toWorld(PLACEMENTS[family.home], { x: HOME.x, z: HOME.z + (slot === 1 ? 3 : -3) }) };
+			return { at: toWorld(SITES[homeSite(family.home)], { x: HOME.x, z: HOME.z + (slot === 1 ? 3 : -3) }) };
 		}
 		let post: Post;
 		if (slot === 5) post = { x: TILL_SPOTS["pool hall"].x + 4, y: 0, z: TILL_SPOTS["pool hall"].z };
 		else if (slot === 6) post = { x: TILL_SPOTS.garage.x - 4, y: 0, z: TILL_SPOTS.garage.z };
 		// By the front door, whatever their plan says: anyone may walk past and look.
 		else post = { ...DOOR_POST, z: DOOR_POST.z - (slot === 4 ? 12 : 0) };
-		const at = postIn(family.home, post);
+		const at = postIn(homeSite(family.home), post);
 		return { at, post: at };
 	}
 
-	/** After a raid or a job: everyone back where they live, on their feet and at peace. */
+	/** After a raid or a job: everyone back where the Boss left from, on their feet and at peace. */
 	public bringHome(family: Family, moveBoss: boolean): void {
-		const placement = PLACEMENTS[family.home];
+		const atHome = family.where === "home";
+		const site = atHome ? homeSite(family.home) : STRIP_SITE;
+		const spot = atHome ? toWorld(SITES[site], HOME) : BAYS[family.home].boss;
 		const boss = bossId(family.id);
+		if (!atHome) for (const slot of FIELD_SLOTS) this.sendAway(family, slot);
 		for (const id of [boss, ...this.bodies(family, [...FIELD_SLOTS, ...GUARD_SLOTS, ...MANAGER_SLOTS])]) {
 			const body = this.fighters.get(id);
 			if (body === undefined) continue;
-			body.site = family.home;
-			body.returnTo = toWorld(placement, HOME);
-			body.rescueAt = toWorld(placement, HOME_RESCUE);
+			body.site = site;
+			body.returnTo = spot;
+			body.rescueAt = spot;
 			body.returns = true;
 			this.fighters.root(id, false);
 			this.fighters.draw(id, false);
@@ -260,7 +348,9 @@ export class FamilyService {
 			this.fighters.recover(id);
 		}
 		if (moveBoss) {
-			this.fighters.place(boss, toWorld(placement, HOME), 0, this.districts.spawnFrameOf(family.home).LookVector);
+			// At home, facing the front door.
+			this.fighters.place(boss, spot, 0, new Vector3(atHome ? -1 : ARRIVAL_FACING.x, 0, 0));
+			if (!family.gone) family.player.SetAttribute(PlayerAttribute.Where, family.where);
 		}
 		for (const slot of FIELD_SLOTS) {
 			this.crew.station(crewId(family.id, slot), this.placeOf(family, slot).at, undefined, false);
@@ -307,8 +397,23 @@ export class FamilyService {
 			if (ask.publish === true && family.activity === undefined) refusal = this.publishPlan(family, plan);
 			else state.draft = plan;
 		} else if (family.activity !== undefined) return "Not while you're busy";
-		else if (kind === "hire" && isWhole(ask.index)) refusal = hire(state, ask.index, pay, now);
-		else if (kind === "assign" && isWhole(id) && typeIs(ask.to, "string")) {
+		else if (kind === "hire" && isWhole(ask.index)) {
+			const founders = state.founders.size();
+			refusal = hire(state, ask.index, pay, now);
+			if (state.founders.size() > founders && state.founders.size() === FOUNDERS) {
+				this.remotes
+					.get(RemoteName.Notice)!
+					.FireClient(family.player, "The four founders had their picture taken. See it in History");
+			}
+		} else if (kind === "first look" && typeIs(ask.picks, "table") && isWhole(ask.friend)) {
+			const { paint, suit, pose } = ask.picks as Record<string, unknown>;
+			if (!typeIs(paint, "string") || !typeIs(suit, "string") || !typeIs(pose, "string")) return undefined;
+			refusal = pickFirstLook(state, { paint, suit, pose }) ?? feature(state, ask.friend);
+		} else if (kind === "buy style" && typeIs(ask.item, "string")) refusal = buyStyle(state, ask.item);
+		else if (kind === "wear" && typeIs(ask.item, "string")) refusal = wear(state, ask.item);
+		else if (kind === "feature" && (ask.id === undefined || isWhole(id))) {
+			refusal = feature(state, isWhole(id) ? id : undefined);
+		} else if (kind === "assign" && isWhole(id) && typeIs(ask.to, "string")) {
 			const to = ask.to as Assignment;
 			if (to !== "reserve" && LIMITS[to] === undefined) return undefined;
 			refusal = assign(state, id, to);
@@ -395,6 +500,7 @@ export class FamilyService {
 
 	/** Only rebuilt when somebody falls, returns or is laid to rest. */
 	private showGraves(family: Family): void {
+		if (!this.districts.isOpen(family.home)) return;
 		const { graves, recruits } = family.state;
 		const fallen = recruits.filter((each) => each.fellAt !== undefined);
 		const key = `${graves.size()}:${fallen.map((each) => tostring(each.id)).join(",")}`;
@@ -405,7 +511,12 @@ export class FamilyService {
 
 	public showDistrict(family: Family): void {
 		const { built, seatsBought, defense } = family.state;
-		this.districts.show(family.home, { built, floors: seatsBought, plan: usablePlan(family.state, defense) });
+		this.districts.show(family.home, {
+			built,
+			floors: seatsBought,
+			plan: usablePlan(family.state, defense),
+			untouchable: isUntouchable(family.state),
+		});
 	}
 
 	/** Tell the Boss's own screens how the family stands. */
@@ -445,6 +556,7 @@ export class FamilyService {
 
 	/** Take a family off the board and close its save. */
 	public disband(family: Family): void {
+		if (this.families.get(family.id) !== family) return;
 		for (const [slot] of SLOTS) this.crew.dismiss(crewId(family.id, slot));
 		this.fighters.remove(bossId(family.id));
 		this.families.delete(family.id);

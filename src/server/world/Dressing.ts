@@ -16,6 +16,7 @@ import {
 	Lettering,
 	LOOKOUT_DRESSING,
 	Paint,
+	PARKED_CAR,
 	Piece,
 	REPAINT,
 	REPAINT_EXACT,
@@ -219,6 +220,19 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 	return model;
 }
 
+/** A saloon standing at `at`, nose towards its +z. */
+export function drawCar(at: CFrame, color: Color3): Model {
+	const car = build("ParkedCar", PARKED_CAR, at, 0);
+	paintCar(car, color);
+	return car;
+}
+
+export function paintCar(car: Model, color: Color3): void {
+	for (const part of car.GetChildren()) {
+		if (part.IsA("BasePart") && (part.Name === "CarBody" || part.Name === "CarRoof")) part.Color = color;
+	}
+}
+
 function paintFor(blockName: string): Paint | undefined {
 	return REPAINT_EXACT.get(blockName) ?? REPAINT.find(([start]) => blockName.sub(1, start.size()) === start)?.[1];
 }
@@ -254,9 +268,7 @@ export interface UpgradeFolders {
 
 /** Paint one district's blocks and hang its scenery. Returns the sign that sits on the pool hall's first roof. */
 export function dressDistrict(placement: Placement, index: number, folder: Instance, upgrades: UpgradeFolders): Model {
-	const origin = new CFrame(placement.originX, 0, placement.originZ).mul(
-		CFrame.Angles(0, placement.turned ? math.pi : 0, 0),
-	);
+	const origin = new CFrame(placement.originX, 0, placement.originZ);
 	for (const each of [folder, upgrades.lookout, upgrades.shutters, ...upgrades.floors]) repaint(each);
 	build("Dressing", DISTRICT_DRESSING, origin, index).Parent = folder;
 	build("LookoutDressing", LOOKOUT_DRESSING, origin, index).Parent = upgrades.lookout;
@@ -274,9 +286,7 @@ export function dressFactory(index: number, folder: Instance): void {
 		if (block.Name === "Car") block.Transparency = 1;
 		else if (block.Material === M.Brick) applyFinish(block, FINISHES.brickSoot);
 	}
-	const origin = new CFrame(placement.originX, 0, placement.originZ).mul(
-		CFrame.Angles(0, placement.turned ? math.pi : 0, 0),
-	);
+	const origin = new CFrame(placement.originX, 0, placement.originZ);
 	build("Dressing", FACTORY_DRESSING, origin, index).Parent = folder;
 }
 
@@ -331,11 +341,31 @@ function lightCity(): void {
 	clouds.Parent = Workspace.Terrain;
 }
 
-/** Light and sky, the expressway over the Strip, and the skyline. */
-export function dressCity(): void {
+/** What the Strip's own blocks are made of. */
+const STRIP_FINISHES: ReadonlyArray<readonly [string, Paint]> = [
+	["StripLot", "asphalt"],
+	["StripRoad", "asphalt"],
+	["StripGround", "pavement"],
+	["StripPoolHall", "brickRed"],
+	["StripGarage", "tealDark"],
+	["StripDiner", "plaster"],
+	["StripGate", "steel"],
+	["StripEast", "brickSoot"],
+	["StripWest", "brickSoot"],
+	["StripColumn", "concrete"],
+	["StripTowerLeg", "rust"],
+];
+
+/** Light and sky, the Strip's finishes, the expressway and the skyline. */
+export function dressCity(strip: Instance): void {
 	lightCity();
-	const road = Workspace.FindFirstChild("Ironvale")?.FindFirstChild("StripRoad");
-	if (road !== undefined && road.IsA("BasePart")) applyFinish(road, FINISHES.asphalt);
+	for (const block of strip.GetChildren()) {
+		if (!block.IsA("BasePart")) continue;
+		const known = STRIP_FINISHES.find(([name]) => name === block.Name);
+		if (known !== undefined) applyFinish(block, FINISHES[known[1]]);
+		// Bars are drawn in its place, so people can see through.
+		else if (block.Name === "StripFence") block.Transparency = 1;
+	}
 	const city = build("IronvaleSkyline", CITY_DRESSING, new CFrame(), 1);
 	// Few parts, and landmarks are only useful if they never stream out.
 	city.ModelStreamingMode = Enum.ModelStreamingMode.Persistent;

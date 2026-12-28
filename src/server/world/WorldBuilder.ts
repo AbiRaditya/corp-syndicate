@@ -6,14 +6,18 @@ import { DefensePlan } from "shared/defense/plan";
 import {
 	BAY_LAMPS,
 	Block,
+	DISTRICT_BOUNDS,
 	DISTRICT_BLOCKS,
 	GARAGE_SHUTTERS,
-	HOME,
+	HOME_GATE,
 	Look,
 	POOL_HALL_FLOORS,
 	SIGNS,
 } from "shared/world/districtLayout";
-import { Placement, PLACEMENTS, stripBlocks, toWorld } from "shared/world/worldMap";
+import { BAYS, STRIP_BLOCKS } from "shared/world/stripLayout";
+import { Placement, toWorld } from "shared/world/worldMap";
+
+const Workspace = game.GetService("Workspace");
 
 const LOOKS: Record<Look, { color: Color3; material: Enum.Material }> = {
 	brick: { color: Color3.fromRGB(142, 74, 62), material: Enum.Material.Brick },
@@ -98,6 +102,8 @@ export interface DistrictSetup {
 	/** Pool hall extensions, 0 to 3. */
 	readonly floors: number;
 	readonly plan: DefensePlan;
+	/** Hang the Untouchable sign over the pool hall door. */
+	readonly untouchable?: boolean;
 }
 
 export interface BuiltDistrict {
@@ -139,12 +145,33 @@ function buildGroup(name: string, blocks: ReadonlyArray<Block>, placement: Place
 	return group;
 }
 
+/** Ground beyond the walls, so nobody on a lookout post sees the world end. */
+function buildOutskirts(placement: Placement, parent: Instance): void {
+	const b = DISTRICT_BOUNDS;
+	const land = buildBlock(
+		{
+			name: "Outskirts",
+			look: "asphalt",
+			x0: b.x0 - 260,
+			x1: b.x1 + 260,
+			z0: b.z0 - 260,
+			z1: 260,
+			y0: -3,
+			y1: -2.1,
+		},
+		placement,
+		parent,
+	);
+	land.CastShadow = false;
+}
+
 /** One family's block, bare. arrange() adds what they have built. */
 export function buildDistrict(placement: Placement, name: string, family: number): BuiltDistrict {
 	const folder = new Instance("Folder");
 	folder.Name = name;
 	const isLookout = (block: Block) => block.name.sub(1, 7) === "Lookout";
 	for (const block of DISTRICT_BLOCKS) if (!isLookout(block)) buildBlock(block, placement, folder);
+	buildOutskirts(placement, folder);
 	const lookout = buildGroup("Lookout", DISTRICT_BLOCKS.filter(isLookout), placement);
 	const shutters = buildGroup("Shutters", GARAGE_SHUTTERS, placement);
 	const floors = POOL_HALL_FLOORS.map((blocks, floor) => buildGroup(`Floor${floor + 2}`, blocks, placement));
@@ -153,9 +180,8 @@ export function buildDistrict(placement: Placement, name: string, family: number
 		return buildLamp(new Vector3(at.x, 15, at.z), folder);
 	});
 
-	const turn = placement.turned ? -1 : 1;
-	const towardsEntrance = new Vector3(0, 0, turn);
-	const towardsRoad = new Vector3(-turn, 0, 0);
+	const towardsEntrance = new Vector3(0, 0, 1);
+	const towardsRoad = new Vector3(-1, 0, 0);
 	for (const sign of SIGNS) {
 		const at = toWorld(placement, sign);
 		const facing = sign.facing === "entrance" ? towardsEntrance : towardsRoad;
@@ -182,8 +208,17 @@ export function arrange(district: BuiltDistrict, setup: DistrictSetup): void {
 	const pieces = planBlocks(plan);
 	if (hasPerch && plan.perch === "roof") for (const block of ROOF_PERCH) pieces.push(block);
 	buildGroup("Defense", pieces, placement).Parent = folder;
+	folder.FindFirstChild("Trophies")?.Destroy();
+	if (setup.untouchable !== true) return;
+	const trophies = new Instance("Folder");
+	trophies.Name = "Trophies";
+	const door = toWorld(placement, TROPHY_SIGN);
+	buildSign("UNTOUCHABLE", new Vector3(door.x, TROPHY_SIGN.y, door.z), new Vector3(-1, 0, 0), 22, trophies);
+	trophies.Parent = folder;
 }
 
+/** In front of the pool hall, just above its lit name. */
+const TROPHY_SIGN = { x: 28.9, y: 19, z: -106 };
 const LAMP_ON = Color3.fromRGB(255, 190, 90);
 const LAMP_OFF = Color3.fromRGB(70, 64, 56);
 
@@ -197,9 +232,21 @@ export function lightBay(district: BuiltDistrict, bay: "near" | "far" | undefine
 	});
 }
 
-function buildSpawn(district: BuiltDistrict): SpawnLocation {
-	const { placement, folder } = district;
-	const at = toWorld(placement, HOME);
+/** A family's own block, with the way back to the Strip. The caller puts up what they have built. */
+export function buildHome(placement: Placement, name: string, family: number): BuiltDistrict {
+	const district = buildDistrict(placement, name, family);
+	const gate = toWorld(placement, HOME_GATE);
+	const inward = new Vector3(0, 0, -1);
+	buildSign("TO THE STRIP", new Vector3(gate.x, 9, gate.z + 3.7), inward, 26, district.folder);
+	district.folder.Parent = Workspace;
+	return district;
+}
+
+/** The Strip, and the spot where Roblox puts characters before the server moves them to their own bay. */
+export function buildWorld(): void {
+	const strip = new Instance("Folder");
+	strip.Name = "Strip";
+	for (const block of STRIP_BLOCKS) buildBlock(block, undefined, strip);
 	const spawn = new Instance("SpawnLocation");
 	spawn.Name = "Spawn";
 	spawn.Anchored = true;
@@ -207,28 +254,9 @@ function buildSpawn(district: BuiltDistrict): SpawnLocation {
 	spawn.Transparency = 1;
 	spawn.Duration = 0;
 	spawn.Size = new Vector3(6, 1, 6);
-	const position = new Vector3(at.x, 0.5, at.z);
-	// Face the front door.
-	spawn.CFrame = CFrame.lookAt(position, position.add(new Vector3(placement.turned ? 1 : -1, 0, 0)));
-	spawn.Parent = folder;
-	return spawn;
-}
-
-export interface HomeDistrict extends BuiltDistrict {
-	readonly spawn: SpawnLocation;
-}
-
-export function buildWorld(): Array<HomeDistrict> {
-	const world = new Instance("Folder");
-	world.Name = "Ironvale";
-	for (const block of stripBlocks()) buildBlock(block, undefined, world);
-	const homes = PLACEMENTS.map((placement, index) => {
-		const district = buildDistrict(placement, `District${index + 1}`, index);
-		const spawn = buildSpawn(district);
-		district.folder.Parent = world;
-		return { ...district, spawn };
-	});
-	world.Parent = game.GetService("Workspace");
-	dressCity();
-	return homes;
+	const { x, z } = BAYS[0].boss;
+	spawn.Position = new Vector3(x, 0.5, z);
+	spawn.Parent = strip;
+	strip.Parent = Workspace;
+	dressCity(strip);
 }

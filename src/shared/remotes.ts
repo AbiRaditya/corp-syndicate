@@ -44,9 +44,20 @@ export const enum RemoteName {
 	Report = "Report",
 	/** Server → client: RescuePrompt, or nothing to close it. Client → server: RescueAnswer. */
 	Rescue = "Rescue",
+	/** Server → client: ScreenName, because the Boss walked up to the door that opens it. */
+	Screen = "Screen",
+	/** Server → client: who speaks and what they say. Shown as a caption. */
+	Caption = "Caption",
+	/** Server → client: CardView, because the player tapped a parked car or the recruit beside it. */
+	Card = "Card",
+	/** Client → server: ChallengeRequest. Server → client: Invitation, or nothing to close it. */
+	Challenge = "Challenge",
 	/** Server → client: something to see or hear. Never changes the game. */
 	Effect = "Effect",
 }
+
+/** Screens that a door on the Strip opens. */
+export type ScreenName = "family" | "style";
 
 /** The families a Boss can look at, those open to a raid first. */
 export interface RaidBoard {
@@ -82,6 +93,10 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Manage,
 	RemoteName.Report,
 	RemoteName.Rescue,
+	RemoteName.Screen,
+	RemoteName.Caption,
+	RemoteName.Card,
+	RemoteName.Challenge,
 	RemoteName.Effect,
 ];
 

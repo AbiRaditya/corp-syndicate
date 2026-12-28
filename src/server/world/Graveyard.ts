@@ -58,7 +58,7 @@ export function buildGraveyard(
 ): Folder {
 	const folder = new Instance("Folder");
 	folder.Name = "Graves";
-	const facing = new Vector3(0, 0, placement.turned ? -1 : 1);
+	const facing = new Vector3(0, 0, 1);
 	const plot = (index: number): Vector3 => {
 		const spot = {
 			x: FIRST.x + (index % COLUMNS) * SPACING,

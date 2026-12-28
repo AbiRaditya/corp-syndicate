@@ -1,6 +1,10 @@
 /** Every tuning number in one place. All values are starting points for playtests. */
 
-export const FAMILIES_PER_SERVER = 6;
+/**
+ * Private places on each server, one per family. Roblox lets in fewer players
+ * than this, because a family that left may still be raided for a while.
+ */
+export const FAMILY_SLOTS = 16;
 
 /** Studs per second. */
 export const WALK_SPEED = 12;

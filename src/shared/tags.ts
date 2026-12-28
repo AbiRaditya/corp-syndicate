@@ -19,7 +19,8 @@ export const enum LootAttribute {
 
 /** What the server tells each player about their own family and raid. */
 export const enum PlayerAttribute {
-	District = "District",
+	/** "strip" or "home": where they spend the time between operations. */
+	Where = "Where",
 	Cash = "Cash",
 	Crates = "Crates",
 	/** "attacker", "defender", "job", "away" while the guards fight without their Boss, or missing. */
@@ -35,6 +36,12 @@ export const enum PlayerAttribute {
 	CarZ = "CarZ",
 	/** What to do next on a job. */
 	Task = "Task",
+	/** Where to go next on a job, and what is there. */
+	GoalX = "GoalX",
+	GoalZ = "GoalZ",
+	GoalText = "GoalText",
+	/** Nobody fights on this job. */
+	Peaceful = "Peaceful",
 	/** While preparing an attack: "street" or "lane". */
 	Entry = "Entry",
 }

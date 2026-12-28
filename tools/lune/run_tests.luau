@@ -83,8 +83,18 @@ local function depthOf(relpath)
 	return n -- number of directories below the cache root
 end
 
+-- Datatypes that exist in Roblox but not under Lune. _G holds them; a module needs a local.
+local DATATYPES = { "Vector3", "CFrame", "Color3" }
+
 local function patchFile(file)
 	local source = fs.readFile(file.abs)
+	local given = ""
+	for _, name in DATATYPES do
+		if string.find(source, name .. ".new", 1, true) then
+			given ..= `local {name} = _G.{name} `
+		end
+	end
+	source = given .. source
 	if not string.find(source, "local TS = require(game:GetService", 1, true) then
 		-- No RuntimeLib header (no imports): copy through untouched.
 		local outPath = CACHE .. "/out/" .. file.rel .. ".luau"

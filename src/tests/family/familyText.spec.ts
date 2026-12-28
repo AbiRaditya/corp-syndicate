@@ -1,3 +1,4 @@
+import { jobLocks } from "shared/jobs/unlocks";
 import { beforeEach, describe, expect, it } from "../framework";
 import { TRAITS } from "shared/family/crewTraits";
 import { FamilyState, Recruit, TraitId } from "shared/family/familyTypes";
@@ -19,7 +20,6 @@ import {
 	firstPromotion,
 	HIGH_RISK_LABEL,
 	initials,
-	jobLocks,
 	JOBS_PER_MARK,
 	jobsToRepay,
 	listNames,

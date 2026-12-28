@@ -17,7 +17,16 @@ const WARNING = Color3.fromRGB(255, 150, 120);
 
 const FIGHT_KEYS =
 	"Left click attack   Right click aim   Q swap side\nF shove   R reload   Shift run\n1 / 2 pick a recruit, then click   G regroup";
-const HOME_KEYS = "B family   T raid   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+const CREW_KEYS = "1 / 2 pick a recruit, then click   G regroup";
+
+/** Where the Boss is, as far as the controls go. A quiet job is one without fighting. */
+export type Setting = "fight" | "quiet job" | "home" | "strip";
+const KEYS: Record<Setting, string> = {
+	fight: FIGHT_KEYS,
+	"quiet job": `Shift run\n${CREW_KEYS}`,
+	home: `B family   T raid   Shift run\n${CREW_KEYS}`,
+	strip: "B family   T raid   Shift run",
+};
 
 export interface CrewCard {
 	readonly name: string;
@@ -112,7 +121,7 @@ export class Hud {
 	private readonly workFill = new Instance("Frame");
 	private carrying = false;
 	private canReload = false;
-	private fighting = false;
+	private setting: Setting = "home";
 	private ordering = false;
 
 	constructor() {
@@ -250,6 +259,8 @@ export class Hud {
 		this.context.Text = `${hold && this.isTouch() ? "Hold: " : ""}${text}${key}`;
 		this.context.BackgroundColor3 = ready ? READY : DARK;
 		this.context.TextTransparency = ready ? 0 : 0.5;
+		// A button that does nothing is only in the way while strolling about.
+		this.context.Visible = ready || this.setting === "fight";
 	}
 
 	/** How far along the action is, 0 to 1, or undefined when nothing is being done. */
@@ -269,9 +280,9 @@ export class Hud {
 		this.progress.Text = text;
 	}
 
-	/** Attack controls only show during a raid. */
-	public setFighting(on: boolean): void {
-		this.fighting = on;
+	/** Attack controls only show where people fight, and nothing about the crew when they are not around. */
+	public setSetting(setting: Setting): void {
+		this.setting = setting;
 		this.showButtons();
 	}
 
@@ -381,7 +392,7 @@ export class Hud {
 
 	private showButtons(): void {
 		const touch = this.isTouch();
-		const attack = touch && this.fighting && !this.carrying;
+		const attack = touch && this.setting === "fight" && !this.carrying;
 		this.fire.Visible = attack || (touch && this.ordering);
 		this.shove.Visible = attack;
 		this.aim.Visible = attack;
@@ -389,7 +400,8 @@ export class Hud {
 		this.reload.Visible = attack && this.canReload;
 		this.run.Visible = touch;
 		this.keys.Visible = !touch;
-		this.keys.Text = this.fighting ? FIGHT_KEYS : HOME_KEYS;
+		this.keys.Text = KEYS[this.setting];
+		this.regroup.Visible = this.setting !== "strip";
 	}
 
 	/**

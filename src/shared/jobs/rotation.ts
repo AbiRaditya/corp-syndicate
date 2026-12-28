@@ -1,0 +1,73 @@
+/**
+ * Which version of a job comes next. The first run comes first. After that,
+ * anything unseen, then a fresh round that never starts with the last one.
+ */
+
+import { FamilyState } from "shared/family/familyTypes";
+import { JobId, JobVersion, releasedVersions } from "shared/jobs/catalog";
+import { Rng } from "shared/rng";
+
+/** What a family remembers about the calls from one client. */
+export interface CallRecord {
+	/** Versions played in this round. */
+	seen: Array<string>;
+	last?: string;
+	/** A setup they failed, to try again exactly as it was. */
+	retry?: Setup;
+}
+
+/** One version, and the number that decides its details. */
+export interface Setup {
+	readonly version: string;
+	readonly seed: number;
+}
+
+const SEEDS = 1e6;
+
+/** What the Boss may pick from: only the first run until it has been cleared. */
+export function choices(state: FamilyState, job: JobId): ReadonlyArray<JobVersion> {
+	const released = releasedVersions(job);
+	return state.cleared[job] === true ? released : released.filter((_, index) => index === 0);
+}
+
+export function recordOf(state: FamilyState, job: JobId): CallRecord {
+	const known = state.calls[job];
+	if (known !== undefined) return known;
+	const fresh: CallRecord = { seen: [] };
+	state.calls[job] = fresh;
+	return fresh;
+}
+
+/** Pick for a Boss who wants to be surprised. */
+export function surprise(state: FamilyState, job: JobId, rng: Rng): string | undefined {
+	const open = choices(state, job);
+	const { seen, last } = recordOf(state, job);
+	let pool = open.filter((each) => !seen.includes(each.id));
+	if (pool.size() === 0) pool = open.filter((each) => each.id !== last);
+	if (pool.size() === 0) pool = [...open];
+	return pool.size() > 0 ? pool[rng.nextInteger(0, pool.size() - 1)].id : undefined;
+}
+
+/**
+ * Settle on a version and remember it was played. `wanted` is a favorite,
+ * "retry" for the setup they failed, or missing for a surprise.
+ */
+export function commit(state: FamilyState, job: JobId, wanted: string | undefined, rng: Rng): Setup | undefined {
+	const record = recordOf(state, job);
+	const again = wanted === "retry" ? record.retry : undefined;
+	const id = again?.version ?? (wanted === undefined || wanted === "retry" ? surprise(state, job, rng) : wanted);
+	if (id === undefined || choices(state, job).every((each) => each.id !== id)) return undefined;
+	const setup = again ?? { version: id, seed: rng.nextInteger(1, SEEDS) };
+	if (record.seen.includes(id)) {
+		const unseen = choices(state, job).some((each) => !record.seen.includes(each.id));
+		if (!unseen) record.seen = [id];
+	} else record.seen.push(id);
+	record.last = id;
+	record.retry = undefined;
+	return setup;
+}
+
+/** Keep a failed setup, so it can be tried again as it was. */
+export function rememberFailure(state: FamilyState, job: JobId, setup: Setup): void {
+	recordOf(state, job).retry = setup;
+}

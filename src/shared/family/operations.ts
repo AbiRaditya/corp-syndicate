@@ -3,6 +3,7 @@
  * and new faces. Each result carries an id and is applied once.
  */
 
+import { JobId } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import {
@@ -25,38 +26,6 @@ const OPERATIONS_PER_CANDIDATES = 2;
 const JOBS_PER_JEWEL = 5;
 const JEWEL_KINDS = ["watch", "ring", "chain"] as const;
 const WALLET_PER_MINUTE = 50;
-
-export type JobId = "payroll" | "pickup";
-
-export interface JobInfo {
-	readonly title: string;
-	readonly text: string;
-	readonly minutes: number;
-	readonly pay: Goods;
-	readonly highRisk: boolean;
-	/** Built, but kept for a later round when false. */
-	readonly open: boolean;
-}
-
-export const JOBS: Record<JobId, JobInfo> = {
-	payroll: {
-		title: "Payroll Run",
-		text: "Take a case from the factory and get back to the car",
-		minutes: 2,
-		pay: { cash: 300, crates: 1 },
-		highRisk: false,
-		open: true,
-	},
-	pickup: {
-		title: "Last Pickup",
-		text: "Two cases in the vault. The car has two spaces, and a wounded recruit needs one",
-		minutes: 4,
-		/** For each case that reaches the car. */
-		pay: { cash: 450, crates: 1 },
-		highRisk: true,
-		open: false,
-	},
-};
 
 /** Who was doing what when the operation began, and what each manager earned then. */
 export interface Lineup {

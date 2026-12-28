@@ -29,6 +29,8 @@ const KNEES = new Vector3(0, -0.6, 0);
 const REPATH_SECONDS = 2.5;
 const STUCK_SECONDS = 2.5;
 const HELP_REACH = 4;
+const FOLLOW_ASIDE = 5.5;
+const FOLLOW_BEHIND = 2;
 /** Helped up, but not healed. */
 const HELPED_HEALTH = 50;
 /** How far a guard notices dropped loot. */
@@ -145,7 +147,7 @@ export class CrewService {
 		const standing = usualOrder(setup.at, setup.post, setup.patrolTo);
 		this.members.set(setup.id, {
 			body,
-			side: setup.slot === 1 ? 2.5 : -2.5,
+			side: setup.slot === 1 ? FOLLOW_ASIDE : -FOLLOW_ASIDE,
 			standing,
 			floor,
 			defending: false,
@@ -442,12 +444,12 @@ export class CrewService {
 		return best;
 	}
 
-	/** Behind the Boss and to one side, unless a wall is there. */
+	/** Beside the Boss, out of the way of the camera behind them, unless a wall is there. */
 	private formation(member: Member): Point {
 		const { body } = member;
 		const boss = body.setup.owner !== 0 ? this.fighters.get(bossId(body.setup.owner)) : undefined;
 		if (boss === undefined) return this.fighters.pointOf(body);
-		const spot = boss.root.CFrame.mul(new CFrame(member.side, 0, 5)).Position;
+		const spot = boss.root.CFrame.mul(new CFrame(member.side, 0, FOLLOW_BEHIND)).Position;
 		const target = this.combat.clearLine(boss.root.Position, spot) ? spot : boss.root.Position;
 		return { x: target.X, z: target.Z };
 	}

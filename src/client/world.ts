@@ -114,6 +114,10 @@ export interface RaidView {
 	readonly car: Point | undefined;
 	/** What to do next, on a job or a takeover. */
 	readonly task: string;
+	/** Nobody fights here. */
+	readonly peaceful: boolean;
+	/** Where to go next on a job, and what is there. */
+	readonly goal: { readonly at: Point; readonly label: string } | undefined;
 	/** Which way in raiders have picked, while they can still change it. */
 	readonly entry: "street" | "lane" | undefined;
 }
@@ -122,7 +126,8 @@ export interface RaidView {
 export function myRaid(): RaidView | undefined {
 	const role = player.GetAttribute(PlayerAttribute.RaidRole) as RaidRole | undefined;
 	if (role === undefined) return undefined;
-	const endsAt = player.GetAttribute(PlayerAttribute.RaidEndsAt) as number;
+	const endsAt = (player.GetAttribute(PlayerAttribute.RaidEndsAt) as number | undefined) ?? 0;
+	const goal = pointFrom(player.GetAttribute(PlayerAttribute.GoalX), player.GetAttribute(PlayerAttribute.GoalZ));
 	return {
 		role,
 		phase: player.GetAttribute(PlayerAttribute.RaidPhase) as "prepare" | "raid",
@@ -131,8 +136,18 @@ export function myRaid(): RaidView | undefined {
 		site: player.GetAttribute(PlayerAttribute.RaidSite) as number,
 		car: pointFrom(player.GetAttribute(PlayerAttribute.CarX), player.GetAttribute(PlayerAttribute.CarZ)),
 		task: (player.GetAttribute(PlayerAttribute.Task) as string | undefined) ?? "",
+		peaceful: player.GetAttribute(PlayerAttribute.Peaceful) === true,
+		goal:
+			goal !== undefined
+				? { at: goal, label: player.GetAttribute(PlayerAttribute.GoalText) as string }
+				: undefined,
 		entry: player.GetAttribute(PlayerAttribute.Entry) as "street" | "lane" | undefined,
 	};
+}
+
+/** "strip" or "home", between operations. */
+export function myWhereabouts(): string {
+	return (player.GetAttribute(PlayerAttribute.Where) as string | undefined) ?? "";
 }
 
 export function myBalance(): { cash: number; crates: number } {

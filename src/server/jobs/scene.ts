@@ -1,0 +1,272 @@
+/**
+ * What one version of a job is to the job service, and what the service lends
+ * it. A scenario knows its own place, steps and way to win. Everything jobs
+ * share, from the crew to the pay, stays with the service.
+ */
+
+import { CarryService } from "server/services/CarryService";
+import { bossId, CrewService } from "server/services/CrewService";
+import { Family, FamilyService } from "server/services/FamilyService";
+import { Body, FighterService } from "server/services/FighterService";
+import { Chore } from "server/services/HandsService";
+import { Stage, StageService } from "server/services/StageService";
+import { distance } from "shared/carry/carryRules";
+import { WeaponId } from "shared/combat/weapons";
+import { clearTrack, frameOn, writeTrack } from "shared/jobs/moving";
+import { onTrack, Track } from "shared/jobs/track";
+import { RemoteName } from "shared/remotes";
+import { Rng } from "shared/rng";
+import { Post, Spot } from "shared/world/districtLayout";
+import { SITES } from "shared/world/sites";
+import { Placement, toWorld } from "shared/world/worldMap";
+
+const Workspace = game.GetService("Workspace");
+const GREY = Color3.fromRGB(84, 88, 98);
+const REACH = 7;
+
+/** Where to go next, drawn on the Boss's screen. */
+export interface Goal {
+	readonly at: Spot;
+	readonly label: string;
+}
+
+export interface Scenario {
+	/** Where the Boss and crew arrive, and which way they look. */
+	readonly start: Spot;
+	readonly facing: Spot;
+	/** Nobody fights here, so weapons stay away. */
+	readonly peaceful?: boolean;
+	/** On the button at the exit once the goal is met. */
+	readonly leave: string;
+	build(): Instance;
+	/** Everyone is in place. */
+	begin(): void;
+	/** Where the Boss leaves from. The wounded are brought here too. */
+	exit(): Spot;
+	/** What to do now, in a few words. */
+	task(): string;
+	/** How many times over it pays if they leave now. 0 until the goal is met. */
+	units(): number;
+	goal?(): Goal | undefined;
+	choreFor?(boss: Body, here: Spot): Chore | undefined;
+	step?(): void;
+	delivered?(itemId: number): void;
+	hasRoom?(person: boolean): boolean;
+	/** A recruit was pointed at this spot. Returns what they answer when it means something special. */
+	pointed?(recruit: Body, at: Spot): string | undefined;
+	/** Why the job is lost, once it is. */
+	lost?(): string | undefined;
+	close?(): void;
+}
+
+export interface Services {
+	readonly fighters: FighterService;
+	readonly carry: CarryService;
+	readonly crew: CrewService;
+	readonly families: FamilyService;
+	readonly stages: StageService;
+	readonly remotes: Map<RemoteName, RemoteEvent>;
+}
+
+export interface Rival {
+	readonly name: string;
+	readonly weapon: WeaponId;
+	readonly at: Post;
+	readonly walksTo?: Spot;
+	readonly jacket?: Color3;
+}
+
+interface Moving {
+	readonly mover: PVInstance;
+	readonly track: Track;
+	readonly arrived?: () => void;
+}
+
+export class Scene {
+	public readonly placement: Placement;
+	/** Decides a version's details. The same setup always plays out the same way. */
+	public readonly rng: Rng;
+	/** Carried to the exit, by body. */
+	public readonly saved = new Set<string>();
+	public readonly rivals = new Array<string>();
+	private readonly moving = new Map<PVInstance, Moving>();
+	private calm = false;
+	/** Set by the job service as soon as the place stands. */
+	public stage!: Stage;
+
+	constructor(
+		public readonly on: Services,
+		public readonly family: Family,
+		public readonly site: number,
+		seed: number,
+		/** A Boss alone, or a family's very first job. */
+		public readonly easy: boolean,
+		public readonly tutorial: boolean,
+	) {
+		this.placement = SITES[site];
+		this.rng = new Rng(seed);
+	}
+
+	public now(): number {
+		return Workspace.GetServerTimeNow();
+	}
+
+	public world(spot: Spot): Spot {
+		return toWorld(this.placement, spot);
+	}
+
+	public place(spot: Spot, y = 0): Vector3 {
+		const at = this.world(spot);
+		return new Vector3(at.x, y, at.z);
+	}
+
+	/** Where someone is, in this place's own studs. */
+	public spotOf(body: Body): Spot {
+		const at = this.on.fighters.pointOf(body);
+		return { x: at.x - this.placement.originX, z: at.z - this.placement.originZ };
+	}
+
+	public near(here: Spot, spot: Spot, reach = REACH): boolean {
+		return distance(here, spot) <= reach;
+	}
+
+	public boss(): Body | undefined {
+		return this.on.fighters.get(bossId(this.family.id));
+	}
+
+	public crew(): Array<Body> {
+		const out = new Array<Body>();
+		for (const id of this.on.families.fieldCrew(this.family)) {
+			const body = this.on.fighters.get(id);
+			if (body !== undefined && body.fighter.downSince === undefined) out.push(body);
+		}
+		return out;
+	}
+
+	/** Something for this Boss's crew to carry to the exit. */
+	public putCase(at: Spot, exit: Spot, title = "the case"): number {
+		const pile = { place: "safe", kind: "cash", amount: 1 } as const;
+		const id = this.on.carry.put(this.site, pile, this.world(at), this.world(exit), title);
+		this.on.carry.allow(this.site, this.family.team);
+		return id;
+	}
+
+	/** Somebody else picks it up again. */
+	public takeBack(itemId: number): void {
+		this.on.carry.remove(itemId);
+	}
+
+	/** Hold back every rival until somebody gives an order. */
+	public keepCalm(): void {
+		this.calm = true;
+	}
+
+	public isCalm(): boolean {
+		return this.calm;
+	}
+
+	public wakeUp(): void {
+		if (!this.calm) return;
+		this.calm = false;
+		const { stage } = this;
+		if (!stage.live) return;
+		for (const id of this.rivals) this.on.fighters.setEncounter(id, stage.encounter);
+	}
+
+	public hire(rivals: ReadonlyArray<Rival>): void {
+		for (const { name, weapon, at, walksTo, jacket } of rivals) {
+			const id = `job:${this.family.id}:${this.rivals.size()}`;
+			this.rivals.push(id);
+			const post = { ...this.world(at), floor: at.y };
+			this.on.stages.hire(
+				this.stage,
+				{
+					id,
+					name,
+					team: `job:${this.family.id}`,
+					home: this.family.home,
+					owner: 0,
+					slot: this.rivals.size(),
+					weapon,
+					jacket: jacket ?? GREY,
+					at: post,
+					post,
+					patrolTo: walksTo !== undefined ? this.world(walksTo) : undefined,
+				},
+				{
+					rescueAt: post,
+					defending: true,
+					ready: () => {
+						if (this.calm) this.on.fighters.setEncounter(id, 0);
+					},
+				},
+			);
+		}
+	}
+
+	/** Rivals hear something here and come to look. */
+	public alert(at: Spot): void {
+		this.wakeUp();
+		this.on.crew.alert(this.rivals, this.world(at));
+	}
+
+	// ── Moving things ──────────────────────────────────────────────────────
+
+	/** Send something along a route of local spots. The server only moves it for real when people can touch it. */
+	public send(
+		mover: PVInstance,
+		points: ReadonlyArray<Vector3>,
+		speed: number,
+		extra: { readonly shuttle?: boolean; readonly arrived?: () => void } = {},
+	): Track {
+		const { originX, originZ } = this.placement;
+		const track: Track = {
+			points: points.map((point) => point.add(new Vector3(originX, 0, originZ))),
+			speed,
+			startedAt: this.now(),
+			shuttle: extra.shuttle,
+		};
+		writeTrack(mover, track);
+		this.moving.set(mover, { mover, track, arrived: extra.arrived });
+		return track;
+	}
+
+	/** Stop it where it is now. */
+	public halt(mover: PVInstance): void {
+		const moving = this.moving.get(mover);
+		if (moving === undefined) return;
+		const { at, ahead } = onTrack(moving.track, this.now());
+		this.moving.delete(mover);
+		clearTrack(mover);
+		mover.PivotTo(frameOn(at, ahead));
+	}
+
+	public whereIs(mover: PVInstance): Spot | undefined {
+		const moving = this.moving.get(mover);
+		if (moving === undefined) return undefined;
+		const { at } = onTrack(moving.track, this.now());
+		return { x: at.X - this.placement.originX, z: at.Z - this.placement.originZ };
+	}
+
+	public moveAll(): void {
+		const now = this.now();
+		for (const [mover, moving] of this.moving) {
+			const { at, ahead, arrived } = onTrack(moving.track, now);
+			mover.PivotTo(frameOn(at, ahead));
+			if (!arrived) continue;
+			this.moving.delete(mover);
+			moving.arrived?.();
+		}
+	}
+
+	// ── Talking ────────────────────────────────────────────────────────────
+
+	public tell(message: string): void {
+		if (!this.family.gone) this.on.remotes.get(RemoteName.Notice)!.FireClient(this.family.player, message);
+	}
+
+	/** Someone speaks, or something can be heard. Always written out, so nothing depends on sound. */
+	public say(who: string, line: string): void {
+		if (!this.family.gone) this.on.remotes.get(RemoteName.Caption)!.FireClient(this.family.player, who, line);
+	}
+}

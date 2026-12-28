@@ -1,52 +1,59 @@
-/** Who has which home block, and what stands on it. One per family on this server. */
+/**
+ * Who has which private place on this server, and the district that stands
+ * there while its family is at home. Nobody else can get in.
+ */
 
 import { buildGraveyard } from "server/world/Graveyard";
-import { arrange, DistrictSetup, HomeDistrict } from "server/world/WorldBuilder";
-import { ORIGINAL_PLAN } from "shared/defense/plan";
+import { arrange, BuiltDistrict, buildHome, DistrictSetup } from "server/world/WorldBuilder";
+import { FAMILY_SLOTS } from "shared/config/balance";
 import { Memorial, Recruit } from "shared/family/familyTypes";
-import { PlayerAttribute } from "shared/tags";
-
-const BARE: DistrictSetup = { built: {}, floors: 0, plan: ORIGINAL_PLAN };
+import { SITES } from "shared/world/sites";
 
 export class DistrictService {
 	private readonly taken = new Set<number>();
+	private readonly open = new Map<number, BuiltDistrict>();
 
-	constructor(private readonly districts: ReadonlyArray<HomeDistrict>) {
-		for (let i = 0; i < districts.size(); i++) this.show(i, BARE);
-	}
-
-	/** Returns the district index, or undefined when every block is taken. */
-	public claim(player: Player): number | undefined {
-		for (let i = 0; i < this.districts.size(); i++) {
-			if (this.taken.has(i)) continue;
-			this.taken.add(i);
-			this.districts[i].nameSign.Text = `${player.DisplayName}'s block`;
-			player.SetAttribute(PlayerAttribute.District, i);
-			player.RespawnLocation = this.districts[i].spawn;
-			return i;
+	/** There are more places than Roblox lets in players, so there is always one free. */
+	public claim(): number {
+		for (let slot = 0; slot < FAMILY_SLOTS; slot++) {
+			if (this.taken.has(slot)) continue;
+			this.taken.add(slot);
+			return slot;
 		}
-		return undefined;
+		throw "[District] more families than places";
 	}
 
-	public release(index: number): void {
-		this.taken.delete(index);
-		this.districts[index].nameSign.Text = "Empty block";
-		this.showGraves(index, [], []);
-		this.show(index, BARE);
+	public release(slot: number): void {
+		this.close(slot);
+		this.taken.delete(slot);
 	}
 
-	public show(index: number, setup: DistrictSetup): void {
-		arrange(this.districts[index], setup);
+	public build(slot: number, name: string): void {
+		if (this.open.has(slot)) return;
+		const home = buildHome(SITES[slot], `Home${slot + 1}`, slot);
+		home.nameSign.Text = `${name}'s block`;
+		this.open.set(slot, home);
+	}
+
+	public close(slot: number): void {
+		this.open.get(slot)?.folder.Destroy();
+		this.open.delete(slot);
+	}
+
+	public isOpen(slot: number): boolean {
+		return this.open.has(slot);
+	}
+
+	public show(slot: number, setup: DistrictSetup): void {
+		const home = this.open.get(slot);
+		if (home !== undefined) arrange(home, setup);
 	}
 
 	/** Candles for those who can still be brought back, stones for those who cannot. */
-	public showGraves(index: number, graves: ReadonlyArray<Memorial>, fallen: ReadonlyArray<Recruit>): void {
-		const { folder, placement } = this.districts[index];
-		folder.FindFirstChild("Graves")?.Destroy();
-		if (graves.size() + fallen.size() > 0) buildGraveyard(placement, graves, fallen).Parent = folder;
-	}
-
-	public spawnFrameOf(index: number): CFrame {
-		return this.districts[index].spawn.CFrame.add(new Vector3(0, 3, 0));
+	public showGraves(slot: number, graves: ReadonlyArray<Memorial>, fallen: ReadonlyArray<Recruit>): void {
+		const home = this.open.get(slot);
+		if (home === undefined) return;
+		home.folder.FindFirstChild("Graves")?.Destroy();
+		if (graves.size() + fallen.size() > 0) buildGraveyard(home.placement, graves, fallen).Parent = home.folder;
 	}
 }

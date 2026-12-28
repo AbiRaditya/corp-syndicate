@@ -10,7 +10,11 @@ Built with [roblox-ts](https://roblox-ts.com/) (TypeScript compiled to Luau) and
 
 The whole loop can be played alone or with others:
 
-- **Jobs:** Payroll Run at the factory, starting with two recruits and nothing else.
+- **The Strip:** everyone on a server shares one car meet, with a pool hall, a garage and a gate to each family's
+  own private district. Park your car, show off a recruit, look at other families and practice against them.
+- **Jobs:** the pool hall phone offers Payroll Run in three versions, then the first two calls of Sal's story,
+  Twice on Tuesday and Last Fare. All 14 jobs are listed in `src/shared/jobs/catalog.ts`; a job shows up once a
+  version of it is marked as released.
 - **Taking the district:** four areas to win, ending in a last stand on the defense you built. Holding all
   five opens raids in both directions.
 - **Defense:** place barriers, the freight fence, a loading bay and a lookout, and give two guards a post or
@@ -22,8 +26,8 @@ The whole loop can be played alone or with others:
 
 Raids are fought on a private copy of the district, so an absent family's raid runs exactly like a live one.
 
-Built but switched off until a later round: Last Pickup. Not built yet: the Strip's social features, more
-contracts, co-op, the shop, and final models, sounds and animations.
+Built but switched off until a later round: Last Pickup. Not built yet: the other jobs and return calls, co-op,
+district visits, alliances, the shop, and final models, sounds and animations.
 
 ## Run it
 
@@ -56,7 +60,9 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 ## Where things are
 
 - `src/shared/config/balance.ts`: every tuning number.
-- `src/shared/world/`: the district as plain data, and where the six districts sit.
+- `src/shared/world/`: the Strip, a family's district and the factory as plain data, and where private places are.
+- `src/shared/jobs/`: every job, what opens it, which version comes next, and each version's map and rules.
+- `src/server/jobs/`: one file per playable version. `JobService` does what all jobs share.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions.
 - `src/shared/defense/`, `raid/`, `family/`: defense plans, raids and what they change, and the family.
 - `src/shared/family/testRound.ts`: shortcuts for testers. Turn `TEST_ROUND` off before opening the game up.

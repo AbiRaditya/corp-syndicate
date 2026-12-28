@@ -3,6 +3,7 @@
 import { WeaponId } from "shared/combat/weapons";
 import { DefensePlan } from "shared/defense/plan";
 import { RaidRecord } from "shared/raid/raidRules";
+import { CallRecord } from "shared/jobs/rotation";
 import { RaidReport } from "shared/raid/settlement";
 
 export type Specialty = "driver" | "enforcer" | "lookout" | "fixer";
@@ -50,8 +51,30 @@ export interface Candidate {
 	readonly look: number;
 }
 
+/** Someone in the founders' portrait, as they looked that day. */
+export interface Founder {
+	readonly id: number;
+	readonly name: string;
+	readonly specialty: Specialty;
+	readonly look: number;
+}
+
+/** How the family looks on the Strip. The items are in style.ts. */
+export interface FamilyStyle {
+	/** By item id. */
+	owned: Record<string, boolean>;
+	paint?: string;
+	suit?: string;
+	pose?: string;
+	/** The recruit who stands beside the car. */
+	friend?: number;
+	/** The free first picks have been made. */
+	chosen: boolean;
+}
+
 /** What stays of someone who has gone for good. */
 export interface Memorial {
+	readonly id: number;
 	readonly name: string;
 	readonly specialty: Specialty;
 	readonly level: number;
@@ -118,6 +141,11 @@ export interface FamilyState {
 	crates: number;
 	/** The Boss's own money, for looks only. */
 	wallet: number;
+	style: FamilyStyle;
+	/** The first four, in the order they joined. */
+	founders: Array<Founder>;
+	/** Rivals this family lost nothing to, by id, until there are enough for the Untouchable sign. */
+	stopped: Array<number>;
 	nextId: number;
 	/** What the Boss carries. */
 	bossWeapon: WeaponId;
@@ -133,6 +161,8 @@ export interface FamilyState {
 	opened: boolean;
 	/** Paid contracts cleared at least once. */
 	cleared: Record<string, boolean>;
+	/** Which versions of each job they have played. */
+	calls: Record<string, CallRecord>;
 	/** Areas won. They are never lost again. */
 	areas: Record<string, boolean>;
 	/** Standing in the neighborhood. Never needed for anything that works. */

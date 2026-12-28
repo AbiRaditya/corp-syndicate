@@ -2,6 +2,8 @@
 
 import { perkChoice } from "shared/family/crewTraits";
 import { Area, FamilyState } from "shared/family/familyTypes";
+import { JOBS } from "shared/jobs/catalog";
+import { board, jobLocks } from "shared/jobs/unlocks";
 import { assignedTo, BUILDINGS, INVESTMENTS, isHealthy, openAreas, REVIVE_COST } from "shared/family/familyRules";
 
 /** What to do about each area once it can be fought for. */
@@ -41,6 +43,9 @@ export function nextStep(state: FamilyState): string | undefined {
 		return "Open the garage: a second manager and a shortcut";
 	}
 	const [area] = openAreas(state);
+	if (area === "garage row") return NEXT_AREA[area];
+	const call = board().find((job) => state.cleared[job] !== true && jobLocks(state, job).size() === 0);
+	if (call !== undefined) return `${JOBS[call].caller.split(",")[0]} is on the phone: open Family, then Jobs`;
 	if (area !== undefined) return NEXT_AREA[area];
 	return assignedTo(state, "guard").size() === 0 ? "Your block is open to raids. Post some guards" : undefined;
 }

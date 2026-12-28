@@ -6,9 +6,8 @@
  * beside it, then the factory floor, and the vault at the back (z = -218).
  */
 
-import { FAMILIES_PER_SERVER } from "shared/config/balance";
 import { Block, Look, Passage, Post, Rect, Sign, Spot } from "shared/world/districtLayout";
-import { Placement } from "shared/world/worldMap";
+import { privatePlaces } from "shared/world/worldMap";
 
 interface Opening {
 	readonly from: number;
@@ -206,13 +205,5 @@ export const FACTORY_SIGNS: ReadonlyArray<Sign> = [
 	{ text: "PAYROLL", x: -14.2, y: 10.2, z: -155, facing: "road" },
 ];
 
-/** One row, far beyond the city, with streets of empty space between them. */
-const ROW_SPACING = 750;
-const ROW_Z = -1200;
-export const FACTORY_PLACEMENTS: ReadonlyArray<Placement> = (() => {
-	const out = new Array<Placement>();
-	for (let i = 0; i < FAMILIES_PER_SERVER; i++) {
-		out.push({ originX: (i - (FAMILIES_PER_SERVER - 1) / 2) * ROW_SPACING, originZ: ROW_Z, turned: false });
-	}
-	return out;
-})();
+/** Far beyond the city. */
+export const FACTORY_PLACEMENTS = privatePlaces(-1200);

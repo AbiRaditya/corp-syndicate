@@ -182,8 +182,11 @@ export function verdictOf(report: RaidReport): Verdict {
 	return { title: `${report.attackerName} won the raid on you`, reason: `They got ${haulText(taken)} out${away}.` };
 }
 
-export function practiceText(outcome: Pick<RaidOutcome, "taken" | "exposed">): string {
-	if (valueOf(outcome.taken) === 0) return "Nothing got out. Your plan held.";
+/** Whose plan was tried is only said when it was somebody else's. */
+export function practiceText(outcome: Pick<RaidOutcome, "taken" | "exposed">, owner?: string): string {
+	if (valueOf(outcome.taken) === 0) {
+		return `Nothing got out. ${owner !== undefined ? `${owner}'s` : "Your"} plan held.`;
+	}
 	return `The attack got ${haulText(outcome.taken)} out. There was ${haulText(outcome.exposed)} to take.`;
 }
 

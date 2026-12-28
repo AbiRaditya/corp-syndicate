@@ -1,4 +1,4 @@
-/** Short notices, and the few buttons that only matter in the seconds before a raid. */
+/** Short notices, what people say, and the few buttons that only matter in the seconds before a raid. */
 
 const Players = game.GetService("Players");
 
@@ -8,6 +8,10 @@ const FADED = Color3.fromRGB(190, 176, 158);
 const RED = Color3.fromRGB(146, 40, 48);
 const ROW = Color3.fromRGB(52, 46, 46);
 const NOTICE_SECONDS = 4;
+/** Long enough for a slow reader on a small screen. */
+const READ_SECONDS = 1.2;
+const READ_PER_LETTER = 0.035;
+const GLANCE_SECONDS = 2.2;
 
 function round(target: Instance, radius: number): void {
 	const corner = new Instance("UICorner");
@@ -45,6 +49,10 @@ export class AlertButtons {
 	private readonly notice: TextLabel;
 	private readonly alarm = new Instance("Frame");
 	private noticeId = 0;
+	private readonly caption: TextLabel;
+	/** Lines still to be shown, so nobody is cut off by the next one. */
+	private readonly lines = new Array<string>();
+	private speaking = false;
 	/** Set once the Boss has answered, so the question does not come back. */
 	private answered = false;
 	/** Raiders switch to the other way in while preparing. */
@@ -98,6 +106,23 @@ export class AlertButtons {
 		this.notice.BackgroundTransparency = 0.2;
 		this.notice.Visible = false;
 		round(this.notice, 8);
+
+		this.caption = label(this.gui, 15, LIGHT);
+		this.caption.Name = "Caption";
+		// Low, like subtitles: the top is where signs and landmarks are.
+		this.caption.AnchorPoint = new Vector2(0.5, 1);
+		this.placeCaption();
+		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.placeCaption());
+		this.caption.AutomaticSize = Enum.AutomaticSize.Y;
+		this.caption.RichText = true;
+		this.caption.BackgroundColor3 = DARK;
+		this.caption.BackgroundTransparency = 0.12;
+		this.caption.Visible = false;
+		round(this.caption, 8);
+		const pad = new Instance("UIPadding");
+		for (const side of ["PaddingTop", "PaddingBottom"] as const) pad[side] = new UDim(0, 7);
+		for (const side of ["PaddingLeft", "PaddingRight"] as const) pad[side] = new UDim(0, 12);
+		pad.Parent = this.caption;
 		this.gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 	}
 
@@ -111,6 +136,42 @@ export class AlertButtons {
 	public setAlarm(secondsLeft: number | undefined): void {
 		if (secondsLeft === undefined) this.answered = false;
 		this.alarm.Visible = secondsLeft !== undefined && !this.answered;
+	}
+
+	/** Clear of the health bar, and between the thumbs on a phone. */
+	private placeCaption(): void {
+		const small = this.gui.AbsoluteSize.Y < 500;
+		// Over the health bar, which sits left of the middle on a phone to leave room for the buttons.
+		this.caption.Position = new UDim2(small ? 0.39 : 0.5, 0, 1, small ? -58 : -80);
+		this.caption.Size = UDim2.fromOffset(small ? 272 : 460, 0);
+		this.caption.TextSize = small ? 13 : 16;
+	}
+
+	/** The job is over, and so is whatever was being said. */
+	public clearCaptions(): void {
+		this.lines.clear();
+		this.caption.Visible = false;
+	}
+
+	/** Someone speaks. Lines wait their turn. */
+	public showCaption(who: string, line: string): void {
+		this.lines.push(`<font color="#ecb62c">${who}</font>  ${line}`);
+		if (this.speaking) return;
+		this.speaking = true;
+		task.spawn(() => {
+			while (this.lines.size() > 0) {
+				const text = this.lines.remove(0)!;
+				this.caption.Text = text;
+				this.caption.Visible = true;
+				const since = os.clock();
+				const enough = math.min(READ_SECONDS + text.size() * READ_PER_LETTER, 7);
+				// Something new to say cuts an old line short, but never before it can be glanced at.
+				while (os.clock() - since < (this.lines.size() > 0 ? math.min(enough, GLANCE_SECONDS) : enough))
+					task.wait();
+			}
+			this.caption.Visible = false;
+			this.speaking = false;
+		});
 	}
 
 	public showNotice(message: string): void {

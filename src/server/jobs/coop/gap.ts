@@ -150,7 +150,7 @@ export class GapJob extends BasinJob {
 			this.put(id, spot, hatchOf(to));
 			for (const dock of DOCKS) {
 				this.carts.get(dock)?.Destroy();
-				this.carts.set(dock, this.buildCart(cartSpot(dock)));
+				this.carts.set(dock, this.buildCart(cartSpot(dock), gap.onCart(dock)));
 			}
 		};
 		if (catcher !== undefined) {

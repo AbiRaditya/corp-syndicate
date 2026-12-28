@@ -164,6 +164,17 @@ export class CommunityService {
 			this.tell(from, refusal ?? "That didn't work. Try again in a moment");
 			return;
 		}
+		if (to.gone || to.state.social.allied !== undefined) {
+			// They left, or sat down somewhere else, while this was being written.
+			const without = this.alliances.change(allied.id, (before) => {
+				if (before === undefined) return undefined;
+				leave(before, to.id);
+				return before;
+			});
+			this.syncAll(without ?? alliance);
+			this.tell(from, `${to.name} didn't take the seat after all`);
+			return;
+		}
 		this.syncAll(alliance);
 		this.sync(to, alliance);
 		this.families.publish(to);
@@ -291,7 +302,18 @@ export class CommunityService {
 		const now = nowIs();
 		const card = this.cardOf(family);
 		const show = this.weekends.get(weekOf(now));
-		if (show === undefined || card.open !== undefined) return;
+		if (show === undefined) return;
+		if (card.open !== undefined) {
+			// Left in the middle of a ballot: lay out the same three cars again.
+			const { open } = card;
+			const cars = open.mapFiltered((id) => show.entries[tostring(id)]);
+			this.ballots.set(
+				family.id,
+				cars.map(({ id, paint, pose }) => ({ id, paint, pose })),
+			);
+			this.families.publish(family);
+			return;
+		}
 		const drawn = drawBallot(show, card, family.id, now, this.rng);
 		if (typeIs(drawn, "string")) {
 			this.tell(family, drawn);

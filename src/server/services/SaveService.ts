@@ -36,6 +36,8 @@ export interface OpenSave {
 	readonly isOpen: () => boolean;
 	/** Save now, for moments that matter. */
 	readonly saveNow: () => void;
+	/** Whether Roblox has confirmed a save in which this is true. */
+	readonly isSaved: (test: (state: FamilyState) => boolean) => boolean;
 	readonly close: () => void;
 	/** Hear about raids that ended while nobody was home. The earliest come right away. */
 	readonly onRaid: (settle: (outcome: RaidOutcome) => void) => void;
@@ -79,6 +81,10 @@ export function openSave(player: Player): OpenSave | undefined {
 		isOpen: () => profile.IsActive(),
 		saveNow: () => {
 			if (profile.IsActive()) profile.Save();
+		},
+		isSaved: (test) => {
+			const { family } = profile.LastSavedData;
+			return family !== undefined && test(family);
 		},
 		close: () => {
 			closing = true;

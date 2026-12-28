@@ -10,6 +10,9 @@ import { RemoteName } from "shared/remotes";
 
 const MarketplaceService = game.GetService("MarketplaceService");
 
+/** How long to wait for a purchase to be stored. */
+const SAVE_SECONDS = 20;
+
 function offerOf(id: unknown): Offer | undefined {
 	return OFFERS.find((each) => each.id === id && each.roblox > 0);
 }
@@ -48,10 +51,17 @@ export class ShopService {
 		if (family === undefined || family.gone || receipt.ProductId !== party.roblox || !family.save.isOpen()) {
 			return NotProcessedYet;
 		}
-		honorReceipt(family.state, receipt.PurchaseId);
-		family.save.saveNow();
+		const { save, state } = family;
+		honorReceipt(state, receipt.PurchaseId);
+		save.saveNow();
 		this.families.publish(family);
-		return family.save.isOpen() ? PurchaseGranted : NotProcessedYet;
+		// Only a save that has arrived counts. Otherwise Roblox asks again, and the receipt is already known.
+		const giveUpAt = os.clock() + SAVE_SECONDS;
+		while (os.clock() < giveUpAt) {
+			if (save.isSaved(({ purse }) => purse.receipts.includes(receipt.PurchaseId))) return PurchaseGranted;
+			task.wait(0.5);
+		}
+		return NotProcessedYet;
 	}
 
 	/** Open Roblox's own window. Closing it changes nothing. */

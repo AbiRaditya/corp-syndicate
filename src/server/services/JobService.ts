@@ -127,6 +127,7 @@ export class JobService {
 		families.muster(family, start);
 		// They may have disconnected while the place loaded.
 		if (family.gone) {
+			scenario.close?.();
 			stages.close(stage, []);
 			return;
 		}

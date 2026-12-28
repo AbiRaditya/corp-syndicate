@@ -215,6 +215,22 @@ function readRaidRequest(value: unknown): RaidRequest | undefined {
 	return { target, crew: ids, seal };
 }
 
+/** The shop, alliances and the Motor Show answer by themselves. Returns false when it was none of those. */
+function serve(family: Family, ask: Record<string, unknown>): boolean {
+	const { kind } = ask;
+	if (kind === "buy") shop.buy(family, ask.offer);
+	else if (kind === "party") shop.party(family);
+	else if (kind === "found alliance") {
+		if (typeIs(ask.name, "number")) community.foundAlliance(family, ask.name);
+	} else if (kind === "leave alliance") community.leaveAlliance(family);
+	else if (kind === "enter show") community.enterShow(family);
+	else if (kind === "ballot") community.openBallot(family);
+	else if (kind === "vote") {
+		if (typeIs(ask.choice, "number")) community.vote(family, ask.choice);
+	} else return false;
+	return true;
+}
+
 /** Things that take the Boss out of the back room. The rest is up to the family itself. */
 function undertake(family: Family, request: unknown): string | undefined {
 	const ask = typeIs(request, "table") ? (request as Record<string, unknown>) : {};
@@ -227,13 +243,7 @@ function undertake(family: Family, request: unknown): string | undefined {
 	if (ask.kind === "takeover" && typeIs(ask.area, "string") && AREA_INFO[ask.area as Target] !== undefined) {
 		return campaign.start(family, ask.area as Target);
 	}
-	if (ask.kind === "buy") shop.buy(family, ask.offer);
-	else if (ask.kind === "party") shop.party(family);
-	if (ask.kind === "found alliance" && typeIs(ask.name, "number")) community.foundAlliance(family, ask.name);
-	else if (ask.kind === "leave alliance") community.leaveAlliance(family);
-	else if (ask.kind === "enter show") community.enterShow(family);
-	else if (ask.kind === "ballot") community.openBallot(family);
-	else if (ask.kind === "vote" && typeIs(ask.choice, "number")) community.vote(family, ask.choice);
+	if (serve(family, ask)) return undefined;
 	if (ask.kind === "talk" && typeIs(ask.id, "number")) {
 		home.talk(family, ask.id);
 		return undefined;

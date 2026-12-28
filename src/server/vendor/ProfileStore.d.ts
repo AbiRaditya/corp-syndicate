@@ -19,6 +19,8 @@ declare namespace ProfileStore {
 		EndSession(): void;
 		AddUserId(userId: number): void;
 		Save(): void;
+		/** What Roblox has confirmed it stored. */
+		readonly LastSavedData: T;
 		/** The server that has this family open, if any. */
 		readonly Session: { readonly PlaceId: number; readonly JobId: string } | undefined;
 		/** Runs for every message left for this family, old and new. Each comes back until processed() is called. */

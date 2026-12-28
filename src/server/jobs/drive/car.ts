@@ -31,6 +31,8 @@ export class DriveCar {
 	private model: Model | undefined;
 	private solid: BasePart | undefined;
 	private driver: Body | undefined;
+	/** The body part the car hangs on. A respawn gives the same Boss a new one. */
+	private seat: BasePart | undefined;
 	private readonly hidden = new Array<Hidden>();
 	private at: Spot = { x: 0, z: 0 };
 	private way: Spot = { x: 0, z: -1 };
@@ -44,7 +46,7 @@ export class DriveCar {
 
 	/** Someone at the wheel who is still in the game. */
 	public isDriven(): boolean {
-		return this.driver !== undefined && this.driver.root.Parent !== undefined;
+		return this.driver !== undefined && this.driver.root === this.seat && this.seat.Parent !== undefined;
 	}
 
 	/** Where it is, and which way its nose points. */
@@ -76,13 +78,15 @@ export class DriveCar {
 	public check(boss: Body | undefined): void {
 		const { driver } = this;
 		if (driver === undefined) return;
-		if (driver === boss && driver.root.Parent !== undefined) {
+		if (driver === boss && this.isDriven()) {
 			this.at = this.where();
 			this.way = this.ahead();
 			return;
 		}
 		this.driver = undefined;
 		this.hidden.clear();
+		// The new body has never sat in the car, so it may walk again.
+		this.scene.on.fighters.root(driver.setup.id, false);
 		this.park(this.at, this.way);
 	}
 
@@ -111,6 +115,7 @@ export class DriveCar {
 		fighters.place(setup.id, this.scene.world(this.at), 0, new Vector3(x, 0, z));
 		fighters.root(setup.id, true);
 		this.driver = boss;
+		this.seat = root;
 		for (const item of body.GetDescendants()) {
 			if (!item.IsA("BasePart") && !item.IsA("Decal")) continue;
 			this.hidden.push({ item, transparency: item.Transparency });

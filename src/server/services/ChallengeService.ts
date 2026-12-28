@@ -48,6 +48,8 @@ export class ChallengeService {
 		const problem = meetingProblem(me, them);
 		if (about === "alliance") return problem ?? this.community.inviteProblem(from, to);
 		if (problem !== undefined || about !== "two cars") return problem;
+		if (!from.state.opened) return "Clear your first Payroll Run before you take a partner";
+		if (!to.state.opened) return "They're still on their first job";
 		if (lineupOf(from.state, "field").crew.size() === 0) return "Put a healthy recruit in the field first";
 		return lineupOf(to.state, "field").crew.size() === 0 ? "They have nobody in the field right now" : undefined;
 	}

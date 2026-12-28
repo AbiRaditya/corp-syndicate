@@ -1,6 +1,6 @@
 /** The fight itself, with no engine calls: time always comes in as an argument. */
 
-import { MAX_HEALTH, SHOVE_COOLDOWN, STAGGER_SECONDS } from "shared/config/balance";
+import { FALL_LIFT, FALL_SPEEDS, MAX_HEALTH, SHOVE_COOLDOWN, STAGGER_SECONDS } from "shared/config/balance";
 import { distance, Point } from "shared/carry/carryRules";
 import { WeaponId, WEAPONS } from "shared/combat/weapons";
 
@@ -49,6 +49,22 @@ export function createFighter(id: string, name: string, team: string, encounter:
 
 export function isUp(fighter: Fighter): boolean {
 	return fighter.downSince === undefined && !fighter.sittingOut;
+}
+
+export type Posture = "standing" | "limp" | "carried" | "sitting";
+
+/** How someone's body should be. Those already rescued sit and wait. */
+export function postureOf(fighter: Fighter, carried: boolean): Posture {
+	if (carried) return "carried";
+	if (fighter.downSince !== undefined) return "limp";
+	return fighter.sittingOut ? "sitting" : "standing";
+}
+
+/** Which way, and how fast, a hit sends whoever it knocks down: away from the attacker. */
+export function fallVelocity(weapon: WeaponId, from: Point, to: Point): { x: number; y: number; z: number } {
+	const gap = distance(from, to);
+	const speed = gap > 0 ? FALL_SPEEDS[weapon] / gap : 0;
+	return { x: (to.x - from.x) * speed, y: FALL_LIFT, z: (to.z - from.z) * speed };
 }
 
 export function canHurt(attacker: Fighter, target: Fighter): boolean {

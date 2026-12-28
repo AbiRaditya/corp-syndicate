@@ -1,8 +1,9 @@
 /** Everyone who can fight: their body in the world and the record clients read. */
 
+import { Falldown } from "server/ragdoll/Falldown";
 import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, putInGroup, showWeapon } from "server/world/CrewModels";
 import { Point } from "shared/carry/carryRules";
-import { createFighter, equip, Fighter, isUp, recover } from "shared/combat/combatRules";
+import { createFighter, equip, Fighter, isUp, postureOf, recover } from "shared/combat/combatRules";
 import { WeaponId } from "shared/combat/weapons";
 import { MAX_HEALTH, SPRINT_SPEED, WALK_SPEED } from "shared/config/balance";
 import { CrewStats, GLOVES_SECONDS, NORMAL_STATS } from "shared/family/crewTraits";
@@ -271,7 +272,7 @@ export class FighterService {
 		else if (!body.setup.isPlayer) humanoid.WalkSpeed = body.pace;
 		else humanoid.WalkSpeed = this.wantsSprint.has(id) ? SPRINT_SPEED : WALK_SPEED;
 		humanoid.JumpHeight = up && !this.rooted.has(id) ? JUMP_HEIGHT : 0;
-		if (humanoid.Sit === up) humanoid.Sit = !up;
+		this.hold(body);
 
 		const armed = up && !holding && this.drawn.has(id);
 		if (record.GetAttribute("Armed") !== `${armed}${fighter.weapon}`) {
@@ -290,12 +291,28 @@ export class FighterService {
 		this.refresh(id);
 	}
 
+	/** Put their body the way it should be: on their feet, limp, or sitting. */
+	private hold({ model, humanoid, fighter, record }: Body): void {
+		const posture = postureOf(fighter, record.GetAttribute(FighterAttribute.Carried) === true);
+		const limp = posture === "limp" && Falldown.RagdollCharacter(model);
+		if (!limp) Falldown.UnragdollCharacter(model);
+		const sits = posture !== "standing" && !limp;
+		if (humanoid.Sit !== sits) humanoid.Sit = sits;
+	}
+
+	/** Send someone who has just been knocked down flying a little. */
+	public knock(id: string, velocity: Vector3): void {
+		const body = this.bodies.get(id);
+		if (body !== undefined) Falldown.AddVelocity(body.model, velocity);
+	}
+
 	/** Attach someone to their carrier, or set them down where they are. */
 	public hang(id: string, carrier: BasePart | undefined, at?: Point): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		body.root.FindFirstChild("CarryWeld")?.Destroy();
 		body.record.SetAttribute(FighterAttribute.Carried, carrier !== undefined);
+		if (carrier !== undefined) this.hold(body);
 		for (const part of body.model.GetDescendants()) {
 			if (part.IsA("BasePart")) part.Massless = carrier !== undefined;
 		}
@@ -312,6 +329,7 @@ export class FighterService {
 		}
 		putInGroup(body.model, body.setup.isPlayer ? BOSS_GROUP : CREW_GROUP);
 		if (at !== undefined) this.place(id, at);
+		this.hold(body);
 	}
 
 	private dress(body: Body): void {

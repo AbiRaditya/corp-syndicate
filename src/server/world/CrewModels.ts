@@ -9,15 +9,22 @@ export const CREW_GROUP = "Crew";
 export const BOSS_GROUP = "Bosses";
 /** Carried people touch nothing, or they would wedge their carrier in doorways. */
 export const CARRIED_GROUP = "Carried";
+/** People lying down rest on the ground, and everyone else can walk past. */
+export const FALLEN_GROUP = "Fallen";
 
 export function setupCollisionGroups(): void {
-	for (const group of [CREW_GROUP, BOSS_GROUP, CARRIED_GROUP]) PhysicsService.RegisterCollisionGroup(group);
+	for (const group of [CREW_GROUP, BOSS_GROUP, CARRIED_GROUP, FALLEN_GROUP]) {
+		PhysicsService.RegisterCollisionGroup(group);
+	}
 	PhysicsService.CollisionGroupSetCollidable(CREW_GROUP, CREW_GROUP, false);
 	PhysicsService.CollisionGroupSetCollidable(CREW_GROUP, BOSS_GROUP, false);
 	// Bosses pass through each other, so a bystander cannot block a doorway during a raid.
 	PhysicsService.CollisionGroupSetCollidable(BOSS_GROUP, BOSS_GROUP, false);
 	for (const group of [CREW_GROUP, BOSS_GROUP, CARRIED_GROUP, "Default"]) {
 		PhysicsService.CollisionGroupSetCollidable(CARRIED_GROUP, group, false);
+	}
+	for (const group of [CREW_GROUP, BOSS_GROUP, CARRIED_GROUP, FALLEN_GROUP]) {
+		PhysicsService.CollisionGroupSetCollidable(FALLEN_GROUP, group, false);
 	}
 }
 

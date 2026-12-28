@@ -309,15 +309,17 @@ export class CarryService {
 	private apply(body: Body, result: ActionResult): void {
 		const item = result.item;
 		if (item === undefined) return;
+		const saved =
+			item.fighterId !== undefined && result.action === "deliver" ? this.fighters.get(item.fighterId) : undefined;
+		if (saved !== undefined) {
+			// Before they are set down, so they sit up instead of falling over again.
+			saved.fighter.sittingOut = true;
+			saved.fighter.downSince = undefined;
+		}
 		this.show(item, body.root);
-		if (item.fighterId !== undefined && result.action === "deliver") {
-			const saved = this.fighters.get(item.fighterId);
-			if (saved !== undefined) {
-				saved.fighter.sittingOut = true;
-				saved.fighter.downSince = undefined;
-				this.fighters.refresh(item.fighterId);
-				this.watches.get(item.district)?.saved(item.fighterId, body.setup.id);
-			}
+		if (saved !== undefined) {
+			this.fighters.refresh(saved.setup.id);
+			this.watches.get(item.district)?.saved(saved.setup.id, body.setup.id);
 		}
 		this.describeHands(body);
 		const pile = this.piles.get(item.id);

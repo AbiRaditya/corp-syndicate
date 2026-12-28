@@ -45,6 +45,8 @@ export class PoseController {
 			const arm = this.armOf(fighter);
 			if (arm === undefined) continue;
 			present.add(fighter.id);
+			// It would hold the hand up while the rest of the body falls.
+			arm.control.Enabled = !fighter.down;
 			if (!fighter.drawn || fighter.weapon === "fists") arm.rest = undefined;
 			else arm.rest = WEAPONS[fighter.weapon].type === "gun" ? GUN : READY;
 		}

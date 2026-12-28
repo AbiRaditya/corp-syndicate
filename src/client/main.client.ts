@@ -2,6 +2,7 @@
 
 import { CombatController } from "client/controllers/CombatController";
 import { startEffects } from "client/controllers/EffectsController";
+import { FallController } from "client/controllers/FallController";
 import { FamilyController } from "client/controllers/FamilyController";
 import { HandsController } from "client/controllers/HandsController";
 import { MarkController } from "client/controllers/MarkController";
@@ -21,6 +22,7 @@ const combat = new CombatController(hud);
 const orders = new OrderController(hud, combat);
 const hands = new HandsController(hud);
 const poses = new PoseController();
+const falls = new FallController();
 const marks = new MarkController();
 const waypoints = new WaypointController();
 const raids = new RaidController();
@@ -38,6 +40,7 @@ RunService.Heartbeat.Connect((dt) => {
 	combat.refresh(fighters);
 	orders.refresh(fighters);
 	poses.refresh(fighters);
+	falls.refresh(fighters);
 	marks.refresh(fighters);
 	waypoints.refresh(fighters);
 	raids.refresh();

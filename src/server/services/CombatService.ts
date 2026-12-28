@@ -10,6 +10,7 @@ import {
 	applyDamage,
 	AttackVerdict,
 	canHurt,
+	fallVelocity,
 	inMeleeReach,
 	isUp,
 	stagger,
@@ -145,7 +146,7 @@ export class CombatService {
 			damage.set(target, (damage.get(target) ?? 0) + pelletDamageAt(gun, hit.Distance));
 		}
 		this.show("shot", muzzle.add(direction.mul(1.6)), ends);
-		for (const [target, amount] of damage) this.hurt(target, math.round(amount));
+		for (const [target, amount] of damage) this.hurt(target, math.round(amount), body);
 	}
 
 	/** The end of a swing: whoever is still in front and in reach gets hit. */
@@ -153,7 +154,7 @@ export class CombatService {
 		if (!isUp(body.fighter) || os.clock() < body.fighter.staggeredUntil) return;
 		if (this.fighters.get(body.setup.id) !== body || this.fighters.isHolding(body.setup.id)) return;
 		const target = this.nearestInFront(body, weapon.reach);
-		if (target !== undefined) this.hurt(target, weapon.damage);
+		if (target !== undefined) this.hurt(target, weapon.damage, body);
 	}
 
 	private nearestInFront(body: Body, reach: number): Body | undefined {
@@ -177,7 +178,7 @@ export class CombatService {
 		return best;
 	}
 
-	private hurt(target: Body, amount: number): void {
+	private hurt(target: Body, amount: number, by?: Body): void {
 		const down = applyDamage(target.fighter, amount, os.clock());
 		this.show(down ? "down" : "hit", target.root.Position, amount, target.setup.id);
 		this.onInterrupted(target.setup.id);
@@ -194,6 +195,14 @@ export class CombatService {
 			}
 		}
 		this.fighters.refresh(target.setup.id);
+		if (down && by !== undefined) {
+			const { x, y, z } = fallVelocity(
+				by.fighter.weapon,
+				this.fighters.pointOf(by),
+				this.fighters.pointOf(target),
+			);
+			this.fighters.knock(target.setup.id, new Vector3(x, y, z));
+		}
 	}
 
 	/** Everything a bullet can hit: scenery, and rivals who are still up. Bystanders cannot block it. */

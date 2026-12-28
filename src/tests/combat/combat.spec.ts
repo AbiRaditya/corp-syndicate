@@ -4,9 +4,11 @@ import {
 	canHurt,
 	createFighter,
 	equip,
+	fallVelocity,
 	Fighter,
 	inMeleeReach,
 	isUp,
+	postureOf,
 	recover,
 	stagger,
 	tickReload,
@@ -15,6 +17,7 @@ import {
 	tryShove,
 } from "shared/combat/combatRules";
 import { GunWeapon, nextWeapon, pelletDamageAt, WEAPON_ORDER, WEAPONS } from "shared/combat/weapons";
+import { SPRINT_SPEED } from "shared/config/balance";
 import { attackAllowed, crosses, isCombatSpot } from "shared/combat/zones";
 import { ATTACK_START, HOME, LOOKOUT_POST, STANDBY, VAN_DROP, WAREHOUSE_POST } from "shared/world/districtLayout";
 
@@ -169,5 +172,35 @@ describe("Protected areas", () => {
 		expect(crosses(box, { x: -5, z: 5 }, { x: 15, z: 5 })).toBe(true);
 		expect(crosses(box, { x: -5, z: 5 }, { x: -1, z: 5 })).toBe(false);
 		expect(crosses(box, { x: -5, z: 12 }, { x: 15, z: 12 })).toBe(false);
+	});
+});
+
+describe("Going down", () => {
+	it("goes limp when knocked down, and never while carried or once rescued", () => {
+		const fighter = createFighter("t", "T", "b", 1, "bat");
+		expect(postureOf(fighter, false)).toBe("standing");
+		applyDamage(fighter, 1000, 5);
+		expect(postureOf(fighter, false)).toBe("limp");
+		expect(postureOf(fighter, true)).toBe("carried");
+		fighter.downSince = undefined;
+		fighter.sittingOut = true;
+		expect(postureOf(fighter, false)).toBe("sitting");
+		recover(fighter);
+		expect(postureOf(fighter, false)).toBe("standing");
+	});
+
+	it("falls away from the attacker, slower than anyone runs", () => {
+		for (const weapon of WEAPON_ORDER) {
+			const { x, y, z } = fallVelocity(weapon, { x: 10, z: 10 }, { x: 10, z: 4 });
+			expect(x).toBe(0);
+			expect(z).toBeLessThan(0);
+			expect(y).toBeGreaterThan(0);
+			expect(-z).toBeLessThan(SPRINT_SPEED);
+		}
+	});
+
+	it("just drops when the attacker stands in the same spot", () => {
+		const { x, z } = fallVelocity("bat", { x: 1, z: 1 }, { x: 1, z: 1 });
+		expect([x, z]).toEqual([0, 0]);
 	});
 });

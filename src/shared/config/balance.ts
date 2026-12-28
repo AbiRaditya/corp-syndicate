@@ -1,5 +1,7 @@
 /** Every tuning number in one place. All values are starting points for playtests. */
 
+import { WeaponId } from "shared/combat/weapons";
+
 /**
  * Private places on each server, one per family. Roblox lets in fewer players
  * than this, because a family that left may still be raided for a while.
@@ -63,6 +65,10 @@ export const SHOVE_COOLDOWN = 3;
 export const SHOVE_PUSH_STUDS = 5;
 export const SHOVE_SPEED = 38;
 export const STAGGER_SECONDS = 0.45;
+/** How fast each weapon sends someone it knocks down, in studs a second. */
+export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 7, bat: 12, crowbar: 11, pistol: 8, shotgun: 14 };
+/** Enough lift to leave their feet. */
+export const FALL_LIFT = 4;
 /** In a raid, a knocked-out Boss gets up at their own start after this long. */
 export const BOSS_RETURN_SECONDS = 5;
 

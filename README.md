@@ -69,3 +69,8 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/server/`: builds the world and decides everything.
 - `src/client/`: controls and on-screen buttons only.
 - `src/tests/`: tests that run without Studio, using Lune.
+
+## Credits
+
+People going limp (`src/server/ragdoll/Falldown.ts`) is adapted from
+[rbxts-falldown](https://github.com/IrishFix/rbxts-falldown) by irishfix, under the MIT License.

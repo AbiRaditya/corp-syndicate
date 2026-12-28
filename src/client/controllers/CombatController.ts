@@ -1,10 +1,27 @@
-/** Aiming, attacking, shoving and reloading. Only ever asks the server. */
+/**
+ * Striking, guarding, aiming and shooting. Only ever asks the server, but
+ * draws the player's own moves at once, by the same rules the server uses.
+ */
 
+import { BodyPoser } from "client/combat/BodyPoser";
+import { Impact } from "client/combat/Impact";
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
-import { commandSlots, FighterView, lookAlong, myRaid, myWhereabouts } from "client/world";
-import { WEAPONS } from "shared/combat/weapons";
+import { commandSlots, FighterView, flat, lookAlong, myRaid, myWhereabouts } from "client/world";
+import { inMeleeReach } from "shared/combat/combatRules";
+import { FightEvent } from "shared/combat/events";
+import {
+	chainStep,
+	finishStrike,
+	HEAVY_HOLD_SECONDS,
+	newStance,
+	PLAIN_SKILL,
+	settle,
+	startStrike,
+} from "shared/combat/melee";
+import { isGun, MELEE, MeleeId, Strike } from "shared/combat/weapons";
 import { RemoteName, waitForRemote } from "shared/remotes";
+import { FIGHT_CONTEXT, STEP_ACTION } from "shared/sim/sidestep";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
@@ -22,58 +39,92 @@ const SHOULDER = 2.2;
 const TOUCH_ASSIST_DEGREES = 7;
 /** Firing from the hip on a phone has no dot to go by, so it is more forgiving. */
 const TOUCH_HIP_DEGREES = 22;
-const TOUCH_ASSIST_RANGE = 110;
+const TOUCH_ASSIST_RANGE = 75;
+/** A press just before the last strike is over still counts. */
+const EARLY_SECONDS = 0.3;
 
 export class CombatController {
 	private aiming = false;
+	private guarding = false;
 	private side = 1;
 	private fighters: ReadonlyArray<FighterView> = [];
+	/** What this screen believes the player is in the middle of. The server has the last word. */
+	private readonly stance = newStance();
+	private pressedAt: number | undefined;
+	private waiting: Strike | undefined;
+	private waitingUntil = 0;
+	private readonly strikes = waitForRemote(RemoteName.Strike);
+	private readonly shots = waitForRemote(RemoteName.Shoot);
+	private readonly guards = waitForRemote(RemoteName.Guard);
 	/** While a recruit is selected the attack button confirms the order instead. */
 	public onConfirm: (() => void) | undefined;
 
-	constructor(private readonly hud: Hud) {
-		const attack = waitForRemote(RemoteName.Attack);
-		const shove = waitForRemote(RemoteName.Shove);
+	constructor(
+		private readonly hud: Hud,
+		private readonly poser: BodyPoser,
+		private readonly impact: Impact,
+	) {
 		const reload = waitForRemote(RemoteName.Reload);
 		const loadout = waitForRemote(RemoteName.Loadout);
+		const draw = waitForRemote(RemoteName.Draw);
 
-		bind({ name: "Attack", key: Enum.KeyCode.MouseLeftButton, button: hud.fire }, () => {
-			if (this.onConfirm !== undefined) this.onConfirm();
-			else if (this.me()?.holding === "") attack.FireServer(this.aimPoint());
-		});
-		bind({ name: "Shove", key: Enum.KeyCode.F, button: hud.shove }, () => shove.FireServer());
+		bind(
+			{ name: "Attack", key: Enum.KeyCode.MouseLeftButton, button: hud.fire },
+			() => this.press(),
+			() => this.release(),
+		);
 		bind({ name: "Reload", key: Enum.KeyCode.R, button: hud.reload }, () => reload.FireServer());
+		bind({ name: "Draw", key: Enum.KeyCode.V, button: hud.draw }, () => draw.FireServer());
 		bind({ name: "Shoulder", key: Enum.KeyCode.Q, button: hud.shoulder }, () => {
 			this.side = -this.side;
 		});
 		bind(
 			{ name: "Aim", key: Enum.KeyCode.MouseRightButton },
-			() => this.setAim(true),
-			() => this.setAim(false),
+			() => this.second(true),
+			() => this.second(false),
 		);
-		// Holding a thumb on Aim would leave none for the camera, so on a phone it toggles.
-		hud.aim.Activated.Connect(() => this.setAim(!this.aiming));
+		// A guard is held up. Holding a thumb on Aim would leave none for the camera, so that one toggles.
+		bind(
+			{ name: "TouchAim", button: hud.aim },
+			() => (this.hasGunOut() ? this.setAim(!this.aiming) : this.setGuard(true)),
+			() => this.setGuard(false),
+		);
+		task.spawn(() => {
+			const step = player.WaitForChild(FIGHT_CONTEXT).WaitForChild(STEP_ACTION);
+			const touch = new Instance("InputBinding");
+			touch.UIButton = hud.step;
+			touch.Parent = step;
+		});
 		hud.weapon.Activated.Connect(() => loadout.FireServer(0));
 		hud.portraits.forEach((portrait, index) =>
 			portrait.weapon.Activated.Connect(() => loadout.FireServer(commandSlots()[index])),
 		);
-		RunService.RenderStepped.Connect((dt) => this.moveCamera(dt));
+		waitForRemote(RemoteName.Fight).OnClientEvent.Connect((event) => {
+			poser.tell(event as FightEvent);
+			impact.tell(event as FightEvent);
+		});
+		impact.onStruck = (from, heavy) => hud.showHitFrom(from, heavy);
+		impact.onWord = (id, word) => hud.sayAbove(this.fighters.find((each) => each.id === id)?.root, word);
+		RunService.RenderStepped.Connect((dt) => {
+			this.moveCamera(dt);
+			this.act();
+		});
 	}
 
 	public refresh(fighters: ReadonlyArray<FighterView>): void {
 		this.fighters = fighters;
 		const me = this.me();
 		if (me === undefined) return;
-		if (this.aiming && (me.holding !== "" || me.down)) this.setAim(false);
-		const weapon = WEAPONS[me.weapon];
-		this.hud.setBoss(me.health, me.weapon, me.ammo, me.reloading, me.holding !== "");
+		const gunOut = isGun(me.weapon);
+		if (this.aiming && (me.holding !== "" || me.down || !gunOut)) this.setAim(false);
+		if (this.guarding && (me.holding !== "" || me.down || gunOut)) this.setGuard(false);
+		this.hud.setBoss(me);
 		const raid = myRaid();
 		if (raid !== undefined) this.hud.setSetting(raid.peaceful ? "quiet job" : "fight");
 		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;
-		this.hud.setAttackLabel(ordering ? "Confirm order" : weapon.type === "gun" ? "Fire" : "Strike", ordering);
-		const watching = weapon.type === "gun" && this.aiming;
-		this.hud.setAim(this.aiming, watching && this.isBlocked(me), ordering);
+		this.hud.setAttackLabel(ordering ? "Confirm order" : gunOut ? "Fire" : "Strike", ordering);
+		this.hud.setAim(this.aiming || this.guarding, gunOut, this.aiming && this.isBlocked(me), ordering);
 	}
 
 	/** Where a click or the centre dot is pointing. */
@@ -86,6 +137,137 @@ export class CombatController {
 	private me(): FighterView | undefined {
 		return this.fighters.find((each) => each.mine && each.slot === 0);
 	}
+
+	private hasGunOut(): boolean {
+		const me = this.me();
+		return me !== undefined && isGun(me.weapon);
+	}
+
+	/** Free to attack or defend, as far as this screen knows. */
+	private ableTo(me: FighterView | undefined): me is FighterView {
+		return me !== undefined && me.encounter !== 0 && me.holding === "" && !me.down && !me.sittingOut;
+	}
+
+	// ── The attack button ──────────────────────────────────────────────────
+
+	private press(): void {
+		if (this.onConfirm !== undefined) {
+			this.onConfirm();
+			return;
+		}
+		const me = this.me();
+		if (!this.ableTo(me)) return;
+		if (isGun(me.weapon)) {
+			this.shots.FireServer(this.aimPoint());
+			return;
+		}
+		this.pressedAt = os.clock();
+		this.poser.charge(me.id, true);
+	}
+
+	/** Let go in time and it is a light strike. Holding on commits to a heavy one. */
+	private release(): void {
+		const since = this.pressedAt;
+		if (since === undefined) return;
+		this.pressedAt = undefined;
+		this.want("light");
+	}
+
+	private act(): void {
+		const now = os.clock();
+		if (this.pressedAt !== undefined && now - this.pressedAt >= HEAVY_HOLD_SECONDS) {
+			this.pressedAt = undefined;
+			this.want("heavy");
+		}
+		if (this.waiting === undefined) return;
+		if (now > this.waitingUntil) {
+			this.waiting = undefined;
+			return;
+		}
+		const strike = this.waiting;
+		if (this.strikeNow(strike)) this.waiting = undefined;
+	}
+
+	private want(strike: Strike): void {
+		const me = this.me();
+		if (me !== undefined) this.poser.charge(me.id, false);
+		if (this.strikeNow(strike)) return;
+		this.waiting = strike;
+		this.waitingUntil = os.clock() + EARLY_SECONDS;
+	}
+
+	private strikeNow(strike: Strike): boolean {
+		const me = this.me();
+		if (!this.ableTo(me) || isGun(me.weapon) || me.phase === "broken" || me.phase === "open") return false;
+		const { weapon } = me;
+		const now = os.clock();
+		const lands = startStrike(this.stance, weapon, strike, now);
+		if (lands === undefined) return false;
+		this.strikes.FireServer(strike, this.aimPoint());
+		this.poser.strikeNow(me.id, weapon, strike, chainStep(this.stance), lands - now);
+		this.impact.swing(me, weapon, strike, lands - now);
+		task.delay(lands - now, () => {
+			const landed = os.clock();
+			finishStrike(this.stance, weapon, this.wouldTouch(weapon), landed, PLAIN_SKILL);
+			settle(this.stance, landed);
+		});
+		return true;
+	}
+
+	/** A guess, only to know when the next strike may start. */
+	private wouldTouch(weapon: MeleeId): boolean {
+		const me = this.me();
+		if (me?.root === undefined) return false;
+		const from = flat(me.root.Position);
+		const facing = flat(me.root.CFrame.LookVector);
+		return this.fighters.some(
+			(each) =>
+				!each.mine &&
+				!each.down &&
+				!each.sittingOut &&
+				each.encounter === me.encounter &&
+				each.root !== undefined &&
+				inMeleeReach(from, facing, flat(each.root.Position), MELEE[weapon].reach),
+		);
+	}
+
+	// ── Guard and aim ──────────────────────────────────────────────────────
+
+	private second(on: boolean): void {
+		if (on && !this.hasGunOut()) this.setGuard(true);
+		else if (on) this.setAim(true);
+		else {
+			this.setAim(false);
+			this.setGuard(false);
+		}
+	}
+
+	private setGuard(on: boolean): void {
+		const me = this.me();
+		const allowed = on && this.ableTo(me) && !isGun(me.weapon);
+		if (allowed === this.guarding) return;
+		this.guarding = allowed;
+		this.guards.FireServer(allowed);
+		if (me !== undefined) this.poser.guardNow(me.id, allowed);
+		this.turnWithCamera();
+	}
+
+	private setAim(on: boolean): void {
+		const me = this.me();
+		const allowed = on && me?.holding === "" && !me.down && isGun(me.weapon) && myRaid() !== undefined;
+		this.aiming = allowed;
+		this.poser.aiming = allowed;
+		player.CameraMaxZoomDistance = allowed ? AIM_ZOOM : NORMAL_ZOOM;
+		this.turnWithCamera();
+	}
+
+	/** A guard only stops what is in front, so the player faces wherever they look. */
+	private turnWithCamera(): void {
+		gameSettings.RotationType =
+			this.aiming || this.guarding ? Enum.RotationType.CameraRelative : Enum.RotationType.MovementRelative;
+	}
+
+	// ── Pointing ───────────────────────────────────────────────────────────
 
 	private ownModels(): Array<Instance> {
 		const out = new Array<Instance>();
@@ -128,14 +310,6 @@ export class CombatController {
 		params.FilterDescendantsInstances = this.ownModels();
 		const hit = Workspace.Raycast(chest, target.sub(chest), params);
 		return hit !== undefined && hit.Position.sub(target).Magnitude > 3;
-	}
-
-	private setAim(on: boolean): void {
-		const me = this.me();
-		const allowed = on && me?.holding === "" && !me.down && myRaid() !== undefined;
-		this.aiming = allowed;
-		gameSettings.RotationType = allowed ? Enum.RotationType.CameraRelative : Enum.RotationType.MovementRelative;
-		player.CameraMaxZoomDistance = allowed ? AIM_ZOOM : NORMAL_ZOOM;
 	}
 
 	private moveCamera(dt: number): void {

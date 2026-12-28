@@ -70,7 +70,7 @@ export class ShiftJob extends FactoryJob {
 		scene.hire(
 			CHECKERS.map((at, i) => ({
 				name: i === 0 ? "Checker" : "Foreman",
-				weapon: i === 0 ? "pistol" : "bat",
+				weapon: i === 0 ? "fists" : "bat",
 				at,
 			})),
 		);

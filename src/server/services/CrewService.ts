@@ -7,16 +7,17 @@ import { Chore, HandsService } from "server/services/HandsService";
 import { createCrewModel } from "server/world/CrewModels";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 import { canHurt, isUp } from "shared/combat/combatRules";
-import { usefulRange, WeaponId, WEAPONS } from "shared/combat/weapons";
+import { GunWeapon, isGun, MELEE, usefulRange, WeaponId, WEAPONS } from "shared/combat/weapons";
 import {
-	CREW_AIM_ERROR_DEGREES,
-	CREW_ATTACK_SLOWDOWN,
-	SHOVE_REACH,
+	AIM_CUE_SECONDS,
+	CREW_FLINCH_SECONDS,
+	CREW_WARNING_SECONDS,
 	SPRINT_SPEED,
 	VAN_REACH,
 	WALK_SPEED,
 } from "shared/config/balance";
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
+import { DuelMind, newMind, think } from "shared/crew/meleeBrain";
 import { AllyOption, CrewOrder, describeOrder, LootOption, orderFromPoint } from "shared/crew/orders";
 import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
@@ -24,11 +25,20 @@ import { FighterAttribute, MOST_TEXT } from "shared/tags";
 const PathfindingService = game.GetService("PathfindingService");
 const Workspace = game.GetService("Workspace");
 
+const FLAT = new Vector3(1, 0, 1);
 const EYES = new Vector3(0, 1.5, 0);
 const KNEES = new Vector3(0, -0.6, 0);
 const REPATH_SECONDS = 2.5;
 const STUCK_SECONDS = 2.5;
 const HELP_REACH = 4;
+/** A rival this close to somebody carrying is a threat, and this is how far in front a protector stands. */
+const THREAT_REACH = 16;
+const SHIELD_GAP = 5;
+/** A goal this close to their target means they came to fight. */
+const FIGHTING_REACH = 9;
+/** They close in this long before their next strike. */
+const STEP_IN_SECONDS = 0.45;
+const CIRCLING_SPEED = 9;
 const FOLLOW_ASIDE = 5.5;
 const FOLLOW_BEHIND = 2;
 /** Helped up, but not healed. */
@@ -59,6 +69,14 @@ interface Member {
 	targetId: string | undefined;
 	targetSince: number;
 	nextAttackAt: number;
+	/** Since when they have been pointing a gun at their target. */
+	aimSince: number | undefined;
+	readonly mind: DuelMind;
+	/** Which way round they are circling, and until when. */
+	circling: number;
+	turnsAt: number;
+	/** Longer breaks between attacks when above 1. */
+	readonly patience: number;
 	/** Leaves the post to carry a teammate out. */
 	rescues: boolean;
 	alarm: Point | undefined;
@@ -86,6 +104,8 @@ export interface CrewSetup {
 	readonly patrolTo?: Point;
 	readonly rescues?: boolean;
 	readonly savable?: boolean;
+	/** Longer breaks between attacks when above 1. */
+	readonly patience?: number;
 }
 
 /** A guard's post in world coordinates. */
@@ -162,6 +182,11 @@ export class CrewService {
 			targetId: undefined,
 			targetSince: 0,
 			nextAttackAt: 0,
+			aimSince: undefined,
+			mind: newMind(),
+			circling: 1,
+			turnsAt: 0,
+			patience: setup.patience ?? 1,
 			rescues: setup.rescues ?? false,
 			alarm: undefined,
 			alarmUntil: 0,
@@ -252,9 +277,8 @@ export class CrewService {
 			this.useHands(member, decision);
 			if (decision.turn === true) this.turnRound(member);
 
-			if (decision.shoveId !== undefined) this.shove(member, decision.shoveId);
 			this.fight(member, decision.attackId, now);
-			this.walk(member, decision.goal, now);
+			this.walk(member, this.footwork(member, decision, now), now);
 			if (member.body.setup.owner !== 0) this.report(member, decision.status, decision.problem ?? "");
 			if (decision.finished === true) this.setOrder(member, member.standing);
 		}
@@ -383,11 +407,6 @@ export class CrewService {
 
 		const weapon = WEAPONS[body.fighter.weapon];
 		const van = body.rescueAt;
-		const carrier = rivals.find(
-			(seen) =>
-				(body.stats.protects || this.fighters.isHolding(seen.id)) &&
-				distance(here, seen.position) <= SHOVE_REACH - 0.5,
-		);
 		const loose = member.defending ? this.carry.droppedNear(body.site, here, LOOSE_SIGHT) : undefined;
 		const item = order.lootId !== undefined ? this.carry.board.get(order.lootId) : undefined;
 		const allyBody = order.allyId !== undefined ? this.fighters.get(order.allyId) : undefined;
@@ -414,13 +433,30 @@ export class CrewService {
 			ally,
 			allyLeftVan: member.allyLeftVan,
 			routeBlocked: member.blocked,
-			carrierId: carrier?.id,
+			shield: body.stats.protects ? this.shieldFor(body, rivals) : undefined,
 			guarding: member.defending && member.floor === 0 && order === member.standing,
 			thieves: rivals.filter((seen) => this.fighters.isHolding(seen.id)).map((seen) => seen.position),
 			loose: loose?.position,
 			alarm: this.alarmFor(member, here),
 			wounded: member.defending && member.rescues ? this.woundedNear(body) : undefined,
 		};
+	}
+
+	/** Between a teammate with full hands and the nearest rival who could reach them. */
+	private shieldFor(body: Body, rivals: CrewView["rivals"]): Point | undefined {
+		for (const other of this.fighters.alongside(body)) {
+			if (other === body || !isUp(other.fighter) || !this.fighters.isHolding(other.setup.id)) continue;
+			const at = this.fighters.pointOf(other);
+			const threat = rivals.find((rival) => distance(rival.position, at) <= THREAT_REACH);
+			if (threat === undefined) continue;
+			const gap = math.max(1, distance(threat.position, at));
+			const share = math.min(0.6, SHIELD_GAP / gap);
+			return {
+				x: at.x + (threat.position.x - at.x) * share,
+				z: at.z + (threat.position.z - at.z) * share,
+			};
+		}
+		return undefined;
 	}
 
 	private alarmFor(member: Member, here: Point): Point | undefined {
@@ -454,37 +490,101 @@ export class CrewService {
 		return { x: target.X, z: target.Z };
 	}
 
-	private shove(member: Member, targetId: string): void {
-		const target = this.fighters.get(targetId);
-		const root = member.body.root;
-		if (target === undefined || os.clock() < member.body.fighter.nextShoveAt) return;
-		const ahead = target.root.Position.sub(root.Position).mul(new Vector3(1, 0, 1));
-		if (ahead.Magnitude > 0.1) root.CFrame = CFrame.lookAt(root.Position, root.Position.add(ahead));
-		this.combat.shove(member.body.setup.id);
-	}
-
 	private fight(member: Member, targetId: string | undefined, now: number): void {
 		if (targetId !== member.targetId) {
 			member.targetId = targetId;
 			member.targetSince = now;
+			member.aimSince = undefined;
 		}
-		const target = targetId !== undefined ? this.fighters.get(targetId) : undefined;
-		if (target === undefined || now - member.targetSince < member.body.stats.reaction || now < member.nextAttackAt)
-			return;
 		const { body } = member;
-		const weapon = WEAPONS[body.fighter.weapon];
-		const gap = target.root.Position.sub(body.root.Position);
-		if (weapon.type === "melee") {
-			const ahead = gap.mul(new Vector3(1, 0, 1));
-			if (ahead.Magnitude > 0.1) {
-				body.root.CFrame = CFrame.lookAt(body.root.Position, body.root.Position.add(ahead));
-			}
+		const target = targetId !== undefined ? this.fighters.get(targetId) : undefined;
+		if (target === undefined || this.fighters.isHolding(body.setup.id)) {
+			member.mind.guardUntil = 0;
+			if (body.fighter.stance.guarding) this.combat.guard(body.setup.id, false);
+			return;
 		}
-		const drift = math.tan(math.rad(CREW_AIM_ERROR_DEGREES)) * gap.Magnitude;
-		const miss = new Vector3(math.random() - 0.5, (math.random() - 0.5) * 0.5, math.random() - 0.5).mul(2 * drift);
-		if (this.combat.attack(body.setup.id, target.root.Position.add(miss)) === "ok") {
-			member.nextAttackAt = now + weapon.interval * CREW_ATTACK_SLOWDOWN;
+		if (now - member.targetSince < body.stats.reaction) return;
+		if (isGun(body.fighter.weapon)) this.shootAt(member, target, now);
+		else this.duel(member, target, now);
+	}
+
+	/** Everyone sees the gun come up before it goes off, and a hit in that time spoils the shot. */
+	private shootAt(member: Member, target: Body, now: number): void {
+		const { body } = member;
+		if (now < member.nextAttackAt || body.fighter.reloadEndsAt !== undefined) return;
+		if (member.aimSince !== undefined && body.struckAt > member.aimSince) {
+			member.aimSince = undefined;
+			member.nextAttackAt = now + 0.4;
+			return;
 		}
+		if (member.aimSince === undefined) {
+			member.aimSince = now;
+			this.combat.takeAim(body, target.root.Position, AIM_CUE_SECONDS);
+			return;
+		}
+		if (now - member.aimSince < AIM_CUE_SECONDS) return;
+		member.aimSince = undefined;
+		const flinching = now - body.struckAt < CREW_FLINCH_SECONDS;
+		const cone = body.stats.aimDegrees + (flinching ? body.stats.flinchDegrees : 0);
+		this.combat.shoot(body.setup.id, target.root.Position, cone);
+		member.nextAttackAt = now + (WEAPONS[body.fighter.weapon] as GunWeapon).interval;
+	}
+
+	/**
+	 * Up close, people keep their distance, circle, and step in to strike,
+	 * instead of walking into each other.
+	 */
+	private footwork(member: Member, { goal }: CrewDecision, now: number): Point {
+		const { body, mind } = member;
+		const { fighter } = body;
+		const { humanoid } = body;
+		const target = member.targetId !== undefined ? this.fighters.get(member.targetId) : undefined;
+		const here = this.fighters.pointOf(body);
+		const there = target !== undefined ? this.fighters.pointOf(target) : undefined;
+		// Only when they came here to fight, not when they are on their way somewhere.
+		const fighting =
+			there !== undefined && !isGun(fighter.weapon) && isUp(fighter) && distance(goal, there) < FIGHTING_REACH;
+		if (humanoid.AutoRotate === fighting) humanoid.AutoRotate = !fighting;
+		if (!fighting || target === undefined || there === undefined) return goal;
+		const theirs = target.fighter.weapon;
+		const reach = MELEE[fighter.melee].reach;
+		const resting = now < mind.nextAt - STEP_IN_SECONDS;
+		const range = resting && !isGun(theirs) ? MELEE[theirs].reach + 0.8 : reach * 0.7;
+		const gap = math.max(0.5, distance(here, there));
+		if (gap > range + 4) return goal;
+		if (now >= member.turnsAt) {
+			member.circling = math.random() < 0.5 ? 1 : -1;
+			member.turnsAt = now + 1.2 + math.random() * 1.6;
+		}
+		const angle = math.atan2(here.z - there.z, here.x - there.x) + member.circling * (resting ? 0.35 : 0.1);
+		return { x: there.x + math.cos(angle) * range, z: there.z + math.sin(angle) * range };
+	}
+
+	private duel(member: Member, target: Body, now: number): void {
+		const { body, mind } = member;
+		const { fighter, setup, stats } = body;
+		const away = body.root.Position.sub(target.root.Position).mul(FLAT);
+		this.combat.face(body, away.mul(-1), 0.995);
+		const theirs = target.fighter;
+		const move = think(mind, {
+			now,
+			gap: away.Magnitude,
+			reach: MELEE[fighter.melee].reach - 0.4,
+			theirReach: isGun(theirs.weapon) ? 0 : MELEE[theirs.melee].reach,
+			me: fighter.stance,
+			them: isGun(theirs.weapon) || this.fighters.isHolding(target.setup.id) ? undefined : theirs.stance,
+			facingMe: away.Magnitude < 0.1 || target.root.CFrame.LookVector.Dot(away.Unit) > 0.5,
+			reaction: stats.reaction,
+			struckAgo: now - body.struckAt,
+			patience: member.patience,
+			roll: () => math.random(),
+		});
+		if (move.guard !== fighter.stance.guarding) this.combat.guard(setup.id, move.guard);
+		if (move.step === true) {
+			// To one side, and a little back.
+			const side = away.Unit.Cross(Vector3.yAxis).mul(math.random() < 0.5 ? 1 : -1);
+			this.combat.sidestep(setup.id, side.add(away.Unit.mul(0.5)));
+		} else if (move.strike !== undefined) this.combat.strike(setup.id, move.strike, CREW_WARNING_SECONDS);
 	}
 
 	private walk(member: Member, goal: Point, now: number): void {
@@ -506,7 +606,7 @@ export class CrewService {
 			member.movedAt = now;
 		}
 		const stuck = now - member.movedAt > STUCK_SECONDS;
-		const pace = gap > 14 ? SPRINT_SPEED : WALK_SPEED + 2;
+		const pace = !body.humanoid.AutoRotate ? CIRCLING_SPEED : gap > 14 ? SPRINT_SPEED : WALK_SPEED + 2;
 		if (pace !== body.pace) {
 			body.pace = pace;
 			this.fighters.refresh(body.setup.id);

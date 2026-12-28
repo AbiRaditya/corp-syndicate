@@ -1,22 +1,32 @@
 /** Everything on screen. The buttons are for thumbs; PC players see a key list instead. */
 
-import { WeaponId, WEAPONS } from "shared/combat/weapons";
+import { FighterView } from "client/world";
+import { GunId, isGun, WeaponId, WEAPONS } from "shared/combat/weapons";
 import { MAX_HEALTH } from "shared/config/balance";
 
+const Debris = game.GetService("Debris");
 const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
+const RunService = game.GetService("RunService");
 const StarterGui = game.GetService("StarterGui");
+const TweenService = game.GetService("TweenService");
 const UserInputService = game.GetService("UserInputService");
+const Workspace = game.GetService("Workspace");
 
 const DARK = Color3.fromRGB(28, 26, 28);
 const LIGHT = Color3.fromRGB(255, 240, 214);
 const READY = Color3.fromRGB(146, 40, 48);
 const GOLD = Color3.fromRGB(236, 182, 44);
+const STEEL = Color3.fromRGB(150, 168, 190);
+const MOST_PIPS = 3;
+const STRUCK_SECONDS = 0.7;
 const GREEN = Color3.fromRGB(110, 178, 104);
 const WARNING = Color3.fromRGB(255, 150, 120);
 
 const FIGHT_KEYS =
-	"Left click attack   Right click aim   Q swap side\nF shove   R reload   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+	"Click strike, hold for a heavy one   Right click guard\nF sidestep   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+const GUN_KEYS =
+	"Click fire   Right click aim   Q swap side\nR reload   V put away   F sidestep   Shift run\n1 / 2 pick a recruit, then click   G regroup";
 const CREW_KEYS = "1 / 2 pick a recruit, then click   G regroup";
 
 /** Where the Boss is, as far as the controls go. A quiet job is one without fighting. */
@@ -96,7 +106,8 @@ export class Hud {
 	private readonly gui = new Instance("ScreenGui");
 	public readonly context = this.roundButton("Context", "Take");
 	public readonly fire = this.roundButton("Fire", "Fire");
-	public readonly shove = this.roundButton("Shove", "Shove");
+	public readonly step = this.roundButton("Step", "Step");
+	public readonly draw = this.roundButton("Draw", "Gun");
 	public readonly aim = this.roundButton("Aim", "Aim");
 	public readonly reload = this.roundButton("Reload", "Reload");
 	public readonly shoulder = this.roundButton("Shoulder", "Swap side");
@@ -117,10 +128,16 @@ export class Hud {
 	private readonly healthBar: Frame;
 	private readonly healthText: TextLabel;
 	private readonly ammo: TextLabel;
+	private readonly armorBar: Frame;
+	private readonly pips = new Array<Frame>();
+	private readonly struck = new Instance("Frame");
+	private struckFrom: Vector3 | undefined;
+	private struckAt = 0;
+	private gunOut = false;
+	private gun: GunId | undefined;
 	private readonly work = new Instance("Frame");
 	private readonly workFill = new Instance("Frame");
 	private carrying = false;
-	private canReload = false;
 	private setting: Setting = "home";
 	private ordering = false;
 
@@ -207,6 +224,33 @@ export class Hud {
 		this.status.Parent = this.gui;
 		round(this.status, new UDim(0, 8));
 		this.healthBar = bar(this.status, UDim2.fromOffset(12, 32), UDim2.fromOffset(256, 12));
+		this.armorBar = bar(this.status, UDim2.fromOffset(12, 27), UDim2.fromOffset(256, 4));
+		this.armorBar.BackgroundColor3 = STEEL;
+		for (let i = 0; i < MOST_PIPS; i++) {
+			const pip = new Instance("Frame");
+			pip.Size = UDim2.fromOffset(16, 6);
+			pip.Position = UDim2.fromOffset(196 + i * 20, 13);
+			pip.BorderSizePixel = 0;
+			pip.Parent = this.status;
+			round(pip, new UDim(0.5, 0));
+			this.pips.push(pip);
+		}
+		this.struck.Name = "Struck";
+		this.struck.Size = UDim2.fromOffset(240, 240);
+		this.struck.Position = UDim2.fromScale(0.5, 0.5);
+		this.struck.AnchorPoint = new Vector2(0.5, 0.5);
+		this.struck.BackgroundTransparency = 1;
+		this.struck.Visible = false;
+		this.struck.Parent = this.gui;
+		const edge = new Instance("Frame");
+		edge.Name = "Edge";
+		edge.AnchorPoint = new Vector2(0.5, 0);
+		edge.Position = UDim2.fromScale(0.5, 0);
+		edge.BackgroundColor3 = Color3.fromRGB(255, 104, 84);
+		edge.BorderSizePixel = 0;
+		edge.Parent = this.struck;
+		round(edge, new UDim(0.5, 0));
+		RunService.RenderStepped.Connect(() => this.turnStruck());
 		this.healthText = plain(makeLabel(this.status, 16));
 		this.healthText.Position = UDim2.fromOffset(12, 6);
 		this.healthText.Size = UDim2.fromOffset(70, 20);
@@ -291,17 +335,65 @@ export class Hud {
 		this.message.Visible = text !== undefined;
 	}
 
-	public setBoss(health: number, weapon: WeaponId, ammo: number, reloading: boolean, carrying: boolean): void {
-		const def = WEAPONS[weapon];
-		this.healthText.Text = tostring(health);
-		this.healthBar.Size = UDim2.fromScale(health / MAX_HEALTH, 1);
-		this.healthBar.BackgroundColor3 = health <= 30 ? Color3.fromRGB(206, 74, 62) : GREEN;
-		this.weapon.Text = def.label;
-		if (def.type !== "gun") this.ammo.Text = "";
-		else this.ammo.Text = reloading ? "Reloading" : `${ammo} / ${def.magazine}`;
-		this.carrying = carrying;
-		this.canReload = def.type === "gun";
+	public setBoss(me: FighterView): void {
+		const { health, maxHealth, armor, maxArmor, weapon, gun, ammo, reserve, blocks, maxBlocks, phase } = me;
+		this.healthText.Text = armor > 0 ? `${health} +${armor}` : tostring(health);
+		this.healthBar.Size = UDim2.fromScale(health / maxHealth, 1);
+		this.healthBar.BackgroundColor3 = health <= maxHealth * 0.3 ? Color3.fromRGB(206, 74, 62) : GREEN;
+		this.armorBar.Size = UDim2.fromScale(maxArmor > 0 ? armor / maxArmor : 0, 1);
+		(this.armorBar.Parent as Frame).Visible = maxArmor > 0;
+		this.weapon.Text = WEAPONS[weapon].label;
+		this.gunOut = isGun(weapon);
+		this.gun = gun;
+		if (!this.gunOut) this.ammo.Text = "";
+		else this.ammo.Text = me.reloading ? "Reloading" : `${ammo} / ${reserve}`;
+		// How much more the guard can take.
+		this.pips.forEach((pip, index) => {
+			pip.Visible = !this.gunOut && this.setting === "fight" && index < maxBlocks;
+			const whole = index < blocks && phase !== "broken";
+			pip.BackgroundColor3 = whole ? (phase === "guard" ? GOLD : STEEL) : Color3.fromRGB(70, 64, 62);
+		});
+		this.carrying = me.holding !== "";
 		this.showButtons();
+	}
+
+	/** A mark at the edge of the middle, on the side the hit came from. */
+	public showHitFrom(from: Vector3, heavy: boolean): void {
+		this.struckFrom = from;
+		this.struckAt = os.clock();
+		const edge = this.struck.FindFirstChild("Edge") as Frame;
+		edge.Size = UDim2.fromOffset(heavy ? 96 : 62, heavy ? 10 : 7);
+	}
+
+	private turnStruck(): void {
+		const age = os.clock() - this.struckAt;
+		const camera = Workspace.CurrentCamera;
+		this.struck.Visible = this.struckFrom !== undefined && age < STRUCK_SECONDS && camera !== undefined;
+		if (!this.struck.Visible) return;
+		const way = camera!.CFrame.VectorToObjectSpace(this.struckFrom!);
+		this.struck.Rotation = math.deg(math.atan2(way.X, -way.Z));
+		(this.struck.FindFirstChild("Edge") as Frame).BackgroundTransparency = (age / STRUCK_SECONDS) ** 2;
+	}
+
+	/** One word over somebody's head: Blocked, Parry, Guard broken. */
+	public sayAbove(who: BasePart | undefined, word: string): void {
+		if (who === undefined) return;
+		const sign = new Instance("BillboardGui");
+		sign.Size = UDim2.fromOffset(150, 30);
+		sign.StudsOffsetWorldSpace = new Vector3(0, 2.6, 0);
+		sign.AlwaysOnTop = true;
+		sign.LightInfluence = 0;
+		sign.Adornee = who;
+		const label = plain(makeLabel(sign, 18), false);
+		label.Size = UDim2.fromScale(1, 1);
+		label.Text = word;
+		label.TextColor3 = GOLD;
+		label.TextStrokeTransparency = 0.35;
+		sign.Parent = this.gui;
+		const rise = new TweenInfo(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
+		TweenService.Create(sign, rise, { StudsOffsetWorldSpace: new Vector3(0, 4, 0) }).Play();
+		TweenService.Create(label, rise, { TextTransparency: 1, TextStrokeTransparency: 1 }).Play();
+		Debris.AddItem(sign, 0.75);
 	}
 
 	public setAttackLabel(text: string, ordering: boolean): void {
@@ -311,11 +403,13 @@ export class Hud {
 		this.fire.TextColor3 = ordering ? DARK : LIGHT;
 	}
 
-	public setAim(on: boolean, blocked: boolean, ordering: boolean): void {
-		const show = on && !this.carrying;
+	/** The second button: a guard up close, the sights with a gun. */
+	public setAim(on: boolean, gun: boolean, blocked: boolean, ordering: boolean): void {
+		const show = on && gun && !this.carrying;
 		this.crosshair.Visible = (show && !blocked) || (ordering && this.isTouch());
 		this.crosshair.BackgroundColor3 = ordering ? GOLD : LIGHT;
 		this.blocked.Visible = show && blocked && !ordering;
+		this.aim.Text = gun ? "Aim" : "Guard";
 		this.aim.BackgroundColor3 = on ? READY : DARK;
 	}
 
@@ -394,13 +488,15 @@ export class Hud {
 		const touch = this.isTouch();
 		const attack = touch && this.setting === "fight" && !this.carrying;
 		this.fire.Visible = attack || (touch && this.ordering);
-		this.shove.Visible = attack;
+		this.step.Visible = attack;
+		this.draw.Visible = attack && this.gun !== undefined;
+		this.draw.Text = this.gunOut ? "Put away" : WEAPONS[this.gun ?? "pistol"].label;
 		this.aim.Visible = attack;
-		this.shoulder.Visible = attack;
-		this.reload.Visible = attack && this.canReload;
+		this.shoulder.Visible = attack && this.gunOut;
+		this.reload.Visible = attack && this.gunOut;
 		this.run.Visible = touch;
 		this.keys.Visible = !touch;
-		this.keys.Text = KEYS[this.setting];
+		this.keys.Text = this.setting === "fight" && this.gunOut ? GUN_KEYS : KEYS[this.setting];
 		this.regroup.Visible = this.setting !== "strip";
 	}
 
@@ -413,7 +509,8 @@ export class Hud {
 		return [
 			[this.fire, [74, 108, 14], [100, 190, 90]],
 			[this.context, [64, 192, 14], [86, 304, 90]],
-			[this.shove, [56, 118, 98], [76, 196, 204]],
+			[this.step, [56, 118, 98], [76, 196, 204]],
+			[this.draw, [46, 146, 164], [62, 230, 290]],
 			[this.aim, [56, 26, 102], [76, 72, 224]],
 			[this.run, [50, 186, 88], [68, 290, 190]],
 			[this.reload, [46, 30, 170], [62, 78, 314]],

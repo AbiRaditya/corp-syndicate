@@ -11,10 +11,10 @@ export class CaseJob extends FactoryJob {
 	public begin(): void {
 		for (const spot of VAULT_CASES) this.scene.putCase(spot, this.exit());
 		this.scene.hire([
-			{ name: "Watchman", weapon: "pistol", at: PICKUP_RIVALS[0] },
+			{ name: "Watchman", weapon: "bat", at: PICKUP_RIVALS[0] },
 			{ name: "Foreman", weapon: "bat", at: PICKUP_RIVALS[1] },
-			{ name: "Driver", weapon: "pistol", at: PICKUP_RIVALS[2] },
-			{ name: "Boss man", weapon: "shotgun", at: PICKUP_RIVALS[3] },
+			{ name: "Driver", weapon: "fists", at: PICKUP_RIVALS[2] },
+			{ name: "Boss man", weapon: "crowbar", at: PICKUP_RIVALS[3] },
 		]);
 	}
 

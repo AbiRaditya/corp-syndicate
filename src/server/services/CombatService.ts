@@ -1,6 +1,6 @@
 /**
  * Every hit in the game is decided here, from where the server says people
- * are. A client only sends where it was pointing.
+ * are. A client only says what it wants to do and where it was pointing.
  */
 
 import { CarryService } from "server/services/CarryService";
@@ -10,18 +10,30 @@ import {
 	applyDamage,
 	AttackVerdict,
 	canHurt,
+	draw,
 	fallVelocity,
 	inMeleeReach,
 	isUp,
-	stagger,
 	tickReload,
-	tryAttack,
 	tryReload,
-	tryShove,
+	tryShoot,
 } from "shared/combat/combatRules";
-import { GunWeapon, MeleeWeapon, pelletDamageAt, WEAPONS } from "shared/combat/weapons";
-import { BOSS_RETURN_SECONDS, SHOVE_REACH, SHOVE_SPEED, STAGGER_SECONDS } from "shared/config/balance";
-import { EffectName } from "shared/remotes";
+import { FightEvent } from "shared/combat/events";
+import {
+	chainStep,
+	Contact,
+	finishStrike,
+	isExposed,
+	isFront,
+	knockOpen,
+	meet,
+	setGuard,
+	settle,
+	startStrike,
+	trySidestep,
+} from "shared/combat/melee";
+import { GUNS, GunWeapon, isGun, MELEE, pelletDamageAt, Strike, strikeDamage } from "shared/combat/weapons";
+import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS } from "shared/config/balance";
 import { Rng } from "shared/rng";
 import { ROOF_FOOT } from "shared/defense/layout";
 import { LOOKOUT_FOOT } from "shared/world/districtLayout";
@@ -29,132 +41,178 @@ import { fightAllowed, isDistrict, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
 
 const Debris = game.GetService("Debris");
+const Players = game.GetService("Players");
 const Workspace = game.GetService("Workspace");
 const CHEST = new Vector3(0, 1.2, 0);
 const FLAT = new Vector3(1, 0, 1);
 const ROOF_HEIGHT = 22;
+/** A strike pressed this much before the last one is over still counts. */
+const EARLY_SECONDS = 0.2;
 
 function flat(v: Vector3): Point {
 	return { x: v.X, z: v.Z };
 }
 
+/** Where a hit came from, for the one it lands on. */
+interface Blow {
+	readonly by: Body;
+	readonly heavy: boolean;
+	readonly at: Vector3;
+	/** The part of the body it reached. */
+	readonly part?: BasePart;
+}
+
 export class CombatService {
 	private readonly rng = new Rng(os.time());
-	/** Told whenever someone is hit or shoved, to break off what they were doing. */
+	/** Told whenever someone is hit, to break off what they were doing. */
 	public onInterrupted: (id: string) => void = () => {};
 	/** Told when someone who can be carried to safety goes down. */
 	public onDown: (body: Body) => void = () => {};
+	/** Told when a recruit does something that teaches them: "melee" or "firearms". */
+	public onPracticed: (id: string, skill: "melee" | "firearms") => void = () => {};
 
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
-		private readonly effects: RemoteEvent,
+		private readonly screens: RemoteEvent,
 	) {}
 
-	public attack(id: string, aim?: Vector3): AttackVerdict {
+	// ── Up close ───────────────────────────────────────────────────────────
+
+	/** A player strikes at whoever they point at, or at what is right in front of them. */
+	public strikeAt(id: string, strike: Strike, aim: Vector3, early = true): void {
+		const body = this.fighters.get(id);
+		if (body === undefined) return;
+		const { stance } = body.fighter;
+		const now = os.clock();
+		// Their screen may be a moment ahead of this server, and that should not cost them the strike.
+		if (early && stance.phase === "recover" && stance.until > now && stance.until - now <= EARLY_SECONDS) {
+			task.delay(stance.until - now + 0.01, () => this.strikeAt(id, strike, aim, false));
+			return;
+		}
+		if (this.strike(id, strike) !== "ok") return;
+		this.face(body, this.towards(body, aim));
+	}
+
+	/** Which way a strike goes: at a rival close to where they point, so nobody swings past someone's ear. */
+	private towards(body: Body, aim: Vector3): Vector3 {
+		const wanted = aim.sub(body.root.Position).mul(FLAT);
+		const way = wanted.Magnitude > 0.5 ? wanted.Unit : body.root.CFrame.LookVector;
+		const reach = MELEE[body.fighter.melee].reach + 2;
+		let best = way;
+		let bestGap = reach;
+		for (const other of this.fighters.inFightWith(body)) {
+			if (!canHurt(body.fighter, other.fighter)) continue;
+			const gap = other.root.Position.sub(body.root.Position).mul(FLAT);
+			if (gap.Magnitude > bestGap || gap.Magnitude < 0.1 || gap.Unit.Dot(way) < 0.35) continue;
+			best = gap.Unit;
+			bestGap = gap.Magnitude;
+		}
+		return best;
+	}
+
+	/** `warning` is extra time to see it coming, which everyone but a player gives. */
+	public strike(id: string, strike: Strike, warning = 0): AttackVerdict {
 		const body = this.fighters.get(id);
 		if (body === undefined) return "down";
-		// Nobody can start anything outside a raid.
-		if (body.fighter.encounter === 0) return "peace";
-		const verdict = tryAttack(body.fighter, os.clock(), this.fighters.isHolding(id));
-		if (verdict === "empty") this.reload(id);
-		if (verdict !== "ok") return verdict;
-		const weapon = WEAPONS[body.fighter.weapon];
-		if (weapon.type === "gun") {
-			this.fire(body, weapon, aim);
-			if (body.fighter.ammo === 0) this.reload(id);
-		} else {
-			this.swing(body);
-			task.delay(weapon.windup, () => this.land(body, weapon));
-		}
-		this.fighters.refresh(id);
-		return verdict;
-	}
-
-	public reload(id: string): void {
-		const body = this.fighters.get(id);
-		if (body === undefined || !tryReload(body.fighter, os.clock(), this.fighters.isHolding(id))) return;
-		this.show("reload", body.root.Position);
-		this.fighters.refresh(id);
-	}
-
-	public shove(id: string): void {
-		const body = this.fighters.get(id);
-		if (body === undefined || body.fighter.encounter === 0) return;
-		if (!tryShove(body.fighter, os.clock(), this.fighters.isHolding(id), body.stats.shoveCooldown)) return;
-		this.swing(body);
-		const target = this.nearestInFront(body, SHOVE_REACH);
-		if (target === undefined) return;
-		stagger(target.fighter, os.clock());
-		this.carry.forceDrop(target);
-		this.onInterrupted(target.setup.id);
-		this.fighters.refresh(target.setup.id);
-		const away = target.root.Position.sub(body.root.Position).mul(FLAT);
-		const direction = away.Magnitude > 0.1 ? away.Unit : body.root.CFrame.LookVector;
-		this.push(target.root, direction.mul(SHOVE_SPEED), body.stats.shovePush / SHOVE_SPEED);
-		this.show("shove", target.root.Position);
-		task.delay(STAGGER_SECONDS + 0.05, () => this.fighters.refresh(target.setup.id));
-	}
-
-	/** Reloads that have finished, and Bosses who are due back on their feet. */
-	public step(bodies: ReadonlyArray<Body>): void {
+		const { fighter } = body;
+		// Nobody can start anything outside a fight.
+		if (fighter.encounter === 0) return "peace";
+		if (!isUp(fighter)) return "down";
+		if (this.fighters.isHolding(id)) return "carrying";
+		if (isGun(fighter.weapon)) return "busy";
 		const now = os.clock();
-		for (const body of bodies) {
-			if (tickReload(body.fighter, now)) this.fighters.refresh(body.setup.id);
-			const since = body.fighter.downSince;
-			if (body.setup.isPlayer && body.returns && since !== undefined && now - since >= BOSS_RETURN_SECONDS) {
-				this.fighters.recover(body.setup.id);
-				this.fighters.place(body.setup.id, body.returnTo);
-			}
+		const lands = startStrike(fighter.stance, fighter.melee, strike, now, warning);
+		if (lands === undefined) return "busy";
+		this.show({
+			kind: "strike",
+			id,
+			strike,
+			weapon: fighter.melee,
+			step: chainStep(fighter.stance),
+			seconds: lands - now,
+		});
+		this.fighters.refresh(id);
+		task.delay(lands - now, () => this.land(body, strike, lands));
+		return "ok";
+	}
+
+	/** The end of a swing: whoever is still in front and in reach is met by it. */
+	private land(body: Body, strike: Strike, lands: number): void {
+		const { fighter, stats } = body;
+		const { stance } = fighter;
+		// Knocked open, knocked down or replaced since it began.
+		if (stance.phase !== strike || stance.until !== lands || this.fighters.get(body.setup.id) !== body) return;
+		if (!isUp(fighter) || this.fighters.isHolding(body.setup.id)) return;
+		const target = this.nearestInFront(body, MELEE[fighter.melee].reach);
+		const now = os.clock();
+		finishStrike(stance, fighter.melee, target !== undefined, now, stats);
+		if (target === undefined) {
+			this.fighters.refresh(body.setup.id);
+			return;
 		}
+		// What a player saw a moment ago and answered in time should count.
+		const late = target.fighter.stance.phase !== "guard" ? this.lagOf(target) : 0;
+		if (late > 0) task.delay(late, () => this.connect(body, target, strike, now));
+		else this.connect(body, target, strike, now);
 	}
 
-	/** Can these two see each other, ignoring people and loot? */
-	public clearLine(from: Vector3, to: Vector3): boolean {
-		return Workspace.Raycast(from, to.sub(from), this.sceneryOnly()) === undefined;
-	}
-
-	public sceneryOnly(): RaycastParams {
-		const params = new RaycastParams();
-		params.FilterType = Enum.RaycastFilterType.Exclude;
-		params.FilterDescendantsInstances = [...this.fighters.models(), this.carry.folder];
-		return params;
-	}
-
-	private fire(body: Body, gun: GunWeapon, aim: Vector3 | undefined): void {
-		const chest = body.root.Position.add(CHEST);
-		const wanted = aim !== undefined ? aim.sub(chest) : body.root.CFrame.LookVector;
-		const direction = wanted.Magnitude > 0.5 ? wanted.Unit : body.root.CFrame.LookVector;
-		this.face(body, direction);
-		// Starting inside the shooter's own body means a wall can never be behind the muzzle.
-		const muzzle = chest.add(direction.mul(0.8));
-		const params = this.targetsOf(body);
-		const damage = new Map<Body, number>();
-		const ends = new Array<Vector3>();
-		for (let i = 0; i < gun.pellets; i++) {
-			const turn = this.rng.nextNumber() * math.pi * 2;
-			const tilt = math.rad(gun.spreadDegrees) * math.sqrt(this.rng.nextNumber());
-			const path = CFrame.lookAt(Vector3.zero, direction)
-				.mul(CFrame.Angles(0, 0, turn))
-				.mul(CFrame.Angles(tilt, 0, 0)).LookVector;
-			const hit = Workspace.Raycast(muzzle, path.mul(gun.maxRange), params);
-			ends.push(hit?.Position ?? muzzle.add(path.mul(gun.maxRange)));
-			if (hit === undefined) continue;
-			const target = this.fighters.fromPart(hit.Instance);
-			if (target === undefined || !canHurt(body.fighter, target.fighter)) continue;
-			if (!fightAllowed(body.site, flat(muzzle), flat(hit.Position))) continue;
-			damage.set(target, (damage.get(target) ?? 0) + pelletDamageAt(gun, hit.Distance));
+	private connect(body: Body, target: Body, strike: Strike, landed: number): void {
+		if (!canHurt(body.fighter, target.fighter)) return;
+		const towards = body.root.Position.sub(target.root.Position).mul(FLAT);
+		const from = towards.Magnitude > 0.1 ? towards.Unit : target.root.CFrame.LookVector;
+		const front = isFront(flat(target.root.CFrame.LookVector.mul(FLAT).Unit), flat(from));
+		const holding = this.fighters.isHolding(target.setup.id);
+		const contact: Contact = holding ? "hit" : meet(target.fighter.stance, strike, front, landed, target.stats);
+		const heavy = strike === "heavy";
+		const at = target.root.Position.add(from.mul(0.9)).add(CHEST.mul(heavy ? 0.6 : 1));
+		this.onPracticed(contact === "blocked" || contact === "parried" ? target.setup.id : body.setup.id, "melee");
+		if (contact === "hit") {
+			const damage = strikeDamage(body.fighter.melee, strike, body.stats.strength);
+			this.hurt(target, damage, { by: body, heavy, at });
+			return;
 		}
-		this.show("shot", muzzle.add(direction.mul(1.6)), ends);
-		for (const [target, amount] of damage) this.hurt(target, math.round(amount), body);
+		if (contact === "parried") knockOpen(body.fighter.stance, os.clock());
+		this.tellContact(target, { by: body, heavy, at }, contact, 0, false, false);
+		for (const each of [body, target]) this.watchStance(each);
 	}
 
-	/** The end of a swing: whoever is still in front and in reach gets hit. */
-	private land(body: Body, weapon: MeleeWeapon): void {
-		if (!isUp(body.fighter) || os.clock() < body.fighter.staggeredUntil) return;
-		if (this.fighters.get(body.setup.id) !== body || this.fighters.isHolding(body.setup.id)) return;
-		const target = this.nearestInFront(body, weapon.reach);
-		if (target !== undefined) this.hurt(target, weapon.damage, body);
+	/** Seconds this player's connection is behind, as far as it is allowed to matter. */
+	private lagOf(body: Body): number {
+		if (!body.setup.isPlayer) return 0;
+		const player = Players.GetPlayerByUserId(body.setup.owner);
+		return player !== undefined ? math.min(MOST_LAG_SECONDS, player.GetNetworkPing()) : 0;
+	}
+
+	public guard(id: string, on: boolean): void {
+		const body = this.fighters.get(id);
+		if (body === undefined) return;
+		const { fighter, stats } = body;
+		const allowed = on && fighter.encounter !== 0 && isUp(fighter) && !isGun(fighter.weapon);
+		setGuard(fighter.stance, allowed && !this.fighters.isHolding(id), os.clock(), stats);
+		this.fighters.refresh(id);
+	}
+
+	/** Recruits and rivals step aside like this. A player's own step is predicted on their screen. */
+	public sidestep(id: string, way: Vector3): boolean {
+		const body = this.fighters.get(id);
+		if (body === undefined || !isUp(body.fighter) || this.fighters.isHolding(id)) return false;
+		if (way.Magnitude < 0.1 || !trySidestep(body.fighter.stance, os.clock())) return false;
+		this.push(body.root, way.mul(FLAT).Unit.mul(body.stats.stepStuds / STEP_SECONDS), STEP_SECONDS);
+		this.tellStep(id, way);
+		return true;
+	}
+
+	public tellStep(id: string, way: Vector3): void {
+		this.show({ kind: "step", id, way });
+	}
+
+	/** Broken and open pass by themselves. Everyone's screen should know when. */
+	private watchStance(body: Body): void {
+		const { stance } = body.fighter;
+		this.fighters.refresh(body.setup.id);
+		if (!isExposed(stance)) return;
+		task.delay(math.max(0, stance.until - os.clock()) + 0.02, () => this.fighters.refresh(body.setup.id));
 	}
 
 	private nearestInFront(body: Body, reach: number): Body | undefined {
@@ -178,12 +236,139 @@ export class CombatService {
 		return best;
 	}
 
-	private hurt(target: Body, amount: number, by?: Body): void {
-		const down = applyDamage(target.fighter, amount, os.clock());
-		this.show(down ? "down" : "hit", target.root.Position, amount, target.setup.id);
+	// ── Guns ───────────────────────────────────────────────────────────────
+
+	/** Take the gun out, or put it away. */
+	public draw(id: string, out?: boolean): void {
+		const body = this.fighters.get(id);
+		if (body === undefined || !isUp(body.fighter) || this.fighters.isHolding(id)) return;
+		const { fighter, stats } = body;
+		setGuard(fighter.stance, false, os.clock(), stats);
+		draw(fighter, out ?? !isGun(fighter.weapon));
+		this.fighters.refresh(id);
+	}
+
+	/** `cone` is half the angle a recruit's aim is off by. Players aim for themselves. */
+	public shoot(id: string, aim: Vector3, cone = 0): AttackVerdict {
+		const body = this.fighters.get(id);
+		if (body === undefined) return "down";
+		if (body.fighter.encounter === 0) return "peace";
+		const verdict = tryShoot(body.fighter, os.clock(), this.fighters.isHolding(id));
+		if (verdict === "empty") this.reload(id);
+		if (verdict !== "ok" || !isGun(body.fighter.weapon)) return verdict;
+		this.fire(body, GUNS[body.fighter.weapon], aim, cone);
+		if (body.fighter.ammo === 0) this.reload(id);
+		// Nothing left to load: back to what never runs out.
+		if (body.fighter.ammo === 0 && body.fighter.reserve === 0) {
+			task.delay(0.4, () => {
+				if (body.fighter.ammo + body.fighter.reserve === 0) this.draw(id, false);
+			});
+		}
+		this.fighters.refresh(id);
+		return verdict;
+	}
+
+	public reload(id: string): void {
+		const body = this.fighters.get(id);
+		if (body === undefined || !isGun(body.fighter.weapon)) return;
+		const { fighter, stats } = body;
+		const gun = fighter.weapon as keyof typeof GUNS;
+		if (!tryReload(fighter, os.clock(), this.fighters.isHolding(id), stats.reloadSooner)) return;
+		this.show({ kind: "reload", id, gun, seconds: GUNS[gun].reload - stats.reloadSooner });
+		this.fighters.refresh(id);
+	}
+
+	/** Point a gun at somebody, for everyone to see, before firing it. */
+	public takeAim(body: Body, at: Vector3, seconds: number): void {
+		this.face(body, at.sub(body.root.Position));
+		this.show({ kind: "aim", id: body.setup.id, seconds });
+	}
+
+	private fire(body: Body, gun: GunWeapon, aim: Vector3, cone: number): void {
+		const chest = body.root.Position.add(CHEST);
+		const wanted = aim.sub(chest);
+		const straight = wanted.Magnitude > 0.5 ? wanted.Unit : body.root.CFrame.LookVector;
+		const direction = this.scatter(straight, cone);
+		this.face(body, direction);
+		// Starting inside the shooter's own body means a wall can never be behind the muzzle.
+		const muzzle = chest.add(direction.mul(0.8));
+		const params = this.targetsOf(body);
+		const damage = new Map<Body, { amount: number; pellets: number; at: Vector3; part: BasePart; near: boolean }>();
+		const ends = new Array<Vector3>();
+		const solid = new Array<boolean>();
+		for (let i = 0; i < gun.pellets; i++) {
+			const path = this.scatter(direction, gun.spreadDegrees);
+			const hit = Workspace.Raycast(muzzle, path.mul(gun.maxRange), params);
+			ends.push(hit?.Position ?? muzzle.add(path.mul(gun.maxRange)));
+			const target = hit !== undefined ? this.fighters.fromPart(hit.Instance) : undefined;
+			solid.push(hit !== undefined && target === undefined);
+			if (hit === undefined || target === undefined || !canHurt(body.fighter, target.fighter)) continue;
+			if (!fightAllowed(body.site, flat(muzzle), flat(hit.Position))) continue;
+			const known = damage.get(target) ?? {
+				amount: 0,
+				pellets: 0,
+				at: hit.Position,
+				part: hit.Instance,
+				near: hit.Distance <= gun.fullRange,
+			};
+			known.amount += pelletDamageAt(gun, hit.Distance);
+			known.pellets += 1;
+			damage.set(target, known);
+		}
+		this.show({
+			kind: "shot",
+			id: body.setup.id,
+			gun: body.fighter.gun ?? "pistol",
+			from: muzzle.add(direction.mul(1.6)),
+			ends,
+			solid,
+		});
+		if (this.isAimedAtSomeone(body, muzzle, direction, gun.maxRange)) this.onPracticed(body.setup.id, "firearms");
+		for (const [target, { amount, at, part, pellets, near }] of damage) {
+			// Most of a shotgun shell at once throws somebody back like a heavy blow.
+			this.hurt(target, math.round(amount), {
+				by: body,
+				heavy: gun.pellets > 1 && near && pellets >= 3,
+				at,
+				part,
+			});
+		}
+	}
+
+	private scatter(direction: Vector3, degrees: number): Vector3 {
+		if (degrees <= 0) return direction;
+		const turn = this.rng.nextNumber() * math.pi * 2;
+		const tilt = math.rad(degrees) * math.sqrt(this.rng.nextNumber());
+		return CFrame.lookAt(Vector3.zero, direction)
+			.mul(CFrame.Angles(0, 0, turn))
+			.mul(CFrame.Angles(tilt, 0, 0)).LookVector;
+	}
+
+	/** An honest miss teaches as much as a hit. Shooting at the scenery teaches nothing. */
+	private isAimedAtSomeone(body: Body, muzzle: Vector3, direction: Vector3, range: number): boolean {
+		return this.fighters.inFightWith(body).some((other) => {
+			if (!canHurt(body.fighter, other.fighter)) return false;
+			const gap = other.root.Position.sub(muzzle);
+			if (gap.Magnitude > range || gap.Unit.Dot(direction) < 0.97) return false;
+			return this.clearLine(muzzle, other.root.Position);
+		});
+	}
+
+	// ── Being hit ──────────────────────────────────────────────────────────
+
+	/** Without a blow it simply happens, as in a lesson. */
+	public hurt(target: Body, amount: number, blow?: Blow): void {
+		const { fighter } = target;
+		const armored = fighter.armor >= amount;
+		const wasUp = isUp(fighter);
+		const down = applyDamage(fighter, amount, os.clock());
+		if (!wasUp) return;
+		target.struckAt = os.clock();
 		this.onInterrupted(target.setup.id);
+		if (blow !== undefined) this.tellContact(target, blow, "hit", amount, armored, down);
 		if (down) {
-			this.carry.forceDrop(target);
+			this.carry.loseHold(target, blow?.by);
+			setGuard(fighter.stance, false, os.clock(), target.stats);
 			if (!target.setup.isPlayer && isDistrict(target.site) && target.root.Position.Y > 10) {
 				// Nobody can be carried down from a perch, so they end up on the ground nearby.
 				const onRoof = target.root.Position.Y > ROOF_HEIGHT;
@@ -195,14 +380,62 @@ export class CombatService {
 			}
 		}
 		this.fighters.refresh(target.setup.id);
-		if (down && by !== undefined) {
-			const { x, y, z } = fallVelocity(
-				by.fighter.weapon,
-				this.fighters.pointOf(by),
-				this.fighters.pointOf(target),
-			);
-			this.fighters.knock(target.setup.id, new Vector3(x, y, z));
+		if (!down || blow === undefined) return;
+		const { by, heavy, part } = blow;
+		const away = fallVelocity(by.fighter.weapon, heavy, this.fighters.pointOf(by), this.fighters.pointOf(target));
+		this.fighters.knock(target.setup.id, new Vector3(away.x, away.y, away.z), part);
+	}
+
+	private tellContact(
+		target: Body,
+		{ by, heavy, at }: Blow,
+		contact: Contact,
+		damage: number,
+		armored: boolean,
+		down: boolean,
+	): void {
+		const push = target.root.Position.sub(by.root.Position).mul(FLAT);
+		this.show({
+			kind: "contact",
+			id: target.setup.id,
+			by: by.setup.id,
+			weapon: by.fighter.weapon,
+			heavy,
+			contact,
+			at,
+			push: push.Magnitude > 0.1 ? push.Unit : by.root.CFrame.LookVector,
+			damage,
+			armored,
+			down,
+		});
+	}
+
+	/** Reloads that have finished, guards that can go up again, and Bosses who are due back on their feet. */
+	public step(bodies: ReadonlyArray<Body>): void {
+		const now = os.clock();
+		for (const body of bodies) {
+			const { fighter } = body;
+			const { phase } = fighter.stance;
+			settle(fighter.stance, now);
+			if (tickReload(fighter, now) || fighter.stance.phase !== phase) this.fighters.refresh(body.setup.id);
+			const since = fighter.downSince;
+			if (body.setup.isPlayer && body.returns && since !== undefined && now - since >= BOSS_RETURN_SECONDS) {
+				this.fighters.recover(body.setup.id);
+				this.fighters.place(body.setup.id, body.returnTo);
+			}
 		}
+	}
+
+	/** Can these two see each other, ignoring people and loot? */
+	public clearLine(from: Vector3, to: Vector3): boolean {
+		return Workspace.Raycast(from, to.sub(from), this.sceneryOnly()) === undefined;
+	}
+
+	public sceneryOnly(): RaycastParams {
+		const params = new RaycastParams();
+		params.FilterType = Enum.RaycastFilterType.Exclude;
+		params.FilterDescendantsInstances = [...this.fighters.models(), this.carry.folder];
+		return params;
 	}
 
 	/** Everything a bullet can hit: scenery, and rivals who are still up. Bystanders cannot block it. */
@@ -231,17 +464,14 @@ export class CombatService {
 		Debris.AddItem(at, seconds);
 	}
 
-	private swing(body: Body): void {
-		this.show("swing", body.root.Position, undefined, body.setup.id);
-	}
-
-	private face(body: Body, direction: Vector3): void {
+	/** `close` is how nearly right they may already be looking: 1 is exactly. */
+	public face(body: Body, direction: Vector3, close = 0.94): void {
 		const ahead = direction.mul(FLAT);
-		if (ahead.Magnitude < 0.1 || ahead.Unit.Dot(body.root.CFrame.LookVector) > 0.94) return;
+		if (ahead.Magnitude < 0.1 || ahead.Unit.Dot(body.root.CFrame.LookVector) > close) return;
 		body.root.CFrame = CFrame.lookAt(body.root.Position, body.root.Position.add(ahead));
 	}
 
-	private show(effect: EffectName, ...details: Array<unknown>): void {
-		this.effects.FireAllClients(effect, ...details);
+	private show(event: FightEvent): void {
+		this.screens.FireAllClients(event);
 	}
 }

@@ -68,6 +68,9 @@ export interface Services {
 	readonly remotes: Map<RemoteName, RemoteEvent>;
 }
 
+/** On a first job, rivals leave more time between attacks. */
+const EASY_PATIENCE = 1.8;
+
 export interface Rival {
 	readonly name: string;
 	readonly weapon: WeaponId;
@@ -192,6 +195,7 @@ export class Scene {
 					at: post,
 					post,
 					patrolTo: walksTo !== undefined ? this.world(walksTo) : undefined,
+					patience: this.easy ? EASY_PATIENCE : 1,
 				},
 				{
 					rescueAt: post,

@@ -3,7 +3,7 @@
  * that can refuse return the reason in words, or undefined when it worked.
  */
 
-import { WeaponId } from "shared/combat/weapons";
+import { MeleeId } from "shared/combat/weapons";
 import { STARTING_CASH, STARTING_CRATES } from "shared/config/balance";
 import { ORIGINAL_PLAN } from "shared/defense/plan";
 import { Gear, perkChoice } from "shared/family/crewTraits";
@@ -132,6 +132,13 @@ const LAST_NAMES = [
 const SPECIALTY_LIST: ReadonlyArray<Specialty> = ["driver", "enforcer", "lookout", "fixer"];
 const TRAIT_LIST: ReadonlyArray<TraitId> = ["cautious", "quick", "steady"];
 export const LOOKS = 8;
+/** Everyone can change it for free. */
+const FIRST_WEAPON: Record<Specialty, MeleeId> = {
+	driver: "crowbar",
+	enforcer: "bat",
+	lookout: "fists",
+	fixer: "crowbar",
+};
 
 function pick<T extends defined>(list: ReadonlyArray<T>, rng: Rng): T {
 	return list[math.min(list.size() - 1, math.floor(rng.nextNumber() * list.size()))];
@@ -167,7 +174,7 @@ function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
 		...face,
 		id: state.nextId,
 		hiredAt: now,
-		weapon: face.specialty === "enforcer" ? "bat" : "pistol",
+		weapon: FIRST_WEAPON[face.specialty],
 		assignment: "reserve",
 		level: 1,
 		managed: 0,
@@ -201,7 +208,7 @@ export function newFamily(name: string, now: number): FamilyState {
 		founders: [],
 		stopped: [],
 		nextId: 1,
-		bossWeapon: "pistol",
+		bossWeapon: "bat",
 		recruits: [],
 		candidates: [],
 		freeHires: 0,
@@ -403,7 +410,7 @@ export function assign(state: FamilyState, id: number, to: Assignment): string |
 	return undefined;
 }
 
-export function setWeapon(state: FamilyState, id: number, weapon: WeaponId): void {
+export function setWeapon(state: FamilyState, id: number, weapon: MeleeId): void {
 	const recruit = findRecruit(state, id);
 	if (recruit !== undefined) recruit.weapon = weapon;
 }

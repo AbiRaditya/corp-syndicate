@@ -5,9 +5,9 @@
 
 import { bossId, crewId, CrewService, GuardPost } from "server/services/CrewService";
 import { DistrictService } from "server/services/DistrictService";
-import { FighterService } from "server/services/FighterService";
+import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { OpenSave, savesAreReal } from "server/services/SaveService";
-import { nextWeapon } from "shared/combat/weapons";
+import { GUNS, nextMelee } from "shared/combat/weapons";
 import { planProblem } from "shared/defense/layout";
 import { DefensePlan, parsePlan } from "shared/defense/plan";
 import { usablePlan } from "shared/defense/sheet";
@@ -128,7 +128,17 @@ export class FamilyService {
 		private readonly crew: CrewService,
 		private readonly districts: DistrictService,
 		private readonly remotes: Map<RemoteName, RemoteEvent>,
-	) {}
+	) {
+		fighters.loadoutOf = (body) => this.loadoutOf(body);
+	}
+
+	/** What somebody was issued for the operation that is starting. */
+	private loadoutOf(body: Body): Loadout | undefined {
+		const family = this.families.get(body.setup.owner);
+		const gun = family?.state.testGun;
+		if (!TEST_ROUND || gun === undefined || !body.setup.isPlayer) return undefined;
+		return { gun, rounds: GUNS[gun].carried };
+	}
 
 	public found(player: Player, home: number, save: OpenSave): Family {
 		const { state } = save;
@@ -381,6 +391,7 @@ export class FamilyService {
 
 		let refusal: string | undefined;
 		if (kind === "weapon" && isWhole(id)) this.changeWeapon(family, id);
+		else if (kind === "calm" && typeIs(ask.on, "boolean")) state.calm = ask.on;
 		else if (kind === "perk" && isWhole(id) && typeIs(ask.perk, "string")) {
 			refusal = choosePerk(state, id, ask.perk);
 			if (refusal === undefined) this.updateStats(family);
@@ -468,7 +479,7 @@ export class FamilyService {
 		if (recruit === undefined || recruit.fellAt !== undefined) return;
 		// Fights in progress keep the weapons they started with.
 		if (family.activity !== undefined) return;
-		recruit.weapon = nextWeapon(recruit.weapon);
+		recruit.weapon = nextMelee(recruit.weapon);
 		for (const [slot, id] of family.seats) {
 			if (id === recruitId) this.fighters.setWeapon(crewId(family.id, slot), recruit.weapon);
 		}
@@ -479,10 +490,10 @@ export class FamilyService {
 		const recruitId = family.seats.get(slot);
 		const recruit = recruitId !== undefined ? findRecruit(family.state, recruitId) : undefined;
 		if (slot === 0) {
-			family.state.bossWeapon = nextWeapon(family.state.bossWeapon);
+			family.state.bossWeapon = nextMelee(family.state.bossWeapon);
 			this.fighters.setWeapon(bossId(family.id), family.state.bossWeapon);
 		} else if (recruit !== undefined) {
-			recruit.weapon = nextWeapon(recruit.weapon);
+			recruit.weapon = nextMelee(recruit.weapon);
 			this.fighters.setWeapon(crewId(family.id, slot), recruit.weapon);
 			this.publish(family);
 		}
@@ -527,6 +538,7 @@ export class FamilyService {
 		const { cash, crates } = family.treasury.total();
 		family.player.SetAttribute(PlayerAttribute.Cash, cash);
 		family.player.SetAttribute(PlayerAttribute.Crates, crates);
+		family.player.SetAttribute(PlayerAttribute.Calm, family.state.calm === true);
 		const view: FamilyView = {
 			state: {
 				...family.state,

@@ -21,6 +21,7 @@ import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewM
 import { buildWorld } from "server/world/WorldBuilder";
 import { planProblem } from "shared/defense/layout";
 import { parsePlan } from "shared/defense/plan";
+import { giveControls, startSidestep } from "shared/sim/sidestep";
 import { createRemotes, RaidRequest, RemoteName } from "shared/remotes";
 import { AREA_INFO, Target } from "shared/world/campaign";
 
@@ -36,7 +37,7 @@ const remotes = createRemotes();
 buildWorld();
 const fighters = new FighterService();
 const carry = new CarryService(fighters);
-const combat = new CombatService(fighters, carry, remotes.get(RemoteName.Effect)!);
+const combat = new CombatService(fighters, carry, remotes.get(RemoteName.Fight)!);
 const hands = new HandsService(fighters);
 hands.offer((body) => carry.choreFor(body));
 combat.onInterrupted = (id) => hands.interrupt(id);
@@ -198,11 +199,17 @@ function undertake(family: Family, request: unknown): string | undefined {
 	return families.manage(family, request);
 }
 
-handle(RemoteName.Attack, (_, boss, aim) => {
+handle(RemoteName.Strike, (_, boss, strike, aim) => {
 	const point = readPoint(aim);
-	if (point !== undefined) combat.attack(boss.setup.id, point);
+	if ((strike === "light" || strike === "heavy") && point !== undefined) {
+		combat.strikeAt(boss.setup.id, strike, point);
+	}
 });
-handle(RemoteName.Shove, (_, boss) => combat.shove(boss.setup.id));
+handle(RemoteName.Shoot, (_, boss, aim) => {
+	const point = readPoint(aim);
+	if (point !== undefined) combat.shoot(boss.setup.id, point);
+});
+handle(RemoteName.Draw, (_, boss) => combat.draw(boss.setup.id));
 handle(RemoteName.Reload, (_, boss) => combat.reload(boss.setup.id));
 handle(RemoteName.Order, (family, _, slot, at) => {
 	const point = readPoint(at);
@@ -259,8 +266,14 @@ function handleHeld(name: RemoteName, set: (id: string, on: boolean) => void): v
 		if (guard.allow(player.UserId, name) || !on) set(bossId(player.UserId), on);
 	});
 }
+handleHeld(RemoteName.Guard, (id, on) => combat.guard(id, on));
 handleHeld(RemoteName.Sprint, (id, on) => fighters.setSprint(id, on));
 handleHeld(RemoteName.Action, (id, on) => hands.press(id, on));
+
+// Told outside the simulation, where messages may be sent.
+startSidestep((player, way) => task.defer(() => combat.tellStep(bossId(player.UserId), way)));
+Players.PlayerAdded.Connect(giveControls);
+for (const player of Players.GetPlayers()) giveControls(player);
 
 Players.PlayerAdded.Connect(onJoin);
 Players.PlayerRemoving.Connect(onLeave);

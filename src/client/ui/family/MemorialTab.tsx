@@ -6,7 +6,7 @@
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { FirstFour, Gifts, Jewelry, newestFirst, PastRaids } from "client/ui/family/HistorySections";
-import { Beside, Card, Columns, Face, Placed, Round, Scroll, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Columns, Face, Placed, Round, Scroll, Text } from "client/ui/family/kit";
 import { DARK, FADED, STONE, useSizes } from "client/ui/family/theme";
 import { localDate } from "client/ui/family/time";
 import { money } from "client/world";
@@ -87,6 +87,31 @@ function Entry({ person, gone, order }: { readonly person: Memorial; readonly go
 	);
 }
 
+/** Not everyone wants the screen to jump when they are hit. */
+function Comfort() {
+	const { send, view } = useDesk();
+	const calm = view.state.calm === true;
+	return (
+		<Card gap={8}>
+			<Text text="Fight effects" />
+			<Text
+				size="small"
+				color={FADED}
+				text={
+					calm
+						? "Flashes, shaking and vibration are off. Fights play the same."
+						: "Flashes, shaking and vibration are on."
+				}
+			/>
+			<Button
+				kind="outline"
+				text={calm ? "Turn them back on" : "Turn them off"}
+				onPress={() => send({ kind: "calm", on: !calm })}
+			/>
+		</Card>
+	);
+}
+
 export function MemorialTab() {
 	const { graves, alumni } = useDesk().view.state;
 	const { width, compact } = useSizes();
@@ -119,6 +144,7 @@ export function MemorialTab() {
 			{newestFirst(alumni).map((person, index) => (
 				<Entry key={`Alumni${index}`} person={person} gone={false} />
 			))}
+			<Comfort />
 			{TEST_ROUND && <TesterTools />}
 		</Scroll>
 	);

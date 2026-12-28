@@ -1,18 +1,23 @@
 /**
- * The five launch weapons from the GDD. Everyone has all of them for free,
- * and no rank, wealth or purchase changes these numbers.
+ * What people fight with, with the GDD's numbers. A weapon is the same for a
+ * Boss, a recruit and a guard. Fists, bat and crowbar are free for everyone.
  */
 
-export type WeaponId = "fists" | "bat" | "crowbar" | "pistol" | "shotgun";
+export type MeleeId = "fists" | "bat" | "crowbar";
+export type GunId = "pistol" | "shotgun";
+export type WeaponId = MeleeId | GunId;
+/** A tap, or a swing somebody commits to. */
+export type Strike = "light" | "heavy";
 
 export interface MeleeWeapon {
 	readonly type: "melee";
 	readonly label: string;
-	readonly damage: number;
+	readonly light: number;
+	readonly heavy: number;
 	readonly reach: number;
-	/** Seconds between starting the swing and it landing: time to sidestep. */
+	/** Seconds before a light strike lands: time to raise a guard or step aside. */
 	readonly windup: number;
-	/** Seconds from one swing to the next. */
+	/** Seconds from one light strike to the next. */
 	readonly interval: number;
 }
 
@@ -20,55 +25,73 @@ export interface GunWeapon {
 	readonly type: "gun";
 	readonly label: string;
 	readonly pellets: number;
+	/** Damage of each pellet up to fullRange, then farDamage up to maxRange, and nothing beyond. */
 	readonly pelletDamage: number;
-	/** Full damage up to here, farDamage up to maxRange, and nothing beyond. */
 	readonly fullRange: number;
 	readonly farDamage: number;
 	readonly maxRange: number;
 	readonly spreadDegrees: number;
 	readonly interval: number;
 	readonly magazine: number;
+	/** The most somebody can carry, loaded rounds included. */
+	readonly carried: number;
 	readonly reload: number;
 }
 
 export type Weapon = MeleeWeapon | GunWeapon;
 
-export const WEAPONS: Record<WeaponId, Weapon> = {
-	fists: { type: "melee", label: "Fists", damage: 15, reach: 4, windup: 0.12, interval: 0.45 },
-	bat: { type: "melee", label: "Bat", damage: 20, reach: 7, windup: 0.3, interval: 0.75 },
-	crowbar: { type: "melee", label: "Crowbar", damage: 25, reach: 5, windup: 0.4, interval: 1 },
+export const MELEE: Record<MeleeId, MeleeWeapon> = {
+	fists: { type: "melee", label: "Fists", light: 15, heavy: 28, reach: 4, windup: 0.14, interval: 0.35 },
+	bat: { type: "melee", label: "Bat", light: 20, heavy: 35, reach: 7, windup: 0.22, interval: 0.55 },
+	crowbar: { type: "melee", label: "Crowbar", light: 25, heavy: 42, reach: 5, windup: 0.3, interval: 0.75 },
+};
+
+export const GUNS: Record<GunId, GunWeapon> = {
 	pistol: {
 		type: "gun",
 		label: "Pistol",
 		pellets: 1,
-		pelletDamage: 20,
-		fullRange: 60,
-		farDamage: 10,
-		maxRange: 90,
+		pelletDamage: 55,
+		fullRange: 45,
+		farDamage: 35,
+		maxRange: 75,
 		spreadDegrees: 0.6,
-		interval: 0.35,
-		magazine: 8,
+		interval: 0.45,
+		magazine: 6,
+		carried: 12,
 		reload: 1.5,
 	},
 	shotgun: {
 		type: "gun",
 		label: "Shotgun",
 		pellets: 5,
-		pelletDamage: 8,
+		pelletDamage: 18,
 		fullRange: 12,
-		farDamage: 4,
-		maxRange: 30,
+		farDamage: 8,
+		maxRange: 25,
 		spreadDegrees: 5,
 		interval: 0.9,
 		magazine: 2,
+		carried: 4,
 		reload: 2,
 	},
 };
 
-export const WEAPON_ORDER: ReadonlyArray<WeaponId> = ["pistol", "shotgun", "bat", "crowbar", "fists"];
+export const WEAPONS: Record<WeaponId, Weapon> = { ...MELEE, ...GUNS };
 
-export function nextWeapon(current: WeaponId): WeaponId {
-	return WEAPON_ORDER[(WEAPON_ORDER.indexOf(current) + 1) % WEAPON_ORDER.size()];
+export const MELEE_ORDER: ReadonlyArray<MeleeId> = ["bat", "crowbar", "fists"];
+
+export function nextMelee(current: MeleeId): MeleeId {
+	return MELEE_ORDER[(MELEE_ORDER.indexOf(current) + 1) % MELEE_ORDER.size()];
+}
+
+export function isGun(weapon: WeaponId): weapon is GunId {
+	return weapon === "pistol" || weapon === "shotgun";
+}
+
+/** Rounded to whole damage once, before armor. `strength` is a percentage. */
+export function strikeDamage(weapon: MeleeId, strike: Strike, strength = 100): number {
+	return math.floor((MELEE[weapon][strike] * strength) / 100 + 0.5);
 }
 
 /** Damage of one pellet after travelling this far. */

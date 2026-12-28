@@ -1,14 +1,14 @@
 /** Client entry point: controls, screen and effects. The server owns every rule. */
 
+import { BodyPoser } from "client/combat/BodyPoser";
+import { Impact } from "client/combat/Impact";
 import { CombatController } from "client/controllers/CombatController";
-import { startEffects } from "client/controllers/EffectsController";
 import { FallController } from "client/controllers/FallController";
 import { FamilyController } from "client/controllers/FamilyController";
 import { HandsController } from "client/controllers/HandsController";
 import { MarkController } from "client/controllers/MarkController";
 import { startMovers } from "client/controllers/MoverController";
 import { OrderController } from "client/controllers/OrderController";
-import { PoseController } from "client/controllers/PoseController";
 import { RaidController } from "client/controllers/RaidController";
 import { WaypointController } from "client/controllers/WaypointController";
 import { Hud } from "client/ui/Hud";
@@ -18,16 +18,16 @@ const RunService = game.GetService("RunService");
 const REFRESH_SECONDS = 0.05;
 
 const hud = new Hud();
-const combat = new CombatController(hud);
+const poser = new BodyPoser();
+const impact = new Impact();
+const combat = new CombatController(hud, poser, impact);
 const orders = new OrderController(hud, combat);
 const hands = new HandsController(hud);
-const poses = new PoseController();
 const falls = new FallController();
 const marks = new MarkController();
 const waypoints = new WaypointController();
 const raids = new RaidController();
 new FamilyController(hud);
-startEffects();
 startMovers();
 
 let elapsed = REFRESH_SECONDS;
@@ -39,7 +39,8 @@ RunService.Heartbeat.Connect((dt) => {
 	hands.refresh(fighters);
 	combat.refresh(fighters);
 	orders.refresh(fighters);
-	poses.refresh(fighters);
+	poser.refresh(fighters);
+	impact.refresh(fighters);
 	falls.refresh(fighters);
 	marks.refresh(fighters);
 	waypoints.refresh(fighters);

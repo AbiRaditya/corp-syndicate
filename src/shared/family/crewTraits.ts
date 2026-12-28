@@ -5,18 +5,22 @@
 
 import {
 	CARRY_SPEED,
+	CREW_AIM_DEGREES,
+	CREW_FLINCH_DEGREES,
 	CREW_REACTION_SECONDS,
 	CREW_SIGHT,
 	HELP_SECONDS,
 	LOAD_SECONDS,
+	MAX_HEALTH,
 	MIN_ACTION_SECONDS,
 	PICKUP_SECONDS,
 	RECOVER_SECONDS,
-	SHOVE_COOLDOWN,
-	SHOVE_PUSH_STUDS,
+	SPRINT_SPEED,
 	SHUTTER_SECONDS,
+	STEP_STUDS,
 	VAN_REACH,
 } from "shared/config/balance";
+import { PLAIN_SKILL } from "shared/combat/melee";
 import { Recruit, Specialty, TraitId } from "shared/family/familyTypes";
 
 /** How one person performs. */
@@ -29,12 +33,31 @@ export interface CrewStats {
 	pickupSeconds: number;
 	loadSeconds: number;
 	recoverSeconds: number;
+	/** Lifting somebody who is down. */
+	liftSeconds: number;
 	/** Getting a Boss back on their feet during a job. */
 	helpSeconds: number;
 	shutterSeconds: number;
-	shoveCooldown: number;
-	shovePush: number;
-	/** Shoves rivals who threaten a teammate with their hands full. */
+	/** Studs per second with empty hands. */
+	sprint: number;
+	health: number;
+	armor: number;
+	/** Percent of a weapon's usual melee damage. */
+	strength: number;
+	/** Seconds they stand open after a heavy strike that hits nothing. */
+	heavyMissSeconds: number;
+	/** Seconds out of guard before it stops as much as before. */
+	guardResetSeconds: number;
+	parrySeconds: number;
+	/** Light strikes a guard stops before the next one breaks it. */
+	blocks: number;
+	stepStuds: number;
+	/** Half the angle their shots land in, and what a fresh hit adds to it. */
+	aimDegrees: number;
+	flinchDegrees: number;
+	/** Seconds practice takes off a reload. */
+	reloadSooner: number;
+	/** Puts themselves between a teammate and whoever threatens them. */
 	protects: boolean;
 	/** A Lookout tells the Boss where rivals within this range are, and for how long. 0 for everyone else. */
 	markRange: number;
@@ -55,10 +78,17 @@ export const NORMAL_STATS: CrewStats = {
 	pickupSeconds: PICKUP_SECONDS,
 	loadSeconds: LOAD_SECONDS,
 	recoverSeconds: RECOVER_SECONDS,
+	liftSeconds: PICKUP_SECONDS,
 	helpSeconds: HELP_SECONDS,
 	shutterSeconds: SHUTTER_SECONDS,
-	shoveCooldown: SHOVE_COOLDOWN,
-	shovePush: SHOVE_PUSH_STUDS,
+	sprint: SPRINT_SPEED,
+	health: MAX_HEALTH,
+	armor: 0,
+	...PLAIN_SKILL,
+	stepStuds: STEP_STUDS,
+	aimDegrees: CREW_AIM_DEGREES,
+	flinchDegrees: CREW_FLINCH_DEGREES,
+	reloadSooner: 0,
 	protects: false,
 	markRange: 0,
 	markSeconds: 0,
@@ -66,6 +96,9 @@ export const NORMAL_STATS: CrewStats = {
 	longRange: false,
 	reinforces: false,
 };
+
+/** However good they get, a heavy strike that misses costs at least this. */
+const LEAST_HEAVY_MISS = 0.5;
 
 interface Change {
 	readonly title: string;
@@ -83,7 +116,7 @@ export const SPECIALTIES: Record<Specialty, Change> = {
 	},
 	enforcer: {
 		title: "Enforcer",
-		text: "Shoves rivals away from whoever is carrying",
+		text: "Steps in front of whoever is carrying, blocks and hits back",
 		apply: (s) => {
 			s.protects = true;
 		},
@@ -150,19 +183,19 @@ const SPECIALTY_PERKS: Record<Specialty, readonly [Perk, Perk]> = {
 	],
 	enforcer: [
 		{
-			id: "heavy-shove",
-			title: "Heavy shove",
-			text: "Pushes rivals two studs farther",
+			id: "quick-recovery",
+			title: "Quick recovery",
+			text: "Recovers from a missed heavy strike 0.15 seconds sooner",
 			apply: (s) => {
-				s.shovePush += 2;
+				s.heavyMissSeconds = math.max(LEAST_HEAVY_MISS, s.heavyMissSeconds - 0.15);
 			},
 		},
 		{
-			id: "second-wind",
-			title: "Second wind",
-			text: "Can shove again after two seconds instead of three",
+			id: "sharp-parry",
+			title: "Sharp parry",
+			text: "Has a little longer to parry a light strike",
 			apply: (s) => {
-				s.shoveCooldown = 2;
+				s.parrySeconds += 0.05;
 			},
 		},
 	],
@@ -215,9 +248,9 @@ const FIELD_MEDIC: Perk = {
 const SAFE_HANDS: Perk = {
 	id: "safe-hands",
 	title: "Safe hands",
-	text: "Recovers dropped valuables in one second instead of two",
+	text: "Lifts a wounded teammate in half a second instead of one",
 	apply: (s) => {
-		s.recoverSeconds = 1;
+		s.liftSeconds = 0.5;
 	},
 };
 

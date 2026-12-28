@@ -173,7 +173,7 @@ export class CarryService {
 		return {
 			key: `take:${item.id}`,
 			label: what,
-			seconds: body.stats.pickupSeconds,
+			seconds: person !== undefined ? body.stats.liftSeconds : body.stats.pickupSeconds,
 			done: () =>
 				this.apply(body, this.board.take(body.setup.id, item.id, this.fighters.pointOf(body), body.setup.team)),
 		};
@@ -233,13 +233,25 @@ export class CarryService {
 		for (const item of this.board.all()) if (item.district === site) item.van = van;
 	}
 
-	/** A shove, a knockdown, an order or leaving: whatever is held falls here. */
+	/** An order, a choice or leaving: whatever is held is put down here. */
 	public forceDrop(body: Body): boolean {
 		const item = this.board.release(body.setup.id, this.fighters.pointOf(body));
 		if (item === undefined) return false;
 		this.show(item);
 		this.describeHands(body);
 		return true;
+	}
+
+	/** Knocked down: loot goes straight back where it came from, and a wounded teammate stays within reach. */
+	public loseHold(body: Body, by?: Body): void {
+		const held = this.board.carriedBy(body.setup.id);
+		if (held === undefined || !this.forceDrop(body) || held.kind === "person") return;
+		const back = this.board.returnHome(held.id);
+		if (back === undefined) return;
+		this.show(back);
+		const watch = this.watches.get(held.district);
+		const stopped = by !== undefined && watch?.defending === by.setup.team;
+		if (stopped) watch?.recovered?.(this.piles.get(held.id)!, by.setup.id);
 	}
 
 	/** The nearest dropped loot within this distance. */

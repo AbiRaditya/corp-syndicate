@@ -34,6 +34,12 @@ import { FALLEN_GROUP } from "server/world/CrewModels";
 const Workspace = game.GetService("Workspace");
 /** Long enough to come to rest. After that a body stays put until it is lifted or gets up. */
 const SETTLE_SECONDS = 2;
+/** Joints fight the fall for a moment, so people crumple instead of dropping like a puppet. */
+const SOFTEN_SECONDS = 0.28;
+const SOFTEN_STEPS = 7;
+const FIRST_TORQUE = 900;
+/** How much harder the part that was hit is thrown than the rest. */
+const LEAD = 1.1;
 const LOOK_DOWN = new Vector3(0, -50, 0);
 const FLAT = new Vector3(1, 0, 1);
 
@@ -61,6 +67,7 @@ function jointsOf(character: Model): Array<AnimationConstraint> {
 class ActiveRagdoll {
 	private readonly parts = new Array<LoosePart>();
 	private readonly settling: thread;
+	private readonly softening: thread;
 
 	constructor(
 		private readonly character: Model,
@@ -78,23 +85,43 @@ class ActiveRagdoll {
 			part.CollisionGroup = FALLEN_GROUP;
 			part.CanCollide = part !== root;
 		}
-		for (const joint of joints) joint.Enabled = false;
+		for (const joint of joints) {
+			joint.IsKinematic = false;
+			joint.MaxForce = 0;
+			joint.MaxTorque = FIRST_TORQUE;
+		}
+		this.softening = task.spawn(() => this.soften());
 		this.settling = task.delay(SETTLE_SECONDS, () => {
 			for (const { part } of this.parts) part.Anchored = true;
 		});
 	}
 
-	/** The same for every limb, so the body moves as one. */
-	public AddVelocity(velocity: Vector3): void {
+	/** Weaker and weaker, and then not at all. */
+	private soften(): void {
+		for (let i = 1; i <= SOFTEN_STEPS; i++) {
+			task.wait(SOFTEN_SECONDS / SOFTEN_STEPS);
+			for (const joint of this.joints) joint.MaxTorque = FIRST_TORQUE * (1 - i / SOFTEN_STEPS) ** 2;
+		}
+		for (const joint of this.joints) joint.Enabled = false;
+	}
+
+	/** The whole body moves off together, led by the part that was hit. */
+	public AddVelocity(velocity: Vector3, lead?: BasePart): void {
 		const total = this.root.AssemblyLinearVelocity.add(velocity);
 		for (const { part } of this.parts) part.AssemblyLinearVelocity = total;
+		const first = this.parts.find(({ part }) => part === lead)?.part ?? partOf(this.character, "UpperTorso");
+		if (first !== undefined) first.AssemblyLinearVelocity = total.add(velocity.mul(LEAD));
 	}
 
 	/** On their feet, on the ground below where they lay. */
 	public Destroy(): void {
 		task.cancel(this.settling);
+		task.cancel(this.softening);
 		const at = this.standing();
-		for (const joint of this.joints) joint.Enabled = true;
+		for (const joint of this.joints) {
+			joint.IsKinematic = true;
+			joint.Enabled = true;
+		}
 		for (const { part, collides, group } of this.parts) {
 			part.Anchored = false;
 			part.CanCollide = collides;
@@ -163,7 +190,7 @@ export class Falldown {
 	}
 
 	/** Push someone who is already limp. */
-	public static AddVelocity(character: Model, velocity: Vector3): void {
-		this.active.get(character)?.AddVelocity(velocity);
+	public static AddVelocity(character: Model, velocity: Vector3, lead?: BasePart): void {
+		this.active.get(character)?.AddVelocity(velocity, lead);
 	}
 }

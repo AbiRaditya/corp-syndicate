@@ -72,7 +72,7 @@ export class StageService {
 		body.rescueAt = entrance.rescueAt;
 		body.returns = entrance.returns;
 		this.carry.forceDrop(body);
-		this.fighters.recover(id);
+		this.fighters.arm(id);
 		if (!body.setup.isPlayer) this.crew.station(id, entrance.at, undefined, false);
 		this.fighters.place(id, entrance.at, 0, entrance.facing);
 		this.fighters.draw(id, true);
@@ -99,6 +99,7 @@ export class StageService {
 			body.site = stage.site;
 			body.rescueAt = about.rescueAt;
 			body.returns = false;
+			this.fighters.arm(setup.id);
 			this.crew.station(setup.id, setup.at, setup.post, about.defending, setup.patrolTo);
 			this.fighters.draw(setup.id, true);
 			this.fighters.root(setup.id, !stage.live);

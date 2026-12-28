@@ -3,109 +3,146 @@ import {
 	applyDamage,
 	canHurt,
 	createFighter,
+	draw,
 	equip,
 	fallVelocity,
 	Fighter,
 	inMeleeReach,
+	issue,
 	isUp,
 	postureOf,
 	recover,
-	stagger,
+	roundsLeft,
 	tickReload,
-	tryAttack,
 	tryReload,
-	tryShove,
+	tryShoot,
 } from "shared/combat/combatRules";
-import { GunWeapon, nextWeapon, pelletDamageAt, WEAPON_ORDER, WEAPONS } from "shared/combat/weapons";
-import { SPRINT_SPEED } from "shared/config/balance";
+import { GUNS, MELEE, MeleeId, nextMelee, pelletDamageAt, strikeDamage, WeaponId } from "shared/combat/weapons";
 import { attackAllowed, crosses, isCombatSpot } from "shared/combat/zones";
 import { ATTACK_START, HOME, LOOKOUT_POST, STANDBY, VAN_DROP, WAREHOUSE_POST } from "shared/world/districtLayout";
 
-const pistol = WEAPONS.pistol as GunWeapon;
-const shotgun = WEAPONS.shotgun as GunWeapon;
+const ALL: ReadonlyArray<WeaponId> = ["fists", "bat", "crowbar", "pistol", "shotgun"];
+const { pistol, shotgun } = GUNS;
 let boss: Fighter;
 let rival: Fighter;
 
 describe("Weapons match the GDD", () => {
-	it("knocks down on the fifth pistol hit", () => {
-		const target = createFighter("t", "T", "b", 1, "fists");
-		for (let hit = 1; hit <= 4; hit++) expect(applyDamage(target, pistol.pelletDamage, 0)).toBe(false);
-		expect(applyDamage(target, pistol.pelletDamage, 0)).toBe(true);
+	it("has the table's melee damage, reach and speed", () => {
+		const row = (id: MeleeId) => [MELEE[id].light, MELEE[id].heavy, MELEE[id].reach, MELEE[id].interval];
+		expect(row("fists")).toEqual([15, 28, 4, 0.35]);
+		expect(row("bat")).toEqual([20, 35, 7, 0.55]);
+		expect(row("crowbar")).toEqual([25, 42, 5, 0.75]);
 	});
 
-	it("knocks down on the third full close-range shotgun blast", () => {
-		const target = createFighter("t", "T", "b", 1, "fists");
-		const blast = shotgun.pellets * pelletDamageAt(shotgun, 5);
-		expect(blast).toBe(40);
-		applyDamage(target, blast, 0);
-		expect(applyDamage(target, blast, 0)).toBe(false);
-		expect(applyDamage(target, blast, 0)).toBe(true);
+	it("rounds strength once, before armor", () => {
+		expect([100, 101, 102].map((strength) => strikeDamage("bat", "heavy", strength))).toEqual([35, 35, 36]);
 	});
 
-	it("follows the GDD's range table", () => {
-		expect([60, 61, 90, 91].map((range) => pelletDamageAt(pistol, range))).toEqual([20, 10, 10, 0]);
-		expect([12, 13, 30, 31].map((range) => pelletDamageAt(shotgun, range))).toEqual([8, 4, 4, 0]);
-		expect(WEAPON_ORDER.map((id) => WEAPONS[id].interval)).toEqual([0.35, 0.9, 0.75, 1, 0.45]);
+	it("follows the range table for guns", () => {
+		expect([45, 46, 75, 76].map((range) => pelletDamageAt(pistol, range))).toEqual([55, 35, 35, 0]);
+		expect([12, 13, 25, 26].map((range) => pelletDamageAt(shotgun, range))).toEqual([18, 8, 8, 0]);
+		expect([pistol.magazine, pistol.carried, pistol.interval, pistol.reload]).toEqual([6, 12, 0.45, 1.5]);
+		expect([shotgun.magazine, shotgun.carried, shotgun.interval, shotgun.reload]).toEqual([2, 4, 0.9, 2]);
 	});
 
-	it("gives each melee weapon its own strength", () => {
-		const { fists, bat, crowbar } = WEAPONS;
-		if (fists.type !== "melee" || bat.type !== "melee" || crowbar.type !== "melee") throw "not melee";
-		expect(fists.damage).toBe(15);
-		expect(bat.damage).toBe(20);
-		expect(crowbar.damage).toBe(25);
-		expect(bat.reach).toBeGreaterThan(crowbar.reach);
-		expect(crowbar.reach).toBeGreaterThan(fists.reach);
-		expect(crowbar.interval).toBeGreaterThan(bat.interval);
-		expect(bat.interval).toBeGreaterThan(fists.interval);
+	it("knocks down an unarmored target with two close pistol hits, and leaves 20 health through a vest", () => {
+		const bare = createFighter("t", "T", "b", 1, "fists");
+		expect(applyDamage(bare, pelletDamageAt(pistol, 20), 0)).toBe(false);
+		expect(applyDamage(bare, pelletDamageAt(pistol, 20), 0)).toBe(true);
+		const vest = createFighter("v", "V", "b", 1, "fists");
+		vest.maxArmor = 30;
+		vest.armor = 30;
+		for (let i = 0; i < 2; i++) expect(applyDamage(vest, pelletDamageAt(pistol, 20), 0)).toBe(false);
+		expect([vest.armor, vest.health]).toEqual([0, 20]);
 	});
 
-	it("cycles through all five", () => {
-		let weapon = WEAPON_ORDER[0];
-		for (let i = 0; i < 5; i++) weapon = nextWeapon(weapon);
-		expect(weapon).toBe(WEAPON_ORDER[0]);
+	it("goes round the three free weapons", () => {
+		expect([nextMelee("bat"), nextMelee("crowbar"), nextMelee("fists")]).toEqual(["crowbar", "fists", "bat"]);
 	});
 });
 
-describe("Attacking", () => {
+describe("Shooting", () => {
 	beforeEach(() => {
 		boss = createFighter("a", "Boss", "a", 1, "pistol");
 		rival = createFighter("b", "Rival", "b", 1, "bat");
 	});
 
-	it("fires eight rounds, then needs a 1.5 second reload", () => {
+	it("carries twelve rounds, six at a time, and then has none", () => {
 		let now = 0;
-		for (let i = 0; i < 8; i++) {
-			expect(tryAttack(boss, now, false)).toBe("ok");
-			now += pistol.interval;
-		}
-		expect(tryAttack(boss, now, false)).toBe("empty");
+		const empty = () => {
+			for (let i = 0; i < 6; i++) {
+				expect(tryShoot(boss, now, false)).toBe("ok");
+				now += pistol.interval;
+			}
+			expect(tryShoot(boss, now, false)).toBe("empty");
+		};
+		empty();
 		expect(tryReload(boss, now, false)).toBe(true);
-		expect(tryAttack(boss, now + 1, false)).toBe("reloading");
+		expect(tryShoot(boss, now + 1, false)).toBe("reloading");
 		expect(tickReload(boss, now + 1.49)).toBe(false);
 		expect(tickReload(boss, now + 1.5)).toBe(true);
-		expect(tryAttack(boss, now + 1.5, false)).toBe("ok");
+		expect([boss.ammo, boss.reserve]).toEqual([6, 0]);
+		now += 1.5;
+		empty();
+		expect(tryReload(boss, now, false)).toBe(false);
+		expect(roundsLeft(boss)).toBe(0);
+		expect(draw(boss, true)).toBe(false);
+		draw(boss, false);
+		expect(boss.weapon).toBe("bat");
+	});
+
+	it("only loads what is missing", () => {
+		tryShoot(boss, 0, false);
+		tryShoot(boss, 1, false);
+		tryReload(boss, 2, false);
+		tickReload(boss, 4);
+		expect([boss.ammo, boss.reserve]).toEqual([6, 4]);
+	});
+
+	it("reloads sooner with practice", () => {
+		tryShoot(boss, 0, false);
+		tryReload(boss, 1, false, 0.2);
+		expect(boss.reloadEndsAt).toBeCloseTo(2.3, 5);
 	});
 
 	it("refuses to fire faster than the weapon allows", () => {
-		tryAttack(boss, 0, false);
-		expect(tryAttack(boss, 0.1, false)).toBe("cooldown");
-		expect(boss.ammo).toBe(7);
+		tryShoot(boss, 0, false);
+		expect(tryShoot(boss, 0.1, false)).toBe("cooldown");
+		expect(boss.ammo).toBe(5);
 	});
 
-	it("does nothing with full hands, while staggered or while down", () => {
-		expect(tryAttack(boss, 0, true)).toBe("carrying");
-		expect(tryShove(boss, 0, true)).toBe(false);
-		stagger(boss, 0);
-		expect(tryAttack(boss, 0.1, false)).toBe("staggered");
+	it("does nothing with full hands, with a bat or while down", () => {
+		expect(tryShoot(boss, 0, true)).toBe("carrying");
+		expect(tryShoot(rival, 0, false)).toBe("unarmed");
 		applyDamage(boss, 100, 0);
-		expect(tryAttack(boss, 9, false)).toBe("down");
+		expect(tryShoot(boss, 9, false)).toBe("down");
 	});
 
-	it("shoves at most every three seconds", () => {
-		expect(tryShove(boss, 0, false)).toBe(true);
-		expect(tryShove(boss, 2.9, false)).toBe(false);
-		expect(tryShove(boss, 3, false)).toBe(true);
+	it("cancels a reload when the gun is put away", () => {
+		tryShoot(boss, 0, false);
+		tryReload(boss, 0, false);
+		draw(boss, false);
+		expect(boss.reloadEndsAt).toBeUndefined();
+		expect(tryReload(boss, 0, false)).toBe(false);
+	});
+
+	it("never hands out more than can be carried, and nobody without a gun can draw one", () => {
+		issue(rival, "shotgun", 99);
+		expect([rival.ammo, rival.reserve]).toEqual([2, 2]);
+		expect(rival.weapon).toBe("bat");
+		expect(draw(rival, true)).toBe(true);
+		equip(rival, "crowbar");
+		expect(rival.weapon).toBe("shotgun");
+		issue(rival, undefined, 0);
+		expect(rival.weapon).toBe("crowbar");
+		expect(draw(rival, true)).toBe(false);
+	});
+});
+
+describe("Who can be hurt", () => {
+	beforeEach(() => {
+		boss = createFighter("a", "Boss", "a", 1, "pistol");
+		rival = createFighter("b", "Rival", "b", 1, "bat");
 	});
 
 	it("never hurts teammates, outsiders or anyone already down", () => {
@@ -122,29 +159,22 @@ describe("Attacking", () => {
 		expect(applyDamage(rival, 20, 1)).toBe(false);
 	});
 
-	it("recovers to full health with a full magazine", () => {
-		tryAttack(boss, 0, false);
-		applyDamage(boss, 100, 0);
+	it("gets up healthy, but with neither armor nor bullets back", () => {
+		boss.maxArmor = 30;
+		boss.armor = 10;
+		tryShoot(boss, 0, false);
+		applyDamage(boss, 200, 0);
 		recover(boss);
 		expect(isUp(boss)).toBe(true);
-		expect(boss.health).toBe(100);
-		expect(boss.ammo).toBe(8);
-	});
-
-	it("cancels a reload when the weapon changes", () => {
-		tryAttack(boss, 0, false);
-		tryReload(boss, 0, false);
-		equip(boss, "bat");
-		expect(boss.reloadEndsAt).toBeUndefined();
-		expect(tryReload(boss, 0, false)).toBe(false);
+		expect([boss.health, boss.armor, boss.ammo]).toEqual([100, 0, 5]);
 	});
 
 	it("only swings at what is in front and in reach", () => {
 		const here = { x: 0, z: 0 };
 		const ahead = { x: 0, z: -1 };
-		expect(inMeleeReach(here, ahead, { x: 0, z: -7 }, 8)).toBe(true);
-		expect(inMeleeReach(here, ahead, { x: 0, z: -9 }, 8)).toBe(false);
-		expect(inMeleeReach(here, ahead, { x: 0, z: 5 }, 8)).toBe(false);
+		expect(inMeleeReach(here, ahead, { x: 0, z: -7 }, 7)).toBe(true);
+		expect(inMeleeReach(here, ahead, { x: 0, z: -8 }, 7)).toBe(false);
+		expect(inMeleeReach(here, ahead, { x: 0, z: 5 }, 7)).toBe(false);
 	});
 });
 
@@ -189,18 +219,19 @@ describe("Going down", () => {
 		expect(postureOf(fighter, false)).toBe("standing");
 	});
 
-	it("falls away from the attacker, slower than anyone runs", () => {
-		for (const weapon of WEAPON_ORDER) {
-			const { x, y, z } = fallVelocity(weapon, { x: 10, z: 10 }, { x: 10, z: 4 });
+	it("falls away from the attacker, but never across the room", () => {
+		for (const weapon of ALL) {
+			const { x, y, z } = fallVelocity(weapon, true, { x: 10, z: 10 }, { x: 10, z: 4 });
 			expect(x).toBe(0);
 			expect(z).toBeLessThan(0);
 			expect(y).toBeGreaterThan(0);
-			expect(-z).toBeLessThan(SPRINT_SPEED);
+			// Even the hardest blow only carries someone a few steps.
+			expect(-z).toBeLessThan(24);
 		}
 	});
 
 	it("just drops when the attacker stands in the same spot", () => {
-		const { x, z } = fallVelocity("bat", { x: 1, z: 1 }, { x: 1, z: 1 });
+		const { x, z } = fallVelocity("bat", false, { x: 1, z: 1 }, { x: 1, z: 1 });
 		expect([x, z]).toEqual([0, 0]);
 	});
 });

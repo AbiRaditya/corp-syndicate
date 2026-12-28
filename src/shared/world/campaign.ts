@@ -33,7 +33,7 @@ export const AREA_INFO: Record<Target, AreaInfo> = {
 		start: ATTACK_START,
 		sentries: [
 			{ name: "Foreman", weapon: "crowbar", at: { x: -50, z: -70 } },
-			{ name: "Mechanic", weapon: "pistol", at: { x: -84, z: -84 } },
+			{ name: "Mechanic", weapon: "bat", at: { x: -84, z: -84 } },
 		],
 	},
 	"market square": {
@@ -43,9 +43,9 @@ export const AREA_INFO: Record<Target, AreaInfo> = {
 		steps: ["Open the gate at the end of the service lane", "Stay with the van until it reaches the clinic"],
 		start: LANE_START,
 		sentries: [
-			{ name: "Lookout", weapon: "pistol", at: { x: -60, z: -138 } },
+			{ name: "Lookout", weapon: "fists", at: { x: -60, z: -138 } },
 			{ name: "Bruiser", weapon: "bat", at: { x: -20, z: -186 } },
-			{ name: "Runner", weapon: "shotgun", at: { x: -87, z: -96 }, to: { x: -87, z: -134 } },
+			{ name: "Runner", weapon: "crowbar", at: { x: -87, z: -96 }, to: { x: -87, z: -134 } },
 		],
 	},
 	"freight yard": {
@@ -55,8 +55,8 @@ export const AREA_INFO: Record<Target, AreaInfo> = {
 		steps: ["Bring both cases to the truck", "One more case"],
 		start: ATTACK_START,
 		sentries: [
-			{ name: "Docker", weapon: "shotgun", at: { x: -27, z: -200 } },
-			{ name: "Checker", weapon: "pistol", at: { x: 27, z: -200 } },
+			{ name: "Docker", weapon: "bat", at: { x: -27, z: -200 } },
+			{ name: "Checker", weapon: "fists", at: { x: 27, z: -200 } },
 			{ name: "Watchman", weapon: "bat", at: { x: -40, z: -160 }, to: { x: 40, z: -160 } },
 		],
 	},
@@ -67,9 +67,9 @@ export const AREA_INFO: Record<Target, AreaInfo> = {
 		steps: ["Stop them from taking the ledger"],
 		start: HOME,
 		sentries: [
-			{ name: "Marco", weapon: "pistol", at: ATTACK_START },
+			{ name: "Marco", weapon: "bat", at: ATTACK_START },
 			{ name: "Tully", weapon: "bat", at: { x: ATTACK_START.x - 5, z: ATTACK_START.z } },
-			{ name: "Voss", weapon: "shotgun", at: LANE_START },
+			{ name: "Voss", weapon: "fists", at: LANE_START },
 			{ name: "Big Ed", weapon: "crowbar", at: { x: LANE_START.x + 5, z: LANE_START.z } },
 		],
 	},

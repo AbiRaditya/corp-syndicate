@@ -27,6 +27,8 @@ export type ManageRequest =
 	| { readonly kind: "assign"; readonly id: number; readonly to: Assignment }
 	/** Steps to the next weapon. */
 	| { readonly kind: "weapon"; readonly id: number }
+	/** Turn flashes, shaking and vibration down, or back up. */
+	| { readonly kind: "calm"; readonly on: boolean }
 	| { readonly kind: "invest"; readonly id: number }
 	| { readonly kind: "perk"; readonly id: number; readonly perk: string }
 	| { readonly kind: "build"; readonly what: Building }

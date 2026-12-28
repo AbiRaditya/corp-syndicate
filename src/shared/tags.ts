@@ -44,6 +44,8 @@ export const enum PlayerAttribute {
 	Peaceful = "Peaceful",
 	/** While preparing an attack: "street" or "lane". */
 	Entry = "Entry",
+	/** They want fights without flashes and shaking. */
+	Calm = "Calm",
 }
 
 /**
@@ -63,8 +65,20 @@ export const enum FighterAttribute {
 	Name = "Name",
 	Team = "Team",
 	Health = "Health",
+	MaxHealth = "MaxHealth",
+	Armor = "Armor",
+	MaxArmor = "MaxArmor",
+	/** "guard", "broken", "open", or nothing. */
+	Phase = "Phase",
+	/** Light strikes their guard can still stop, and how many a rested one stops. */
+	Blocks = "Blocks",
+	MaxBlocks = "MaxBlocks",
 	Weapon = "Weapon",
 	Ammo = "Ammo",
+	/** Rounds that are not loaded. */
+	Reserve = "Reserve",
+	/** The gun they were issued, drawn or not. */
+	Gun = "Gun",
 	Reloading = "Reloading",
 	Down = "Down",
 	SittingOut = "SittingOut",

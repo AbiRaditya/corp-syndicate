@@ -1,0 +1,344 @@
+/**
+ * How bodies move in a fight, as joint angles in degrees. A positive x swings
+ * an arm forward or bends it, a positive y on the waist turns the right
+ * shoulder forward. Everything is made of a few held poses, and the body
+ * eases from one to the next.
+ */
+
+import { MeleeId, Strike } from "shared/combat/weapons";
+
+export type Joint = "Waist" | "Neck" | "RightShoulder" | "RightElbow" | "RightWrist" | "LeftShoulder" | "LeftElbow";
+export const JOINTS: ReadonlyArray<Joint> = [
+	"Waist",
+	"Neck",
+	"RightShoulder",
+	"RightElbow",
+	"RightWrist",
+	"LeftShoulder",
+	"LeftElbow",
+];
+type Turn = readonly [number, number, number];
+export type FightPose = Partial<Record<Joint, Turn>>;
+
+/** Ready for a fight, not yet doing anything. */
+export const STANCES: Record<MeleeId, FightPose> = {
+	fists: {
+		Waist: [4, -18, 0],
+		RightShoulder: [48, 0, -10],
+		RightElbow: [98, 0, 0],
+		LeftShoulder: [62, 0, 10],
+		LeftElbow: [88, 0, 0],
+	},
+	bat: {
+		Waist: [2, -22, 0],
+		RightShoulder: [58, 0, 12],
+		RightElbow: [88, 0, 0],
+		LeftShoulder: [52, 0, 34],
+		LeftElbow: [80, 0, 0],
+	},
+	crowbar: {
+		Waist: [2, -16, 0],
+		RightShoulder: [40, 0, 14],
+		RightElbow: [96, 0, 0],
+		LeftShoulder: [44, 0, 12],
+		LeftElbow: [70, 0, 0],
+	},
+};
+
+export const GUARDS: Record<MeleeId, FightPose> = {
+	fists: {
+		Waist: [12, 0, 0],
+		Neck: [12, 0, 0],
+		RightShoulder: [84, 0, -26],
+		RightElbow: [118, 0, 0],
+		LeftShoulder: [84, 0, 26],
+		LeftElbow: [118, 0, 0],
+	},
+	bat: {
+		Waist: [10, 8, 0],
+		Neck: [8, 0, 0],
+		RightShoulder: [98, 0, -46],
+		RightElbow: [78, 0, 0],
+		LeftShoulder: [84, 0, 30],
+		LeftElbow: [96, 0, 0],
+	},
+	crowbar: {
+		Waist: [10, 8, 0],
+		Neck: [8, 0, 0],
+		RightShoulder: [96, 0, -42],
+		RightElbow: [84, 0, 0],
+		LeftShoulder: [80, 0, 26],
+		LeftElbow: [100, 0, 0],
+	},
+};
+
+/** The guard has been knocked aside. */
+export const BROKEN: FightPose = {
+	Waist: [-20, 0, 0],
+	Neck: [-16, 0, 0],
+	RightShoulder: [52, 0, 82],
+	RightElbow: [26, 0, 0],
+	LeftShoulder: [52, 0, -82],
+	LeftElbow: [26, 0, 0],
+};
+
+/** A strike that bounced off a parry. */
+export const OPEN: FightPose = {
+	Waist: [-10, -48, 0],
+	Neck: [-8, 20, 0],
+	RightShoulder: [118, 0, 74],
+	RightElbow: [34, 0, 0],
+	LeftShoulder: [20, 0, -36],
+	LeftElbow: [30, 0, 0],
+};
+
+/** Drawn back, the moment of contact, and where the swing carries them. */
+export interface Swing {
+	readonly back: FightPose;
+	readonly hit: FightPose;
+	readonly through: FightPose;
+}
+
+const JAB: Swing = {
+	back: {
+		Waist: [0, 16, 0],
+		LeftShoulder: [34, 0, 6],
+		LeftElbow: [122, 0, 0],
+		RightShoulder: [50, 0, -8],
+		RightElbow: [104, 0, 0],
+	},
+	hit: {
+		Waist: [6, -34, 0],
+		LeftShoulder: [94, 0, 6],
+		LeftElbow: [4, 0, 0],
+		RightShoulder: [46, 0, -6],
+		RightElbow: [110, 0, 0],
+	},
+	through: {
+		Waist: [6, -38, 0],
+		LeftShoulder: [88, 0, 12],
+		LeftElbow: [18, 0, 0],
+		RightShoulder: [46, 0, -6],
+		RightElbow: [108, 0, 0],
+	},
+};
+const CROSS: Swing = {
+	back: {
+		Waist: [0, -34, 0],
+		RightShoulder: [32, 0, 8],
+		RightElbow: [120, 0, 0],
+		LeftShoulder: [66, 0, 16],
+		LeftElbow: [104, 0, 0],
+	},
+	hit: {
+		Waist: [8, 40, 0],
+		RightShoulder: [94, 0, -6],
+		RightElbow: [4, 0, 0],
+		LeftShoulder: [54, 0, 12],
+		LeftElbow: [112, 0, 0],
+	},
+	through: {
+		Waist: [10, 46, 0],
+		RightShoulder: [88, 0, -20],
+		RightElbow: [16, 0, 0],
+		LeftShoulder: [50, 0, 12],
+		LeftElbow: [110, 0, 0],
+	},
+};
+const HOOK: Swing = {
+	back: {
+		Waist: [2, -46, 0],
+		RightShoulder: [54, 0, 62],
+		RightElbow: [96, 0, 0],
+		LeftShoulder: [70, 0, 18],
+		LeftElbow: [108, 0, 0],
+	},
+	hit: {
+		Waist: [6, 34, 0],
+		RightShoulder: [92, 0, 4],
+		RightElbow: [80, 0, 0],
+		LeftShoulder: [56, 0, 14],
+		LeftElbow: [112, 0, 0],
+	},
+	through: {
+		Waist: [6, 62, 0],
+		RightShoulder: [90, 0, -34],
+		RightElbow: [84, 0, 0],
+		LeftShoulder: [50, 0, 10],
+		LeftElbow: [104, 0, 0],
+	},
+};
+const HAYMAKER: Swing = {
+	back: {
+		Waist: [-8, -66, 0],
+		Neck: [0, 30, 0],
+		RightShoulder: [-28, 0, 40],
+		RightElbow: [112, 0, 0],
+		LeftShoulder: [76, 0, 24],
+		LeftElbow: [60, 0, 0],
+	},
+	hit: {
+		Waist: [14, 40, 0],
+		RightShoulder: [98, 0, -4],
+		RightElbow: [6, 0, 0],
+		LeftShoulder: [20, 0, -20],
+		LeftElbow: [70, 0, 0],
+	},
+	through: {
+		Waist: [20, 72, 0],
+		RightShoulder: [78, 0, -42],
+		RightElbow: [28, 0, 0],
+		LeftShoulder: [10, 0, -30],
+		LeftElbow: [60, 0, 0],
+	},
+};
+/** From the right shoulder across to the left. */
+const FOREHAND: Swing = {
+	back: { RightWrist: [10, 0, 0],
+		Waist: [0, -56, 0],
+		Neck: [0, 26, 0],
+		RightShoulder: [78, 0, 74],
+		RightElbow: [58, 0, 0],
+		LeftShoulder: [70, 0, 46],
+		LeftElbow: [70, 0, 0],
+	},
+	hit: { RightWrist: [-72, 0, 0],
+		Waist: [6, 14, 0],
+		RightShoulder: [84, 0, -4],
+		RightElbow: [8, 0, 0],
+		LeftShoulder: [70, 0, 34],
+		LeftElbow: [44, 0, 0],
+	},
+	through: { RightWrist: [-60, 0, 0],
+		Waist: [6, 56, 0],
+		Neck: [0, -20, 0],
+		RightShoulder: [78, 0, -52],
+		RightElbow: [24, 0, 0],
+		LeftShoulder: [40, 0, 6],
+		LeftElbow: [60, 0, 0],
+	},
+};
+/** And back again. */
+const BACKHAND: Swing = {
+	back: { RightWrist: [0, 0, 0],
+		Waist: [0, 54, 0],
+		Neck: [0, -22, 0],
+		RightShoulder: [84, 0, -58],
+		RightElbow: [66, 0, 0],
+		LeftShoulder: [44, 0, 8],
+		LeftElbow: [70, 0, 0],
+	},
+	hit: { RightWrist: [-72, 0, 0],
+		Waist: [6, -8, 0],
+		RightShoulder: [84, 0, 2],
+		RightElbow: [6, 0, 0],
+		LeftShoulder: [36, 0, -8],
+		LeftElbow: [54, 0, 0],
+	},
+	through: { RightWrist: [-50, 0, 0],
+		Waist: [4, -46, 0],
+		Neck: [0, 18, 0],
+		RightShoulder: [78, 0, 64],
+		RightElbow: [20, 0, 0],
+		LeftShoulder: [24, 0, -20],
+		LeftElbow: [44, 0, 0],
+	},
+};
+const CHOP: Swing = {
+	back: { RightWrist: [20, 0, 0],
+		Waist: [-12, -20, 0],
+		RightShoulder: [168, 0, 8],
+		RightElbow: [58, 0, 0],
+		LeftShoulder: [138, 0, 30],
+		LeftElbow: [66, 0, 0],
+	},
+	hit: { RightWrist: [-70, 0, 0],
+		Waist: [18, 12, 0],
+		RightShoulder: [74, 0, -4],
+		RightElbow: [8, 0, 0],
+		LeftShoulder: [66, 0, 32],
+		LeftElbow: [30, 0, 0],
+	},
+	through: { RightWrist: [-80, 0, 0],
+		Waist: [28, 20, 0],
+		RightShoulder: [36, 0, -14],
+		RightElbow: [10, 0, 0],
+		LeftShoulder: [36, 0, 24],
+		LeftElbow: [26, 0, 0],
+	},
+};
+/** The one you see coming: all the way round, and everything behind it. */
+const BIG_SWING: Swing = {
+	back: { RightWrist: [20, 0, 0],
+		Waist: [-8, -78, 0],
+		Neck: [0, 42, 0],
+		RightShoulder: [112, 0, 88],
+		RightElbow: [76, 0, 0],
+		LeftShoulder: [96, 0, 58],
+		LeftElbow: [62, 0, 0],
+	},
+	hit: { RightWrist: [-78, 0, 0],
+		Waist: [12, 20, 0],
+		RightShoulder: [82, 0, -6],
+		RightElbow: [4, 0, 0],
+		LeftShoulder: [74, 0, 36],
+		LeftElbow: [30, 0, 0],
+	},
+	through: { RightWrist: [-60, 0, 0],
+		Waist: [16, 84, 0],
+		Neck: [0, -30, 0],
+		RightShoulder: [70, 0, -70],
+		RightElbow: [22, 0, 0],
+		LeftShoulder: [44, 0, -10],
+		LeftElbow: [50, 0, 0],
+	},
+};
+
+const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
+	fists: [JAB, CROSS, HOOK],
+	bat: [FOREHAND, BACKHAND, CHOP],
+	crowbar: [FOREHAND, BACKHAND, CHOP],
+};
+const HEAVIES: Record<MeleeId, Swing> = { fists: HAYMAKER, bat: BIG_SWING, crowbar: CHOP };
+
+export function swingOf(weapon: MeleeId, strike: Strike, step: number): Swing {
+	return strike === "heavy" ? HEAVIES[weapon] : LIGHTS[weapon][step % LIGHTS[weapon].size()];
+}
+
+export const PISTOL_LOW: FightPose = {
+	RightShoulder: [38, 0, -8],
+	RightElbow: [42, 0, 0],
+	LeftShoulder: [40, 0, 22],
+	LeftElbow: [52, 0, 0],
+};
+export const PISTOL_UP: FightPose = {
+	Waist: [0, 14, 0],
+	RightShoulder: [90, 0, -8],
+	RightElbow: [0, 0, 0],
+	LeftShoulder: [82, 0, 40],
+	LeftElbow: [22, 0, 0],
+};
+export const SHOTGUN_LOW: FightPose = {
+	Waist: [0, 12, 0],
+	RightShoulder: [30, 0, -6],
+	RightElbow: [60, 0, 0],
+	LeftShoulder: [58, 0, 34],
+	LeftElbow: [34, 0, 0],
+};
+export const SHOTGUN_UP: FightPose = {
+	Waist: [0, 26, 0],
+	Neck: [4, -20, 0],
+	RightShoulder: [68, 0, 8],
+	RightElbow: [22, 0, 0],
+	LeftShoulder: [86, 0, 44],
+	LeftElbow: [16, 0, 0],
+};
+/** One hand steadies the gun while the other goes for a round. */
+export const RELOADING: FightPose = {
+	Waist: [8, 6, 0],
+	Neck: [16, 0, 0],
+	RightShoulder: [54, 0, -16],
+	RightElbow: [74, 0, 0],
+	LeftShoulder: [50, 0, 28],
+	LeftElbow: [92, 0, 0],
+};

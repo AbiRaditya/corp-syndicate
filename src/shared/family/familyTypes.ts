@@ -1,6 +1,6 @@
 /** A family as it is saved. Plain data only: no maps, classes or functions. */
 
-import { WeaponId } from "shared/combat/weapons";
+import { GunId, MeleeId } from "shared/combat/weapons";
 import { DefensePlan } from "shared/defense/plan";
 import { RaidRecord } from "shared/raid/raidRules";
 import { CallRecord } from "shared/jobs/rotation";
@@ -21,7 +21,7 @@ export interface Recruit {
 	/** Which jacket colour they wear. */
 	readonly look: number;
 	readonly hiredAt: number;
-	weapon: WeaponId;
+	weapon: MeleeId;
 	assignment: Assignment;
 	level: number;
 	/** Paid contracts in charge of a business, counted towards their next mark. */
@@ -148,7 +148,11 @@ export interface FamilyState {
 	stopped: Array<number>;
 	nextId: number;
 	/** What the Boss carries. */
-	bossWeapon: WeaponId;
+	bossWeapon: MeleeId;
+	/** For the friends' round: a gun for the Boss, with a full allowance every time. */
+	testGun?: GunId;
+	/** Fights without flashes, shaking and vibration. */
+	calm?: boolean;
 	recruits: Array<Recruit>;
 	candidates: Array<Candidate>;
 	/** Free hires left from the opening. */

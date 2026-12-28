@@ -49,7 +49,7 @@ export class TruckJob extends FactoryJob {
 		scene.hire(
 			LINE_SENTRIES.map((at, i) => ({
 				name: i === 0 ? "Watchman" : "Foreman",
-				weapon: i === 0 ? "pistol" : "bat",
+				weapon: i === 0 ? "fists" : "bat",
 				at,
 			})),
 		);

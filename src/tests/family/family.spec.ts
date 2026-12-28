@@ -366,8 +366,10 @@ describe("Growing people", () => {
 		expect(statsOf(frankie).sight).toBe(NORMAL_STATS.sight - 2);
 		expect(statsOf(lou).pickupSeconds).toBe(0.75);
 		expect(statsOf(lou, "radio").pickupSeconds).toBe(1);
-		lou.perks.push("second-wind");
-		expect(statsOf(lou).shoveCooldown).toBe(2);
+		lou.perks.push("quick-recovery", "sharp-parry");
+		expect(statsOf(lou).heavyMissSeconds).toBeCloseTo(0.6, 5);
+		expect(statsOf(lou).parrySeconds).toBeCloseTo(0.25, 5);
+		expect(statsOf({ ...lou, perks: ["safe-hands"], specialty: "driver" }).liftSeconds).toBe(0.5);
 		const watcher: Recruit = { ...lou, specialty: "lookout", perks: ["wide-watch", "good-memory"] };
 		expect(statsOf(watcher, "radio").markSeconds).toBe(7);
 		expect(statsOf(watcher).markRange).toBe(40);

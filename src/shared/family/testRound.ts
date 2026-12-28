@@ -15,6 +15,8 @@ export const SHORTCUTS = {
 	cash: "Add $1,000 and 5 crates",
 	district: "Own the whole district",
 	jobs: "Open every job",
+	pistol: "Carry a pistol",
+	shotgun: "Carry a shotgun",
 	restart: "Start over with a new family",
 } as const;
 export type Shortcut = keyof typeof SHORTCUTS;
@@ -35,6 +37,9 @@ export function useShortcut(state: FamilyState, shortcut: Shortcut, now: number)
 	} else if (shortcut === "district") {
 		state.opened = true;
 		for (const area of AREAS) state.areas[area] = true;
+	} else if (shortcut === "pistol" || shortcut === "shotgun") {
+		// Pressing the same one again hands it back.
+		state.testGun = state.testGun === shortcut ? undefined : shortcut;
 	} else if (shortcut === "jobs") {
 		// Everything a job waits for, and return calls to pick from.
 		state.opened = true;

@@ -1,0 +1,121 @@
+/**
+ * How recruits, guards and rivals fight up close. They only know what anyone
+ * could see, and only after their reaction time, so a player can bait them,
+ * wait them out or punish a miss.
+ */
+
+import { Stance, STEP_COOLDOWN_SECONDS } from "shared/combat/melee";
+import { Strike } from "shared/combat/weapons";
+
+export interface DuelView {
+	readonly now: number;
+	readonly gap: number;
+	readonly reach: number;
+	readonly theirReach: number;
+	readonly me: Stance;
+	/** Missing when the target fights with a gun. */
+	readonly them?: Stance;
+	/** They are turned towards me. */
+	readonly facingMe: boolean;
+	/** Seconds from seeing something to doing something about it. */
+	readonly reaction: number;
+	/** Seconds since I was last struck. */
+	readonly struckAgo: number;
+	/** 1 is normal. Higher takes longer breaks between attacks. */
+	readonly patience: number;
+	/** 0 up to 1. */
+	readonly roll: () => number;
+}
+
+/** What one fighter has noticed and plans to do. */
+export interface DuelMind {
+	seen: string;
+	seenAt: number;
+	/** Already decided what to do about it. */
+	answered: boolean;
+	nextAt: number;
+	chainLeft: number;
+	guardUntil: number;
+}
+
+export interface DuelMove {
+	readonly strike?: Strike;
+	readonly guard: boolean;
+	readonly step?: boolean;
+}
+
+export function newMind(): DuelMind {
+	return { seen: "", seenAt: 0, answered: true, nextAt: 0, chainLeft: 0, guardUntil: 0 };
+}
+
+/** Long enough to meet the next blow of a chain, which they draw back for. */
+const GUARD_SECONDS = 1.05;
+const BREAK_SECONDS = 0.9;
+const BREAK_VARIES = 1.1;
+
+/** Anything about the other side worth reacting to, as one word. */
+function sight(them: Stance | undefined): string {
+	if (them === undefined) return "";
+	if (them.phase === "recover") return them.chain > 0 ? "chaining" : `spent ${them.until}`;
+	if (them.phase === "light" || them.phase === "heavy") return `${them.phase} ${them.until}`;
+	return them.phase;
+}
+
+export function think(mind: DuelMind, view: DuelView): DuelMove {
+	const { now, them, me, roll } = view;
+	const seen = sight(them);
+	if (seen !== mind.seen) {
+		mind.seen = seen;
+		mind.seenAt = now;
+		mind.answered = false;
+	}
+	const noticed = now - mind.seenAt >= view.reaction;
+	const threatened = view.facingMe && view.gap <= view.theirReach + 1;
+	const close = view.gap <= view.reach;
+
+	if (them !== undefined && noticed && !mind.answered && threatened) {
+		mind.answered = true;
+		if (them.phase === "heavy") {
+			// A guard only gets broken by it.
+			mind.guardUntil = 0;
+			if (now >= me.stepReadyAt && roll() < 0.6) return { guard: false, step: true };
+		} else if (them.phase === "light" && roll() < 0.65) mind.guardUntil = now + GUARD_SECONDS;
+	}
+	// Nobody sees the first blow of a chain coming in time, but the second is no surprise.
+	const underFire = view.struckAgo < 0.35 && threatened && now >= mind.guardUntil;
+	if (underFire && them?.phase === "recover" && them.chain > 0 && roll() < 0.25) {
+		mind.guardUntil = now + GUARD_SECONDS;
+		mind.chainLeft = 0;
+	}
+	if (now < mind.guardUntil && me.phase !== "light" && me.phase !== "heavy") return { guard: true };
+	if (!close || (me.phase !== "ready" && me.phase !== "guard")) return { guard: false };
+
+	const wideOpen =
+		them !== undefined &&
+		(them.phase === "broken" || them.phase === "open" || (them.phase === "recover" && them.chain === 0));
+	if (wideOpen && noticed && mind.chainLeft === 0) {
+		mind.chainLeft = 2;
+		mind.nextAt = now;
+	}
+	if (now < mind.nextAt) return { guard: false };
+	if (mind.chainLeft > 0) {
+		mind.chainLeft -= 1;
+		if (mind.chainLeft === 0) rest(mind, view);
+		return { guard: false, strike: "light" };
+	}
+	const guarded = them?.phase === "guard" && noticed;
+	if (roll() < (guarded ? 0.7 : 0.22)) {
+		rest(mind, view);
+		return { guard: false, strike: "heavy" };
+	}
+	mind.chainLeft = math.floor(roll() * 3);
+	if (mind.chainLeft === 0) rest(mind, view);
+	return { guard: false, strike: "light" };
+}
+
+function rest(mind: DuelMind, view: DuelView): void {
+	mind.nextAt = view.now + (BREAK_SECONDS + view.roll() * BREAK_VARIES) * view.patience;
+}
+
+/** Roughly how often somebody can be expected to step aside, for tuning. */
+export const MOST_STEPS_A_MINUTE = 60 / STEP_COOLDOWN_SECONDS;

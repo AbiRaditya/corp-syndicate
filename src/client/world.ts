@@ -1,7 +1,9 @@
 /** Read-only view of what the server has published about fighters and loot. */
 
 import { LootKind, LootState, Point } from "shared/carry/carryRules";
-import { WeaponId } from "shared/combat/weapons";
+import { SeenPhase } from "shared/combat/events";
+import { GunId, WeaponId } from "shared/combat/weapons";
+import { MAX_HEALTH } from "shared/config/balance";
 import { AllyOption, LootOption } from "shared/crew/orders";
 import { PlayerAttribute, FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER, LootAttribute, LOOT_TAG } from "shared/tags";
 
@@ -20,8 +22,19 @@ export interface FighterView {
 	readonly mine: boolean;
 	readonly slot: number;
 	readonly health: number;
+	readonly maxHealth: number;
+	readonly armor: number;
+	readonly maxArmor: number;
+	/** Raised guard, broken guard or knocked open. */
+	readonly phase: SeenPhase;
+	/** Light strikes the guard can still stop, of how many. */
+	readonly blocks: number;
+	readonly maxBlocks: number;
 	readonly weapon: WeaponId;
+	/** The gun they carry, drawn or not. */
+	readonly gun: GunId | undefined;
 	readonly ammo: number;
+	readonly reserve: number;
 	readonly reloading: boolean;
 	readonly down: boolean;
 	readonly sittingOut: boolean;
@@ -48,6 +61,10 @@ function pointFrom(x: unknown, z: unknown): Point | undefined {
 	return typeIs(x, "number") && typeIs(z, "number") ? { x, z } : undefined;
 }
 
+function gunFrom(value: unknown): GunId | undefined {
+	return value === "pistol" || value === "shotgun" ? value : undefined;
+}
+
 function secondsUntil(time: unknown): number | undefined {
 	return typeIs(time, "number") ? math.max(0, math.ceil(time - Workspace.GetServerTimeNow())) : undefined;
 }
@@ -69,8 +86,16 @@ export function allFighters(): Array<FighterView> {
 			mine: get(FighterAttribute.Owner) === player.UserId,
 			slot: (get(FighterAttribute.Slot) as number | undefined) ?? 0,
 			health: (get(FighterAttribute.Health) as number | undefined) ?? 0,
+			maxHealth: (get(FighterAttribute.MaxHealth) as number | undefined) ?? MAX_HEALTH,
+			armor: (get(FighterAttribute.Armor) as number | undefined) ?? 0,
+			maxArmor: (get(FighterAttribute.MaxArmor) as number | undefined) ?? 0,
+			phase: (get(FighterAttribute.Phase) as SeenPhase | undefined) ?? "",
+			blocks: (get(FighterAttribute.Blocks) as number | undefined) ?? 0,
+			maxBlocks: (get(FighterAttribute.MaxBlocks) as number | undefined) ?? 0,
+			gun: gunFrom(get(FighterAttribute.Gun)),
 			weapon: (get(FighterAttribute.Weapon) as WeaponId | undefined) ?? "fists",
 			ammo: (get(FighterAttribute.Ammo) as number | undefined) ?? 0,
+			reserve: (get(FighterAttribute.Reserve) as number | undefined) ?? 0,
 			reloading: get(FighterAttribute.Reloading) === true,
 			down: get(FighterAttribute.Down) === true,
 			sittingOut: get(FighterAttribute.SittingOut) === true,

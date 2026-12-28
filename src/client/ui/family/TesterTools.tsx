@@ -6,10 +6,10 @@ import { Button, Card, Columns, Placed, Text } from "client/ui/family/kit";
 import { FADED, useSizes } from "client/ui/family/theme";
 import { Shortcut, SHORTCUTS } from "shared/family/testRound";
 
-const HELPERS: ReadonlyArray<Shortcut> = ["waits", "cash", "district", "jobs"];
+const HELPERS: ReadonlyArray<Shortcut> = ["waits", "cash", "district", "jobs", "pistol", "shotgun"];
 
 export function TesterTools({ order }: Placed) {
-	const { send, ask } = useDesk();
+	const { send, ask, view } = useDesk();
 	const { width, pad } = useSizes();
 	return (
 		<Card order={order} gap={8}>
@@ -21,7 +21,11 @@ export function TesterTools({ order }: Placed) {
 			/>
 			<Columns width={width - pad * 2} count={2}>
 				{HELPERS.map((what) => (
-					<Button key={what} text={SHORTCUTS[what]} onPress={() => send({ kind: "shortcut", what })} />
+					<Button
+						key={what}
+						text={what === view.state.testGun ? `Hand back the ${what}` : SHORTCUTS[what]}
+						onPress={() => send({ kind: "shortcut", what })}
+					/>
 				))}
 			</Columns>
 			<Button

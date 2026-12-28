@@ -1,0 +1,322 @@
+/**
+ * Draws how everybody moves in a fight, on each player's own screen. Nothing
+ * here moves anyone or decides a hit: it turns joints on top of the walking
+ * that Roblox already plays, and shakes them when something lands.
+ */
+
+import {
+	BROKEN,
+	FightPose,
+	GUARDS,
+	Joint,
+	JOINTS,
+	OPEN,
+	PISTOL_LOW,
+	PISTOL_UP,
+	RELOADING,
+	SHOTGUN_LOW,
+	SHOTGUN_UP,
+	STANCES,
+	Swing,
+	swingOf,
+} from "client/combat/poses";
+import { FighterView } from "client/world";
+import { FightEvent } from "shared/combat/events";
+import { isGun, MeleeId, Strike } from "shared/combat/weapons";
+
+const RunService = game.GetService("RunService");
+const Workspace = game.GetService("Workspace");
+
+/** Farther away nobody can tell, and phones have better things to do. */
+const FARTHEST = 70;
+/** How quickly a body follows its pose, per second. */
+const EASY = 13;
+const SNAP = 34;
+const HIT_LEAD = 0.07;
+const THROUGH_SECONDS = 0.2;
+/** A strike of your own is drawn at once. The server's word on it comes this much later at most. */
+const ECHO_SECONDS = 0.6;
+const STIFFNESS = 210;
+const DAMPING = 17;
+const MOST_BEND = 58;
+
+interface Bone {
+	readonly joint: AnimationConstraint;
+	angles: Vector3;
+	weight: number;
+	/** Knocked out of place by a hit, and how fast it is moving. */
+	bend: Vector3;
+	speed: Vector3;
+}
+
+interface Playing {
+	readonly swing: Swing;
+	readonly strike: Strike;
+	readonly startedAt: number;
+	readonly landsAt: number;
+}
+
+interface Doll {
+	readonly model: Model;
+	readonly root: BasePart;
+	readonly animator: Animator | undefined;
+	readonly humanoid: Humanoid;
+	readonly bones: Map<Joint, Bone>;
+	view: FighterView;
+	playing: Playing | undefined;
+	/** Your own guard, up before the server has heard of it. */
+	guarding: boolean;
+	/** Holding the button down for a heavy strike, on your own body. */
+	chargeSince: number | undefined;
+	aimUntil: number;
+	stepUntil: number;
+	lean: number;
+	/** Everything about them stands still until then, for the weight of a hit. */
+	frozenUntil: number;
+	/** The last strike that was drawn before the server confirmed it. */
+	ownStrikeAt: number;
+}
+
+function toVector([x, y, z]: readonly [number, number, number]): Vector3 {
+	return new Vector3(x, y, z);
+}
+
+function toTurn(degrees: Vector3): CFrame {
+	return CFrame.Angles(math.rad(degrees.X), math.rad(degrees.Y), math.rad(degrees.Z));
+}
+
+export class BodyPoser {
+	private readonly dolls = new Map<string, Doll>();
+	/** Whether the player is aiming down the sights. */
+	public aiming = false;
+
+	constructor() {
+		// Anywhere else, Roblox's own animation is laid over this again.
+		RunService.BindToSimulation((dt: number) => this.step(dt), Enum.StepFrequency.Hz60);
+	}
+
+	public refresh(fighters: ReadonlyArray<FighterView>): void {
+		const present = new Set<string>();
+		for (const fighter of fighters) {
+			const doll = this.dollOf(fighter);
+			if (doll === undefined) continue;
+			doll.view = fighter;
+			present.add(fighter.id);
+		}
+		for (const [id] of this.dolls) if (!present.has(id)) this.dolls.delete(id);
+	}
+
+	private dollOf(fighter: FighterView): Doll | undefined {
+		const known = this.dolls.get(fighter.id);
+		if (known !== undefined && known.model === fighter.model && known.root.Parent !== undefined) return known;
+		const { model, root } = fighter;
+		const humanoid = model?.FindFirstChildOfClass("Humanoid");
+		if (model === undefined || root === undefined || humanoid === undefined) return undefined;
+		const bones = new Map<Joint, Bone>();
+		for (const each of model.GetDescendants()) {
+			if (!each.IsA("AnimationConstraint")) continue;
+			const name = JOINTS.find((joint) => joint === each.Name);
+			if (name === undefined) continue;
+			bones.set(name, { joint: each, angles: Vector3.zero, weight: 0, bend: Vector3.zero, speed: Vector3.zero });
+		}
+		if (bones.size() < JOINTS.size()) return undefined;
+		const doll: Doll = {
+			model,
+			root,
+			humanoid,
+			animator: humanoid.FindFirstChildOfClass("Animator"),
+			bones,
+			view: fighter,
+			playing: undefined,
+			guarding: false,
+			chargeSince: undefined,
+			aimUntil: 0,
+			stepUntil: 0,
+			lean: 0,
+			frozenUntil: 0,
+			ownStrikeAt: -math.huge,
+		};
+		this.dolls.set(fighter.id, doll);
+		return doll;
+	}
+
+	// ── What happens to them ───────────────────────────────────────────────
+
+	/** Your own strike, the moment you press. */
+	public strikeNow(id: string, weapon: MeleeId, strike: Strike, step: number, seconds: number): void {
+		const doll = this.dolls.get(id);
+		if (doll === undefined) return;
+		const now = os.clock();
+		doll.ownStrikeAt = now;
+		doll.chargeSince = undefined;
+		doll.playing = { swing: swingOf(weapon, strike, step), strike, startedAt: now, landsAt: now + seconds };
+	}
+
+	/** Drawing back for a heavy strike, for as long as the button is held. */
+	public charge(id: string, on: boolean): void {
+		const doll = this.dolls.get(id);
+		if (doll !== undefined) doll.chargeSince = on ? os.clock() : undefined;
+	}
+
+	public guardNow(id: string, on: boolean): void {
+		const doll = this.dolls.get(id);
+		if (doll !== undefined) doll.guarding = on;
+	}
+
+	public tell(event: FightEvent): void {
+		const now = os.clock();
+		const doll = this.dolls.get(event.id);
+		if (event.kind === "contact") {
+			this.shake(event, now);
+			return;
+		}
+		if (doll === undefined) return;
+		if (event.kind === "strike") {
+			if (now - doll.ownStrikeAt < ECHO_SECONDS) return;
+			doll.playing = {
+				swing: swingOf(event.weapon, event.strike, event.step),
+				strike: event.strike,
+				startedAt: now,
+				landsAt: now + event.seconds,
+			};
+		} else if (event.kind === "aim") doll.aimUntil = now + event.seconds + 0.35;
+		else if (event.kind === "shot") {
+			doll.aimUntil = math.max(doll.aimUntil, now + 0.6);
+			this.kick(doll, event.gun === "shotgun" ? 1.7 : 1);
+		} else if (event.kind === "step") {
+			const side = doll.root.CFrame.VectorToObjectSpace(event.way);
+			doll.stepUntil = now + 0.22;
+			doll.lean = -side.X * 16;
+		}
+	}
+
+	/** The gun jumps in their hands. */
+	public kick(doll: Doll, size: number): void {
+		this.jolt(doll, "RightShoulder", new Vector3(520 * size, 0, 0));
+		this.jolt(doll, "LeftShoulder", new Vector3(420 * size, 0, 0));
+		this.jolt(doll, "RightElbow", new Vector3(260 * size, 0, 0));
+		this.jolt(doll, "Waist", new Vector3(-90 * size, 0, 0));
+	}
+
+	private jolt(doll: Doll, joint: Joint, speed: Vector3): void {
+		const bone = doll.bones.get(joint);
+		if (bone !== undefined) bone.speed = bone.speed.add(speed);
+	}
+
+	private shake(event: Extract<FightEvent, { kind: "contact" }>, now: number): void {
+		const { contact, heavy, push, weapon } = event;
+		const target = this.dolls.get(event.id);
+		const attacker = this.dolls.get(event.by);
+		const pause = heavy ? 0.085 : 0.045;
+		if (attacker !== undefined && !isGun(weapon)) attacker.frozenUntil = now + pause;
+		if (attacker !== undefined && contact === "parried") {
+			this.jolt(attacker, "RightShoulder", new Vector3(500, 0, 700));
+			this.jolt(attacker, "Waist", new Vector3(-300, -200, 0));
+		}
+		if (target === undefined) return;
+		target.frozenUntil = now + pause;
+		const way = target.root.CFrame.VectorToObjectSpace(push);
+		if (contact === "blocked" || contact === "parried") {
+			const size = contact === "parried" ? 260 : 560;
+			this.jolt(target, "RightShoulder", new Vector3(-size, 0, 0));
+			this.jolt(target, "LeftShoulder", new Vector3(-size, 0, 0));
+			this.jolt(target, "Waist", new Vector3(-way.Z * 0.35 * size, 0, -way.X * 0.35 * size));
+			return;
+		}
+		// Whatever pushes them back bends them back, and their head follows late and goes farther.
+		const size = heavy ? 1250 : isGun(weapon) ? 820 : 700;
+		const bend = new Vector3(-way.Z, 0, -way.X);
+		const twist = (math.random() - 0.5) * size * 0.7;
+		this.jolt(target, "Waist", bend.mul(size).add(new Vector3(0, twist, 0)));
+		task.delay(0.03, () => {
+			this.jolt(target, "Neck", bend.mul(size * 1.25).add(new Vector3(0, twist * 1.3, 0)));
+			this.jolt(target, "RightShoulder", new Vector3(-size * 0.6, 0, size * 0.5));
+			this.jolt(target, "LeftShoulder", new Vector3(-size * 0.6, 0, -size * 0.5));
+			this.jolt(target, "RightElbow", new Vector3(-size * 0.4, 0, 0));
+		});
+	}
+
+	// ── Every frame ────────────────────────────────────────────────────────
+
+	private poseFor(doll: Doll, now: number): { readonly pose: FightPose; readonly speed: number } | undefined {
+		const { view, playing } = doll;
+		if (view.phase === "broken") return { pose: BROKEN, speed: SNAP };
+		if (view.phase === "open") return { pose: OPEN, speed: SNAP };
+		if (playing !== undefined) {
+			if (now < playing.landsAt - HIT_LEAD) return { pose: playing.swing.back, speed: SNAP * 0.7 };
+			if (now < playing.landsAt + 0.03) return { pose: playing.swing.hit, speed: SNAP * 1.7 };
+			if (now < playing.landsAt + THROUGH_SECONDS) return { pose: playing.swing.through, speed: SNAP };
+			doll.playing = undefined;
+		}
+		if (view.holding !== "") return undefined;
+		if (doll.chargeSince !== undefined && !isGun(view.weapon)) {
+			// Hold back a moment, so a quick tap does not twitch first.
+			if (now - doll.chargeSince > 0.1) return { pose: swingOf(view.weapon, "heavy", 0).back, speed: EASY };
+		}
+		if ((view.phase === "guard" || doll.guarding) && !isGun(view.weapon))
+			return { pose: GUARDS[view.weapon], speed: SNAP };
+		if (!view.drawn) return undefined;
+		if (isGun(view.weapon)) {
+			if (view.reloading) return { pose: RELOADING, speed: EASY };
+			const up = now < doll.aimUntil || (this.aiming && view.mine && view.slot === 0);
+			if (view.weapon === "pistol") return { pose: up ? PISTOL_UP : PISTOL_LOW, speed: up ? SNAP : EASY };
+			return { pose: up ? SHOTGUN_UP : SHOTGUN_LOW, speed: up ? SNAP : EASY };
+		}
+		// At ease on the move, ready when somebody could swing at them.
+		return view.encounter !== 0 ? { pose: STANCES[view.weapon], speed: EASY } : undefined;
+	}
+
+	private step(dt: number): void {
+		const now = os.clock();
+		const eye = Workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero;
+		for (const [, doll] of this.dolls) {
+			if (doll.humanoid.PlatformStand || doll.root.Parent === undefined) continue;
+			if (doll.root.Position.sub(eye).Magnitude > FARTHEST || doll.animator?.EvaluationThrottled === true)
+				continue;
+			const frozen = now < doll.frozenUntil;
+			const wanted = this.poseFor(doll, now);
+			// Looking up or down raises the gun, not the whole body.
+			const pitch = wanted !== undefined && isGun(doll.view.weapon) ? this.pitchOf(doll) : 0;
+			for (const [name, bone] of doll.bones) {
+				if (!frozen) this.move(doll, name, bone, wanted, pitch, now, dt);
+				const settled = bone.weight < 0.01 && bone.bend.Magnitude < 0.2;
+				if (settled) continue;
+				const { joint } = bone;
+				joint.Transform = joint.Transform.Lerp(toTurn(bone.angles), bone.weight).mul(toTurn(bone.bend));
+			}
+		}
+	}
+
+	private move(
+		doll: Doll,
+		name: Joint,
+		bone: Bone,
+		wanted: { readonly pose: FightPose; readonly speed: number } | undefined,
+		pitch: number,
+		now: number,
+		dt: number,
+	): void {
+		const target = wanted?.pose[name];
+		const share = 1 - math.exp(-(wanted?.speed ?? EASY) * dt);
+		if (target !== undefined) {
+			let angles = toVector(target);
+			if (name === "RightShoulder" || name === "LeftShoulder") angles = angles.add(new Vector3(pitch, 0, 0));
+			if (name === "Waist" && now < doll.stepUntil) angles = angles.add(new Vector3(0, 0, doll.lean));
+			// Nothing to ease from while the pose is not showing yet.
+			bone.angles = bone.weight < 0.05 ? angles : bone.angles.Lerp(angles, share);
+		}
+		bone.weight += ((target !== undefined ? 1 : 0) - bone.weight) * share;
+		// A stiff spring: thrown off by a hit, back in place a quarter of a second later.
+		const pull = bone.bend.mul(-STIFFNESS).sub(bone.speed.mul(DAMPING));
+		bone.speed = bone.speed.add(pull.mul(dt));
+		bone.bend = bone.bend.add(bone.speed.mul(dt));
+		if (bone.bend.Magnitude > MOST_BEND) bone.bend = bone.bend.Unit.mul(MOST_BEND);
+	}
+
+	/** Degrees the player is looking up. For anyone else the gun simply points ahead. */
+	private pitchOf(doll: Doll): number {
+		if (!doll.view.mine || doll.view.slot !== 0 || !this.aiming) return 0;
+		const look = Workspace.CurrentCamera?.CFrame.LookVector.Y ?? 0;
+		return math.clamp(math.deg(math.asin(look)), -45, 45);
+	}
+}

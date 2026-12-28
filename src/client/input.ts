@@ -11,7 +11,8 @@ const REPEAT_SECONDS = 0.2;
 
 export interface Control {
 	readonly name: string;
-	readonly key: Enum.KeyCode;
+	/** Missing for what only a thumb does. */
+	readonly key?: Enum.KeyCode;
 	readonly button?: GuiButton;
 }
 
@@ -19,9 +20,11 @@ export function bind(control: Control, pressed: () => void, released?: () => voi
 	const action = new Instance("InputAction");
 	action.Name = control.name;
 	action.Type = Enum.InputActionType.Bool;
-	const keyboard = new Instance("InputBinding");
-	keyboard.KeyCode = control.key;
-	keyboard.Parent = action;
+	if (control.key !== undefined) {
+		const keyboard = new Instance("InputBinding");
+		keyboard.KeyCode = control.key;
+		keyboard.Parent = action;
+	}
 	if (control.button !== undefined) {
 		const touch = new Instance("InputBinding");
 		touch.UIButton = control.button;

@@ -3,11 +3,14 @@
 import { Falldown } from "server/ragdoll/Falldown";
 import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, putInGroup, showWeapon } from "server/world/CrewModels";
 import { Point } from "shared/carry/carryRules";
-import { createFighter, equip, Fighter, isUp, postureOf, recover } from "shared/combat/combatRules";
-import { WeaponId } from "shared/combat/weapons";
-import { MAX_HEALTH, SPRINT_SPEED, WALK_SPEED } from "shared/config/balance";
+import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "shared/combat/combatRules";
+import { seenPhase } from "shared/combat/events";
+import { blocksLeft, isExposed } from "shared/combat/melee";
+import { GunId, MeleeId, WeaponId } from "shared/combat/weapons";
+import { EXPOSED_SPEED, GUARD_SPEED, WALK_SPEED } from "shared/config/balance";
 import { CrewStats, GLOVES_SECONDS, NORMAL_STATS } from "shared/family/crewTraits";
 import { HOME, HOME_RESCUE } from "shared/world/districtLayout";
+import { CAN_STEP, STEP_REACH } from "shared/sim/sidestep";
 import { homeSite, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
 import { FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
@@ -33,6 +36,12 @@ export interface FighterSetup {
 	readonly savable?: boolean;
 }
 
+/** What someone takes into a fight besides their fists. */
+export interface Loadout {
+	readonly gun?: GunId;
+	readonly rounds: number;
+}
+
 export interface Body {
 	readonly setup: FighterSetup;
 	readonly fighter: Fighter;
@@ -49,6 +58,8 @@ export interface Body {
 	/** Where this side carries its wounded. */
 	rescueAt: Point;
 	stats: CrewStats;
+	/** When they were last hit. */
+	struckAt: number;
 	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
 	returns: boolean;
 }
@@ -96,6 +107,8 @@ export class FighterService {
 	private lastEncounter = 0;
 	/** Set by CarryService, which knows whose hands are full. */
 	public isHolding: (id: string) => boolean = () => false;
+	/** Set by FamilyService, which knows who was issued what. */
+	public loadoutOf: (body: Body) => Loadout | undefined = () => undefined;
 
 	constructor() {
 		this.folder = new Instance("Folder");
@@ -143,6 +156,7 @@ export class FighterService {
 			returnTo: toWorld(SITES[site], HOME),
 			rescueAt: toWorld(SITES[site], HOME_RESCUE),
 			stats: setup.isPlayer ? BOSS_STATS : NORMAL_STATS,
+			struckAt: 0,
 			returns: true,
 		};
 		this.bodies.set(setup.id, body);
@@ -242,35 +256,66 @@ export class FighterService {
 		this.refresh(id);
 	}
 
-	public setWeapon(id: string, weapon: WeaponId): void {
+	public setWeapon(id: string, weapon: MeleeId): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		equip(body.fighter, weapon);
 		this.refresh(id);
 	}
 
+	/** At the start of an operation, and at no other time: whole armor and the rounds they were given. */
+	public arm(id: string): void {
+		const body = this.bodies.get(id);
+		if (body === undefined) return;
+		const { fighter, stats } = body;
+		fighter.maxHealth = stats.health;
+		fighter.maxArmor = stats.armor;
+		fighter.armor = stats.armor;
+		const loadout = this.loadoutOf(body);
+		issue(fighter, loadout?.gun, loadout?.rounds ?? 0);
+		this.recover(id);
+	}
+
 	/** Copy the rules' state onto the body and the record. */
 	public refresh(id: string): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
-		const { fighter, humanoid, record } = body;
+		const { fighter, humanoid, record, stats } = body;
+		const { stance } = fighter;
 		const up = isUp(fighter);
 		const holding = this.isHolding(id);
 		record.SetAttribute(FighterAttribute.Health, fighter.health);
 		record.SetAttribute(FighterAttribute.Weapon, fighter.weapon);
+		record.SetAttribute(FighterAttribute.MaxHealth, fighter.maxHealth);
+		record.SetAttribute(FighterAttribute.Armor, fighter.armor);
+		record.SetAttribute(FighterAttribute.MaxArmor, fighter.maxArmor);
+		record.SetAttribute(FighterAttribute.Phase, up ? seenPhase(stance.phase) : "");
+		record.SetAttribute(FighterAttribute.Blocks, blocksLeft(stance, os.clock(), stats));
+		record.SetAttribute(FighterAttribute.MaxBlocks, stats.blocks);
+		record.SetAttribute(FighterAttribute.Gun, fighter.gun ?? "");
 		record.SetAttribute(FighterAttribute.Ammo, fighter.ammo);
+		record.SetAttribute(FighterAttribute.Reserve, fighter.reserve);
 		record.SetAttribute(FighterAttribute.Reloading, fighter.reloadEndsAt !== undefined);
 		record.SetAttribute(FighterAttribute.Down, fighter.downSince !== undefined);
 		record.SetAttribute(FighterAttribute.SittingOut, fighter.sittingOut);
 		record.SetAttribute(FighterAttribute.Encounter, fighter.encounter);
 		const bar = body.model.FindFirstChild("Bar", true) as Frame | undefined;
-		if (bar !== undefined) bar.Size = UDim2.fromScale(fighter.health / MAX_HEALTH, 1);
+		if (bar !== undefined) bar.Size = UDim2.fromScale(fighter.health / fighter.maxHealth, 1);
 
-		const still = !up || this.rooted.has(id) || os.clock() < fighter.staggeredUntil;
-		if (still) humanoid.WalkSpeed = 0;
-		else if (holding) humanoid.WalkSpeed = body.stats.carrySpeed;
-		else if (!body.setup.isPlayer) humanoid.WalkSpeed = body.pace;
-		else humanoid.WalkSpeed = this.wantsSprint.has(id) ? SPRINT_SPEED : WALK_SPEED;
+		if (!up || this.rooted.has(id)) humanoid.WalkSpeed = 0;
+		else if (isExposed(stance)) humanoid.WalkSpeed = EXPOSED_SPEED;
+		else if (stance.phase === "guard") humanoid.WalkSpeed = GUARD_SPEED;
+		else if (holding) humanoid.WalkSpeed = stats.carrySpeed;
+		// Nobody sprints and swings at the same time.
+		else if (stance.phase !== "ready") humanoid.WalkSpeed = WALK_SPEED;
+		else if (!body.setup.isPlayer) humanoid.WalkSpeed = math.min(body.pace, stats.sprint);
+		else humanoid.WalkSpeed = this.wantsSprint.has(id) ? stats.sprint : WALK_SPEED;
+		// What the player's own screen may start without asking first.
+		if (body.setup.isPlayer) {
+			const free = up && !holding && !this.rooted.has(id) && fighter.encounter !== 0;
+			body.root.SetAttribute(CAN_STEP, free && (stance.phase === "ready" || stance.phase === "guard"));
+			body.root.SetAttribute(STEP_REACH, stats.stepStuds);
+		}
 		humanoid.JumpHeight = up && !this.rooted.has(id) ? JUMP_HEIGHT : 0;
 		this.hold(body);
 
@@ -282,12 +327,12 @@ export class FighterService {
 		}
 	}
 
-	/** Back on their feet with a full magazine. */
-	public recover(id: string, health = MAX_HEALTH): void {
+	/** Back on their feet. Their armor and ammunition stay as they were. */
+	public recover(id: string, health?: number): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		recover(body.fighter);
-		body.fighter.health = health;
+		if (health !== undefined) body.fighter.health = math.min(health, body.fighter.maxHealth);
 		this.refresh(id);
 	}
 
@@ -301,9 +346,9 @@ export class FighterService {
 	}
 
 	/** Send someone who has just been knocked down flying a little. */
-	public knock(id: string, velocity: Vector3): void {
+	public knock(id: string, velocity: Vector3, part?: BasePart): void {
 		const body = this.bodies.get(id);
-		if (body !== undefined) Falldown.AddVelocity(body.model, velocity);
+		if (body !== undefined) Falldown.AddVelocity(body.model, velocity, part);
 	}
 
 	/** Attach someone to their carrier, or set them down where they are. */

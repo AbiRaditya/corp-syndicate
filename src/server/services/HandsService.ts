@@ -7,6 +7,7 @@
 import { Body, FighterService } from "server/services/FighterService";
 import { ActionTimers } from "shared/combat/actionTimers";
 import { isUp } from "shared/combat/combatRules";
+import { isExposed } from "shared/combat/melee";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
 
 const Workspace = game.GetService("Workspace");
@@ -56,7 +57,7 @@ export class HandsService {
 		else this.keepAt(id, chore);
 	}
 
-	/** A hit or a shove: start over. */
+	/** A hit: start over. */
 	public interrupt(id: string): void {
 		this.stop(id);
 	}
@@ -96,7 +97,7 @@ export class HandsService {
 	}
 
 	private able(body: Body): boolean {
-		return isUp(body.fighter) && body.humanoid.Health > 0 && os.clock() >= body.fighter.staggeredUntil;
+		return isUp(body.fighter) && body.humanoid.Health > 0 && !isExposed(body.fighter.stance);
 	}
 
 	private keepAt(id: string, chore: Chore): void {

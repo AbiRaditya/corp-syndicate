@@ -1,0 +1,52 @@
+/** What the server tells every screen about a fight, so it can be seen, heard and felt. Never changes the game. */
+
+import { Contact, Phase } from "shared/combat/melee";
+import { GunId, MeleeId, Strike, WeaponId } from "shared/combat/weapons";
+
+export type FightEvent =
+	/** Someone has started a strike that lands after this many seconds. */
+	| {
+			readonly kind: "strike";
+			readonly id: string;
+			readonly strike: Strike;
+			readonly weapon: MeleeId;
+			/** Which of the three light strikes. */
+			readonly step: number;
+			readonly seconds: number;
+	  }
+	/** A strike or a shot reached somebody. */
+	| {
+			readonly kind: "contact";
+			readonly id: string;
+			readonly by: string;
+			readonly weapon: WeaponId;
+			readonly heavy: boolean;
+			readonly contact: Contact;
+			readonly at: Vector3;
+			/** Which way it pushed. */
+			readonly push: Vector3;
+			readonly damage: number;
+			/** Armor took all of it. */
+			readonly armored: boolean;
+			readonly down: boolean;
+	  }
+	| {
+			readonly kind: "shot";
+			readonly id: string;
+			readonly gun: GunId;
+			readonly from: Vector3;
+			readonly ends: ReadonlyArray<Vector3>;
+			/** For each end, whether it struck something solid. */
+			readonly solid: ReadonlyArray<boolean>;
+	  }
+	| { readonly kind: "reload"; readonly id: string; readonly gun: GunId; readonly seconds: number }
+	/** A gun is being pointed at somebody, this long before it goes off. */
+	| { readonly kind: "aim"; readonly id: string; readonly seconds: number }
+	| { readonly kind: "step"; readonly id: string; readonly way: Vector3 };
+
+/** Phases that others can see on somebody. */
+export type SeenPhase = Extract<Phase, "guard" | "broken" | "open"> | "";
+
+export function seenPhase(phase: Phase): SeenPhase {
+	return phase === "guard" || phase === "broken" || phase === "open" ? phase : "";
+}

@@ -85,7 +85,7 @@ describe("Collect", () => {
 		expect(decision.problem).toBe("Route blocked");
 		expect(decision.goal).toEqual({ x: 40, z: 0 });
 	});
-	it("goes back for loot that was shoved out of its hands", () => {
+	it("goes back for loot that slipped out of its hands", () => {
 		const dropped = { position: { x: 70, z: 0 }, state: "dropped" as const, mine: false };
 		expect(decide(view({ order, loot: dropped })).goal).toEqual({ x: 70, z: 0 });
 	});
@@ -125,9 +125,10 @@ describe("Cover and regroup", () => {
 
 describe("Guarding", () => {
 	const order = { kind: "hold" as const, point: POST };
-	it("shoves a carrier who comes within reach, but not with full hands", () => {
-		expect(decide(view({ order, self: POST, carrierId: "thief" })).shoveId).toBe("thief");
-		expect(decide(view({ order, self: POST, carrierId: "thief", holding: "person" })).shoveId).toBeUndefined();
+	it("steps in front of a teammate with full hands, unless their own are full", () => {
+		const shield = { x: 44, z: 6 };
+		expect(decide(view({ order, self: POST, shield })).goal).toEqual(shield);
+		expect(decide(view({ order, self: POST, shield, holding: "person" })).goal === shield).toBe(false);
 	});
 	it("puts dropped loot back once nobody is in sight, then returns", () => {
 		const loose = { x: 70, z: 0 };

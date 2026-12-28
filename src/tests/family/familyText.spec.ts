@@ -127,7 +127,7 @@ describe("family text: roster and money", () => {
 	it("lists what a retirement gives up", () => {
 		expect(retireLosses(lou)).toEqual(["Associate, level 1", "$20 per two minutes as a manager"]);
 		lou.level = 2;
-		lou.perks = ["heavy-shove"];
+		lou.perks = ["quick-recovery"];
 		lou.invested = 2;
 		expect(retireLosses(lou)).toEqual([
 			"Soldier, level 2",

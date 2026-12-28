@@ -58,11 +58,11 @@ export class LineJob extends FactoryJob {
 		scene.hire(
 			LINE_SENTRIES.map((at, i) => ({
 				name: names[i],
-				weapon: i === 0 ? ("pistol" as const) : ("bat" as const),
+				weapon: i === 0 ? ("fists" as const) : ("bat" as const),
 				at,
 			})),
 		);
-		if (!scene.easy) scene.hire([{ name: "Driver", weapon: "pistol", at: LATE_SENTRY }]);
+		if (!scene.easy) scene.hire([{ name: "Driver", weapon: "crowbar", at: LATE_SENTRY }]);
 		const height = CART_SIZE.Y / 2;
 		const [from, to] = CART_ROUTE;
 		scene.send(this.cart!, [new Vector3(from.x, height, from.z), new Vector3(to.x, height, to.z)], CART_SPEED, {

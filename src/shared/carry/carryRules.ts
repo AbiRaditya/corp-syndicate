@@ -99,7 +99,7 @@ export class LootBoard {
 		return { action: "deliver", item: held };
 	}
 
-	/** Put it down: by choice, or because of a shove, a knockdown or leaving. */
+	/** Put it down: by choice, or because of a knockdown or leaving. */
 	public release(carrier: string, at: Point): LootItem | undefined {
 		const held = this.carriedBy(carrier);
 		if (held === undefined) return undefined;

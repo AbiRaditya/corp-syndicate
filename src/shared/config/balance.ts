@@ -59,25 +59,35 @@ export const MIN_ROUTE_HEIGHT = 12;
 
 // ── Fighting ───────────────────────────────────────────────────────────────
 export const MAX_HEALTH = 100;
-export const SHOVE_REACH = 4;
-export const SHOVE_COOLDOWN = 3;
-/** How far a shove moves someone, and how fast. */
-export const SHOVE_PUSH_STUDS = 5;
-export const SHOVE_SPEED = 38;
-export const STAGGER_SECONDS = 0.45;
+/** Standing open after a parry or a broken guard, somebody can only shuffle. */
+export const EXPOSED_SPEED = 5;
+export const GUARD_SPEED = 8;
+/** How far a sidestep goes, and how long it takes. */
+export const STEP_STUDS = 3;
+export const STEP_SECONDS = 0.18;
+/** A guard raised this late on a slow connection still counts, because that is what the player saw. */
+export const MOST_LAG_SECONDS = 0.1;
 /** How fast each weapon sends someone it knocks down, in studs a second. */
-export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 7, bat: 12, crowbar: 11, pistol: 8, shotgun: 14 };
+export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 5, bat: 8, crowbar: 7, pistol: 6, shotgun: 13 };
+/** A heavy strike sends them this much faster. */
+export const HEAVY_FALL = 1.6;
 /** Enough lift to leave their feet. */
-export const FALL_LIFT = 4;
+export const FALL_LIFT = 3;
 /** In a raid, a knocked-out Boss gets up at their own start after this long. */
 export const BOSS_RETURN_SECONDS = 5;
 
 // ── Crew ───────────────────────────────────────────────────────────────────
 export const CREW_SIGHT = 45;
-/** Crew shoot slower and wider than a player, so the Boss still matters. */
-export const CREW_ATTACK_SLOWDOWN = 2.5;
-export const CREW_AIM_ERROR_DEGREES = 3.5;
-export const CREW_REACTION_SECONDS = 0.4;
+/** From seeing a threat to doing something about it. */
+export const CREW_REACTION_SECONDS = 0.6;
+/** Half the angle of the cone a recruit's shots land in, and how much a fresh hit widens it. */
+export const CREW_AIM_DEGREES = 4;
+export const CREW_FLINCH_DEGREES = 3;
+export const CREW_FLINCH_SECONDS = 2;
+/** A gun is pointed at you this long before anyone but a player fires it. */
+export const AIM_CUE_SECONDS = 0.7;
+/** Rivals and recruits draw back this much longer than a player, so you can see it coming. */
+export const CREW_WARNING_SECONDS = 0.28;
 /** How close to a pointed-at person or item an order has to land. */
 export const ORDER_SNAP = 6;
 /** Crew with melee weapons step this far out of place to reach a rival, and no further. */

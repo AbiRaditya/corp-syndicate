@@ -12,10 +12,16 @@ export const enum RemoteName {
 	Action = "Action",
 	/** Client → server: boolean, whether the player wants to sprint. */
 	Sprint = "Sprint",
+	/** Client → server: "light" or "heavy". */
+	Strike = "Strike",
+	/** Client → server: boolean, whether the guard is held up. */
+	Guard = "Guard",
 	/** Client → server: the Vector3 being aimed at. The server traces the shot itself. */
-	Attack = "Attack",
-	/** Client → server, no payload. */
-	Shove = "Shove",
+	Shoot = "Shoot",
+	/** Client → server, no payload: take the gun out, or put it away. */
+	Draw = "Draw",
+	/** Server → client: a FightEvent. */
+	Fight = "Fight",
 	/** Client → server, no payload. */
 	Reload = "Reload",
 	/** Client → server: (slot 1 | 2, Vector3). The server works out which order that means. */
@@ -72,13 +78,16 @@ export interface RaidRequest {
 	readonly seal: string;
 }
 
-export type EffectName = "alarm" | "shot" | "swing" | "hit" | "down" | "shove" | "reload";
+export type EffectName = "alarm";
 
 const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Action,
 	RemoteName.Sprint,
-	RemoteName.Attack,
-	RemoteName.Shove,
+	RemoteName.Strike,
+	RemoteName.Guard,
+	RemoteName.Shoot,
+	RemoteName.Draw,
+	RemoteName.Fight,
 	RemoteName.Reload,
 	RemoteName.Order,
 	RemoteName.Regroup,

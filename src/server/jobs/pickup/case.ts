@@ -15,6 +15,7 @@ import { PICKUP_RIVALS } from "shared/world/factoryLayout";
 const VAULT_REACH = 16;
 
 export class CaseJob extends FactoryJob {
+	public readonly crewFetches = true;
 	private readonly cargo = new Cargo(this.scene, () => takeOutSpot(this.exit()));
 	/** They have been to the vault and seen what is in it. */
 	private arrived = false;

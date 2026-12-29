@@ -11,6 +11,8 @@ const FIX_REACH = 6;
 /** How close to the marked exit a Driver has to be pointed, and to be. */
 const EXIT_SNAP = 8;
 const CALL_REACH = 40;
+/** Past the front wall. */
+const YARD_FROM = -48;
 
 export abstract class FactoryJob implements Scenario {
 	public readonly start: Spot = FACTORY_START;
@@ -53,6 +55,13 @@ export abstract class FactoryJob implements Scenario {
 
 	public goal(): Goal | undefined {
 		return undefined;
+	}
+
+	/** Worth clearing once the Boss is in the yard: from then on it is on the way. */
+	public stuckShutter(): Spot | undefined {
+		if (this.shutter === undefined) return undefined;
+		const boss = this.scene.boss();
+		return boss !== undefined && this.scene.spotOf(boss).z < YARD_FROM ? SHUTTER.beside : undefined;
 	}
 
 	public delivered(itemId: number): void {

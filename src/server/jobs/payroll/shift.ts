@@ -35,6 +35,7 @@ const PUSH_SECONDS = 0.4;
 const OUR_LANE = 1;
 
 export class ShiftJob extends FactoryJob {
+	public readonly crewFetches = true;
 	public readonly start = SHIFT_START;
 	public readonly facing: Spot = { x: -1, z: -1 };
 	private readonly patterns = CHECKPOINTS.map(() => lookPattern(this.scene.rng));

@@ -4,6 +4,7 @@ import { Body, FighterService } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { ActionResult, distance, LootBoard, LootItem, LootKind, Point } from "shared/carry/carryRules";
 import { PICKUP_REACH } from "shared/config/balance";
+import { Shutter } from "shared/crew/tasks";
 import { crateSpots } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
 import { dollars } from "shared/family/familyRules";
@@ -61,6 +62,12 @@ export interface SiteWatch {
 	/** The side that may put dropped loot back where it belongs. Nobody can when missing. */
 	readonly defending?: string;
 	readonly recovered?: (pile: LootPile, fighterId: string) => void;
+	/** What a free recruit may bring along without being told: one thing from every place the Boss opens, or what the job is about. */
+	readonly fetches?: "source" | "item";
+	/** Where the next thing is about to land. */
+	readonly arriving?: () => Point | undefined;
+	/** Shutters that are stuck, on the way. */
+	readonly shutters?: () => ReadonlyArray<Shutter>;
 }
 
 export class CarryService {
@@ -71,6 +78,10 @@ export class CarryService {
 	private readonly titles = new Map<number, string>();
 	private lastId = 0;
 	private readonly watches = new Map<number, SiteWatch>();
+
+	/** Something is in somebody's hands now, or was put down on purpose. */
+	public onTaken: (body: Body, itemId: number) => void = () => {};
+	public onPutDown: (body: Body, itemId: number) => void = () => {};
 
 	constructor(private readonly fighters: FighterService) {
 		this.folder = new Instance("Folder");
@@ -103,6 +114,10 @@ export class CarryService {
 	public watch(site: number, watch: SiteWatch | undefined): void {
 		if (watch === undefined) this.watches.delete(site);
 		else this.watches.set(site, watch);
+	}
+
+	public watchAt(site: number): SiteWatch | undefined {
+		return this.watches.get(site);
 	}
 
 	/** Take something out of the van again and leave it beside it. */
@@ -151,7 +166,9 @@ export class CarryService {
 					key: `drop:${held.id}`,
 					label: "Put down",
 					seconds: 0,
-					done: () => this.forceDrop(body),
+					done: () => {
+						if (this.forceDrop(body)) this.onPutDown(body, held.id);
+					},
 				}
 			);
 		}
@@ -334,6 +351,7 @@ export class CarryService {
 	private apply(body: Body, result: ActionResult): void {
 		const item = result.item;
 		if (item === undefined) return;
+		if (result.action === "pickup" && item.fighterId === undefined) this.onTaken(body, item.id);
 		const saved =
 			item.fighterId !== undefined && result.action === "deliver" ? this.fighters.get(item.fighterId) : undefined;
 		if (saved !== undefined) {

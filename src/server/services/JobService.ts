@@ -152,6 +152,15 @@ export class JobService {
 			delivered: (itemId) => scenario.delivered?.(itemId),
 			saved: (id, carrierId) => this.onSaved(job, id, carrierId),
 			hasRoom: (person) => scenario.hasRoom?.(person) ?? true,
+			fetches: scenario.crewFetches === true ? "item" : undefined,
+			arriving: () => {
+				const spot = scenario.arriving?.();
+				return spot !== undefined ? scene.world(spot) : undefined;
+			},
+			shutters: () => {
+				const spot = scenario.stuckShutter?.();
+				return spot !== undefined ? [{ id: "shutter", at: scene.world(spot) }] : [];
+			},
 		});
 		[bossId(family.id), ...families.fieldCrew(family)].forEach((id, index) => {
 			stages.enter(job.stage, id, this.entrance(job, index));

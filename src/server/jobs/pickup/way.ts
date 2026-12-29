@@ -40,6 +40,7 @@ const SIGNS: Record<Bay, string> = { near: "NEAR BAY", far: "FAR BAY" };
 const TURNED: Record<Bay, number> = { near: 180, far: 90 };
 
 export class WayJob extends FactoryJob {
+	public readonly crewFetches = true;
 	public readonly start: Spot = WAY_START;
 	public readonly facing: Spot = WAY_FACING;
 	private readonly cargo = new Cargo(this.scene, () => (this.bay !== undefined ? OUT[this.bay] : VAULT_CORNER));

@@ -390,6 +390,7 @@ export class RaidService {
 			saved: (id, carrier) => this.onSaved(raid, id, carrier),
 			defending: this.guardTeam(raid),
 			recovered: (pile, id) => this.onRecovered(raid, pile, id),
+			fetches: "source",
 		});
 		if (defender !== undefined) this.families.sendGuardsAway(defender, true);
 		this.deployAttackers(raid);

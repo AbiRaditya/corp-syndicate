@@ -30,7 +30,15 @@ export class HandsService {
 	private readonly pressing = new Set<string>();
 	private readonly current = new Map<string, Chore>();
 
+	/** Somebody finished something. */
+	public onDone: (body: Body) => void = () => {};
+
 	constructor(private readonly fighters: FighterService) {}
+
+	/** What somebody is busy with right now. */
+	public doing(id: string): string | undefined {
+		return this.timers.running(id)?.key;
+	}
 
 	/** Somewhere a Boss's button can find something to do. The first with an answer wins. */
 	public offer(source: Source): void {
@@ -46,8 +54,10 @@ export class HandsService {
 		}
 		const body = this.fighters.get(id);
 		const chore = body !== undefined ? this.find(body) : undefined;
-		if (chore?.seconds === 0) chore.done();
-		else this.pressing.add(id);
+		if (chore?.seconds === 0) {
+			chore.done();
+			if (body !== undefined) this.onDone(body);
+		} else this.pressing.add(id);
 	}
 
 	/** Crew decide for themselves. Call every step with what they are doing, or nothing. */
@@ -84,6 +94,8 @@ export class HandsService {
 			this.pressing.delete(id);
 			this.showProgress(id, undefined);
 			chore?.done();
+			const body = this.fighters.get(id);
+			if (body !== undefined) this.onDone(body);
 		}
 	}
 

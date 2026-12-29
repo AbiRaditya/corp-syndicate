@@ -32,6 +32,7 @@ const ENDINGS: ReadonlyArray<Ending> = ["dock", "yard", "bin"];
 const LABELS = { dock: "Send it to the dock", yard: "Bring it down early" };
 
 export class LineJob extends FactoryJob {
+	public readonly crewFetches = true;
 	/** Towards the switches and the belt. */
 	public readonly facing: Spot = { x: 0, z: -1 };
 	private choice: Ending = "bin";
@@ -121,6 +122,10 @@ export class LineJob extends FactoryJob {
 		if (this.landed) return undefined;
 		if (this.choice !== "bin" || this.decided) return { at: LANDINGS[this.choice], label: "It lands here" };
 		return { at: SWITCHES.dock, label: "Switch" };
+	}
+
+	public arriving(): Spot | undefined {
+		return this.decided && !this.landed ? LANDINGS[this.choice] : undefined;
 	}
 
 	public units(): number {

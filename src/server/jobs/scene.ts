@@ -54,6 +54,12 @@ export interface Scenario {
 	step?(): void;
 	delivered?(itemId: number): void;
 	hasRoom?(person: boolean): boolean;
+	/** A free recruit may fetch the cases here once the Boss has begun. Elsewhere the crew has parts of its own. */
+	readonly crewFetches?: boolean;
+	/** Where the next case is about to land. */
+	arriving?(): Spot | undefined;
+	/** A shutter that is stuck, and where to stand to free it. */
+	stuckShutter?(): Spot | undefined;
 	/** A recruit was pointed at this spot. Returns what they answer when it means something special. */
 	pointed?(recruit: Body, at: Spot): string | undefined;
 	/** Why the job is lost, once it is. */

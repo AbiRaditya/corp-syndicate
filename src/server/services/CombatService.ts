@@ -74,8 +74,8 @@ interface Blow {
 
 export class CombatService {
 	private readonly rng = new Rng(os.time());
-	/** Which teams have fired a gun, by encounter. */
-	private readonly shooters = new Map<number, Set<string>>();
+	/** Who has fired a gun, and in which fight. */
+	private readonly shooters = new Map<string, number>();
 	/** Told whenever someone is hit, to break off what they were doing. */
 	public onInterrupted: (id: string) => void = () => {};
 	/** Told when someone who can be carried to safety goes down. */
@@ -292,17 +292,13 @@ export class CombatService {
 	}
 
 	private noteFire({ fighter }: Body): void {
-		const teams = this.shooters.get(fighter.encounter) ?? new Set<string>();
-		teams.add(fighter.team);
-		this.shooters.set(fighter.encounter, teams);
+		this.shooters.set(fighter.id, fighter.encounter);
 	}
 
-	/** Somebody on the other side has already fired in this fight. */
-	public wasFiredUpon({ fighter }: Body): boolean {
-		const teams = this.shooters.get(fighter.encounter);
-		if (teams === undefined) return false;
-		for (const team of teams) if (team !== fighter.team) return true;
-		return false;
+	/** Whether this very person has fired in the fight they are in. */
+	public hasFired(id: string): boolean {
+		const encounter = this.fighters.get(id)?.fighter.encounter ?? 0;
+		return encounter !== 0 && this.shooters.get(id) === encounter;
 	}
 
 	public reload(id: string): void {

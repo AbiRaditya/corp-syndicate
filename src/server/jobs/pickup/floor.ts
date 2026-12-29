@@ -70,6 +70,7 @@ interface Rider {
 }
 
 export class FloorJob implements Scenario {
+	public readonly crewFetches = true;
 	public readonly start = FLOOR_START;
 	public readonly facing = FLOOR_FACING;
 	public readonly leave = "Drive off";

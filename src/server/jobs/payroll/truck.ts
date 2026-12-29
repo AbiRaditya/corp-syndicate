@@ -24,6 +24,7 @@ import { Spot } from "shared/world/districtLayout";
 const flat = ({ x, z }: Spot) => new Vector3(x, 0, z);
 
 export class TruckJob extends FactoryJob {
+	public readonly crewFetches = true;
 	public readonly facing: Spot = { x: -1, z: 0 };
 	private readonly plan = planTruck(this.scene.rng);
 	private truck: Model | undefined;

@@ -104,3 +104,19 @@ export function pelletDamageAt(gun: GunWeapon, range: number): number {
 export function usefulRange(weapon: Weapon): number {
 	return weapon.type === "melee" ? weapon.reach - 0.5 : (weapon.fullRange + weapon.maxRange) / 2;
 }
+
+export interface PelletPath {
+	/** Degrees round the line of aim, and away from it. */
+	readonly turn: number;
+	readonly tilt: number;
+}
+
+/** The same every time: one straight ahead, and the rest evenly around it. */
+export function pelletPaths({
+	pellets,
+	spreadDegrees,
+}: Pick<GunWeapon, "pellets" | "spreadDegrees">): Array<PelletPath> {
+	const out: Array<PelletPath> = [{ turn: 0, tilt: 0 }];
+	for (let i = 1; i < pellets; i++) out.push({ turn: 45 + (360 * (i - 1)) / (pellets - 1), tilt: spreadDegrees });
+	return out;
+}

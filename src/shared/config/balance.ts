@@ -71,6 +71,11 @@ export const MOST_LAG_SECONDS = 0.1;
 export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 10, bat: 18, crowbar: 16, pistol: 12, shotgun: 24 };
 /** A heavy strike sends them this much faster. */
 export const HEAVY_FALL = 1.35;
+/** How far that carries them at most, in studs, so whoever comes to help never has to search. */
+export const FALL_REACH: Record<WeaponId, number> = { fists: 3, bat: 5.5, crowbar: 5, pistol: 3.5, shotgun: 7 };
+export const MOST_FALL_REACH = 8;
+/** The real joints of an R15 body, or the older adapted library to compare it with. */
+export const NATIVE_FALLS: boolean = true;
 /** Off their feet, and higher the harder they are hit. */
 export const FALL_LIFT = 12;
 export const FALL_LIFT_SHARE = 0.55;

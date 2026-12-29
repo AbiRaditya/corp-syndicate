@@ -58,6 +58,8 @@ export class CombatController {
 	private readonly strikes = waitForRemote(RemoteName.Strike);
 	private readonly shots = waitForRemote(RemoteName.Shoot);
 	private readonly guards = waitForRemote(RemoteName.Guard);
+	/** What was in their hands a moment ago, and whether they were giving an order. */
+	private hands = "";
 	/** While a recruit is selected the attack button confirms the order instead. */
 	public onConfirm: (() => void) | undefined;
 
@@ -119,6 +121,10 @@ export class CombatController {
 		const me = this.me();
 		if (me === undefined) return;
 		const gunOut = isGun(me.weapon);
+		const hands = `${me.weapon} ${me.holding} ${this.onConfirm !== undefined}`;
+		// Changing weapons, putting something down or giving an order never ends in a swing nobody meant.
+		if (hands !== this.hands) this.letGo(me);
+		this.hands = hands;
 		if (this.aiming && (me.holding !== "" || me.down || !gunOut)) this.setAim(false);
 		if (this.guarding && (me.holding !== "" || me.down || gunOut)) this.setGuard(false);
 		this.hud.setBoss(me);
@@ -166,6 +172,13 @@ export class CombatController {
 		}
 		this.pressedAt = os.clock();
 		this.poser.charge(me.id, true);
+	}
+
+	/** Whatever was being held or waited for no longer counts. It takes a fresh press. */
+	private letGo(me: FighterView): void {
+		if (this.pressedAt !== undefined) this.poser.charge(me.id, false);
+		this.pressedAt = undefined;
+		this.waiting = undefined;
 	}
 
 	/** Let go in time and it is a light strike. Holding on commits to a heavy one. */

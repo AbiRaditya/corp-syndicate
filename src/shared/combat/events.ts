@@ -31,6 +31,8 @@ export type FightEvent =
 			/** Armor took all of it. */
 			readonly armored: boolean;
 			readonly down: boolean;
+			/** Their joints already give way for real, so no screen has to draw it. */
+			readonly gives: boolean;
 	  }
 	| {
 			readonly kind: "shot";

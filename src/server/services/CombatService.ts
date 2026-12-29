@@ -32,7 +32,16 @@ import {
 	startStrike,
 	trySidestep,
 } from "shared/combat/melee";
-import { GUNS, GunWeapon, isGun, MELEE, pelletDamageAt, Strike, strikeDamage } from "shared/combat/weapons";
+import {
+	GUNS,
+	GunWeapon,
+	isGun,
+	MELEE,
+	pelletDamageAt,
+	Strike,
+	strikeDamage,
+	pelletPaths,
+} from "shared/combat/weapons";
 import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS } from "shared/config/balance";
 import { Rng } from "shared/rng";
 import { ROOF_FOOT } from "shared/defense/layout";
@@ -318,8 +327,12 @@ export class CombatService {
 		const damage = new Map<Body, { amount: number; pellets: number; at: Vector3; part: BasePart; near: boolean }>();
 		const ends = new Array<Vector3>();
 		const solid = new Array<boolean>();
-		for (let i = 0; i < gun.pellets; i++) {
-			const path = this.scatter(direction, gun.spreadDegrees);
+		// A recruit who aims badly moves the whole pattern. The pattern itself never changes.
+		const line = CFrame.lookAt(Vector3.zero, direction);
+		for (const { turn, tilt } of pelletPaths(gun)) {
+			const path = line
+				.mul(CFrame.Angles(0, 0, math.rad(turn)))
+				.mul(CFrame.Angles(math.rad(tilt), 0, 0)).LookVector;
 			const hit = Workspace.Raycast(muzzle, path.mul(gun.maxRange), params);
 			ends.push(hit?.Position ?? muzzle.add(path.mul(gun.maxRange)));
 			const target = hit !== undefined ? this.fighters.fromPart(hit.Instance) : undefined;
@@ -388,24 +401,32 @@ export class CombatService {
 		target.struckAt = os.clock();
 		this.onInterrupted(target.setup.id);
 		if (blow !== undefined) this.tellContact(target, blow, "hit", amount, armored, down);
-		if (down) {
-			this.carry.loseHold(target, blow?.by);
-			setGuard(fighter.stance, false, os.clock(), target.stats);
-			if (!target.setup.isPlayer && isDistrict(target.site) && target.root.Position.Y > 10) {
-				// Nobody can be carried down from a perch, so they end up on the ground nearby.
-				const onRoof = target.root.Position.Y > ROOF_HEIGHT;
-				this.fighters.place(target.setup.id, toWorld(SITES[target.site], onRoof ? ROOF_FOOT : LOOKOUT_FOOT));
-			}
-			if (target.setup.savable === true) {
-				this.carry.addPerson(target);
-				this.onDown(target);
-			}
+		if (!down) {
+			this.fighters.refresh(target.setup.id);
+			return;
 		}
+		this.carry.loseHold(target, blow?.by);
+		setGuard(fighter.stance, false, os.clock(), target.stats);
+		if (!target.setup.isPlayer && isDistrict(target.site) && target.root.Position.Y > 10) {
+			// Nobody can be carried down from a perch, so they end up on the ground nearby.
+			const onRoof = target.root.Position.Y > ROOF_HEIGHT;
+			this.fighters.place(target.setup.id, toWorld(SITES[target.site], onRoof ? ROOF_FOOT : LOOKOUT_FOOT));
+		}
+		let velocity = Vector3.zero;
+		let strength = 0;
+		if (blow !== undefined) {
+			const { weapon } = blow.by.fighter;
+			const [from, to] = [this.fighters.pointOf(blow.by), this.fighters.pointOf(target)];
+			const { x, y, z } = fallVelocity(weapon, blow.heavy, from, to);
+			strength = new Vector3(x, 0, z).Magnitude;
+			velocity = this.fighters.dropAt(target.setup.id, new Vector3(x, y, z), weapon, blow.heavy);
+		} else this.fighters.dropAt(target.setup.id, velocity);
+		if (target.setup.savable === true) {
+			this.carry.addPerson(target);
+			this.onDown(target);
+		}
+		this.fighters.knock(target.setup.id, velocity, strength, blow?.part);
 		this.fighters.refresh(target.setup.id);
-		if (!down || blow === undefined) return;
-		const { by, heavy, part } = blow;
-		const away = fallVelocity(by.fighter.weapon, heavy, this.fighters.pointOf(by), this.fighters.pointOf(target));
-		this.fighters.knock(target.setup.id, new Vector3(away.x, away.y, away.z), part);
 	}
 
 	private tellContact(
@@ -416,19 +437,23 @@ export class CombatService {
 		armored: boolean,
 		down: boolean,
 	): void {
-		const push = target.root.Position.sub(by.root.Position).mul(FLAT);
+		const gap = target.root.Position.sub(by.root.Position).mul(FLAT);
+		const push = gap.Magnitude > 0.1 ? gap.Unit : by.root.CFrame.LookVector;
+		const { weapon } = by.fighter;
+		const gives = !down && this.fighters.react(target.setup.id, { contact, weapon, heavy, armored }, at, push);
 		this.show({
 			kind: "contact",
 			id: target.setup.id,
 			by: by.setup.id,
-			weapon: by.fighter.weapon,
+			weapon,
 			heavy,
 			contact,
 			at,
-			push: push.Magnitude > 0.1 ? push.Unit : by.root.CFrame.LookVector,
+			push,
 			damage,
 			armored,
 			down,
+			gives,
 		});
 	}
 

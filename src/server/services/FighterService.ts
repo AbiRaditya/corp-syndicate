@@ -1,13 +1,16 @@
 /** Everyone who can fight: their body in the world and the record clients read. */
 
 import { Falldown } from "server/ragdoll/Falldown";
+import { NativeBody } from "server/ragdoll/NativeBody";
 import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, FALLEN_GROUP, putInGroup, showWeapon } from "server/world/CrewModels";
 import { Point } from "shared/carry/carryRules";
+import { fallReach, Hit, reactionTo } from "shared/combat/bodyRules";
 import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "shared/combat/combatRules";
 import { seenPhase } from "shared/combat/events";
 import { blocksLeft, isExposed } from "shared/combat/melee";
+import { BROKEN, FightPose, GUARDS, PISTOL_LOW, SHOTGUN_LOW, STANCES } from "shared/combat/poses";
 import { GunId, MeleeId, WeaponId } from "shared/combat/weapons";
-import { EXPOSED_SPEED, GUARD_SPEED, WALK_SPEED } from "shared/config/balance";
+import { EXPOSED_SPEED, GUARD_SPEED, NATIVE_FALLS, WALK_SPEED } from "shared/config/balance";
 import { Skill } from "shared/family/people/practice";
 import { bossStats, CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
 import { FirePolicy } from "shared/family/gear";
@@ -26,6 +29,9 @@ const JUMP_HEIGHT = 7.2;
 /** About how long somebody who is thrown keeps going, and how high they go when a low wall should stop them. */
 const THROWN_SECONDS = 0.7;
 const LOW_LIFT = 10;
+/** From being hit to lying still, for a short throw. */
+const FLIGHT_SECONDS = 0.55;
+const ELBOW_ROOM = 2.2;
 /** With a low wall nearer than this there is no room to fly. */
 const WALL_CLOSE = 9;
 const SWEPT = 7;
@@ -85,6 +91,8 @@ export interface Body {
 	policy: FirePolicy;
 	/** Rounds they have fired in this operation. */
 	fired: number;
+	/** Where they sit, or will sit once they have landed, while they are down. */
+	rest: Point | undefined;
 	/** When they were last hit. */
 	struckAt: number;
 	/** When a strike of theirs last reached somebody, guarded or not. */
@@ -200,6 +208,7 @@ export class FighterService {
 			stats: setup.isPlayer ? bossStats({ owned: [] }) : NORMAL_STATS,
 			policy: "melee",
 			fired: 0,
+			rest: undefined,
 			struckAt: 0,
 			metAt: 0,
 			practiced: new Set<Skill>(),
@@ -284,6 +293,14 @@ export class FighterService {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		const position = new Vector3(at.x, floor + 3.2, at.z);
+		if (NativeBody.isDown(body.model)) {
+			// Anyone who is down stays down, only somewhere else.
+			NativeBody.release(body.model);
+			body.rest = at;
+			body.model.PivotTo(new CFrame(position));
+			this.hold(body);
+			return;
+		}
 		body.model.PivotTo(facing !== undefined ? CFrame.lookAt(position, position.add(facing)) : new CFrame(position));
 	}
 
@@ -413,19 +430,88 @@ export class FighterService {
 		this.refresh(id);
 	}
 
-	/** Put their body the way it should be: on their feet, limp, or sitting. */
-	private hold({ model, humanoid, fighter, record }: Body): void {
+	/** Put their body the way it should be: on their feet, or on the ground. */
+	private hold(body: Body, falls = false): void {
+		const { model, humanoid, fighter, record, root } = body;
 		const posture = postureOf(fighter, record.GetAttribute(FighterAttribute.Carried) === true);
+		const down = posture === "limp" || posture === "sitting";
+		if (!down) body.rest = undefined;
+		if (NATIVE_FALLS && NativeBody.isNative(model)) {
+			// Joints that give way after a hit find their own way back.
+			if (!down) {
+				if (NativeBody.isDown(model)) NativeBody.release(model);
+			} else if (!NativeBody.isDown(model)) {
+				const { x, z } = body.rest ?? this.pointOf(body);
+				const at = new Vector3(x, root.Position.Y, z);
+				if (falls) NativeBody.fall(model, at);
+				else NativeBody.seat(model, at);
+			}
+			return;
+		}
 		const limp = posture === "limp" && Falldown.RagdollCharacter(model);
 		if (!limp) Falldown.UnragdollCharacter(model);
 		const sits = posture !== "standing" && !limp;
 		if (humanoid.Sit !== sits) humanoid.Sit = sits;
 	}
 
-	/** Send someone who has just been knocked down flying. */
-	public knock(id: string, velocity: Vector3, part?: BasePart): void {
+	/** Where somebody who is down can be reached. It stays put, however they roll. */
+	public restOf(body: Body): Point {
+		return body.rest ?? this.pointOf(body);
+	}
+
+	/**
+	 * Knocked down: decide where they end up, before anything else asks. Returns
+	 * how fast they are thrown.
+	 */
+	public dropAt(id: string, velocity: Vector3, weapon?: WeaponId, heavy = false): Vector3 {
 		const body = this.bodies.get(id);
-		if (body !== undefined) Falldown.AddVelocity(body.model, this.tamed(body, velocity), part);
+		if (body === undefined) return Vector3.zero;
+		const here = this.pointOf(body);
+		const tamed = this.tamed(body, velocity);
+		const flat = new Vector3(tamed.X, 0, tamed.Z);
+		let far = weapon !== undefined ? math.min(fallReach(weapon, heavy), flat.Magnitude * THROWN_SECONDS) : 0;
+		if (far > 0) {
+			// A wall behind them ends it sooner, with room to sit against it.
+			const wall = Workspace.Raycast(body.root.Position, flat.Unit.mul(far + ELBOW_ROOM), this.ground);
+			if (wall !== undefined) far = math.max(0, wall.Distance - ELBOW_ROOM);
+		}
+		if (flat.Magnitude < 0.5 || far < 0.5) {
+			body.rest = here;
+			return tamed;
+		}
+		const way = flat.Unit;
+		body.rest = { x: here.x + way.X * far, z: here.z + way.Z * far };
+		return way.mul(far / FLIGHT_SECONDS).add(new Vector3(0, tamed.Y, 0));
+	}
+
+	/** Let go of everything at once, and fly. */
+	public knock(id: string, velocity: Vector3, strength: number, part?: BasePart): void {
+		const body = this.bodies.get(id);
+		if (body === undefined) return;
+		this.hold(body, true);
+		if (NativeBody.isDown(body.model)) NativeBody.throw(body.model, velocity, strength, part);
+		else Falldown.AddVelocity(body.model, velocity, part);
+	}
+
+	/** On their feet, a hit makes a few joints give way. Returns whether it did. */
+	public react(id: string, hit: Omit<Hit, "right">, at: Vector3, way: Vector3): boolean {
+		const body = this.bodies.get(id);
+		if (body === undefined || !NATIVE_FALLS || !isUp(body.fighter)) return false;
+		const side = body.root.CFrame.PointToObjectSpace(at).X >= 0 ? 1 : -1;
+		const flat = new Vector3(way.X, 0, way.Z);
+		if (flat.Magnitude < 0.1) return false;
+		const across = body.root.CFrame.RightVector.mul(side).Dot(Vector3.yAxis.Cross(flat.Unit)) >= 0 ? 1 : -1;
+		const reaction = reactionTo({ ...hit, right: side > 0 });
+		return NativeBody.react(body.model, reaction, flat.Unit, across, this.poseOf(body));
+	}
+
+	/** How everybody sees them stand in a fight. */
+	private poseOf({ fighter, setup }: Body): FightPose | undefined {
+		if (this.isHolding(setup.id) || !this.drawn.has(setup.id)) return undefined;
+		if (fighter.weapon === "pistol") return PISTOL_LOW;
+		if (fighter.weapon === "shotgun") return SHOTGUN_LOW;
+		if (fighter.stance.phase === "broken") return BROKEN;
+		return (fighter.stance.phase === "guard" ? GUARDS : STANCES)[fighter.weapon];
 	}
 
 	/** Nobody is thrown to where they cannot be reached: not off an edge, and not over a low wall. */

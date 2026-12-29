@@ -277,7 +277,7 @@ export class CarryService {
 			id: ++this.lastId,
 			district: body.site,
 			kind: "person",
-			home: this.fighters.pointOf(body),
+			home: this.fighters.restOf(body),
 			van: body.rescueAt,
 			team: body.setup.team,
 			fighterId: body.setup.id,
@@ -316,11 +316,11 @@ export class CarryService {
 		return part;
 	}
 
-	/** Someone knocked down can slide a little, so go by where they are now. */
+	/** The place to reach somebody was picked when they went down. It only changes when they are moved. */
 	private followPeople(): void {
 		for (const item of this.board.all()) {
 			const lying = item.fighterId !== undefined ? this.fighters.get(item.fighterId) : undefined;
-			if (lying !== undefined && item.carrier === undefined) item.position = this.fighters.pointOf(lying);
+			if (lying !== undefined && item.carrier === undefined) item.position = this.fighters.restOf(lying);
 		}
 	}
 

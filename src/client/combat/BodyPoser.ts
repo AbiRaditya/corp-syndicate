@@ -19,7 +19,7 @@ import {
 	STANCES,
 	Swing,
 	swingOf,
-} from "client/combat/poses";
+} from "shared/combat/poses";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
 import { isGun, MeleeId, Strike } from "shared/combat/weapons";
@@ -204,7 +204,7 @@ export class BodyPoser {
 	}
 
 	private shake(event: Extract<FightEvent, { kind: "contact" }>, now: number): void {
-		const { contact, heavy, push, weapon } = event;
+		const { armored, contact, gives, heavy, push, weapon } = event;
 		const target = this.dolls.get(event.id);
 		const attacker = this.dolls.get(event.by);
 		const pause = heavy ? 0.085 : 0.045;
@@ -214,17 +214,19 @@ export class BodyPoser {
 			this.jolt(attacker, "Waist", new Vector3(-300, -200, 0));
 		}
 		if (target === undefined) return;
+		// Joints that give way are moved by the server, and look the same to everyone.
+		if (gives) return;
 		target.frozenUntil = now + pause;
 		const way = target.root.CFrame.VectorToObjectSpace(push);
 		if (contact === "blocked" || contact === "parried") {
-			const size = contact === "parried" ? 260 : 560;
+			const size = contact === "parried" ? 200 : 380;
 			this.jolt(target, "RightShoulder", new Vector3(-size, 0, 0));
 			this.jolt(target, "LeftShoulder", new Vector3(-size, 0, 0));
 			this.jolt(target, "Waist", new Vector3(-way.Z * 0.35 * size, 0, -way.X * 0.35 * size));
 			return;
 		}
 		// Whatever pushes them back bends them back, and their head follows late and goes farther.
-		const size = heavy ? 1250 : isGun(weapon) ? 820 : 700;
+		const size = armored ? 180 : heavy ? 1000 : isGun(weapon) ? 620 : 480;
 		const bend = new Vector3(-way.Z, 0, -way.X);
 		const twist = (math.random() - 0.5) * size * 0.7;
 		this.jolt(target, "Waist", bend.mul(size).add(new Vector3(0, twist, 0)));

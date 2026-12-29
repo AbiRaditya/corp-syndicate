@@ -267,6 +267,8 @@ export class CombatService {
 		const body = this.fighters.get(id);
 		if (body === undefined || !isUp(body.fighter) || this.fighters.isHolding(id)) return;
 		const { fighter, stats } = body;
+		// A swing that has begun is finished first, with what it began with.
+		if (fighter.stance.phase === "light" || fighter.stance.phase === "heavy") return;
 		setGuard(fighter.stance, false, os.clock(), stats);
 		draw(fighter, out ?? !isGun(fighter.weapon));
 		this.fighters.refresh(id);

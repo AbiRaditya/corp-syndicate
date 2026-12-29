@@ -296,9 +296,9 @@ handle(RemoteName.Order, (family, _, slot, value) => {
 	const request = readCommand(value);
 	if ((slot === 1 || slot === 2) && request !== undefined) crew.command(raids.commanded(family, slot), request);
 });
-handle(RemoteName.Signal, (family, _, alone) => {
+handle(RemoteName.Signal, (family, _, alone, expected) => {
 	const ids = ([1, 2] as const).map((portrait) => raids.commanded(family, portrait));
-	crew.signal(ids, alone === true);
+	crew.signal(ids, alone === true, expected === 2 ? 2 : 1);
 });
 handle(RemoteName.Regroup, (family, _, slot) => {
 	for (const portrait of [1, 2] as const) {

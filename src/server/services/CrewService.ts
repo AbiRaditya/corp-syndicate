@@ -126,7 +126,7 @@ interface Member extends Mate {
 	aimSince: number | undefined;
 	readonly mind: DuelMind;
 	/** An order they have been given and are about to act on. */
-	heard: { readonly order: CrewOrder; readonly at: number } | undefined;
+	heard: { readonly order: CrewOrder; readonly at: number; readonly drop: boolean } | undefined;
 	/** Times in a row that no way through was found. */
 	misses: number;
 	/** Which way round they are circling, and until when. */
@@ -325,6 +325,11 @@ export class CrewService {
 			this.refuse(member, order);
 			return;
 		}
+		const busy = this.takenBy(member, order);
+		if (busy !== undefined) {
+			this.refuse(member, `${busy} is on it`);
+			return;
+		}
 		// The same thing twice changes nothing: no fresh start, no second trip.
 		if (request.signal !== true && member.plan === undefined && sameOrder(member.given, order)) return;
 		this.onOrdered(member.body);
@@ -336,13 +341,13 @@ export class CrewService {
 		if (request.signal === true && canStage(request.kind)) {
 			const from = this.fighters.pointOf(member.body);
 			const spot: CrewOrder = { kind: "hold", point: stagingSpot(from, order.point, member.seen) };
-			member.heard = { order: spot, at };
+			member.heard = { order: spot, at, drop: request.drop === true };
 			member.plan = { order, spot, state: "staging" };
 			this.markOrder(member, order);
 			this.report(member, `Getting ready: ${text}`, "");
 		} else {
 			member.plan = undefined;
-			member.heard = { order, at };
+			member.heard = { order, at, drop: request.drop === true };
 			this.markOrder(member, order);
 			this.report(member, `On it: ${text}`, "");
 		}
@@ -353,12 +358,14 @@ export class CrewService {
 	 * Go. Everyone who is ready starts in the same moment. If somebody is not, nobody
 	 * moves, unless the Boss says that the others may go alone.
 	 */
-	public signal(ids: ReadonlyArray<string>, alone: boolean): void {
+	public signal(ids: ReadonlyArray<string>, alone: boolean, expected = ids.size()): void {
 		const planned = new Array<Member>();
 		for (const id of ids) {
 			const member = this.members.get(id);
 			if (member?.plan !== undefined && isUp(member.body.fighter)) planned.push(member);
 		}
+		// Somebody fell, or changed their mind, after the Boss saw who was ready.
+		if (planned.size() < expected && !alone) return;
 		for (const member of planned) this.checkPlan(member);
 		const who = signalFor(planned.map((member) => member.plan!.state));
 		if (who === "none" || (who === "some" && !alone)) return;
@@ -489,7 +496,7 @@ export class CrewService {
 			if (turns > most) break;
 			member.thinkAt = now + (this.isAlone(member) ? ALONE_SECONDS : THINK_SECONDS);
 			const { heard } = member;
-			if (heard !== undefined && now >= heard.at) this.setOrder(member, heard.order);
+			if (heard !== undefined && now >= heard.at) this.obey(member, heard.order, heard.drop);
 			this.checkPlan(member);
 			if (this.helpBoss(member, now)) continue;
 			this.chooseWeapon(member);
@@ -658,6 +665,35 @@ export class CrewService {
 			},
 		});
 		return true;
+	}
+
+	/** Their hands may have filled up in the moment it took to hear it. Nothing is dropped without a yes. */
+	private obey(member: Member, order: CrewOrder, drop: boolean): void {
+		const holds = this.carry.board.carriedBy(member.body.setup.id)?.id;
+		const { kind } = order;
+		const full = (kind === "cover" || kind === "collect" || kind === "rescue") && holds !== order.lootId;
+		if (full && !drop && needsHands(kind, this.holding(member))) {
+			member.heard = undefined;
+			member.plan = undefined;
+			this.showPlan(member);
+			this.markOrder(member, member.order);
+			this.refuse(member, "Hands full");
+			return;
+		}
+		this.setOrder(member, order);
+	}
+
+	/** Somebody else was told to do this very thing, now or on the signal. */
+	private takenBy(member: Member, { lootId, allyId, kind }: CrewOrder): string | undefined {
+		if (kind !== "collect" && kind !== "rescue") return undefined;
+		for (const other of this.fighters.alongside(member.body)) {
+			const mate = this.members.get(other.setup.id);
+			if (mate === undefined || mate === member) continue;
+			const same = (each: CrewOrder | undefined) =>
+				each?.kind === kind && each.lootId === lootId && each.allyId === allyId;
+			if (same(mate.given) || same(mate.heard?.order) || same(mate.plan?.order)) return other.setup.name;
+		}
+		return undefined;
 	}
 
 	private setOrder(member: Member, order: CrewOrder): void {
@@ -1096,7 +1132,10 @@ export class CrewService {
 	private unstick(member: Member, route: ReadonlyArray<Vector3>, now: number): void {
 		const { root, model, humanoid, fighter } = member.body;
 		member.stuck += 1;
-		if (fighter.encounter !== 0 && member.stuck < GIVES_UP_AFTER) {
+		const watched = fighter.encounter !== 0 && member.seen.size() > 0;
+		if (watched || (fighter.encounter !== 0 && member.stuck < GIVES_UP_AFTER)) {
+			// Never through a wall while a rival looks on. After enough tries the work is somebody else's.
+			if (member.stuck >= GIVES_UP_AFTER) member.blocked = true;
 			humanoid.Jump = true;
 			member.route = undefined;
 			member.routeGoal = undefined;

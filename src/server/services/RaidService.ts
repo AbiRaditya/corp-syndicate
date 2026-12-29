@@ -499,7 +499,8 @@ export class RaidService {
 	/** The crew behind portraits 1 and 2: guards when defending, otherwise those who came along. */
 	public commanded(family: Family, portrait: 1 | 2): string {
 		const raid = this.raidOf(family);
-		const slots = raid?.defender === family && raid.present ? GUARD_SLOTS : FIELD_SLOTS;
+		const atHome = (raid?.defender === family && raid.present) || (raid === undefined && family.defending);
+		const slots = atHome ? GUARD_SLOTS : FIELD_SLOTS;
 		return crewId(family.id, slots[portrait - 1]);
 	}
 

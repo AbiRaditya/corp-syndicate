@@ -189,4 +189,10 @@ describe("Guards with a plan", () => {
 		expect(decide(view(near)).goal).toEqual({ x: 45, z: 0 });
 		expect(decide(view({ ...near, teamwork: true })).goal).toEqual({ x: 38, z: 0 });
 	});
+	it("stops covering somebody who has gone down, so they can be carried out", () => {
+		const ally = { name: "Lou", position: { x: 50, z: 0 }, down: true, sittingOut: false, carriedByOther: false };
+		const order = { kind: "cover" as const, point: POST, allyId: "lou" };
+		expect(decide(view({ order, ally })).finished).toBe(true);
+		expect(decide(view({ order, ally: { ...ally, down: false } })).finished === true).toBe(false);
+	});
 });

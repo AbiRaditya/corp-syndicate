@@ -26,6 +26,8 @@ const SHARE_SECONDS = 0.25;
 const BEGINS_WITHIN = 24;
 /** What the Boss stands beside is theirs to take. After this long without touching it, anybody may. */
 const LEFT_TO_BOSS_SECONDS = 3;
+/** From farther away nobody watches anybody's back. */
+const STANDS_BY = 14;
 /** A rival this near to somebody with full hands makes it a trip worth telling. */
 const CONTESTED_WITHIN = 20;
 /** Told to come back, they are back once they are this near. */
@@ -218,7 +220,8 @@ export class TeamMind {
 			for (const { body, given, task } of mates) {
 				const order = given ?? task?.order;
 				const guards = order?.kind === "protect" || order?.kind === "cover";
-				if (guards && order.allyId === id) beside.add(body);
+				const near = distance(this.fighters.pointOf(body), at) <= STANDS_BY;
+				if (guards && order.allyId === id && near) beside.add(body);
 			}
 		}
 	}

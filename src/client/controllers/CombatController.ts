@@ -368,7 +368,11 @@ export class CombatController {
 		params.FilterType = Enum.RaycastFilterType.Exclude;
 		params.FilterDescendantsInstances = this.ownModels();
 		const hit = Workspace.Raycast(chest, target.sub(chest), params);
-		return hit !== undefined && hit.Position.sub(target).Magnitude > 3;
+		if (hit === undefined || hit.Position.sub(target).Magnitude <= 3) return false;
+		// A rival who steps in front stops the shot in the best possible way.
+		return !this.fighters.some(
+			(each) => !each.mine && each.model !== undefined && hit.Instance.IsDescendantOf(each.model),
+		);
 	}
 
 	private moveCamera(dt: number): void {

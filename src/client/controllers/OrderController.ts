@@ -139,8 +139,9 @@ export class OrderController {
 		});
 		bind({ name: "CancelOrder", button: hud.cancel }, () => this.close());
 		bind({ name: "Go", key: Enum.KeyCode.C, button: hud.go }, () => {
-			const state = signalFor(this.plans().map((plan) => plan.state));
-			if (state !== "none") this.signalRemote.FireServer(state === "some");
+			const plans = this.plans();
+			const state = signalFor(plans.map((plan) => plan.state));
+			if (state !== "none") this.signalRemote.FireServer(state === "some", plans.size());
 		});
 		this.wheel.onPick = (command) => this.choose(command);
 		this.wheel.onCancel = () => this.close();
@@ -258,6 +259,12 @@ export class OrderController {
 	private finish(request: CommandRequest): void {
 		const { selected, signal } = this;
 		const recruit = this.recruit(selected);
+		if (request.kind === "regroup") {
+			// That part of the wheel says ALL, and means it.
+			this.regroupRemote.FireServer(0);
+			this.close();
+			return;
+		}
 		const send = (drop: boolean) => {
 			this.orderRemote.FireServer(selected, { ...request, signal: signal && canStage(request.kind), drop });
 			this.close();

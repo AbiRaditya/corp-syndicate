@@ -136,7 +136,9 @@ function rescue(view: CrewView): CrewDecision {
 function cover(view: CrewView): CrewDecision {
 	const ally = view.ally;
 	if (ally === undefined || ally.sittingOut) return { goal: view.self, status: "Nobody to cover", finished: true };
-	if (ally.down) return { goal: ally.position, status: `${ally.name} is down`, problem: `${ally.name} is down` };
+	// Covering somebody who is down helps nobody. Now they are free to carry them out.
+	if (ally.down)
+		return { goal: ally.position, status: `${ally.name} is down`, problem: `${ally.name} is down`, finished: true };
 	if (view.allyLeftVan && distance(ally.position, view.van) <= VAN_REACH) {
 		return { goal: view.self, status: `${ally.name} made it`, finished: true };
 	}

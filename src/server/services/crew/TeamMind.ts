@@ -92,8 +92,11 @@ export class TeamMind {
 		if (team !== undefined) team.nextAt = 0;
 	}
 
-	public forget(owner: number): void {
-		this.teams.delete(owner);
+	/** Knocked down or gone: whatever they were on is open to everybody again. */
+	public drop({ setup, fighter }: Body): void {
+		this.claims.get(fighter.encounter)?.release(setup.id);
+		this.teams.get(setup.owner)?.contested.delete(setup.id);
+		this.hurry(setup.owner);
 	}
 
 	/** Call it every frame with everyone who came along with this Boss and is on their feet. */
@@ -148,11 +151,6 @@ export class TeamMind {
 		const claim = mate.task?.claim;
 		if (claim !== undefined) mate.givenUp.set(claim, now + TRIES_AGAIN_SECONDS);
 		this.hurry(mate.body.setup.owner);
-	}
-
-	/** Who else is at it, for the debug view. */
-	public holderOf(encounter: number, claim: string): string | undefined {
-		return this.claims.get(encounter)?.holder(claim);
 	}
 
 	private claimsOf(encounter: number): ClaimBoard {

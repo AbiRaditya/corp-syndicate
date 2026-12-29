@@ -69,9 +69,9 @@ export const HABIT_INFO: Record<HabitId, { readonly title: string; readonly text
 };
 
 /** Seconds and studs a limit costs. Never the chance to hit, never what they can carry. */
-export const WRIST_SECONDS = 0.15;
-export const KNEE_SPRINT = 0.5;
-export const SHOULDER_SECONDS = 0.15;
+const WRIST_SECONDS = 0.15;
+const KNEE_SPRINT = 0.5;
+const SHOULDER_SECONDS = 0.15;
 
 export const LIMIT_INFO: Record<LimitId, { readonly title: string; readonly text: string }> = {
 	wrist: { title: "Stiff wrist", text: "Picks up loose items 0.15 seconds slower" },

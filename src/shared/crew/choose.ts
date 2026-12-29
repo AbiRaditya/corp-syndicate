@@ -23,7 +23,7 @@ export const THREAT_REACH = 20;
 /** Whoever is already dealing with a rival keeps at it until they are this much farther away. */
 const LETS_GO = 7;
 /** A rival this close to the Boss or the crew is worth stopping. */
-export const NEAR_US = 20;
+const NEAR_US = 20;
 /** Nobody runs farther than this to protect somebody. */
 const PROTECT_REACH = 45;
 /** Whoever fits the work best gets it, if they are at most this much later than the quickest. */

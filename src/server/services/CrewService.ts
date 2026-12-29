@@ -288,6 +288,8 @@ export class CrewService {
 
 	public dismiss(id: string): void {
 		this.wanted.delete(id);
+		const member = this.members.get(id);
+		if (member !== undefined) this.mind.drop(member.body);
 		this.members.delete(id);
 		this.fighters.remove(id);
 	}
@@ -475,6 +477,10 @@ export class CrewService {
 			if (!isUp(member.body.fighter)) {
 				// Nothing they were about to do survives a fall.
 				if (member.plan !== undefined || member.given !== undefined) this.setOrder(member, member.standing);
+				if (member.task !== undefined) {
+					member.task = undefined;
+					this.mind.drop(member.body);
+				}
 				continue;
 			}
 			if (now < member.thinkAt) continue;

@@ -29,9 +29,10 @@ describe("The friends' test round", () => {
 	it("opens every job that can be played", () => {
 		const state = knownFamily("Kings", 0);
 		useShortcut(state, "jobs", 0);
-		for (const job of board()) {
+		expect(board(true).size()).toBe(14);
+		for (const job of board(true)) {
 			expect(jobLocks(state, job)).toEqual([]);
-			expect(choices(state, job).size()).toBe(releasedVersions(job).size());
+			expect(choices(state, job).size()).toBe(releasedVersions(job, true).size());
 		}
 	});
 

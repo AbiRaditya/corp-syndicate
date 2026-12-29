@@ -16,7 +16,7 @@ export const SHORTCUTS = {
 	waits: "Clear shields, waits and injuries",
 	cash: "Add $1,000 and 5 crates",
 	district: "Own the whole district",
-	jobs: "Open every job",
+	jobs: "Open every job, visits and alliances",
 	guns: "Meet Nell, with a gun of each",
 	restart: "Start over with a new family",
 } as const;
@@ -50,9 +50,10 @@ export function useShortcut(state: FamilyState, shortcut: Shortcut, now: number)
 		state.opened = true;
 		state.freeHires = 0;
 		state.rescueLesson = true;
+		state.everything = true;
 		const [first] = state.recruits;
 		if (first !== undefined) first.level = math.max(first.level, VETERAN_LEVEL);
-		for (const job of board()) {
+		for (const job of board(true)) {
 			state.cleared[job] = true;
 			for (const id of JOBS[job].after ?? []) state.cleared[id] = true;
 			const { area } = JOBS[job];

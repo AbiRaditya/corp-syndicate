@@ -15,6 +15,7 @@ import { COMPLIMENTS, praise } from "shared/family/community/ties";
 import { Conversation } from "shared/family/home/talk";
 import { familyTitle } from "shared/family/house";
 import { RemoteName } from "shared/remotes";
+import { LATER_ROUND } from "shared/jobs/unlocks";
 import { Rng } from "shared/rng";
 import { HOME, HOME_GATE } from "shared/world/districtLayout";
 import { jobSite, SITES } from "shared/world/sites";
@@ -50,6 +51,7 @@ export class VisitService {
 	}
 
 	public problem(visitor: Family, owner: Family): string | undefined {
+		if (visitor.state.everything !== true) return LATER_ROUND;
 		if (visitor === owner) return "You live there";
 		if (visitor.activity !== undefined) return "You're busy";
 		if (owner.state.social.closed === true) return "They're not having visitors";

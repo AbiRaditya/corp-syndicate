@@ -4,6 +4,7 @@
  * defense. Neither family is ever changed by it.
  */
 
+import { LATER_ROUND } from "shared/jobs/unlocks";
 import { CommunityService } from "server/services/CommunityService";
 import { Family, FamilyService } from "server/services/FamilyService";
 import { RaidService } from "server/services/RaidService";
@@ -45,6 +46,7 @@ export class ChallengeService {
 	public problem(from: Family, to: Family, about: InviteAbout): string | undefined {
 		const [me, them] = [this.challenger(from), this.challenger(to)];
 		if (about === "practice") return challengeProblem(me, them);
+		if (about !== "rivalry" && from.state.everything !== true) return LATER_ROUND;
 		const problem = meetingProblem(me, them);
 		if (about === "alliance") return problem ?? this.community.inviteProblem(from, to);
 		if (problem !== undefined || about !== "two cars") return problem;

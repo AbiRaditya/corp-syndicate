@@ -112,6 +112,8 @@ describe("Who can be raided", () => {
 		const rivals = [90, 45, 30, 20, 60].map((strength) => ({ strength }));
 		expect(matchRivals(40, rivals).map((each) => each.strength)).toEqual([45, 30, 20]);
 		expect(matchRivals(10, [{ strength: 50 }], true).size()).toBe(1);
+		// Friends who are testing see everyone, not only three of them.
+		expect(matchRivals(40, [...rivals, ...rivals], true).size()).toBe(rivals.size() * 2);
 	});
 });
 

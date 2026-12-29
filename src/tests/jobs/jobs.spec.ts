@@ -55,9 +55,16 @@ describe("Job catalog", () => {
 	});
 
 	it("keeps unfinished calls off the board", () => {
-		for (const id of board()) expect(releasedVersions(id).size()).toBeGreaterThan(0);
-		expect(board().includes("payroll")).toBe(true);
-		expect(board().includes("pickup")).toBe(JOBS.pickup.versions[0].released);
+		for (const id of board(true)) expect(releasedVersions(id, true).size()).toBe(3);
+		// The first public test: three jobs, seven versions, and a tester can see the rest.
+		expect(board()).toEqual(["payroll", "tow yard", "double cross"]);
+		let versions = 0;
+		for (const id of board()) versions += releasedVersions(id).size();
+		expect(versions).toBe(7);
+		const state = settled();
+		expect(jobLocks(state, "tuesday")).toEqual(["Opens in a later round"]);
+		state.everything = true;
+		expect(jobLocks(state, "tuesday")).toEqual([]);
 	});
 });
 
@@ -84,10 +91,9 @@ describe("Job unlocks", () => {
 	it("open the first job at once and name what is missing for the rest", () => {
 		const state = family();
 		expect(jobLocks(state, "payroll")).toEqual([]);
-		if (board().includes("last fare")) {
-			expect(jobLocks(state, "last fare")).toEqual(["Clear Twice on Tuesday", "Take Garage Row"]);
-			expect(jobLocks(state, "tuesday")).toEqual(["Finish your first Payroll Run"]);
-		}
+		state.everything = true;
+		expect(jobLocks(state, "last fare")).toEqual(["Clear Twice on Tuesday", "Take Garage Row"]);
+		expect(jobLocks(state, "tuesday")).toEqual(["Finish your first Payroll Run"]);
 	});
 
 	it("keep the clues that have been found", () => {

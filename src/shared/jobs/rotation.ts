@@ -26,7 +26,7 @@ const SEEDS = 1e6;
 
 /** What the Boss may pick from: only the first run until it has been cleared. */
 export function choices(state: FamilyState, job: JobId): ReadonlyArray<JobVersion> {
-	const released = releasedVersions(job);
+	const released = releasedVersions(job, state.everything);
 	return state.cleared[job] === true ? released : released.filter((_, index) => index === 0);
 }
 

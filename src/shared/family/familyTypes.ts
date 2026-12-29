@@ -271,6 +271,8 @@ export interface FamilyState {
 	paid: Array<string>;
 	pendingRaid?: PendingRaid;
 	pendingRescue?: PendingRescue;
+	/** A tester who sees what is still kept back for later rounds. */
+	everything?: boolean;
 	/** Whether the rescue lesson has been completed. */
 	rescueLesson: boolean;
 }

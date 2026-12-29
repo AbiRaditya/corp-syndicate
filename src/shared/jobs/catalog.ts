@@ -491,11 +491,21 @@ export function isJob(id: unknown): id is JobId {
 	return typeIs(id, "string") && JOBS[id as JobId] !== undefined;
 }
 
-export function releasedVersions(job: JobId): ReadonlyArray<JobVersion> {
-	return JOBS[job].versions.filter((each) => each.released);
+/** What new players get in the first public test. Everything else waits, although it is built. */
+export const FIRST_TEST: Partial<Record<JobId, ReadonlyArray<string>>> = {
+	payroll: ["line", "shift", "truck"],
+	"tow yard": ["side", "decoy"],
+	"double cross": ["places", "down"],
+};
+
+/** `everything` is for testers who asked to see all of it. */
+export function releasedVersions(job: JobId, everything = false): ReadonlyArray<JobVersion> {
+	return JOBS[job].versions.filter(
+		(each) => each.released && (everything || FIRST_TEST[job]?.includes(each.id) === true),
+	);
 }
 
 /** Return calls can come later, but nothing opens without its first run. */
-export function isReleased(job: JobId): boolean {
-	return JOBS[job].versions[0].released;
+export function isReleased(job: JobId, everything = false): boolean {
+	return JOBS[job].versions[0].released && releasedVersions(job, everything).size() > 0;
 }

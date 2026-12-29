@@ -174,7 +174,11 @@ export function FamilyTab({ onOpen }: { readonly onOpen: (id: number) => void })
 				after={true}
 				sideWidth={compact ? 390 : 560}
 				side={
-					<Columns width={compact ? 390 : 560} count={state.house !== undefined ? 4 : 3} gap={6}>
+					<Columns
+						width={compact ? 390 : 560}
+						count={2 + (state.everything === true ? 1 : 0) + (state.house !== undefined ? 1 : 0)}
+						gap={6}
+					>
 						<Button
 							kind={freeLook ? "gold" : "plain"}
 							text={freeLook ? "Free suit" : "Car and suit"}
@@ -185,7 +189,7 @@ export function FamilyTab({ onOpen }: { readonly onOpen: (id: number) => void })
 							text={hasToken(state) ? "Rosa's token" : "Gear"}
 							onPress={() => goTo("gear")}
 						/>
-						<Button text="Friends" onPress={() => goTo("club")} />
+						{state.everything === true && <Button text="Friends" onPress={() => goTo("club")} />}
 						{state.house !== undefined && <Button text="Name" onPress={() => goTo("house")} />}
 					</Columns>
 				}

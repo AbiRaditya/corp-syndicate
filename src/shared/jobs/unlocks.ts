@@ -4,11 +4,14 @@ import { FamilyState } from "shared/family/familyTypes";
 import { rankOf, titleCase, VETERAN_LEVEL } from "shared/family/familyRules";
 import { isReleased, JOB_ORDER, JobId, JOBS } from "shared/jobs/catalog";
 
+/** Built, but not part of this round. */
+export const LATER_ROUND = "Opens in a later round";
+
 /** Everything missing, as things to do. Empty when the job can start. */
 export function jobLocks(state: FamilyState, job: JobId): Array<string> {
 	const { after, area, founders, highRisk } = JOBS[job];
 	const locks = new Array<string>();
-	if (!isReleased(job)) return ["Opens in a later round"];
+	if (!isReleased(job, state.everything)) return [LATER_ROUND];
 	if (founders === true && (!state.opened || state.freeHires > 0)) {
 		locks.push(state.opened ? "Hire your two free founders" : `Finish your first ${JOBS.payroll.title}`);
 	}
@@ -30,8 +33,8 @@ export function jobLocks(state: FamilyState, job: JobId): Array<string> {
 }
 
 /** What rings at the pool hall. Jobs that aren't ready to play stay off the board. */
-export function board(): ReadonlyArray<JobId> {
-	return JOB_ORDER.filter(isReleased);
+export function board(everything = false): ReadonlyArray<JobId> {
+	return JOB_ORDER.filter((job) => isReleased(job, everything));
 }
 
 /** Clues in the receipt book, in the order they were found. */

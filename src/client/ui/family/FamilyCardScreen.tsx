@@ -2,6 +2,7 @@
 
 import React, { useState } from "@rbxts/react";
 import { TabId } from "client/ui/family/desk";
+import { LATER_ROUND } from "shared/jobs/unlocks";
 import { Button, Card, Columns, Dialog, Text } from "client/ui/family/kit";
 import { FADED, GOLD, RAISED, useSizes, WARNING } from "client/ui/family/theme";
 import { Tile } from "client/ui/family/Tile";
@@ -20,6 +21,7 @@ interface FamilyCardProps {
 export function FamilyCardScreen({ view, onClose, onChallenge }: FamilyCardProps) {
 	const { compact, pad, screen } = useSizes();
 	const { card, mine, problem, visitProblem, jobProblem, allianceProblem, rivalry } = view;
+	const visits = visitProblem !== LATER_ROUND;
 	const [doors, setDoors] = useState(view.doors ?? { closed: false, garden: false });
 	const [chosen, setChosen] = useState<number>();
 	const [muted, setMuted] = useState(view.muted);
@@ -61,25 +63,34 @@ export function FamilyCardScreen({ view, onClose, onChallenge }: FamilyCardProps
 					/>
 				),
 				mine ? (
-					<Columns key="Doors" width={inner} count={2} gap={6}>
-						<Button
-							text={doors.closed ? "Visitors: not now" : "Visitors: welcome"}
-							onPress={() => choose(!doors.closed, doors.garden)}
-						/>
-						<Button
-							text={doors.garden ? "Quiet garden: open" : "Quiet garden: private"}
-							disabled={doors.closed}
-							onPress={() => choose(doors.closed, !doors.garden)}
-						/>
-					</Columns>
+					visits && (
+						<Columns key="Doors" width={inner} count={2} gap={6}>
+							<Button
+								text={doors.closed ? "Visitors: not now" : "Visitors: welcome"}
+								onPress={() => choose(!doors.closed, doors.garden)}
+							/>
+							<Button
+								text={doors.garden ? "Quiet garden: open" : "Quiet garden: private"}
+								disabled={doors.closed}
+								onPress={() => choose(doors.closed, !doors.garden)}
+							/>
+						</Columns>
+					)
 				) : (
-					<Columns key="Together" width={inner} count={allianceProblem === undefined ? 3 : 2} gap={6}>
-						<Button
-							kind="gold"
-							text="Visit their block"
-							disabled={visitProblem !== undefined}
-							onPress={() => ask({ kind: "visit", id: card.id })}
-						/>
+					<Columns
+						key="Together"
+						width={inner}
+						count={1 + (visits ? 1 : 0) + (allianceProblem === undefined ? 1 : 0)}
+						gap={6}
+					>
+						{visits && (
+							<Button
+								kind="gold"
+								text="Visit their block"
+								disabled={visitProblem !== undefined}
+								onPress={() => ask({ kind: "visit", id: card.id })}
+							/>
+						)}
 						{allianceProblem === undefined && (
 							<Button
 								text="Invite to your alliance"
@@ -108,7 +119,7 @@ export function FamilyCardScreen({ view, onClose, onChallenge }: FamilyCardProps
 							onPress={() => ask({ kind: "invite", id: card.id, about: "practice" })}
 						/>
 					)}
-					{!mine && (
+					{!mine && jobProblem !== LATER_ROUND && (
 						<Button
 							text="Two Cars, One Score"
 							disabled={jobProblem !== undefined}

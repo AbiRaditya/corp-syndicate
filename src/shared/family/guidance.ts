@@ -44,7 +44,9 @@ export function nextStep(state: FamilyState): string | undefined {
 	}
 	const [area] = openAreas(state);
 	if (area === "garage row") return NEXT_AREA[area];
-	const call = board().find((job) => state.cleared[job] !== true && jobLocks(state, job).size() === 0);
+	const call = board(state.everything).find(
+		(job) => state.cleared[job] !== true && jobLocks(state, job).size() === 0,
+	);
 	if (call !== undefined) return `${JOBS[call].caller.split(",")[0]} is on the phone: open Family, then Jobs`;
 	if (area !== undefined) return NEXT_AREA[area];
 	return assignedTo(state, "guard").size() === 0 ? "Your block is open to raids. Post some guards" : undefined;

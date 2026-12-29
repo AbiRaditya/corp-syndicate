@@ -208,7 +208,8 @@ export function matchRivals<T extends { readonly strength: number; readonly reve
 	const [close, wide] = [within(BANDS[0]), within(BANDS[1])];
 	const near = anyone ? [...rivals] : close.size() > 0 ? close : wide;
 	near.sort((a, b) => math.abs(a.strength - mine) < math.abs(b.strength - mine));
-	return near.filter((_, index) => index < 3);
+	// While friends are testing they can always find each other, however many there are.
+	return anyone ? near : near.filter((_, index) => index < 3);
 }
 
 // ── The clock ──────────────────────────────────────────────────────────────

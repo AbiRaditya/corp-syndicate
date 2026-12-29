@@ -191,12 +191,13 @@ function ReceiptBook({ order }: Placed) {
 }
 
 export function JobsTab() {
+	const { view } = useDesk();
 	const { width, gap } = useSizes();
 	return (
 		<Scroll>
 			<Columns width={width} count={2} shares={[0.58, 0.42]}>
 				<Stack gap={gap}>
-					{board().map((job) => (
+					{board(view.state.everything).map((job) => (
 						<Contract key={job} job={job} />
 					))}
 				</Stack>

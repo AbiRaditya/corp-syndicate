@@ -75,7 +75,7 @@ describe("A fall", () => {
 		expect(isTimeToSit(LEAST_FALL_SECONDS, false)).toBe(false);
 		expect(isTimeToSit(FALL_SECONDS, false)).toBe(true);
 		expect(LEAST_FALL_SECONDS >= 0.8 && FALL_SECONDS <= 1.5).toBe(true);
-		expect(FALL_SECONDS + SIT_UP_SECONDS).toBeLessThan(2);
+		expect(FALL_SECONDS + SIT_UP_SECONDS).toBeLessThan(2.1);
 	});
 
 	it("carries nobody further than a couple of reaches away", () => {

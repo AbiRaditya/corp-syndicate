@@ -23,6 +23,11 @@ const NEAR_POSE = 0.05;
 const STRONG_FORCE = 1e5;
 /** Roblox's sockets are stiff enough to hold an arm up. This share of it only stops the trembling. */
 const FRICTION_SHARE = 0.03;
+/** Once they are down the neck is stiff again, and everything else has some weight to it. */
+const GROUNDED_SHARE = 0.25;
+const LANDED_SECONDS = 0.6;
+/** What is left of any spinning after a second on the ground is next to nothing. */
+const CALMS = 7;
 const TUMBLING = new PhysicalProperties(0.7, 0.4, 0.28);
 /** Part of their weight is taken off at first, so there is time to see them fly. */
 const FLOATS = 0.4;
@@ -72,17 +77,32 @@ const LIMBS: ReadonlyArray<readonly [string, string, string]> = [
 type Turn = readonly [number, number, number];
 /** On the ground, legs out, bent over the place that hurts. Degrees, and a positive x swings a limb forward. */
 const SITS: Partial<Record<string, Turn>> = {
-	UpperTorso: [-22, 0, 4],
-	Head: [-24, 0, 0],
+	UpperTorso: [-29, 0, 6],
+	Head: [-38, 0, 8],
 	RightUpperArm: [38, 0, -24],
 	RightLowerArm: [78, 0, -18],
-	LeftUpperArm: [-26, 0, -16],
-	LeftLowerArm: [8, 0, 0],
+	LeftUpperArm: [4, 0, -12],
+	LeftLowerArm: [10, 0, 0],
 	RightUpperLeg: [98, 0, 10],
 	RightLowerLeg: [-34, 0, 0],
 	LeftUpperLeg: [84, 0, -10],
 	LeftLowerLeg: [-8, 0, 0],
 };
+
+/** What comes later than the hips when they sit up, as a share of the whole. */
+const LATER: Partial<Record<string, number>> = {
+	UpperTorso: 0.18,
+	Head: 0.45,
+	RightUpperArm: 0.3,
+	RightLowerArm: 0.35,
+	LeftUpperArm: 0.1,
+};
+const OVER_ONE_HIP = 0.3;
+
+function ease(share: number): number {
+	const t = math.clamp(share, 0, 1);
+	return t * t * (3 - 2 * t);
+}
 
 interface JointWas {
 	readonly joint: AnimationConstraint;
@@ -418,6 +438,7 @@ export class NativeBody {
 			const atRest = this.parts.every(({ part }) => part.AssemblyLinearVelocity.Magnitude < AT_REST);
 			if (isTimeToSit(seconds, atRest)) break;
 			if (seconds < FREE_SECONDS) continue;
+			if (seconds >= LANDED_SECONDS) this.calmDown(step);
 			const wanted = rest
 				.sub(root.Position)
 				.mul(FLAT)
@@ -427,6 +448,15 @@ export class NativeBody {
 			for (const { part } of this.parts) part.AssemblyLinearVelocity = part.AssemblyLinearVelocity.add(change);
 		}
 		this.sitUp(rest);
+	}
+
+	/** The ground takes the spin out of them. Without this a head goes on nodding by itself. */
+	private calmDown(step: number): void {
+		for (const { socket, friction } of this.sockets) {
+			socket.MaxFrictionTorque = socket.Parent?.Name === "Head" ? friction : friction * GROUNDED_SHARE;
+		}
+		const left = math.exp(-CALMS * step);
+		for (const { part } of this.parts) part.AssemblyAngularVelocity = part.AssemblyAngularVelocity.mul(left);
 	}
 
 	// ── Sitting up ─────────────────────────────────────────────────────────
@@ -491,7 +521,7 @@ export class NativeBody {
 		return facing.Magnitude < 1e-3 ? Vector3.zAxis : facing.Unit;
 	}
 
-	/** From however they lie to sitting, without a single limb coming loose. */
+	/** From however they lie to sitting: over one hip, an arm to push off, and the head last. No limb ever comes loose. */
 	private sitUp(rest: Vector3): void {
 		const links = this.links();
 		const { root } = this;
@@ -504,12 +534,17 @@ export class NativeBody {
 		for (const { part } of this.parts) part.Anchored = true;
 		this.lift?.Destroy();
 		const began = os.clock();
+		const lasts = SIT_UP_SECONDS * (0.85 + math.random() * 0.35);
+		const hip = OVER_ONE_HIP * (math.random() < 0.5 ? 1 : -1);
+		const waits = links.map(({ part }) => LATER[part.Name] ?? 0);
 		let share = 0;
 		while (share < 1) {
 			RunService.Heartbeat.Wait();
-			share = math.min(1, (os.clock() - began) / SIT_UP_SECONDS);
-			const eased = share * share * (3 - 2 * share);
-			this.put(this.chain(links, from.Lerp(to, eased), ({ wanted }, i) => turns[i].Lerp(wanted, eased)));
+			share = math.min(1, (os.clock() - began) / lasts);
+			const middle = from.Lerp(to, ease(share)).mul(CFrame.Angles(0, 0, math.sin(share * math.pi) * hip));
+			const turnOf = ({ wanted }: Link, i: number) =>
+				turns[i].Lerp(wanted, ease((share - waits[i]) / (1 - waits[i])));
+			this.put(this.chain(links, middle, turnOf));
 		}
 		this.state = nextState(this.state, "settled");
 		this.work = undefined;

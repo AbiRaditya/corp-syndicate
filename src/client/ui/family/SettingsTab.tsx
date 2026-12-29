@@ -27,6 +27,9 @@ const MOUSE: ReadonlyArray<Control> = [
 	["Reload", "R"],
 	["Do what the button says", "E"],
 	["Back room", "B"],
+	["Gas and steering", "W, A and D"],
+	["Brake, again to reverse", "S"],
+	["Handbrake, to slide", "Space"],
 ];
 const TOUCH: ReadonlyArray<Control> = [
 	["Strike, or hold for a heavy one", "Strike"],
@@ -37,6 +40,9 @@ const TOUCH: ReadonlyArray<Control> = [
 	["Cancel an order", "Tap the portrait again"],
 	["Call everyone back", "Regroup"],
 	["Do what the button says", "The brass button"],
+	["Gas and steering", "Gas and the stick"],
+	["Brake, again to reverse", "Brake"],
+	["Handbrake, to slide", "Handbrake"],
 ];
 
 export function SettingsTab() {

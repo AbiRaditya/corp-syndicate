@@ -40,9 +40,9 @@ const BLOCK: Reaction = {
 	torque: 420,
 	seconds: 0.16,
 	on: "forearms",
-	push: 48,
+	push: 56,
 };
-const VEST: Reaction = { state: "reactive", joints: ["Waist"], torque: 420, seconds: 0.12, on: "chest", push: 14 };
+const VEST: Reaction = { state: "reactive", joints: ["Waist"], torque: 330, seconds: 0.14, on: "chest", push: 19 };
 const STRONG: Reaction = {
 	state: "powered",
 	joints: ["Waist", "Neck", "RightShoulder", "LeftShoulder", "RightElbow", "LeftElbow"],
@@ -61,9 +61,9 @@ export function reactionTo({ contact, weapon, heavy, armored, right }: Hit): Rea
 		state: "reactive",
 		joints: ["Waist", right ? "RightShoulder" : "LeftShoulder"],
 		torque: isGun(weapon) ? 260 : 320,
-		seconds: isGun(weapon) ? 0.2 : 0.17,
+		seconds: isGun(weapon) ? 0.2 : 0.19,
 		on: "chest",
-		push: isGun(weapon) ? 26 : 24,
+		push: 30,
 	};
 }
 
@@ -86,8 +86,9 @@ export function nextState(
 /** Nobody sits up before this, however quickly they come to rest. */
 export const LEAST_FALL_SECONDS = 0.9;
 /** By now they do, whether they still roll or not. */
-export const FALL_SECONDS = 1.45;
-export const SIT_UP_SECONDS = 0.45;
+export const FALL_SECONDS = 1.35;
+/** On average. Nobody gets up in step with the next one. */
+export const SIT_UP_SECONDS = 0.65;
 
 /** How far a blow like this carries somebody who has nothing behind them. */
 export function fallReach(weapon: WeaponId, heavy: boolean): number {

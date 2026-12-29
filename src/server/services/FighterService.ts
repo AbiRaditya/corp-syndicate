@@ -87,6 +87,8 @@ export interface Body {
 	fired: number;
 	/** When they were last hit. */
 	struckAt: number;
+	/** When a strike of theirs last reached somebody, guarded or not. */
+	metAt: number;
 	/** Skills they have really used since this operation began. */
 	readonly practiced: Set<Skill>;
 	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
@@ -199,6 +201,7 @@ export class FighterService {
 			policy: "melee",
 			fired: 0,
 			struckAt: 0,
+			metAt: 0,
 			practiced: new Set<Skill>(),
 			returns: true,
 		};

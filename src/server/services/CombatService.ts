@@ -169,6 +169,7 @@ export class CombatService {
 		const front = isFront(flat(target.root.CFrame.LookVector.mul(FLAT).Unit), flat(from));
 		const holding = this.fighters.isHolding(target.setup.id);
 		const contact: Contact = holding ? "hit" : meet(target.fighter.stance, strike, front, landed, target.stats);
+		body.metAt = os.clock();
 		const heavy = strike === "heavy";
 		const at = target.root.Position.add(from.mul(0.9)).add(CHEST.mul(heavy ? 0.6 : 1));
 		(contact === "blocked" || contact === "parried" ? target : body).practiced.add("melee");

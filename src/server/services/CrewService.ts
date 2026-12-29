@@ -36,6 +36,7 @@ const THREAT_REACH = 16;
 const SHIELD_GAP = 5;
 /** How long the very first punch is drawn back for. */
 const LESSON_SECONDS = 1.5;
+const MOST_LESSONS = 5;
 /** A goal this close to their target means they came to fight. */
 const FIGHTING_REACH = 9;
 /** They close in this long before their next strike. */
@@ -90,6 +91,9 @@ interface Member {
 	/** Longer breaks between attacks when above 1. */
 	readonly patience: number;
 	teaches: boolean;
+	/** Slow punches thrown so far, and when the last one began. */
+	lessons: number;
+	lessonAt: number;
 	/** Leaves the post to carry a teammate out. */
 	rescues: boolean;
 	alarm: Point | undefined;
@@ -213,6 +217,8 @@ export class CrewService {
 			turnsAt: 0,
 			patience: setup.patience ?? 1,
 			teaches: setup.teaches ?? false,
+			lessons: 0,
+			lessonAt: 0,
 			rescues: setup.rescues ?? false,
 			alarm: undefined,
 			alarmUntil: 0,
@@ -692,6 +698,9 @@ export class CrewService {
 			const side = away.Unit.Cross(Vector3.yAxis).mul(math.random() < 0.5 ? 1 : -1);
 			this.combat.sidestep(setup.id, side.add(away.Unit.mul(0.5)));
 		} else if (move.strike !== undefined) {
+			// Only a punch that arrives has taught anything. After a miss the next one is just as slow.
+			if (member.lessons > 0 && (body.metAt > member.lessonAt || member.lessons >= MOST_LESSONS))
+				member.teaches = false;
 			const teaches = member.teaches && target.setup.isPlayer;
 			const warning = teaches ? LESSON_SECONDS : CREW_WARNING_SECONDS;
 			const verdict = this.combat.strike(
@@ -700,7 +709,10 @@ export class CrewService {
 				warning,
 				teaches || undefined,
 			);
-			if (teaches && verdict === "ok") member.teaches = false;
+			if (teaches && verdict === "ok") {
+				member.lessons += 1;
+				member.lessonAt = now;
+			}
 		}
 	}
 

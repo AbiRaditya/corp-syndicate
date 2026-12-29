@@ -42,7 +42,7 @@ const BLOCK: Reaction = {
 	on: "forearms",
 	push: 56,
 };
-const VEST: Reaction = { state: "reactive", joints: ["Waist"], torque: 330, seconds: 0.14, on: "chest", push: 19 };
+const VEST: Reaction = { state: "reactive", joints: ["Waist"], torque: 330, seconds: 0.14, on: "chest", push: 16 };
 const STRONG: Reaction = {
 	state: "powered",
 	joints: ["Waist", "Neck", "RightShoulder", "LeftShoulder", "RightElbow", "LeftElbow"],

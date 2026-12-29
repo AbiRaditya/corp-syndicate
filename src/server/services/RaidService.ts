@@ -177,6 +177,7 @@ export class RaidService {
 			mine,
 			cards.filter((card) => card.blocked === undefined),
 			TEST_ROUND,
+			family.treasury.spendable().cash,
 		);
 		const rest = cards.filter((card) => card.blocked !== undefined);
 		if (open.size() === 0) {
@@ -297,6 +298,7 @@ export class RaidService {
 	public practice(family: Family, plan: DefensePlan, owner: Family = family): string | undefined {
 		if (family.activity !== undefined) return "You're busy";
 		family.activity = "practice";
+		if (owner === family) family.state.practicedHome = true;
 		const crew = this.families.fieldRecruits(family).map((each) => each.id);
 		const sheet = sheetOf(owner.id, owner.state, plan);
 		const piles = sheet.piles.size() > 0 ? sheet.piles : NPC_SHEET.piles;

@@ -5,12 +5,14 @@
  */
 
 import { ChapterScene } from "server/campaign/chapterScene";
+import { DrillScene } from "server/campaign/drill";
 import { makeChapterScene, SafeStep } from "server/campaign/scenes";
 import { showJob, showTask } from "server/jobs/screen";
 import { Scene, Services } from "server/jobs/scene";
 import { bossId } from "server/services/CrewService";
 import { Family } from "server/services/FamilyService";
 import { Body } from "server/services/FighterService";
+import { note } from "server/services/InsightService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { Stage } from "server/services/StageService";
 import { CHAPTERS, discover, phaseOf, tacticOf, Target } from "shared/campaign/chapters";
@@ -30,14 +32,16 @@ const SEEDS = 1e6;
 interface Visit {
 	readonly id: string;
 	readonly family: Family;
-	readonly area: Target;
-	readonly step: SafeStep;
+	/** Neither of these for the rescue drill. */
+	readonly area?: Target;
+	readonly step?: SafeStep;
 	readonly lineup: Lineup;
 	readonly scene: Scene;
 	readonly play: ChapterScene;
 	readonly stage: Stage;
 	/** Only to see it again. Nothing is saved or paid. */
 	readonly again: boolean;
+	readonly since: number;
 	doneAt: number | undefined;
 }
 
@@ -63,7 +67,16 @@ export class ChapterService {
 		family.activity = "chapter";
 		family.state.works.extra = undefined;
 		this.on.families.publish(family);
-		task.spawn(() => this.begin(family, area, step, again !== undefined));
+		task.spawn(() => this.begin(family, again !== undefined, area, step));
+		return undefined;
+	}
+
+	/** Carrying somebody out, for practice. */
+	public drill(family: Family): string | undefined {
+		if (family.activity !== undefined || family.state.pendingRaid !== undefined) return "You're busy";
+		family.activity = "chapter";
+		this.on.families.publish(family);
+		task.spawn(() => this.begin(family, true));
 		return undefined;
 	}
 
@@ -73,12 +86,13 @@ export class ChapterService {
 	}
 
 	/** Yields while the place is built and sent to the Boss's screen. */
-	private begin(family: Family, area: Target, step: SafeStep, again: boolean): void {
+	private begin(family: Family, again: boolean, area?: Target, step?: SafeStep): void {
 		const { families, stages, fighters } = this.on;
 		// Favors have a place of their own. The rest happens on the family's own streets.
 		const site = step === "favor" ? jobSite(family.home) : arenaSite(family.home);
 		const scene = new Scene(this.on, family, site, this.rng.nextInteger(1, SEEDS), true, false);
-		const play = makeChapterScene(area, step, scene);
+		const play =
+			area !== undefined && step !== undefined ? makeChapterScene(area, step, scene) : new DrillScene(scene);
 		const start = scene.world(play.start);
 		const stage = stages.open(site, family, () => play.build(), start);
 		scene.stage = stage;
@@ -97,6 +111,7 @@ export class ChapterService {
 			play,
 			stage,
 			again,
+			since: Workspace.GetServerTimeNow(),
 			doneAt: undefined,
 		};
 		this.visits.set(family.id, visit);
@@ -115,7 +130,11 @@ export class ChapterService {
 			});
 			fighters.draw(id, false);
 		});
-		this.on.carry.watch(site, { delivered: (itemId) => play.delivered?.(itemId), saved: () => {} });
+		this.on.carry.watch(site, {
+			delivered: (itemId) => play.delivered?.(itemId),
+			saved: (id) => play.rescued?.(id),
+			hasRoom: (person) => play.hasRoom?.(person) ?? true,
+		});
 		stages.setLive(stage, true);
 		play.begin();
 		showJob(family.player, { title: this.titleOf(visit), site, peaceful: true, exit: start });
@@ -123,7 +142,7 @@ export class ChapterService {
 	}
 
 	private titleOf({ area, step }: Visit): string {
-		return CHAPTERS[area][step].title;
+		return area !== undefined && step !== undefined ? CHAPTERS[area][step].title : "Rescue drill";
 	}
 
 	private choreFor(boss: Body): Chore | undefined {
@@ -167,6 +186,11 @@ export class ChapterService {
 		play.close?.();
 		this.on.stages.close(stage, [family]);
 		family.activity = undefined;
+		const { area, step, again, since } = visit;
+		if (area !== undefined && step !== undefined && !again) {
+			const seconds = math.floor(Workspace.GetServerTimeNow() - since);
+			note(family, `${done ? "Finished" : "Left"} ${step}, ${area}`, seconds);
+		}
 		const report = done && !visit.again ? this.settle(visit) : undefined;
 		const { families, remotes } = this.on;
 		families.showDistrict(family);
@@ -180,6 +204,7 @@ export class ChapterService {
 	private settle(visit: Visit): Report | undefined {
 		const { family, area, step, play, lineup, id } = visit;
 		const { state } = family;
+		if (area === undefined || step === undefined) return undefined;
 		const { favor, tactics } = CHAPTERS[area];
 		let report: Report | undefined;
 		if (step === "favor") {

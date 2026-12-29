@@ -14,10 +14,11 @@ import { Chore, HandsService } from "server/services/HandsService";
 import { Entrance, Stage } from "server/services/StageService";
 import { Point } from "shared/carry/carryRules";
 import { isUp } from "shared/combat/combatRules";
-import { fall, findRecruit, rateOf, REVIVE_COST, VETERAN_LEVEL } from "shared/family/familyRules";
+import { fall, findRecruit, rateOf, REVIVE_COST } from "shared/family/familyRules";
 import { LeftBehind, RescueAnswer, RescuePrompt } from "shared/family/messages";
 import { Rescue } from "shared/family/home/settle";
 import { totalRisk } from "shared/family/gear";
+import { leadsFor } from "shared/campaign/next";
 import { applyOutcome, Lineup, lineupOf, Outcome } from "shared/family/operations";
 import { isJob, JobId, JOBS } from "shared/jobs/catalog";
 import { commit, rememberFailure, Setup } from "shared/jobs/rotation";
@@ -52,8 +53,6 @@ interface Job {
 	knocked: boolean;
 	/** Where everyone thinks the way out is. */
 	exit: Spot;
-	/** The body playing the wounded in the rescue lesson. */
-	lesson: string | undefined;
 	/** Waiting for the Boss to go back or leave someone. */
 	asking: boolean;
 	/** Until when an absent Boss may come back. */
@@ -120,7 +119,7 @@ export class JobService {
 		const lineup = lineupOf(family.state, "field");
 		const first = !family.state.opened;
 		const alone = lineup.crew.size() === 0;
-		const scene = new Scene(this.on, family, site, setup.seed, alone || first, first && !alone);
+		const scene = new Scene(this.on, family, site, setup.seed, alone || first, first);
 		const scenario = makeScenario(kind, setup.version, scene)!;
 		const start = scene.world(scenario.start);
 		const stage = stages.open(site, family, () => scenario.build(), start);
@@ -145,7 +144,6 @@ export class JobService {
 			rescues: [],
 			knocked: false,
 			exit: scenario.exit(),
-			lesson: undefined,
 			asking: false,
 			holdUntil: undefined,
 		};
@@ -161,7 +159,6 @@ export class JobService {
 		});
 		stages.setLive(job.stage, true);
 		scenario.begin();
-		this.stageLesson(job);
 		this.publish(job);
 	}
 
@@ -181,28 +178,6 @@ export class JobService {
 			rescueAt: scene.world(scenario.exit()),
 			returns: false,
 		};
-	}
-
-	/**
-	 * Before anyone's life is at stake, the family practises once: a recruit
-	 * plays wounded on a Payroll Run and has to be carried to the car.
-	 */
-	private stageLesson(job: Job): void {
-		const { fighters, carry, families } = this.on;
-		const { state } = job.family;
-		if (job.kind !== "payroll" || state.rescueLesson) return;
-		if (state.recruits.every((each) => each.level < VETERAN_LEVEL)) return;
-		const pupil = families.fieldCrew(job.family)[0];
-		const body = pupil !== undefined ? fighters.get(pupil) : undefined;
-		if (body === undefined) return;
-		const { x, z } = job.scenario.start;
-		fighters.place(pupil, job.scene.world({ x: x + 8, z: z - 4 }));
-		body.fighter.health = 0;
-		body.fighter.downSince = os.clock();
-		job.lesson = pupil;
-		fighters.refresh(pupil);
-		carry.addPerson(body);
-		job.scene.tell(`Rescue lesson: carry ${body.setup.name} to the car. Order it, or do it yourself.`);
 	}
 
 	// ── What a Boss and their crew can do ──────────────────────────────────
@@ -268,7 +243,7 @@ export class JobService {
 			if (boss === undefined) continue;
 			const standing = families
 				.fieldCrew(job.family)
-				.some((id) => id !== job.lesson && isUp(fighters.get(id)?.fighter ?? boss.fighter));
+				.some((id) => isUp(fighters.get(id)?.fighter ?? boss.fighter));
 			job.knocked =
 				job.knocked || !isUp(boss.fighter) || this.leftInside(job).size() > 0 || job.scene.saved.size() > 0;
 			const lost = job.scenario.lost?.();
@@ -281,17 +256,9 @@ export class JobService {
 	}
 
 	private onSaved(job: Job, fighterId: string, carrierId: string): void {
-		const { fighters, carry, crew, families } = this.on;
+		const { families } = this.on;
 		const carrier = families.recruitOf(job.family, carrierId);
 		job.family.state.rescueLesson = true;
-		if (fighterId === job.lesson) {
-			job.lesson = undefined;
-			fighters.recover(fighterId);
-			carry.removePerson(fighterId);
-			crew.recall(fighterId);
-			job.scene.tell("That's how it's done. You know how to bring people home now");
-			return;
-		}
 		job.scene.saved.add(fighterId);
 		if (carrier !== undefined) job.rescuers.add(carrier.id);
 		const saved = families.recruitOf(job.family, fighterId);
@@ -302,7 +269,7 @@ export class JobService {
 	private leftInside(job: Job): Array<string> {
 		return this.on.families.fieldCrew(job.family).filter((id) => {
 			const fighter = this.on.fighters.get(id)?.fighter;
-			return id !== job.lesson && !job.scene.saved.has(id) && fighter?.downSince !== undefined;
+			return !job.scene.saved.has(id) && fighter?.downSince !== undefined;
 		});
 	}
 
@@ -522,6 +489,7 @@ export class JobService {
 		families.updateStats(family);
 		families.publish(family);
 		family.save.saveNow();
-		if (report !== undefined && !family.gone) remotes.get(RemoteName.Report)!.FireClient(family.player, report);
+		if (report === undefined || family.gone) return;
+		remotes.get(RemoteName.Report)!.FireClient(family.player, { ...report, next: leadsFor(family.state).main });
 	}
 }

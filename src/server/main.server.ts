@@ -244,6 +244,7 @@ function undertake(family: Family, request: unknown): string | undefined {
 		return planProblem(plan) ?? raids.practice(family, plan);
 	}
 	if (ask.kind === "takeover" && isTarget(ask.area)) return campaign.start(family, ask.area);
+	if (ask.kind === "drill") return chapters.drill(family);
 	if (ask.kind === "chapter" && isTarget(ask.area)) {
 		const { again } = ask;
 		if (again !== undefined && again !== "scout" && again !== "favor" && again !== "disrupt") return undefined;

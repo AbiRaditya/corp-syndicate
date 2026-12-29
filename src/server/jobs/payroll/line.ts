@@ -97,6 +97,7 @@ export class LineJob extends FactoryJob {
 		this.parcel?.Destroy();
 		this.parcel = undefined;
 		this.landed = true;
+		if (this.scene.tutorial) this.scene.wakeUp();
 		this.scene.putCase(LANDINGS[this.choice], this.exit());
 	}
 
@@ -111,6 +112,8 @@ export class LineJob extends FactoryJob {
 	private choose(ending: Ending): void {
 		if (this.decided) return;
 		this.choice = ending;
+		// The first thing anybody does here starts the patrol, an order or a switch.
+		if (this.scene.tutorial) this.scene.wakeUp();
 		for (const [each, model] of this.switches) lightSwitch(model, each === ending);
 	}
 

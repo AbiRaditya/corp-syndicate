@@ -96,6 +96,8 @@ export interface RivalCard {
 	readonly armed?: GunId;
 	readonly haul: Haul;
 	readonly value: number;
+	/** What the least valuable thing lying about is worth. */
+	readonly smallest: number;
 	/** The outfitter's price for the Boss alone. Nothing for the NPC block. */
 	readonly soloFee: number;
 	readonly plan: Pick<DefensePlan, "barriers" | "gate" | "bay">;
@@ -104,6 +106,14 @@ export interface RivalCard {
 	readonly seal: string;
 	/** Why not, or missing when they can be raided. */
 	readonly blocked?: string;
+}
+
+/** One trip with nearly empty hands, to hold against the fee. */
+function smallestOf(piles: ReadonlyArray<LootPile>): number {
+	let least = math.huge;
+	for (const pile of piles)
+		least = math.min(least, valueOf(addUp([pile.kind === "cash" ? pile : { ...pile, amount: 1 }])));
+	return least < math.huge ? least : 0;
 }
 
 export function cardFor(
@@ -131,6 +141,7 @@ export function cardFor(
 		armed,
 		haul: sheet.haul,
 		value: valueOf(sheet.haul),
+		smallest: smallestOf(sheet.piles),
 		soloFee: about.npc ? 0 : quoteFor(sheet.haul, 0).total,
 		plan: { barriers, gate, bay },
 		garageOpen,

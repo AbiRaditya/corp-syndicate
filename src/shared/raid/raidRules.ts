@@ -195,21 +195,24 @@ const BANDS = [10, 20] as const;
 
 /**
  * Up to three rivals, the closest in strength first. A family owed revenge is
- * always on the list. `anyone` is for the friends' round, so they always find
+ * always on the list, and so is one they can pay for when there is any. `anyone` is for the friends' round, so they always find
  * each other.
  */
-export function matchRivals<T extends { readonly strength: number; readonly revenge?: boolean }>(
-	mine: number,
-	rivals: ReadonlyArray<T>,
-	anyone = false,
-): Array<T> {
+export function matchRivals<
+	T extends { readonly strength: number; readonly revenge?: boolean; readonly soloFee?: number },
+>(mine: number, rivals: ReadonlyArray<T>, anyone = false, budget = math.huge): Array<T> {
 	const within = (band: number) =>
 		rivals.filter((each) => each.revenge === true || math.abs(each.strength - mine) <= band);
 	const [close, wide] = [within(BANDS[0]), within(BANDS[1])];
 	const near = anyone ? [...rivals] : close.size() > 0 ? close : wide;
 	near.sort((a, b) => math.abs(a.strength - mine) < math.abs(b.strength - mine));
 	// While friends are testing they can always find each other, however many there are.
-	return anyone ? near : near.filter((_, index) => index < 3);
+	if (anyone) return near;
+	const shown = near.filter((_, index) => index < 3);
+	const canPay = (each: T) => (each.soloFee ?? 0) <= budget;
+	const cheaper = shown.some(canPay) ? undefined : near.find(canPay);
+	if (cheaper !== undefined) shown[shown.size() - 1] = cheaper;
+	return shown;
 }
 
 // ── The clock ──────────────────────────────────────────────────────────────

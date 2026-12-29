@@ -11,6 +11,7 @@ import { Scene, Services } from "server/jobs/scene";
 import { bossId, crewId } from "server/services/CrewService";
 import { Family, GUARD_SLOTS } from "server/services/FamilyService";
 import { Body } from "server/services/FighterService";
+import { note } from "server/services/InsightService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { Stage } from "server/services/StageService";
 import { arrange, buildDistrict } from "server/world/WorldBuilder";
@@ -265,6 +266,11 @@ export class CampaignService {
 			this.tell(family, won ? "Just like the first time" : "Good thing it was only for fun");
 			return;
 		}
+		note(
+			family,
+			`${won ? "Won" : "Lost"} showdown, ${area}`,
+			math.floor(Workspace.GetServerTimeNow() - takeover.startedAt),
+		);
 		if (won) family.state.areas[area] = true;
 		const { title, gain } = AREA_INFO[area];
 		const { reopened } = CHAPTERS[area];

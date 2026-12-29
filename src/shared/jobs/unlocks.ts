@@ -25,10 +25,7 @@ export function jobLocks(state: FamilyState, job: JobId): Array<string> {
 		locks.push(`Someone has to reach ${rankOf(VETERAN_LEVEL)}, level ${VETERAN_LEVEL}. Your best is level ${best}`);
 	}
 	if (state.rescueLesson) return locks;
-	const lesson = "a short rescue lesson";
-	locks.push(
-		best < VETERAN_LEVEL ? `Then ${lesson} follows` : `Your next Payroll Run includes ${lesson}. Finish that first`,
-	);
+	locks.push("Do the free rescue drill");
 	return locks;
 }
 

@@ -59,6 +59,7 @@ import { setHouse, signsOf } from "shared/family/house";
 import { Fired, Practiced } from "shared/family/operations";
 import { LOOK_COLORS } from "shared/family/looks";
 import { chooseTactic, isTarget } from "shared/campaign/chapters";
+import { isPath, pinGoal } from "shared/campaign/next";
 import { connect, isAgreement, isProject, leadTo, pinProject, startProject } from "shared/family/projects";
 import { Shortcut, SHORTCUTS, TEST_ROUND, useShortcut } from "shared/family/testRound";
 import { buyStyle, feature, pickFirstLook, wear } from "shared/family/style";
@@ -595,7 +596,8 @@ export class FamilyService {
 		} else if ((kind === "build" || kind === "pin") && isProject(ask.what)) {
 			refusal = kind === "pin" ? pinProject(state, ask.what) : startProject(state, ask.what, pay);
 			if (refusal === undefined) this.showDistrict(family);
-		} else if (kind === "tactic" && isTarget(ask.area) && typeIs(ask.tactic, "string")) {
+		} else if (kind === "goal" && (isTarget(ask.goal) || isPath(ask.goal))) refusal = pinGoal(state, ask.goal);
+		else if (kind === "tactic" && isTarget(ask.area) && typeIs(ask.tactic, "string")) {
 			refusal = chooseTactic(state, ask.area, ask.tactic);
 		} else if (kind === "lead" && (ask.queue === "construction" || ask.queue === "contacts")) {
 			refusal = leadTo(state, ask.queue);

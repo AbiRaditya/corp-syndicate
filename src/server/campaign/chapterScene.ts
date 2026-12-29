@@ -39,6 +39,8 @@ export abstract class ChapterScene implements Scenario {
 	public step?(): void;
 	public close?(): void;
 	public delivered?(itemId: number): void;
+	public rescued?(fighterId: string): void;
+	public hasRoom?(person: boolean): boolean;
 
 	/** What there is to do here. The service adds leaving. */
 	public choreFor?(boss: Body, here: Spot): Chore | undefined;

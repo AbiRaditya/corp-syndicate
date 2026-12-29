@@ -1,9 +1,10 @@
 /** Short notices, what people say, and the few buttons that only matter in the seconds before a raid. */
 
-import { BODY, FADED, INK, STRONG } from "client/ui/family/theme";
+import { BODY, FADED, INK, isCompact, STRONG } from "client/ui/family/theme";
 import { outline, pad, panel, plate, round, words } from "client/ui/plates";
 
 const Players = game.GetService("Players");
+const UserInputService = game.GetService("UserInputService");
 
 const NOTICE_SECONDS = 4;
 /** Long enough for a slow reader on a small screen. */
@@ -42,6 +43,7 @@ export class AlertButtons {
 		this.alarm.AnchorPoint = new Vector2(0.5, 0);
 		this.alarm.Position = new UDim2(0.5, 0, 0, 82);
 		this.alarm.Size = UDim2.fromOffset(380, 124);
+		this.alarm.BackgroundTransparency = 0;
 		this.alarm.Visible = false;
 		const warning = words(this.alarm, "Warning", 15, BODY, FADED);
 		warning.Position = UDim2.fromOffset(16, 8);
@@ -66,7 +68,7 @@ export class AlertButtons {
 
 		this.notice = words(this.gui, "Notice", 17, STRONG);
 		this.notice.AnchorPoint = new Vector2(0.5, 0);
-		this.notice.Position = new UDim2(0.5, 0, 0, 200);
+		this.notice.Position = new UDim2(0.5, 0, 0, 214);
 		this.notice.Size = UDim2.fromOffset(400, 0);
 		this.notice.AutomaticSize = Enum.AutomaticSize.Y;
 		this.notice.TextWrapped = true;
@@ -85,6 +87,7 @@ export class AlertButtons {
 		this.caption.AnchorPoint = new Vector2(0.5, 1);
 		this.placeCaption();
 		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.placeCaption());
+		UserInputService.GetPropertyChangedSignal("PreferredInput").Connect(() => this.placeCaption());
 		this.caption.AutomaticSize = Enum.AutomaticSize.Y;
 		this.caption.RichText = true;
 		this.caption.BackgroundColor3 = INK;
@@ -108,11 +111,17 @@ export class AlertButtons {
 
 	/** Clear of the health bar and the action button. */
 	private placeCaption(): void {
-		const small = this.gui.AbsoluteSize.Y < 500;
-		// Between the thumbs on a phone, over the action there. On PC over the action and the health bar.
-		this.caption.Position = new UDim2(small ? 0.42 : 0.5, 0, 1, small ? -76 : -134);
-		this.caption.Size = UDim2.fromOffset(small ? 276 : 500, 0);
+		const small = isCompact(this.gui.AbsoluteSize);
+		const touch = UserInputService.PreferredInput === Enum.PreferredInput.Touch;
 		this.caption.TextSize = small ? 15 : 19;
+		if (small) {
+			this.caption.Position = new UDim2(0.445, 0, 1, -76);
+			this.caption.Size = UDim2.fromOffset(266, 0);
+		} else {
+			// Thumbs on a tablet need more room on the right.
+			this.caption.Position = new UDim2(touch ? 0.42 : 0.5, 0, 1, touch ? -176 : -134);
+			this.caption.Size = UDim2.fromOffset(touch ? 400 : 500, 0);
+		}
 	}
 
 	/** The job is over, and so is whatever was being said. */

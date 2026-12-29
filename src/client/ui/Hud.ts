@@ -1,6 +1,19 @@
 /** Everything on screen while playing. The buttons are for thumbs; PC players see a key list instead. */
 
-import { BODY, BRASS, CORAL, CREAM, FIGURES, HEADING, INK, MINT, PINE, STRONG, TRACK } from "client/ui/family/theme";
+import {
+	BODY,
+	BRASS,
+	CORAL,
+	CREAM,
+	FIGURES,
+	HEADING,
+	INK,
+	isCompact,
+	MINT,
+	PINE,
+	STRONG,
+	TRACK,
+} from "client/ui/family/theme";
 import { outline, pad, panel, plate, round, words } from "client/ui/plates";
 import { FighterView } from "client/world";
 import { GunId, isGun, WeaponId, WEAPONS } from "shared/combat/weapons";
@@ -169,7 +182,7 @@ export class Hud {
 		// In the middle of the screen: a thumb hides the button itself.
 		this.work.Name = "Work";
 		this.work.AnchorPoint = new Vector2(0.5, 0);
-		this.work.Position = new UDim2(0.5, 0, 0.62, 0);
+		this.work.Position = new UDim2(0.5, 0, 0.56, 0);
 		this.work.Size = UDim2.fromOffset(170, 10);
 		this.work.BackgroundColor3 = INK;
 		this.work.BorderSizePixel = 0;
@@ -184,7 +197,6 @@ export class Hud {
 		this.hint.Position = new UDim2(0.5, 0, 0.5, 34);
 		outline(this.hint, BRASS);
 		this.lesson.Size = UDim2.fromOffset(0, 54);
-		this.lesson.Position = UDim2.fromScale(0.5, 0.26);
 		this.lesson.TextColor3 = BRASS;
 		outline(this.lesson, BRASS, 2);
 
@@ -310,7 +322,9 @@ export class Hud {
 
 	/** The back room is closed while there is work to do outside. */
 	public showMenus(visible: boolean): void {
+		if (visible === this.menus.Visible) return;
 		this.menus.Visible = visible;
+		this.layout();
 	}
 
 	public setBoss(me: FighterView): void {
@@ -469,6 +483,8 @@ export class Hud {
 	private showButtons(): void {
 		const touch = this.isTouch();
 		const { ordering } = this;
+		const calm = this.setting === "home" || this.setting === "strip";
+		this.status.Visible = !(calm && this.isSmall());
 		const attack = touch && this.setting === "fight" && !this.carrying && !ordering;
 		this.fire.Visible = attack || (touch && ordering);
 		this.cancel.Visible = touch && ordering;
@@ -503,12 +519,16 @@ export class Hud {
 		];
 	}
 
+	private isSmall(): boolean {
+		return isCompact(this.gui.AbsoluteSize);
+	}
+
 	private layout(): void {
-		const screen = this.gui.AbsoluteSize;
-		const small = math.min(screen.X, screen.Y) <= 500;
+		const small = this.isSmall();
+		this.lesson.Position = UDim2.fromScale(0.5, small ? 0.42 : 0.26);
 		this.layoutThumbs(small);
 		this.layoutAction(small);
-		this.layoutTop(small, screen.X);
+		this.layoutTop(small, this.gui.AbsoluteSize.X);
 		this.layoutPeople(small);
 		this.showButtons();
 	}
@@ -544,22 +564,23 @@ export class Hud {
 		this.context.Position = small ? new UDim2(1, -192, 1, -14) : new UDim2(1, -304, 1, -90);
 	}
 
-	/** What to do stands beside Roblox's own buttons on a phone, and in the middle of anything wider. */
+	/** What to do stands beside Roblox's own buttons for thumbs, because the crew is on the right. On PC in the middle. */
 	private layoutTop(small: boolean, across: number): void {
 		const menu = GuiService.TopbarInset.Min.X + 8;
-		const wide = small ? math.clamp(across - menu - CARD.width * 2 - 34, 190, 300) : 440;
-		const top = new Vector2(small ? 0 : 0.5, 0);
+		const left = small || this.isTouch();
+		const wide = left ? math.clamp(across - menu - CARD.width * 2 - 34, 190, small ? 300 : 440) : 440;
+		const top = new Vector2(left ? 0 : 0.5, 0);
 		this.progress.TextSize = small ? 13 : 15;
 		this.progress.Size = new UDim2(1, -22, 0, small ? 13 : 15);
 		this.message.TextSize = small ? 15 : 19;
 		this.task.Size = UDim2.fromOffset(wide, 26);
 		this.task.AnchorPoint = top;
-		this.task.Position = small ? UDim2.fromOffset(menu, 6) : new UDim2(0.5, 0, 0, 8);
+		this.task.Position = left ? UDim2.fromOffset(menu, 6) : new UDim2(0.5, 0, 0, 8);
 		const tall = small ? 44 : 46;
 		const [room, raids] = small ? [104, 76] : [150, 100];
 		this.menus.AnchorPoint = top;
 		this.menus.Size = UDim2.fromOffset(room + raids + 8, tall);
-		this.menus.Position = small ? UDim2.fromOffset(menu, 78) : new UDim2(0.5, 0, 0, 82);
+		this.menus.Position = left ? UDim2.fromOffset(menu, small ? 78 : 86) : new UDim2(0.5, 0, 0, 82);
 		this.room.Size = UDim2.fromOffset(room, tall);
 		this.raid.Position = UDim2.fromOffset(room + 8, 0);
 		this.raid.Size = UDim2.fromOffset(raids, tall);
@@ -570,7 +591,10 @@ export class Hud {
 		const touch = this.isTouch();
 		const menu = GuiService.TopbarInset.Min.X + 8;
 		this.status.AnchorPoint = small ? new Vector2(0, 0) : new Vector2(0.5, 1);
-		this.status.Position = small ? UDim2.fromOffset(menu, 130) : new UDim2(0.5, 0, 1, -14);
+		// It moves up into the room the menus leave.
+		this.status.Position = small
+			? UDim2.fromOffset(menu, this.menus.Visible ? 130 : 78)
+			: new UDim2(0.5, 0, 1, -14);
 		this.crew.Size = UDim2.fromOffset(CARD.width * 2 + CARD.gap, CARD.height);
 		this.crew.AnchorPoint = touch ? new Vector2(1, 0) : new Vector2(0, 1);
 		this.crew.Position = touch ? new UDim2(1, -10, 0, 8) : new UDim2(0, 12, 1, -14);

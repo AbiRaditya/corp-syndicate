@@ -91,10 +91,12 @@ const BALLS: ReadonlyArray<readonly [number, number, Color3]> = [
 ];
 /** Where the lamps fall on the felt: two pools of light, brighter in the middle. */
 const LIGHT: ReadonlyArray<readonly [number, number, number]> = [
-	[0.08, 0.36, 0.9],
-	[0.16, 0.2, 0.88],
-	[0.56, 0.36, 0.9],
-	[0.64, 0.2, 0.88],
+	[0.06, 0.4, 0.95],
+	[0.11, 0.3, 0.94],
+	[0.17, 0.18, 0.92],
+	[0.54, 0.4, 0.95],
+	[0.59, 0.3, 0.94],
+	[0.65, 0.18, 0.92],
 ];
 const GLEAM = Color3.fromRGB(255, 236, 170);
 const POCKETS: ReadonlyArray<readonly [number, number]> = [

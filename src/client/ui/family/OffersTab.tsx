@@ -1,9 +1,11 @@
 /** The Robux shelf. Only looks, each with a preview of what is in it before Roblox's own window opens. */
 
 import React, { useEffect, useState } from "@rbxts/react";
-import { useDesk } from "client/ui/family/desk";
-import { Button, Card, Columns, Scroll, Stack, Text } from "client/ui/family/kit";
-import { FADED, GOLD, useSizes } from "client/ui/family/theme";
+import { TabId, useDesk } from "client/ui/family/desk";
+import { Button, Card, Heading, Note, Text } from "client/ui/family/kit";
+import { Page } from "client/ui/family/Page";
+import { Side, Split } from "client/ui/family/Split";
+import { stripViews } from "client/ui/family/StripTab";
 import { CollectionId, hasPass, Offer, OFFERS } from "shared/shop/offers";
 
 const MarketplaceService = game.GetService("MarketplaceService");
@@ -34,17 +36,14 @@ function OfferCard({ offer }: { readonly offer: Offer }) {
 	const { id, title, contents, lasts } = offer;
 	const mine = id !== "party" && hasPass(state, id as CollectionId);
 	return (
-		<Card gap={5} edge={mine ? GOLD : undefined}>
-			<Text text={title} />
-			<Text size="small" color={FADED} text={mine ? "In your collection" : `Robux · ${lasts}`} />
-			{open &&
-				contents.map((line, index) => (
-					<Text key={`Line${index}`} size="small" light={true} text={`•  ${line}`} />
-				))}
+		<Card gap={5} shade={mine ? "picked" : "quiet"}>
+			<Heading text={title} />
+			<Note text={mine ? "In your collection" : `Robux · ${lasts}`} />
+			{open && contents.map((line, index) => <Text key={`Line${index}`} size="small" text={`•  ${line}`} />)}
 			{!open && <Button text="See what's in it" onPress={() => setOpen(true)} />}
 			{open && !mine && (
 				<Button
-					kind="gold"
+					kind="main"
 					text={price !== undefined ? `Buy for ${price} Robux` : "Not for sale yet"}
 					disabled={price === undefined}
 					onPress={() => send({ kind: "buy", offer: id })}
@@ -52,7 +51,7 @@ function OfferCard({ offer }: { readonly offer: Offer }) {
 			)}
 			{id === "party" && state.purse.parties > 0 && (
 				<Button
-					kind="gold"
+					kind="main"
 					text={`Start a party (${state.purse.parties} left)`}
 					onPress={() => send({ kind: "party" })}
 				/>
@@ -76,25 +75,29 @@ function OfferCard({ offer }: { readonly offer: Offer }) {
 }
 
 export function OffersTab() {
-	const { goTo } = useDesk();
-	const { width, gap, compact } = useSizes();
+	const { view, start } = useDesk();
 	const half = math.ceil(OFFERS.size() / 2);
 	return (
-		<Scroll>
-			<Button key="Back" text="Back to the garage" width={compact ? 170 : 220} onPress={() => goTo("style")} />
-			<Text size="small" color={FADED} text="Only looks. Nothing here makes anyone stronger, richer or safer." />
-			<Columns width={width} count={2}>
-				<Stack gap={gap}>
+		<Page
+			kicker="The Strip / For Robux"
+			title="Collections"
+			views={stripViews(view.state)}
+			view="offers"
+			onView={(id) => start(id as TabId)}
+			note="Only looks. Nothing here makes anyone stronger, richer or safer."
+		>
+			<Split shares={[0.5, 0.5]}>
+				<Side>
 					{OFFERS.filter((_, index) => index < half).map((offer) => (
 						<OfferCard key={offer.id} offer={offer} />
 					))}
-				</Stack>
-				<Stack gap={gap}>
+				</Side>
+				<Side>
 					{OFFERS.filter((_, index) => index >= half).map((offer) => (
 						<OfferCard key={offer.id} offer={offer} />
 					))}
-				</Stack>
-			</Columns>
-		</Scroll>
+				</Side>
+			</Split>
+		</Page>
 	);
 }

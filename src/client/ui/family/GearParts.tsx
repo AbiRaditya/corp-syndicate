@@ -2,17 +2,23 @@
 
 import React from "@rbxts/react";
 import { Choice } from "client/ui/family/Choice";
-import { useDesk } from "client/ui/family/desk";
-import { Beside, Button, Card, Placed, Stack, Text } from "client/ui/family/kit";
-import { FADED, GOLD, LIGHT, RAISED, useSizes, WARNING } from "client/ui/family/theme";
+import { useDesk, useKept } from "client/ui/family/desk";
+import { Button, Card, Heading, Kicker, Note, Placed, Rule, Stack, Text } from "client/ui/family/kit";
+import { Page, View } from "client/ui/family/Page";
+import { Row } from "client/ui/family/paper";
+import { Pick } from "client/ui/family/Pick";
+import { picture, Polaroid } from "client/ui/family/portrait";
+import { Side, Split } from "client/ui/family/Split";
+import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
 import { GunId, GUNS } from "shared/combat/weapons";
-import { assignedTo } from "shared/family/familyRules";
+import { bossStats, statsOf } from "shared/family/crewTraits";
+import { assignedTo, findRecruit } from "shared/family/familyRules";
 import { firstName, plural } from "shared/family/familyText";
+import { FamilyState } from "shared/family/familyTypes";
 import {
 	ACCESSORIES,
 	AccessoryId,
-	AMMO,
 	Arms,
 	atRisk,
 	BOSS,
@@ -21,158 +27,213 @@ import {
 	GEAR,
 	GearId,
 	GUN_LIST,
+	Kit,
 	kitOf,
 	nameOf,
 	notForSale,
 	POLICIES,
-	roundPrice,
-	Side,
+	Side as ArmsSide,
 	totalRisk,
 } from "shared/family/gear";
-import { Recruit } from "shared/family/familyTypes";
 
-const COUNTER: ReadonlyArray<GearId> = [...GARMENTS, ...ACCESSORIES, ...GUN_LIST];
+/** Everything family cash has put into someone, and what losing them would cost. */
+export function riskText(state: FamilyState, who: number): string | undefined {
+	const recruit = findRecruit(state, who);
+	if (recruit === undefined || atRisk(recruit).size() === 0) return undefined;
+	const items = atRisk(recruit).map(({ text }) => text.lower());
+	return `${money(totalRisk(recruit))} goes with ${firstName(recruit.name)} if they are lost for good: ${items.join(", ")}.`;
+}
 
-function Item({ who, item, order }: { readonly who: number; readonly item: GearId } & Placed) {
-	const { view, send, ask } = useDesk();
+function isOn(kit: Kit, item: GearId): boolean {
+	return kit.garment === item || kit.accessory === item;
+}
+
+/** How they would move and what they would stop with this on. */
+function statsWith(state: FamilyState, who: number, kit: Kit) {
+	const recruit = findRecruit(state, who);
+	return recruit !== undefined ? statsOf({ ...recruit, kit }) : bossStats(kit);
+}
+
+function withItem(kit: Kit, item: GearId): Kit {
+	if (GARMENTS.includes(item as GarmentId)) return { ...kit, garment: item as GarmentId };
+	if (ACCESSORIES.includes(item as AccessoryId)) return { ...kit, accessory: item as AccessoryId };
+	return kit;
+}
+
+function change(now: number, later: number): { readonly value: string; readonly tone: "good" | "bad" | "text" } {
+	const shown = (value: number) => (value === math.floor(value) ? `${value}` : "%.1f".format(value));
+	if (now === later) return { value: shown(now), tone: "text" };
+	return { value: `${shown(now)} to ${shown(later)}`, tone: later > now ? "good" : "bad" };
+}
+
+interface QuoteProps {
+	readonly who: number;
+	readonly item: GearId;
+}
+
+/** What this item would do for this person, and what is left afterwards. */
+export function GearQuote({ who, item }: QuoteProps) {
+	const { state, spendable } = useDesk().view;
 	const { compact } = useSizes();
-	const { state, spendable } = view;
 	const kit = kitOf(state, who)!;
 	const { title, text, cost, kind } = GEAR[item];
 	const owned = kit.owned.includes(item);
-	const on = kit.garment === item || kit.accessory === item;
 	const closed = owned ? undefined : notForSale(state, item);
-	const short = !owned && spendable.cash < cost;
-	const name = who === BOSS ? "you" : nameOf(state, who);
-	const theirs = who === BOSS ? "yours" : `${name}'s`;
-	let button: React.Element | false = false;
-	if (owned && kind !== "gun") {
-		button = (
-			<Button
-				kind={on ? "gold" : "plain"}
-				text={on ? "Take it off" : "Put it on"}
-				onPress={() => send({ kind: "wear gear", who, item: item as GarmentId | AccessoryId })}
-			/>
-		);
-	} else if (!owned && closed === undefined) {
-		button = (
-			<Button
-				kind="primary"
-				text={money(cost)}
-				disabled={short}
-				onPress={() =>
-					ask({
-						title: `${title} for ${name}?`,
-						lines: [
-							text,
-							`It costs ${money(cost)} and is ${theirs} for good. Nobody else can use it.`,
-							...(kind === "gun" ? ["It comes unloaded. Rounds are bought separately."] : []),
-							...(who === BOSS
-								? []
-								: [`If ${name} is ever lost for good or retires, it goes with them.`]),
-						],
-						yes: `Buy for ${money(cost)}`,
-						no: "Not now",
-						request: { kind: "buy gear", who, item },
-					})
-				}
-			/>
-		);
-	}
+	const name = who === BOSS ? "You" : nameOf(state, who);
+	const [now, later] = [statsWith(state, who, kit), statsWith(state, who, withItem(kit, item))];
+	const [armor, speed] = [change(now.armor, later.armor), change(now.sprint, later.sprint)];
+	const left = spendable.cash - cost;
 	return (
-		<Card order={order} color={RAISED} gap={3}>
-			<Beside after={true} sideWidth={compact ? 92 : 130} side={button !== false ? button : <Text text="" />}>
-				<Text
-					size="small"
-					color={on ? GOLD : LIGHT}
-					text={`${title}${on ? " · on" : owned ? (kind === "gun" ? " · owned" : " · in the locker") : ""}`}
+		<Side key={`${who} ${item}`} on="paper" gap={compact ? 5 : 8}>
+			<Kicker text={`${owned ? "Owned" : "Quote"} / ${name}`} />
+			<Heading text={title} size="title" />
+			<Text size="small" text={`${text}.`} />
+			{kind === "garment" && <Row label="Protection" value={armor.value} tone={armor.tone} />}
+			{kind === "garment" && <Row label="Running speed" value={speed.value} tone={speed.tone} />}
+			{kind === "gun" && (
+				<Row
+					label="Rounds in stock"
+					value={plural(state.ammo[item as GunId], item === "pistol" ? "round" : "shell")}
 				/>
-				<Text size="small" light={true} color={FADED} text={closed ?? text} />
-			</Beside>
-		</Card>
+			)}
+			{!owned && <Row label="Price" value={money(cost)} />}
+			{!owned && (
+				<Row
+					label="Family cash left"
+					value={left >= 0 ? money(left) : `${money(-left)} short`}
+					tone={left >= 0 ? "text" : "bad"}
+				/>
+			)}
+			{closed !== undefined && <Text size="small" face="strong" tone="bad" text={`${closed}.`} />}
+			{!owned && kind === "gun" && <Text size="small" text="It comes empty. Rounds are bought separately." />}
+			{who !== BOSS && (
+				<Note text={`Only ${name} can use it. If ${name} is lost for good or retires, it goes with them.`} />
+			)}
+			{owned && <Note text="Armor is whole again for every operation." />}
+		</Side>
 	);
 }
 
-/** Someone's locker, and everything they could still get. */
-export function KitCard({ who, order }: { readonly who: number } & Placed) {
-	const { view } = useDesk();
-	if (kitOf(view.state, who) === undefined) return <frame LayoutOrder={order} Size={UDim2.fromOffset(0, 0)} />;
+/** The button that goes with the quote. */
+export function gearAction(
+	state: FamilyState,
+	cash: number,
+	who: number,
+	item: GearId,
+): { readonly text: string; readonly why?: string } {
+	const kit = kitOf(state, who)!;
+	const { cost, kind } = GEAR[item];
+	if (kit.owned.includes(item)) {
+		if (kind === "gun") return { text: "In their locker", why: "Choose who is armed at Nell's counter" };
+		return { text: isOn(kit, item) ? "Take it off" : "Put it on" };
+	}
+	const closed = notForSale(state, item);
+	const short = cost > cash ? `You need ${money(cost - cash)} more` : undefined;
+	const name = who === BOSS ? "yourself" : nameOf(state, who);
+	return { text: `Buy for ${name} · ${money(cost)}`, why: closed ?? short };
+}
+
+export function GearPicks(props: {
+	readonly who: number;
+	readonly items: ReadonlyArray<GearId>;
+	readonly picked: GearId;
+	readonly onPick: (item: GearId) => void;
+	readonly order?: number;
+}) {
+	const { who, items, picked, onPick, order } = props;
+	const { state } = useDesk().view;
+	const { compact } = useSizes();
+	const kit = kitOf(state, who)!;
 	return (
-		<Stack order={order} gap={6}>
-			<Card gap={4}>
-				<Text text={who === BOSS ? "Your own gear" : "Gear"} />
-				<Text
-					size="small"
-					color={FADED}
-					text="One garment and one accessory at a time. Armor is whole again for every operation."
-				/>
-			</Card>
-			{COUNTER.map((item) => (
-				<Item key={item} who={who} item={item} />
-			))}
+		<Stack order={order} gap={compact ? 6 : 10}>
+			{items.map((item) => {
+				const { title, text, cost } = GEAR[item];
+				const owned = kit.owned.includes(item);
+				const closed = owned ? undefined : notForSale(state, item);
+				const [short] = text.split(". ");
+				return (
+					<Pick
+						key={item}
+						title={title}
+						note={closed ?? (compact ? undefined : short)}
+						noteTone={closed !== undefined ? "bad" : "faded"}
+						value={isOn(kit, item) ? "On" : owned ? "Owned" : closed !== undefined ? "Locked" : money(cost)}
+						valueTone={owned ? "good" : closed !== undefined ? "faded" : "accent"}
+						picked={item === picked}
+						slim={compact}
+						onPress={() => onPick(item)}
+					/>
+				);
+			})}
 		</Stack>
 	);
 }
 
-/** Everything family cash has put into someone, and what losing them would cost. */
-export function RiskCard({ recruit, order }: { readonly recruit: Recruit } & Placed) {
-	const items = atRisk(recruit);
-	if (items.size() === 0) return <frame LayoutOrder={order} Size={UDim2.fromOffset(0, 0)} />;
-	const name = firstName(recruit.name);
-	return (
-		<Card order={order} gap={3}>
-			<Text text={`${money(totalRisk(recruit))} at risk with ${name}`} />
-			{items.map((each, index) => (
-				<Text key={`Risk${index}`} size="small" light={true} text={`${each.text}  ${money(each.cost)}`} />
-			))}
-			<Text size="small" color={FADED} text="Lost only if they are gone for good. An injury costs none of it." />
-		</Card>
-	);
+interface KitViewProps {
+	readonly who: number;
+	readonly page: {
+		readonly kicker: string;
+		readonly title: string;
+		readonly views: ReadonlyArray<View>;
+		readonly view: string;
+		readonly onView: (id: string) => void;
+	};
 }
 
-/** The shared stock, by the box. */
-export function AmmoCard({ order }: Placed) {
-	const { view, send } = useDesk();
+const LOCKER: ReadonlyArray<GearId> = [...GARMENTS, ...ACCESSORIES, ...GUN_LIST];
+
+/** Somebody's locker, in their file. */
+export function KitView({ who, page }: KitViewProps) {
+	const { view, send, goTo } = useDesk();
 	const { compact } = useSizes();
 	const { state, spendable } = view;
+	const [item, pick] = useKept<GearId>("gear", "padded");
+	const recruit = findRecruit(state, who)!;
+	const { text, why } = gearAction(state, spendable.cash, who, item);
+	const owned = recruit.kit.owned.includes(item);
 	return (
-		<Card order={order} gap={6}>
-			<Text text="Ammunition" />
-			{GUN_LIST.map((gun) => {
-				const closed = notForSale(state, gun);
-				const { title, cost } = AMMO[gun];
-				const unit = gun === "pistol" ? "round" : "shell";
-				return (
-					<Beside
-						key={gun}
-						after={true}
-						sideWidth={compact ? 92 : 130}
-						side={
-							<Button
-								text={money(cost)}
-								disabled={closed !== undefined || spendable.cash < cost}
-								onPress={() => send({ kind: "buy rounds", gun })}
-							/>
-						}
-					>
-						<Text size="small" text={`${plural(state.ammo[gun], `${gun} ${unit}`)} in stock`} />
-						<Text
-							size="small"
-							light={true}
-							color={FADED}
-							text={closed ?? `${title} for ${money(cost)}. Every shot costs ${money(roundPrice(gun))}.`}
-						/>
-					</Beside>
-				);
-			})}
-		</Card>
+		<Page
+			{...page}
+			why={why}
+			left={compact ? false : <Button text="Nell's counter" width="text" onPress={() => goTo("gear")} />}
+			right={
+				<Button
+					kind="main"
+					sends={true}
+					width="text"
+					text={text}
+					disabled={why !== undefined}
+					onPress={() =>
+						send(
+							owned
+								? { kind: "wear gear", who, item: item as GarmentId | AccessoryId }
+								: { kind: "buy gear", who, item },
+						)
+					}
+				/>
+			}
+		>
+			<Split shares={compact ? [0.5, 0.5] : [0.26, 0.38, 0.36]}>
+				{!compact && (
+					<Side>
+						<Polaroid look={recruit.look} person={picture(recruit)} height={300} />
+						<Note text={riskText(state, who) ?? "Nothing of value goes with them yet."} />
+					</Side>
+				)}
+				<Side keep="locker">
+					<Kicker text="One garment and one accessory at a time" />
+					<GearPicks who={who} items={LOCKER} picked={item} onPick={pick} />
+				</Side>
+				<GearQuote who={who} item={item} />
+			</Split>
+		</Page>
 	);
 }
 
-const SIDES: Record<Side, { readonly title: string; readonly text: string }> = {
+const SIDES: Record<ArmsSide, { readonly title: string; readonly text: string }> = {
 	field: {
 		title: "Armed in the field",
-		text: "On jobs that allow it, takeovers and raids. Rounds that aren't fired come back.",
+		text: "On jobs that allow it, for the streets and on raids. Rounds that aren't fired come back.",
 	},
 	home: {
 		title: "Armed at home",
@@ -181,112 +242,86 @@ const SIDES: Record<Side, { readonly title: string; readonly text: string }> = {
 };
 
 /** One person, one gun, and a hard limit on what they may spend. */
-export function ArmsCard({ side, width, order }: { readonly side: Side; readonly width: number } & Placed) {
+export function ArmsCard({ side, order }: { readonly side: ArmsSide } & Placed) {
 	const { view, send } = useDesk();
-	const { pad } = useSizes();
 	const { state } = view;
 	const arms = side === "field" ? state.fieldArms : state.homeArms;
-	const inner = width - pad * 2;
 	const people = [BOSS, ...assignedTo(state, side === "field" ? "field" : "guard").map((each) => each.id)];
 	const pairsOf = new Array<{ who: number; gun: GunId }>();
 	for (const who of people) {
 		for (const gun of GUN_LIST) if (kitOf(state, who)?.owned.includes(gun)) pairsOf.push({ who, gun });
 	}
 	const { title, text } = SIDES[side];
-	const change = (to: Arms | undefined) => send({ kind: "arm", side, arms: to });
+	const set = (to: Arms | undefined) => send({ kind: "arm", side, arms: to });
 	const idOf = (who: number, gun: GunId) => `${who} ${gun}`;
-	const limit = arms !== undefined ? GUNS[arms.gun].carried : 0;
 	const steps = new Array<number>();
 	if (arms !== undefined) {
 		const step = GUNS[arms.gun].magazine;
-		for (let rounds = 0; rounds <= limit; rounds += step) steps.push(rounds);
+		for (let rounds = 0; rounds <= GUNS[arms.gun].carried; rounds += step) steps.push(rounds);
 	}
 	const spare = arms !== undefined ? state.ammo[arms.gun] + (side === "home" ? arms.rounds : 0) : 0;
 	return (
-		<Card order={order} gap={6}>
-			<Text text={title} />
-			<Text size="small" light={true} color={FADED} text={text} />
+		<Card order={order} shade="panel" gap={6}>
+			<Heading text={title} />
+			<Note text={text} />
 			{pairsOf.size() === 0 ? (
-				<Text
-					size="small"
-					color={FADED}
-					text="Nobody here owns a gun. Everyone fights hand to hand, and that is enough."
-				/>
+				<Text size="small" text="Nobody here owns a gun. Everyone fights hand to hand, and that is enough." />
 			) : (
+				<Choice
+					count={2}
+					options={[
+						{ id: "nobody", title: "Nobody" },
+						...pairsOf.map(({ who, gun }) => ({
+							id: idOf(who, gun),
+							title: `${nameOf(state, who)} · ${gun}`,
+						})),
+					]}
+					picked={[arms !== undefined ? idOf(arms.who, arms.gun) : "nobody"]}
+					onPick={(id) => {
+						const choice = pairsOf.find(({ who, gun }) => idOf(who, gun) === id);
+						set(
+							choice && {
+								...choice,
+								rounds: GUNS[choice.gun].magazine,
+								policy: arms?.policy ?? "melee",
+							},
+						);
+					}}
+				/>
+			)}
+			{arms !== undefined && pairsOf.size() > 0 && (
 				<Stack gap={6}>
+					<Rule />
+					<Kicker text={`May fire at most / ${spare} available`} />
 					<Choice
-						width={inner}
-						count={2}
-						options={[
-							{ id: "nobody", title: "Nobody" },
-							...pairsOf.map(({ who, gun }) => ({
-								id: idOf(who, gun),
-								title: `${nameOf(state, who)} · ${gun}`,
-							})),
-						]}
-						picked={[arms !== undefined ? idOf(arms.who, arms.gun) : "nobody"]}
-						onPick={(id) => {
-							const choice = pairsOf.find(({ who, gun }) => idOf(who, gun) === id);
-							if (choice === undefined) change(undefined);
-							else
-								change({
-									...choice,
-									rounds: GUNS[choice.gun].magazine,
-									policy: arms?.policy ?? "melee",
-								});
-						}}
+						count={3}
+						options={steps.map((rounds) => ({
+							id: tostring(rounds),
+							title: rounds === 0 ? "None" : plural(rounds, arms.gun === "pistol" ? "round" : "shell"),
+						}))}
+						picked={[tostring(arms.rounds)]}
+						onPick={(id) => set({ ...arms, rounds: tonumber(id) ?? 0 })}
 					/>
-					{arms !== undefined && (
-						<Stack gap={6}>
-							<Text size="small" text={`May fire at most · ${spare} available`} />
-							<Choice
-								width={inner}
-								count={3}
-								options={steps.map((rounds) => ({
-									id: tostring(rounds),
-									title:
-										rounds === 0
-											? "None"
-											: plural(rounds, arms.gun === "pistol" ? "round" : "shell"),
-								}))}
-								picked={[tostring(arms.rounds)]}
-								onPick={(id) => change({ ...arms, rounds: tonumber(id) ?? 0 })}
-							/>
-							{arms.who !== BOSS && (
-								<Choice
-									width={inner}
-									count={3}
-									options={(["melee", "return", "will"] as const).map((id) => ({
-										id,
-										title: POLICIES[id].title,
-									}))}
-									picked={[arms.policy]}
-									onPick={(policy) => change({ ...arms, policy })}
-								/>
-							)}
-							{arms.who !== BOSS && (
-								<Text size="small" light={true} color={FADED} text={`${POLICIES[arms.policy].text}.`} />
-							)}
-							{arms.who === BOSS && side === "home" && (
-								<Text
-									size="small"
-									light={true}
-									color={FADED}
-									text="Only if you come to defend. If you stay away, the gun does too."
-								/>
-							)}
-							{(arms.rounds === 0 || spare === 0) && (
-								<Text size="small" color={WARNING} text="No rounds, so the gun stays holstered" />
-							)}
-						</Stack>
+					{arms.who !== BOSS && (
+						<Choice
+							count={3}
+							options={(["melee", "return", "will"] as const).map((id) => ({
+								id,
+								title: POLICIES[id].title,
+							}))}
+							picked={[arms.policy]}
+							onPick={(policy) => set({ ...arms, policy })}
+						/>
+					)}
+					{arms.who !== BOSS && <Note text={`${POLICIES[arms.policy].text}.`} />}
+					{arms.who === BOSS && side === "home" && (
+						<Note text="Only if you come to defend. If you stay away, the gun does too." />
+					)}
+					{(arms.rounds === 0 || spare === 0) && (
+						<Text size="small" tone="bad" text="No rounds, so the gun stays holstered" />
 					)}
 				</Stack>
 			)}
 		</Card>
 	);
-}
-
-/** Two columns wide enough for anything here. */
-export function halfOf(width: number, gap: number): number {
-	return math.floor((width - gap) / 2);
 }

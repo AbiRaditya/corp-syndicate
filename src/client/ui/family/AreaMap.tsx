@@ -2,7 +2,7 @@
 
 import React from "@rbxts/react";
 import { Round } from "client/ui/family/kit";
-import { CARD, DARK, FADED, GOLD, LIGHT, RAISED, RED, STONE, useSizes } from "client/ui/family/theme";
+import { BRASS, CREAM, FADED, INK, PINE, STRONG, useSizes } from "client/ui/family/theme";
 import {
 	boxOnMap,
 	GuardIndex,
@@ -31,8 +31,10 @@ import { JEWELRY_SPOT, Rect, SAFE_SPOTS, Spot, TILL_SPOTS } from "shared/world/d
 
 /** Later ones are drawn over earlier ones. */
 const LAYERS = { street: 1, floor: 2, wall: 3, name: 4, piece: 5, guard: 6, tap: 7 };
-const WALLS = STONE.Lerp(LIGHT, 0.15);
+const WALLS = Color3.fromRGB(150, 88, 66);
 const GRASS = Color3.fromRGB(70, 84, 62);
+const STREET = Color3.fromRGB(62, 78, 74);
+const VAN = Color3.fromRGB(146, 40, 48);
 
 /** Next to the thing they name, clear of posts and patrols. */
 const NAMES: ReadonlyArray<readonly [string, Spot]> = [
@@ -61,9 +63,14 @@ const PERCH_NAMES: Record<DefensePlan["perch"], Spot> = { road: { x: 15, z: -94 
 const NAME_WIDTH = 80;
 
 function colorOf({ block, layer }: MapBlock): Color3 {
-	if (layer === "floor") return DARK;
-	if (layer === "street") return block.look === "grass" ? GRASS : RAISED;
-	return block.look === "van" ? RED : WALLS;
+	if (layer === "floor") return Color3.fromRGB(40, 32, 30);
+	if (layer === "street") return block.look === "grass" ? GRASS : STREET;
+	return block.look === "van" ? VAN : WALLS;
+}
+
+/** Names on the map stay small on every screen, because the map does. */
+function useLabel(): number {
+	return useSizes().compact ? 12 : 15;
 }
 
 interface AreaProps {
@@ -95,7 +102,7 @@ interface NameProps {
 }
 
 function Name({ text, at, placed = false }: NameProps) {
-	const { small } = useSizes();
+	const small = useLabel();
 	const { x, y } = pointOnMap(at);
 	return (
 		<textlabel
@@ -103,11 +110,11 @@ function Name({ text, at, placed = false }: NameProps) {
 			Position={UDim2.fromScale(x, y)}
 			Size={UDim2.fromOffset(NAME_WIDTH, small + 2)}
 			BackgroundTransparency={1}
-			Font={Enum.Font.GothamBold}
+			FontFace={STRONG}
 			Text={text}
-			TextColor3={placed ? GOLD : LIGHT}
+			TextColor3={placed ? BRASS : CREAM}
 			TextSize={small}
-			TextStrokeColor3={DARK}
+			TextStrokeColor3={INK}
 			TextStrokeTransparency={0.3}
 			ZIndex={placed ? LAYERS.piece : LAYERS.name}
 		/>
@@ -121,7 +128,7 @@ function Dot({ at, size, layer }: { readonly at: Spot; readonly size: number; re
 			AnchorPoint={new Vector2(0.5, 0.5)}
 			Position={UDim2.fromScale(x, y)}
 			Size={UDim2.fromOffset(size, size)}
-			BackgroundColor3={LIGHT}
+			BackgroundColor3={CREAM}
 			BorderSizePixel={0}
 			ZIndex={layer}
 		>
@@ -154,7 +161,7 @@ function Pieces({ plan, hasPerch }: { readonly plan: DefensePlan; readonly hasPe
 			{planBlocks(plan)
 				.filter((block) => block.name === "FreightFence")
 				.map((block, index) => (
-					<Area key={`Fence${index}`} area={block} color={GOLD} layer={1} />
+					<Area key={`Fence${index}`} area={block} color={BRASS} layer={1} />
 				))}
 			{opening !== undefined && (
 				<Name
@@ -169,25 +176,25 @@ function Pieces({ plan, hasPerch }: { readonly plan: DefensePlan; readonly hasPe
 			))}
 			<Name key="Crates" text="Crates" at={bay === "far" ? { ...CRATES_NAME, x: -CRATES_NAME.x } : CRATES_NAME} />
 			{hasPerch && <Name key="Perch" text="Perch" placed={true} at={PERCH_NAMES[plan.perch]} />}
-			{alarm !== undefined && <Area key="Bell" area={ALARMS[alarm]} color={GOLD} layer={1} />}
+			{alarm !== undefined && <Area key="Bell" area={ALARMS[alarm]} color={BRASS} layer={1} />}
 			{alarm !== undefined && <Bell key="BellName" at={BELL_NAMES[alarm]} />}
 		</frame>
 	);
 }
 
 function Bell({ at }: { readonly at: Spot }) {
-	const { small } = useSizes();
+	const small = useLabel();
 	const { x, y } = pointOnMap(at);
 	return (
 		<textlabel
 			AnchorPoint={new Vector2(0.5, 0.5)}
 			Position={UDim2.fromScale(x, y)}
 			Size={UDim2.fromOffset(small * 2.6, small + 3)}
-			BackgroundColor3={GOLD}
+			BackgroundColor3={BRASS}
 			BorderSizePixel={0}
-			Font={Enum.Font.GothamBold}
+			FontFace={STRONG}
 			Text="Bell"
-			TextColor3={DARK}
+			TextColor3={INK}
 			TextSize={small}
 			ZIndex={LAYERS.piece}
 		>
@@ -204,7 +211,7 @@ interface GuardProps {
 
 /** A numbered post, or a walk between two corners. Faint while nobody has the job. */
 function Guard({ plan, index, state }: GuardProps) {
-	const { small } = useSizes();
+	const small = useLabel();
 	const { stops, at } = guardMark(plan, index, state.built);
 	const faint = assignedTo(state, "guard").size() > index ? 0 : 0.5;
 	const line = stops.size() > 1 ? lineOnMap(stops[0], stops[1]) : undefined;
@@ -218,7 +225,7 @@ function Guard({ plan, index, state }: GuardProps) {
 					Position={UDim2.fromScale(line.x, line.y)}
 					Size={new UDim2(line.length, 0, 0, 2)}
 					Rotation={line.turn}
-					BackgroundColor3={LIGHT}
+					BackgroundColor3={CREAM}
 					BackgroundTransparency={faint}
 					BorderSizePixel={0}
 				/>
@@ -230,17 +237,17 @@ function Guard({ plan, index, state }: GuardProps) {
 				AnchorPoint={new Vector2(0.5, 0.5)}
 				Position={UDim2.fromScale(x, y)}
 				Size={UDim2.fromOffset(small + 6, small + 6)}
-				BackgroundColor3={LIGHT}
+				BackgroundColor3={CREAM}
 				BackgroundTransparency={faint}
 				BorderSizePixel={0}
-				Font={Enum.Font.GothamBold}
+				FontFace={STRONG}
 				Text={`${index + 1}`}
-				TextColor3={DARK}
+				TextColor3={INK}
 				TextSize={small}
 				ZIndex={2}
 			>
 				<Round radius={small} />
-				<uistroke Color={DARK} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+				<uistroke Color={INK} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
 			</textlabel>
 		</frame>
 	);
@@ -278,11 +285,11 @@ function Site({ site, up, disabled, onTap }: SiteProps) {
 				AnchorPoint={new Vector2(0.5, 0.5)}
 				Position={UDim2.fromScale(0.5, 0.5)}
 				Size={across ? UDim2.fromOffset(24, 10) : UDim2.fromOffset(10, 24)}
-				BackgroundColor3={up ? GOLD : DARK}
+				BackgroundColor3={up ? BRASS : INK}
 				BorderSizePixel={0}
 			>
 				<Round radius={3} />
-				<uistroke Color={disabled ? FADED : GOLD} Thickness={2} Transparency={disabled ? 0.5 : 0} />
+				<uistroke Color={disabled ? FADED : BRASS} Thickness={2} Transparency={disabled ? 0.5 : 0} />
 			</frame>
 		</textbutton>
 	);
@@ -303,7 +310,7 @@ export function AreaMap({ plan, state, width, height, onBarrier }: AreaMapProps)
 	return (
 		<frame
 			Size={UDim2.fromOffset(width, height)}
-			BackgroundColor3={CARD}
+			BackgroundColor3={PINE}
 			BorderSizePixel={0}
 			ClipsDescendants={true}
 		>

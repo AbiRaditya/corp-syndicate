@@ -1,31 +1,37 @@
 /** Naming the family and choosing its two colors. */
 
+import { capitals } from "client/ui/letters";
 import React, { useState } from "@rbxts/react";
 import { Choice } from "client/ui/family/Choice";
-import { useDesk } from "client/ui/family/desk";
-import { Button, Card, Columns, Placed, Round, Scroll, Stack, Text } from "client/ui/family/kit";
-import { FADED, useSizes, WARNING } from "client/ui/family/theme";
-import { House, HOUSE_COLORS, HOUSE_NAMES, houseColor } from "shared/family/house";
+import { TabId, useDesk } from "client/ui/family/desk";
+import { Button, Card, Columns, Kicker, Note, Outline, Placed, Round } from "client/ui/family/kit";
+import { Page } from "client/ui/family/Page";
+import { Side, Split } from "client/ui/family/Split";
+import { stripViews } from "client/ui/family/StripTab";
+import { BRASS, CREAM, HEADING, INK, useSizes } from "client/ui/family/theme";
 import { firstName } from "shared/family/familyText";
-import { SLOTS_OF_LOOKS } from "shared/family/wardrobe/outfit";
+import { House, HOUSE_COLORS, HOUSE_NAMES, houseColor } from "shared/family/house";
 import { BLOCK_CAPTAIN_AT, ROOFTOP_SIGN_AT, SHOP_SIGN_AT } from "shared/family/reputation";
+import { SLOTS_OF_LOOKS } from "shared/family/wardrobe/outfit";
 
 function toColor([r, g, b]: readonly [number, number, number]): Color3 {
 	return Color3.fromRGB(r, g, b);
 }
 
 /** The sign as it will look over the street. */
-function Preview({ house, order }: { readonly house: House } & Placed) {
+function Signboard({ house, order }: { readonly house: House } & Placed) {
+	const { compact } = useSizes();
 	const main = toColor(houseColor(house.main).color);
 	const accent = toColor(houseColor(house.accent).color);
 	return (
 		<frame
 			LayoutOrder={order}
-			Size={new UDim2(1, 0, 0, 86)}
-			BackgroundColor3={accent.Lerp(Color3.fromRGB(20, 18, 20), 0.72)}
+			Size={new UDim2(1, 0, 0, compact ? 76 : 150)}
+			BackgroundColor3={accent.Lerp(INK, 0.74)}
 			BorderSizePixel={0}
 		>
-			<Round />
+			<Round radius={3} />
+			<Outline color={BRASS} thickness={2} />
 			<frame key="Main" Size={new UDim2(1, 0, 0, 7)} BackgroundColor3={main} BorderSizePixel={0} />
 			<frame
 				key="Accent"
@@ -39,8 +45,8 @@ function Preview({ house, order }: { readonly house: House } & Placed) {
 				Position={UDim2.fromOffset(12, 16)}
 				Size={new UDim2(1, -24, 1, -22)}
 				BackgroundTransparency={1}
-				Font={Enum.Font.GothamBlack}
-				Text={house.name.upper()}
+				FontFace={HEADING}
+				Text={capitals(house.name)}
 				TextColor3={main}
 				TextScaled={true}
 			/>
@@ -48,47 +54,32 @@ function Preview({ house, order }: { readonly house: House } & Placed) {
 	);
 }
 
-function ColorRow({
-	title,
-	picked,
-	width,
-	onPick,
-	order,
-}: {
+interface ColorsProps extends Placed {
 	readonly title: string;
 	readonly picked: string;
-	readonly width: number;
 	readonly onPick: (id: string) => void;
-} & Placed) {
-	const { small } = useSizes();
+}
+
+function Colors({ title, picked, onPick, order }: ColorsProps) {
+	const { tap, small } = useSizes();
 	return (
 		<Card order={order} gap={6}>
-			<Text text={title} />
-			<Columns width={width} count={5} gap={6}>
+			<Kicker text={title} />
+			<Columns count={5} gap={7}>
 				{HOUSE_COLORS.map(({ id, title: name, color }) => (
 					<textbutton
 						key={id}
-						Size={new UDim2(1, 0, 0, small * 2 + 14)}
+						Size={new UDim2(1, 0, 0, tap)}
 						BackgroundColor3={toColor(color)}
 						BorderSizePixel={0}
-						Font={Enum.Font.GothamBold}
+						FontFace={HEADING}
 						Text={name}
-						TextColor3={
-							color[0] + color[1] + color[2] > 400
-								? Color3.fromRGB(28, 26, 28)
-								: Color3.fromRGB(255, 240, 214)
-						}
-						TextSize={small}
+						TextColor3={color[0] + color[1] + color[2] > 400 ? INK : CREAM}
+						TextSize={small + 2}
 						Event={{ Activated: () => onPick(id) }}
 					>
-						<Round radius={6} />
-						{id === picked && (
-							<uistroke
-								Color={new Color3(1, 1, 1)}
-								Thickness={3}
-								ApplyStrokeMode={Enum.ApplyStrokeMode.Border}
-							/>
-						)}
+						<Round radius={4} />
+						{id === picked && <Outline color={BRASS} thickness={4} />}
 					</textbutton>
 				))}
 			</Columns>
@@ -99,48 +90,45 @@ function ColorRow({
 /** The family's colors on whoever the Boss picks, in one of their looks. */
 function Uniforms({ order }: Placed) {
 	const { view, send } = useDesk();
-	const { width } = useSizes();
+	const { compact } = useSizes();
 	const people = view.state.recruits.filter((each) => each.fellAt === undefined);
 	const [picked, setPicked] = useState<ReadonlyArray<number>>([]);
 	const toggle = (id: number) =>
 		setPicked(picked.includes(id) ? picked.filter((each) => each !== id) : [...picked, id]);
 	return (
 		<Card order={order} gap={6}>
-			<Text text="Wear the family colors" />
-			<Text
-				size="small"
-				light={true}
-				color={FADED}
-				text="Jackets in your main color, ties and hats in the second. Everything else stays theirs, and only the look you choose changes."
-			/>
-			<Columns width={width - 24} count={4} gap={6}>
+			<Kicker text="Wear the family colors" />
+			<Note text="Jackets in your main color, ties and hats in the second. Everything else stays theirs." />
+			<Columns count={compact ? 3 : 4} gap={6}>
 				{people.map(({ id, name }) => (
 					<Button
 						key={`Person${id}`}
-						kind={picked.includes(id) ? "gold" : "outline"}
+						kind={picked.includes(id) ? "picked" : "plain"}
 						text={firstName(name)}
 						onPress={() => toggle(id)}
 					/>
 				))}
 			</Columns>
-			<Columns width={width - 24} count={3} gap={6}>
+			<Columns count={3} gap={6}>
 				{SLOTS_OF_LOOKS.map(({ id, title }) => (
 					<Button
 						key={id}
 						text={`For: ${title.lower()}`}
+						sends={true}
 						disabled={picked.size() === 0}
 						onPress={() => send({ kind: "family colors", ids: picked, slot: id })}
 					/>
 				))}
 			</Columns>
+			{picked.size() === 0 && <Note text="Pick who, then which of their looks." />}
 		</Card>
 	);
 }
 
 export function HouseTab() {
-	const { view, send, goTo } = useDesk();
+	const { view, send, start } = useDesk();
 	const { state } = view;
-	const { width, gap, pad, compact } = useSizes();
+	const { compact } = useSizes();
 	const [house, setHouse] = useState<House>(state.house ?? { name: HOUSE_NAMES[0], main: "gold", accent: "crimson" });
 	const same = house.main === house.accent;
 	const saved =
@@ -148,51 +136,48 @@ export function HouseTab() {
 		state.house.name === house.name &&
 		state.house.main === house.main &&
 		state.house.accent === house.accent;
-	const half = math.floor((width - gap) / 2);
 	return (
-		<Scroll>
-			<Button key="Back" text="Back to the family" width={compact ? 170 : 220} onPress={() => goTo("family")} />
-			<Columns width={width} count={2}>
-				<Card gap={6}>
-					<Text text="What do they call you?" />
+		<Page
+			kicker="Paint it over the door"
+			title={compact ? "Family name" : "What do they call you?"}
+			views={stripViews(state)}
+			view="house"
+			onView={(id) => start(id as TabId)}
+			why={same ? "Pick two different colors" : undefined}
+			right={
+				<Button
+					kind="main"
+					sends={true}
+					width="text"
+					text={saved ? "That's you" : `We are the ${house.name} family`}
+					disabled={saved || same}
+					onPress={() => send({ kind: "house", house })}
+				/>
+			}
+		>
+			<Split shares={[0.46, 0.54]}>
+				<Side keep="names">
+					<Signboard house={house} />
 					<Choice
-						width={half - pad * 2}
-						count={compact ? 3 : 4}
+						count={compact ? 2 : 3}
 						options={HOUSE_NAMES.map((name) => ({ id: name, title: name }))}
 						picked={[house.name]}
 						onPick={(name) => setHouse({ ...house, name })}
 					/>
-				</Card>
-				<Stack gap={gap}>
-					<Preview house={house} />
-					<Button
-						kind="primary"
-						text={saved ? "That's you" : `We are the ${house.name} family`}
-						disabled={saved || same}
-						onPress={() => send({ kind: "house", house })}
-					/>
-					{same && <Text size="small" color={WARNING} text="Pick two different colors" />}
-					<ColorRow
-						title="Main color"
-						width={half - pad * 2}
-						picked={house.main}
-						onPick={(main) => setHouse({ ...house, main })}
-					/>
-					<ColorRow
+				</Side>
+				<Side keep="colors">
+					<Colors title="Main color" picked={house.main} onPick={(main) => setHouse({ ...house, main })} />
+					<Colors
 						title="Second color"
-						width={half - pad * 2}
 						picked={house.accent}
 						onPick={(accent) => setHouse({ ...house, accent })}
 					/>
-					<Text
-						size="small"
-						light={true}
-						color={FADED}
+					<Note
 						text={`Your colors go on the pool hall today. The neighbors paint your name over the shop at ${SHOP_SIGN_AT} reputation, call you Block Captain at ${BLOCK_CAPTAIN_AT}, and put it on the roof at ${ROOFTOP_SIGN_AT}. You have ${state.reputation}.`}
 					/>
-				</Stack>
-			</Columns>
-			{state.house !== undefined ? <Uniforms /> : <frame Size={UDim2.fromOffset(0, 0)} />}
-		</Scroll>
+					{state.house !== undefined && <Uniforms />}
+				</Side>
+			</Split>
+		</Page>
 	);
 }

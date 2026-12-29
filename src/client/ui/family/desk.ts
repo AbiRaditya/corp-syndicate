@@ -1,4 +1,4 @@
-/** What every management screen needs: the family, a way to ask the server, and a way to double-check. */
+/** What every screen needs: the family, a way to ask the server, and the way back. */
 
 import React from "@rbxts/react";
 import { FamilyView, ManageRequest } from "shared/family/messages";
@@ -14,25 +14,54 @@ export interface Question {
 	readonly request: ManageRequest;
 }
 
-/** "style", "gear", "house", "club" and "offers" are pages of the family tab. */
 export type TabId =
+	| "home"
+	/** The wall, and the pages beside it. */
 	| "family"
-	| "style"
+	| "hire"
+	| "business"
+	| "clinic"
+	| "history"
+	| "memorial"
+	/** One person: `about` is their id. */
+	| "person"
+	| "jobs"
+	/** Before leaving on a job: `about` is which one. */
+	| "crew"
+	| "district"
+	/** Before the fight for an area: `about` is which one. */
+	| "plan"
+	| "defense"
 	| "gear"
+	| "raid"
+	| "strip"
+	| "style"
 	| "house"
 	| "club"
 	| "offers"
-	| "hire"
-	| "district"
-	| "jobs"
-	| "raid"
-	| "memorial";
+	| "settings";
+
+/** Somewhere to go, and what to look at there. */
+export interface Place {
+	readonly tab: TabId;
+	readonly about?: string | number;
+}
 
 export interface Desk {
 	readonly view: FamilyView;
+	readonly place: Place;
 	readonly send: (request: ManageRequest) => void;
+	/** The server has not answered the last request yet. */
+	readonly waiting: boolean;
 	readonly ask: (question: Question) => void;
-	readonly goTo: (tab: TabId) => void;
+	/** One layer deeper. Back returns here, with everything as it was. */
+	readonly goTo: (tab: TabId, about?: string | number) => void;
+	/** One of the main rooms, with only the back room behind it. */
+	readonly start: (tab: TabId) => void;
+	readonly back: () => void;
+	readonly close: () => void;
+	/** What was picked and how far lists were scrolled, by name. It outlives the pages. */
+	readonly kept: Map<string, defined>;
 	/** Who can be raided. Missing until the server has answered. */
 	readonly board: RaidBoard | undefined;
 	/** Look again. The answer arrives in `board`. */
@@ -44,4 +73,15 @@ export const DeskContext = React.createContext<Desk | undefined>(undefined);
 
 export function useDesk(): Desk {
 	return React.useContext(DeskContext)!;
+}
+
+/** State that is still there after going somewhere else and back. */
+export function useKept<T extends defined>(name: string, first: T): readonly [T, (value: T) => void] {
+	const { kept } = useDesk();
+	const [value, setValue] = React.useState<T>(() => (kept.get(name) as T | undefined) ?? first);
+	const keep = (to: T) => {
+		kept.set(name, to);
+		setValue(to);
+	};
+	return [value, keep];
 }

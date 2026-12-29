@@ -46,6 +46,6 @@ RunService.Heartbeat.Connect((dt) => {
 	falls.refresh(fighters);
 	marks.refresh(fighters);
 	waypoints.refresh(fighters);
-	raids.refresh();
+	raids.refresh(combat.isPressed());
 	colorPlates(fighters);
 });

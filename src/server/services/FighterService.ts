@@ -4,6 +4,8 @@ import { Falldown } from "server/ragdoll/Falldown";
 import { NativeBody } from "server/ragdoll/NativeBody";
 import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, FALLEN_GROUP, putInGroup, showWeapon } from "server/world/CrewModels";
 import { Point } from "shared/carry/carryRules";
+import { HabitId } from "shared/crew/tasks";
+import { Doing } from "shared/family/people/history";
 import { fallReach, Hit, reactionTo } from "shared/combat/bodyRules";
 import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "shared/combat/combatRules";
 import { seenPhase } from "shared/combat/events";
@@ -99,6 +101,10 @@ export interface Body {
 	metAt: number;
 	/** Skills they have really used since this operation began. */
 	readonly practiced: Set<Skill>;
+	/** What they did that may become a habit, and for whom. */
+	readonly proofs: Map<HabitId, string>;
+	/** What they were in the middle of when they last went down. */
+	doing: Doing;
 	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
 	returns: boolean;
 }
@@ -108,11 +114,11 @@ function buildPlate(name: string, head: Instance, hideFrom: Player | undefined):
 	const gui = new Instance("BillboardGui");
 	gui.Name = "Plate";
 	gui.PlayerToHideFrom = hideFrom;
-	gui.Size = UDim2.fromOffset(84, 22);
+	gui.Size = UDim2.fromOffset(84, 26);
 	gui.StudsOffset = new Vector3(0, 1.9, 0);
 	gui.MaxDistance = 120;
 	const label = new Instance("TextLabel");
-	label.Size = UDim2.fromScale(1, 0.62);
+	label.Size = UDim2.fromScale(1, 0.52);
 	label.BackgroundTransparency = 1;
 	label.Font = Enum.Font.GothamBold;
 	label.TextScaled = true;
@@ -121,8 +127,8 @@ function buildPlate(name: string, head: Instance, hideFrom: Player | undefined):
 	label.Text = name;
 	label.Parent = gui;
 	const back = new Instance("Frame");
-	back.Position = UDim2.fromScale(0, 0.68);
-	back.Size = UDim2.fromScale(1, 0.24);
+	back.Position = UDim2.fromScale(0, 0.76);
+	back.Size = UDim2.fromScale(1, 0.2);
 	back.BackgroundColor3 = Color3.fromRGB(28, 26, 28);
 	back.BorderSizePixel = 0;
 	back.Parent = gui;
@@ -132,6 +138,15 @@ function buildPlate(name: string, head: Instance, hideFrom: Player | undefined):
 	bar.BorderSizePixel = 0;
 	bar.BackgroundColor3 = Color3.fromRGB(110, 178, 104);
 	bar.Parent = back;
+	// What the vest still takes. Without one there is nothing to see.
+	const vest = new Instance("Frame");
+	vest.Name = "Vest";
+	vest.Position = UDim2.fromScale(0, 0.58);
+	vest.Size = UDim2.fromScale(1, 0.14);
+	vest.BorderSizePixel = 0;
+	vest.BackgroundColor3 = Color3.fromRGB(150, 176, 190);
+	vest.Visible = false;
+	vest.Parent = gui;
 	gui.Parent = head;
 }
 
@@ -211,6 +226,8 @@ export class FighterService {
 			rest: undefined,
 			struckAt: 0,
 			metAt: 0,
+			proofs: new Map<HabitId, string>(),
+			doing: "other",
 			practiced: new Set<Skill>(),
 			returns: true,
 		};
@@ -361,6 +378,7 @@ export class FighterService {
 		fighter.maxArmor = stats.armor;
 		fighter.armor = stats.armor;
 		body.practiced.clear();
+		body.proofs.clear();
 		showArmor(body.model, stats.wears);
 		issue(fighter, loadout?.gun, loadout?.rounds ?? 0);
 		this.recover(id);
@@ -392,6 +410,11 @@ export class FighterService {
 		record.SetAttribute(FighterAttribute.Encounter, fighter.encounter);
 		const bar = body.model.FindFirstChild("Bar", true) as Frame | undefined;
 		if (bar !== undefined) bar.Size = UDim2.fromScale(fighter.health / fighter.maxHealth, 1);
+		const vest = bar?.Parent?.Parent?.FindFirstChild("Vest") as Frame | undefined;
+		if (vest !== undefined) {
+			vest.Visible = fighter.armor > 0;
+			vest.Size = UDim2.fromScale(fighter.armor / math.max(1, fighter.maxArmor), vest.Size.Y.Scale);
+		}
 
 		if (!up || this.rooted.has(id)) humanoid.WalkSpeed = 0;
 		else if (isExposed(stance)) humanoid.WalkSpeed = EXPOSED_SPEED;

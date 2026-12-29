@@ -7,6 +7,7 @@ import { isCalm } from "client/combat/comfort";
 import { loadSounds, NoiseName, playAt, playEverywhere } from "client/combat/sounds";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
+import { handOf } from "shared/combat/poses";
 import { isGun, MeleeId, Strike } from "shared/combat/weapons";
 import { EffectName, RemoteName, waitForRemote } from "shared/remotes";
 
@@ -25,6 +26,13 @@ const CAMERA_SPRING = 170;
 const CAMERA_DAMPING = 17;
 const MOST_NUDGE = 0.9;
 const MOST_ROLL = 4;
+/** Marks of a shot stay this long, so the pattern can be read. */
+const MARK_SECONDS = 3;
+const DANGER = Color3.fromRGB(255, 96, 72);
+const STEEL = Color3.fromRGB(150, 176, 190);
+const BRASS_SHELL = Color3.fromRGB(214, 164, 84);
+/** A weapon farther from them than this did not touch them on this screen, so the server's place counts. */
+const TOUCHES = 3.5;
 /** Coming down faster than this, in studs a second, ends in a thud. */
 const FALLS = -9;
 
@@ -140,14 +148,15 @@ export class Impact {
 			const at = who?.root?.Position;
 			if (who === undefined || at === undefined) return;
 			if (event.kind === "strike" && !this.isMe(event.id))
-				this.swing(who, event.weapon, event.strike, event.seconds);
+				this.swing(who, event.weapon, event.strike, event.seconds, event.step);
 			else if (event.kind === "reload") {
 				playAt(event.gun === "pistol" ? "reload pistol" : "reload shotgun", at);
 				task.delay(event.seconds * 0.7, () => playAt("reload pistol", at, 1, 1.25));
+				this.showRound(who, event.gun === "shotgun", event.seconds);
 			} else if (event.kind === "step") {
 				playAt("step", at);
 				puff(at.sub(new Vector3(0, 2.6, 0)), event.way.mul(-1), dust(5, 0.7));
-			} else if (event.kind === "aim") this.glint(who, event.seconds);
+			} else if (event.kind === "aim") this.warnOfAim(who, event.seconds);
 		}
 	}
 
@@ -157,20 +166,20 @@ export class Impact {
 	}
 
 	/** The whoosh and the streak behind a swing. Your own is drawn the moment you press. */
-	public swing(who: FighterView, weapon: MeleeId, strike: Strike, seconds: number): void {
+	public swing(who: FighterView, weapon: MeleeId, strike: Strike, seconds: number, step: number): void {
 		const root = who.root;
 		if (root === undefined || who.model === undefined) return;
 		const noise: NoiseName = strike === "heavy" ? "swing heavy" : weapon === "fists" ? "swing light" : "swing long";
 		task.delay(math.max(0, seconds - 0.1), () => {
 			if (who.model === undefined || root.Parent === undefined) return;
 			playAt(noise, root.Position);
-			this.streak(who.model, weapon, strike);
+			this.streak(who.model, weapon, strike, step);
 		});
 	}
 
-	private streak(model: Model, weapon: MeleeId, strike: Strike): void {
+	private streak(model: Model, weapon: MeleeId, strike: Strike, step: number): void {
 		const pieces = model.FindFirstChild("Weapon")?.GetChildren() as Array<BasePart> | undefined;
-		const holder = weapon === "fists" ? model.FindFirstChild("RightHand") : pieces?.[0];
+		const holder = weapon === "fists" ? model.FindFirstChild(handOf(weapon, strike, step)) : pieces?.[0];
 		if (holder === undefined || !holder.IsA("BasePart")) return;
 		const half = weapon === "fists" ? 0.35 : holder.Size.Y / 2;
 		const low = new Instance("Attachment");
@@ -193,28 +202,35 @@ export class Impact {
 	}
 
 	private contact(event: Contact): void {
-		const { id, by, contact, weapon, heavy, at, push, armored, down } = event;
+		const { id, by, contact, weapon, heavy, push, armored, stripped, down } = event;
+		const at = this.meetingPoint(event);
 		const mine = this.isMe(id);
 		const byMe = this.isMe(by);
 		const metal = weapon === "crowbar";
 		if (contact === "blocked") {
 			playAt(metal ? "block metal" : weapon === "bat" ? "block wood" : "block hands", at);
-			puff(at, push.mul(-1), metal ? sparks(7) : dust(4, 0.5));
+			puff(at, push.mul(-1), metal ? sparks(9) : sparks(5, CHALK));
+			puff(at, push.mul(-1), dust(3, 0.4));
 			if (byMe) this.onWord(id, "Blocked");
 		} else if (contact === "parried") {
 			playAt("parry", at);
 			puff(at, push.mul(-1), sparks(16, Color3.fromRGB(190, 226, 255)));
-			if (mine || byMe) this.onWord(id, "Parry!");
+			// Over whoever stands open now: that is where to strike.
+			if (mine || byMe) this.onWord(by, "Parry!");
 		} else if (contact === "broken") {
 			playAt("break", at);
 			puff(at, push, sparks(12));
 			puff(at, push, dust(8, 0.8));
 			if (mine || byMe) this.onWord(id, "Guard broken");
 		} else {
-			this.hitSound(event);
+			this.hitSound(event, at);
 			puff(at, push, dust(heavy ? 11 : 6, heavy ? 0.9 : 0.55));
 			if (heavy) puff(at, push, sparks(6, CHALK));
-			if (armored && byMe) this.onWord(id, "Armor");
+			if (stripped) {
+				playAt("break", at, 0.8, 1.15);
+				puff(at, push, { ...sparks(10, STEEL), size: 0.6 });
+				if (byMe || mine) this.onWord(id, "Vest broken");
+			} else if (armored && byMe) this.onWord(id, "Vest");
 			this.flash(id);
 		}
 		if (down) {
@@ -230,6 +246,26 @@ export class Impact {
 			this.shake(push, (heavy ? 6 : 2.6) * (isGun(weapon) ? 0.4 : 1), heavy ? 24 : 9);
 			this.buzz(false);
 		}
+	}
+
+	/** Where the weapon really is on this screen: on them, or on what they hold up in front of it. */
+	private meetingPoint({ id, by, contact, weapon, at }: Contact): Vector3 {
+		if (isGun(weapon)) return at;
+		const [target, attacker] = [this.fighters.get(id)?.model, this.fighters.get(by)?.model];
+		if (target === undefined || attacker === undefined) return at;
+		const stopped = contact === "blocked" || contact === "parried";
+		const held = (model: Model) => model.FindFirstChild("Weapon")?.FindFirstChildWhichIsA("BasePart");
+		const body =
+			(stopped ? (held(target) ?? target.FindFirstChild("RightLowerArm")) : undefined) ??
+			target.FindFirstChild("UpperTorso");
+		const [left, right] = [attacker.FindFirstChild("LeftHand"), attacker.FindFirstChild("RightHand")];
+		if (left?.IsA("BasePart") !== true || right?.IsA("BasePart") !== true) return at;
+		const nearer = left.Position.sub(at).Magnitude < right.Position.sub(at).Magnitude ? left : right;
+		const tool = weapon === "fists" ? nearer : (held(attacker) ?? nearer);
+		if (body === undefined || !body.IsA("BasePart") || tool === undefined) return at;
+		const near = tool.GetClosestPointOnSurface(body.GetClosestPointOnSurface(tool.Position));
+		const meets = body.GetClosestPointOnSurface(near);
+		return meets.sub(near).Magnitude <= TOUCHES ? meets : at;
 	}
 
 	/** A thud where they really come down, and a smaller one if they bounce. */
@@ -259,7 +295,7 @@ export class Impact {
 		}
 	}
 
-	private hitSound({ weapon, heavy, at }: Contact): void {
+	private hitSound({ weapon, heavy }: Contact, at: Vector3): void {
 		if (weapon === "fists") playAt(heavy ? "punch heavy" : "punch", at);
 		else {
 			playAt("thump", at, heavy ? 1.25 : 1, heavy ? 0.85 : 1);
@@ -275,13 +311,13 @@ export class Impact {
 		const first = ends[0] ?? from;
 		const way = first.sub(from);
 		if (!isCalm()) {
-			const size = big ? 1.1 : 0.7;
-			const flash = visual("Flash", new Vector3(size, size, size * 1.6), WARM, 0.06);
+			const size = big ? 0.75 : 0.45;
+			const flash = visual("Flash", new Vector3(size, size, size * 1.6), WARM, 0.05);
 			flash.CFrame = CFrame.lookAt(from, from.add(way.Magnitude > 0.1 ? way : Vector3.zAxis));
 			const light = new Instance("PointLight");
 			light.Color = WARM;
-			light.Range = big ? 18 : 13;
-			light.Brightness = 3;
+			light.Range = big ? 12 : 9;
+			light.Brightness = 1.3;
 			light.Parent = flash;
 		}
 		puff(from, way, { ...dust(big ? 8 : 4, 0.4), speed: 9 });
@@ -295,6 +331,7 @@ export class Impact {
 			if (!solid[index]) return;
 			puff(to, along.mul(-1), dust(5, 0.45));
 			puff(to, along.mul(-1), sparks(4));
+			this.mark(to, along);
 			if (index === 0) playAt("bullet wall", to);
 		});
 		if (!this.isMe(id)) return;
@@ -302,28 +339,74 @@ export class Impact {
 		this.buzz(big);
 	}
 
-	/** Someone other than a player is about to fire: a small light where the gun is, before the shot. */
-	private glint(who: FighterView, seconds: number): void {
+	/** A dark spot where it struck. Five of them show how wide a shotgun really is. */
+	private mark(at: Vector3, along: Vector3): void {
+		const spot = visual("Mark", new Vector3(0.3, 0.3, 0.12), Color3.fromRGB(38, 34, 32), MARK_SECONDS);
+		spot.Material = Enum.Material.SmoothPlastic;
+		spot.CFrame = CFrame.lookAt(at, at.add(along));
+	}
+
+	/** The next round in their free hand, on its way from the belt. */
+	private showRound(who: FighterView, big: boolean, seconds: number): void {
+		const hand = who.model?.FindFirstChild("LeftHand") as BasePart | undefined;
+		if (hand === undefined) return;
+		const round = new Instance("Part");
+		round.Name = "Round";
+		round.Shape = Enum.PartType.Cylinder;
+		round.Size = big ? new Vector3(0.5, 0.24, 0.24) : new Vector3(0.6, 0.2, 0.3);
+		round.Color = big ? Color3.fromRGB(170, 60, 44) : BRASS_SHELL;
+		round.Material = Enum.Material.Metal;
+		round.CanCollide = false;
+		round.CanQuery = false;
+		round.CanTouch = false;
+		round.Massless = true;
+		round.CFrame = hand.CFrame.mul(new CFrame(0, -0.35, 0));
+		const weld = new Instance("WeldConstraint");
+		weld.Part0 = hand;
+		weld.Part1 = round;
+		weld.Parent = round;
+		round.Parent = Workspace;
+		Debris.AddItem(round, seconds);
+	}
+
+	/** A ring that closes until the shot, and under it how many rounds they have left. */
+	private warnOfAim(who: FighterView, seconds: number): void {
 		const hand = who.model?.FindFirstChild("RightHand") as BasePart | undefined;
 		if (hand === undefined || who.mine) return;
-		const light = new Instance("BillboardGui");
-		light.Size = UDim2.fromScale(1.1, 1.1);
-		light.StudsOffset = new Vector3(0, 0.6, 0);
-		light.LightInfluence = 0;
-		light.AlwaysOnTop = true;
-		light.Adornee = hand;
-		const dot = new Instance("Frame");
-		dot.AnchorPoint = new Vector2(0.5, 0.5);
-		dot.Position = UDim2.fromScale(0.5, 0.5);
-		dot.Size = UDim2.fromScale(0.15, 0.15);
-		dot.BackgroundColor3 = Color3.fromRGB(255, 96, 72);
-		dot.Parent = light;
+		const sign = new Instance("BillboardGui");
+		sign.Name = "Aiming";
+		sign.Size = UDim2.fromScale(4.4, 4.4);
+		sign.LightInfluence = 0;
+		sign.AlwaysOnTop = true;
+		sign.Adornee = hand;
+		const ring = new Instance("Frame");
+		ring.AnchorPoint = new Vector2(0.5, 0.5);
+		ring.Position = UDim2.fromScale(0.5, 0.5);
+		ring.Size = UDim2.fromScale(0.9, 0.9);
+		ring.BackgroundTransparency = 1;
+		const edge = new Instance("UIStroke");
+		edge.Color = DANGER;
+		edge.Thickness = 3;
+		edge.Parent = ring;
 		const corner = new Instance("UICorner");
 		corner.CornerRadius = new UDim(0.5, 0);
-		corner.Parent = dot;
-		light.Parent = Players.LocalPlayer.FindFirstChild("PlayerGui");
-		TweenService.Create(dot, new TweenInfo(seconds), { Size: UDim2.fromScale(0.8, 0.8) }).Play();
-		Debris.AddItem(light, seconds);
+		corner.Parent = ring;
+		ring.Parent = sign;
+		const { ammo } = who;
+		for (let i = 0; i < ammo; i++) {
+			const dot = new Instance("Frame");
+			dot.Name = "Round";
+			dot.AnchorPoint = new Vector2(0.5, 0.5);
+			dot.Position = UDim2.fromScale(0.5 + (i - (ammo - 1) / 2) * 0.12, 0.96);
+			dot.Size = UDim2.fromScale(0.07, 0.07);
+			dot.BackgroundColor3 = WARM;
+			dot.BorderSizePixel = 0;
+			dot.Parent = sign;
+		}
+		sign.Parent = Players.LocalPlayer.FindFirstChild("PlayerGui");
+		const close = new TweenInfo(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In);
+		TweenService.Create(ring, close, { Size: UDim2.fromScale(0.14, 0.14) }).Play();
+		Debris.AddItem(sign, seconds + 0.05);
 	}
 
 	/** A blink of light on whoever was hit, so it reads on a small screen. */

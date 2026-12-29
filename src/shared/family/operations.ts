@@ -7,6 +7,7 @@ import { returnFavor, Target } from "shared/campaign/chapters";
 import { NextStep } from "shared/campaign/next";
 import { JobId } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
+import { statsOf } from "shared/family/crewTraits";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import {
 	assignedTo,
@@ -24,6 +25,7 @@ import { ATTRIBUTE_INFO, TALENT } from "shared/family/people/attributes";
 import { applicants, firstWanted, laterWanted } from "shared/family/people/generate";
 import { GunId } from "shared/combat/weapons";
 import { roundPrice, spendRounds } from "shared/family/gear";
+import { Heavy, learn, Proof, wound } from "shared/family/people/history";
 import { rankAt, RANKS, Skill, SKILL_TITLES } from "shared/family/people/practice";
 import { releaseLead, settleWork, Work } from "shared/family/projects";
 import { Rng } from "shared/rng";
@@ -74,6 +76,8 @@ export interface Fired {
 export interface Outcome {
 	readonly id: string;
 	readonly title: string;
+	/** Where it was, for whoever looks back on it. */
+	readonly place?: string;
 	readonly progress: Progress;
 	/** Which contract, when it was one. */
 	readonly job?: JobId;
@@ -97,6 +101,10 @@ export interface Outcome {
 	readonly practiced?: ReadonlyArray<Practiced>;
 	/** A paid job or a first showdown, won or lost. A project lead gives it their turn. */
 	readonly attempt?: boolean;
+	/** Left down in a fight where that can stay with somebody. */
+	readonly heavy?: ReadonlyArray<Heavy>;
+	/** What people did that may become a habit. */
+	readonly proofs?: ReadonlyArray<Proof>;
 	/** Rounds the field crew fired. They stay spent, whatever the result. */
 	readonly fired?: Fired;
 	readonly now: number;
@@ -273,6 +281,13 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 		recruit.assignment = "reserve";
 		const misses = injury.misses === 1 ? "one operation" : `${injury.misses} operations`;
 		lines.push({ text: `${recruit.name} is hurt and misses ${misses}`, good: false });
+	}
+
+	// Only a real result teaches anything, or leaves a mark.
+	if (marks) {
+		const evening = { from: outcome.id, title: outcome.place ?? outcome.title, at: outcome.now };
+		for (const line of learn(state, outcome.proofs ?? [], evening)) lines.push(line);
+		for (const line of wound(state, outcome.heavy ?? [], evening, (recruit) => statsOf(recruit))) lines.push(line);
 	}
 
 	const wallet = paid ? outcome.minutes * WALLET_PER_MINUTE : 0;

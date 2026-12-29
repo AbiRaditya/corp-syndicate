@@ -65,6 +65,8 @@ const NEAR_FRIENDS = 9;
 /** Shorter ways are not worth a detour, and a detour goes this far aside. */
 const CAREFUL_FROM = 14;
 const ROUND_BY = 20;
+/** Whoever has chosen a way round sticks to it, or they would think twice at every corner. */
+const STAYS_ON_WAY_SECONDS = 5;
 /** Stuck this many times in a row in a fight, they are put back on their way after all. */
 const GIVES_UP_AFTER = 5;
 const FOLLOW_ASIDE = 5.5;
@@ -635,7 +637,10 @@ export class CrewService {
 			key: `help:${boss.setup.id}`,
 			label: "Help up",
 			seconds: body.stats.helpSeconds,
-			done: () => this.fighters.recover(boss.setup.id, HELPED_HEALTH),
+			done: () => {
+				this.fighters.recover(boss.setup.id, HELPED_HEALTH);
+				body.proofs.set("responder", "the Boss");
+			},
 		});
 		return true;
 	}
@@ -1033,7 +1038,7 @@ export class CrewService {
 			(member.misses === 1 && now - member.routeAt > body.stats.rerouteSeconds) ||
 			member.routeGoal === undefined ||
 			distance(member.routeGoal, goal) > 4 ||
-			now - member.routeAt > REPATH_SECONDS;
+			now - member.routeAt > (careful ? STAYS_ON_WAY_SECONDS : REPATH_SECONDS);
 		if (stale && !member.thinking) this.plan(member, goal, height, now);
 		const route = member.route;
 		if (route === undefined) return;
@@ -1058,7 +1063,7 @@ export class CrewService {
 
 	private isCareful({ body, order, seen }: Member): boolean {
 		if (body.stats.nature?.trait !== "cautious" || seen.size() === 0) return false;
-		return order.kind === "collect" || order.kind === "cover" || order.kind === "rescue";
+		return order.kind === "collect" || order.kind === "rescue";
 	}
 
 	/** Wedged against something: a step aside in a fight, where everybody would see more. Elsewhere onto the route. */

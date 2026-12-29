@@ -30,6 +30,8 @@ export type FightEvent =
 			readonly damage: number;
 			/** Armor took all of it. */
 			readonly armored: boolean;
+			/** Their vest gave out with this blow. */
+			readonly stripped: boolean;
 			readonly down: boolean;
 			/** Their joints already give way for real, so no screen has to draw it. */
 			readonly gives: boolean;

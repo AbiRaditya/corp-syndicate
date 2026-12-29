@@ -288,8 +288,33 @@ function dressNeck(d: Dresser, outfit: Outfit): void {
 	} else if (outfit.wrist === "bracelet") d.block("RightLowerArm", [1.05, 0.08, 1.05], [0, -0.46, 0], METAL);
 }
 
-/** Take off whatever they had on and put this on. Safe to call as often as you like. */
-export function dressBody(model: Instance, outfit: Outfit, complexion: number, jacket?: Color3): void {
+/** Healed marks: fine, pale lines on whole skin, where a hat or a jacket never hides them. */
+const SCARS: ReadonlyArray<readonly [V3, V3, V3]> = [
+	[
+		[0.04, 0.3, 0.02],
+		[0.36, 0.3, -0.61],
+		[0, 0, 18],
+	],
+	[
+		[0.04, 0.24, 0.02],
+		[-0.4, -0.12, -0.58],
+		[0, 0, -52],
+	],
+];
+
+function dressScars(d: Dresser, skin: Color3, marks: number): void {
+	const pale = skin.Lerp(new Color3(1, 0.92, 0.88), 0.45);
+	for (let i = 0; i < math.min(marks, SCARS.size()); i++) {
+		const [size, at, turn] = SCARS[i];
+		d.block("Head", size, at, pale, turn, false);
+	}
+}
+
+/**
+ * Take off whatever they had on and put this on. Safe to call as often as you
+ * like. `marks` is how many healed scars show.
+ */
+export function dressBody(model: Instance, outfit: Outfit, complexion: number, jacket?: Color3, marks = 0): void {
 	model.FindFirstChild(LAYER)?.Destroy();
 	// Roblox would paint the whole arm one color again.
 	model.FindFirstChildOfClass("BodyColors")?.Destroy();
@@ -298,6 +323,7 @@ export function dressBody(model: Instance, outfit: Outfit, complexion: number, j
 	dressBodyParts(d, outfit, skin, jacket ?? cloth(outfit.jacketColor));
 	dressHead(d, outfit);
 	dressNeck(d, outfit);
+	dressScars(d, skin, marks);
 	d.done();
 }
 
@@ -351,7 +377,7 @@ const FIGURE: ReadonlyArray<readonly [string, V3, V3]> = [
 ];
 
 /** Somebody to look at, facing -Z with their feet at zero. Only head and shoulders for a portrait. */
-export function buildFigure(outfit: Outfit, complexion: number, whole: boolean): Model {
+export function buildFigure(outfit: Outfit, complexion: number, whole: boolean, marks = 0): Model {
 	const model = new Instance("Model");
 	for (const [name, size, at] of FIGURE) {
 		if (!whole && at[1] < 3) continue;
@@ -372,6 +398,6 @@ export function buildFigure(outfit: Outfit, complexion: number, whole: boolean):
 		face.Face = Enum.NormalId.Front;
 		face.Parent = part;
 	}
-	dressBody(model, outfit, complexion);
+	dressBody(model, outfit, complexion, undefined, marks);
 	return model;
 }

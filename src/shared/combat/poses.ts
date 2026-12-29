@@ -99,56 +99,11 @@ export interface Swing {
 	readonly through: FightPose;
 }
 
-const JAB: Swing = {
-	back: {
-		Waist: [0, 16, 0],
-		LeftShoulder: [34, 0, 6],
-		LeftElbow: [122, 0, 0],
-		RightShoulder: [50, 0, -8],
-		RightElbow: [104, 0, 0],
-	},
-	hit: {
-		Waist: [6, -34, 0],
-		LeftShoulder: [94, 0, 6],
-		LeftElbow: [4, 0, 0],
-		RightShoulder: [46, 0, -6],
-		RightElbow: [110, 0, 0],
-	},
-	through: {
-		Waist: [6, -38, 0],
-		LeftShoulder: [88, 0, 12],
-		LeftElbow: [18, 0, 0],
-		RightShoulder: [46, 0, -6],
-		RightElbow: [108, 0, 0],
-	},
-};
-const CROSS: Swing = {
-	back: {
-		Waist: [0, -34, 0],
-		RightShoulder: [32, 0, 8],
-		RightElbow: [120, 0, 0],
-		LeftShoulder: [66, 0, 16],
-		LeftElbow: [104, 0, 0],
-	},
-	hit: {
-		Waist: [8, 40, 0],
-		RightShoulder: [94, 0, -6],
-		RightElbow: [4, 0, 0],
-		LeftShoulder: [54, 0, 12],
-		LeftElbow: [112, 0, 0],
-	},
-	through: {
-		Waist: [10, 46, 0],
-		RightShoulder: [88, 0, -20],
-		RightElbow: [16, 0, 0],
-		LeftShoulder: [50, 0, 12],
-		LeftElbow: [110, 0, 0],
-	},
-};
+/** Wide, from the side: from behind, a straight punch hides behind their own head. */
 const HOOK: Swing = {
 	back: {
-		Waist: [2, -46, 0],
-		RightShoulder: [54, 0, 62],
+		Waist: [2, -54, 0],
+		RightShoulder: [62, 0, 78],
 		RightElbow: [96, 0, 0],
 		LeftShoulder: [70, 0, 18],
 		LeftElbow: [108, 0, 0],
@@ -167,6 +122,23 @@ const HOOK: Swing = {
 		LeftShoulder: [50, 0, 10],
 		LeftElbow: [104, 0, 0],
 	},
+};
+function mirrored(pose: FightPose): FightPose {
+	const turn = (angles: Turn | undefined): Turn | undefined => angles && [angles[0], -angles[1], -angles[2]];
+	return {
+		Waist: turn(pose.Waist),
+		Neck: turn(pose.Neck),
+		RightShoulder: turn(pose.LeftShoulder),
+		RightElbow: turn(pose.LeftElbow),
+		LeftShoulder: turn(pose.RightShoulder),
+		LeftElbow: turn(pose.RightElbow),
+	};
+}
+/** The same with the other hand. */
+const LEFT_HOOK: Swing = {
+	back: mirrored(HOOK.back),
+	hit: mirrored(HOOK.hit),
+	through: mirrored(HOOK.through),
 };
 const HAYMAKER: Swing = {
 	back: {
@@ -307,7 +279,7 @@ const BIG_SWING: Swing = {
 };
 
 const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
-	fists: [JAB, CROSS, HOOK],
+	fists: [LEFT_HOOK, HOOK, LEFT_HOOK],
 	bat: [FOREHAND, BACKHAND, CHOP],
 	crowbar: [FOREHAND, BACKHAND, CHOP],
 };
@@ -315,6 +287,11 @@ const HEAVIES: Record<MeleeId, Swing> = { fists: HAYMAKER, bat: BIG_SWING, crowb
 
 export function swingOf(weapon: MeleeId, strike: Strike, step: number): Swing {
 	return strike === "heavy" ? HEAVIES[weapon] : LIGHTS[weapon][step % LIGHTS[weapon].size()];
+}
+
+/** Which hand does the work. Weapons are always held in the right one. */
+export function handOf(weapon: MeleeId, strike: Strike, step: number): "LeftHand" | "RightHand" {
+	return weapon === "fists" && strike === "light" && step % 2 === 0 ? "LeftHand" : "RightHand";
 }
 
 export const PISTOL_LOW: FightPose = {
@@ -353,4 +330,10 @@ export const RELOADING: FightPose = {
 	RightElbow: [74, 0, 0],
 	LeftShoulder: [50, 0, 28],
 	LeftElbow: [92, 0, 0],
+};
+/** And that other hand at the belt, for the next one. */
+export const RELOADING_BELT: FightPose = {
+	...RELOADING,
+	LeftShoulder: [4, 0, -10],
+	LeftElbow: [62, 0, 0],
 };

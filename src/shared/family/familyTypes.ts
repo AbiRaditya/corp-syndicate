@@ -12,6 +12,7 @@ import { Memory } from "shared/family/home/memories";
 import { Trust } from "shared/family/home/trust";
 import { House } from "shared/family/house";
 import { AttributeId, Scores } from "shared/family/people/attributes";
+import { History } from "shared/family/people/history";
 import { Outfit, Wardrobe } from "shared/family/wardrobe/outfit";
 import { CallRecord } from "shared/jobs/rotation";
 import { RaidReport } from "shared/raid/settlement";
@@ -124,6 +125,8 @@ export interface Recruit extends Candidate {
 	deeds: Deeds;
 	/** When their goal came true. */
 	goalDone?: number;
+	/** Habits, scars and one lasting injury. Missing until there is something to tell. */
+	history?: History;
 	/** Server time they fell. Missing while they are alive. */
 	fellAt?: number;
 }

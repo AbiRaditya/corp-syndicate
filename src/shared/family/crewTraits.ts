@@ -26,6 +26,7 @@ import { GarmentId, Kit } from "shared/family/gear";
 import { PLAIN_SKILL } from "shared/combat/melee";
 import { Manner, PLAIN_MANNER } from "shared/crew/meleeBrain";
 import { HabitId } from "shared/crew/tasks";
+import { applyLimit } from "shared/family/people/history";
 import { MIDDLE, rerouteAt, Scores, sightAt, stepsOf } from "shared/family/people/attributes";
 import { rankAt } from "shared/family/people/practice";
 import { Recruit, Specialty, TraitId } from "shared/family/familyTypes";
@@ -375,7 +376,7 @@ export function statsOf(recruit: Recruit, gear: Gear = "gloves"): CrewStats {
 	applyPractice(stats, recruit);
 	SPECIALTIES[recruit.specialty].apply(stats);
 	TRAITS[recruit.trait].apply(stats);
-	stats.nature = { trait: recruit.trait, specialty: recruit.specialty };
+	stats.nature = { trait: recruit.trait, specialty: recruit.specialty, habit: recruit.history?.active };
 	stats.manner = MANNERS[recruit.trait];
 	for (const id of recruit.perks) findPerk(recruit.specialty, id)?.apply(stats);
 	if (gear === "gloves") stats.pickupSeconds -= GLOVES_SECONDS;
@@ -388,5 +389,6 @@ export function statsOf(recruit: Recruit, gear: Gear = "gloves"): CrewStats {
 	stats.shutterSeconds *= 1 - 0.02 * stepsOf(recruit.scores.intelligence);
 	stats.pickupSeconds = math.max(MIN_ACTION_SECONDS, stats.pickupSeconds);
 	stats.loadSeconds = math.max(MIN_ACTION_SECONDS, stats.loadSeconds);
+	applyLimit(stats, recruit);
 	return stats;
 }

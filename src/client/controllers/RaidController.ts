@@ -43,7 +43,8 @@ export class RaidController {
 		waitForRemote(RemoteName.Notice).OnClientEvent.Connect((message) => this.buttons.showNotice(message as string));
 	}
 
-	public refresh(): void {
+	public refresh(pressed: boolean): void {
+		this.buttons.setHushed(pressed);
 		const raid = myRaid();
 		const place =
 			raid === undefined || raid.role === "away"

@@ -13,6 +13,7 @@ import { Body } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { Entrance, Stage } from "server/services/StageService";
 import { Point } from "shared/carry/carryRules";
+import { Heavy } from "shared/family/people/history";
 import { isUp } from "shared/combat/combatRules";
 import { fall, findRecruit, rateOf, REVIVE_COST } from "shared/family/familyRules";
 import { LeftBehind, RescueAnswer, RescuePrompt } from "shared/family/messages";
@@ -448,6 +449,9 @@ export class JobService {
 		const everyoneBack = highRisk && away && left.size() === 0 && scene.saved.size() > 0;
 		const hurt = new Array<{ id: number; misses: number }>();
 		const abandoned = new Array<number>();
+		// An ordinary contract that was paid, and not the very first one.
+		const lasting = units > 0 && how === "left" && !highRisk && family.state.opened && !scene.tutorial;
+		const heavy = new Array<Heavy>();
 		for (const id of families.fieldCrew(family)) {
 			const recruit = families.recruitOf(family, id);
 			if (recruit === undefined) continue;
@@ -456,10 +460,14 @@ export class JobService {
 				if (how === "left them") {
 					fall(family.state, recruit.id, Workspace.GetServerTimeNow());
 					abandoned.push(recruit.id);
-				} else hurt.push({ id: recruit.id, misses: 2 });
+				} else {
+					hurt.push({ id: recruit.id, misses: 2 });
+					if (lasting) heavy.push({ id: recruit.id, doing: this.on.fighters.get(id)?.doing ?? "other" });
+				}
 			}
 		}
 
+		const proofs = families.proofsOf(family);
 		this.jobs.delete(family.id);
 		scenario.close?.();
 		stages.close(job.stage, [family]);
@@ -484,6 +492,8 @@ export class JobService {
 			minutes: units > 0 ? info.minutes : 0,
 			pay: { cash: info.pay.cash * units, crates: info.pay.crates * units },
 			hurt,
+			heavy,
+			proofs,
 			rescuers: [...job.rescuers],
 			rescues: job.rescues,
 			clean: !job.knocked,

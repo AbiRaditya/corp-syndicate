@@ -128,6 +128,7 @@ export class Hud {
 	private readonly goPlate = plate(this.gui, "Go", "GO", 18);
 	public readonly go = this.goPlate.button;
 	private wheelOpen = false;
+	private litUntil = 0;
 	/** What is asked of the Boss, and under it the way into the back room. */
 	private readonly task = panel(this.gui, "Task");
 	private readonly progress = words(this.task, "Headline", 14, FIGURES, BRASS);
@@ -342,11 +343,10 @@ export class Hud {
 		this.healthBar.BackgroundColor3 = health <= maxHealth * 0.3 ? HURT : MINT;
 		this.armorBar.Size = UDim2.fromScale(maxArmor > 0 ? armor / maxArmor : 0, 1);
 		(this.armorBar.Parent as Frame).Visible = maxArmor > 0;
-		this.weapon.Text = WEAPONS[weapon].label.upper();
+		this.weapon.Text = me.reloading ? "LOADING" : WEAPONS[weapon].label.upper();
 		this.gunOut = isGun(weapon);
 		this.gun = gun;
-		if (!this.gunOut) this.ammo.Text = "";
-		else this.ammo.Text = me.reloading ? "RELOAD" : `${ammo} / ${reserve}`;
+		this.ammo.Text = this.gunOut ? `${ammo} / ${reserve}` : "";
 		// How much more the guard can take, once that is the question.
 		const guarding = phase === "guard" || phase === "broken" || blocks < maxBlocks;
 		this.pips.forEach((pip, index) => {
@@ -385,7 +385,7 @@ export class Hud {
 		sign.AlwaysOnTop = true;
 		sign.LightInfluence = 0;
 		sign.Adornee = who;
-		const label = words(sign, "Word", 25, HEADING, BRASS);
+		const label = words(sign, "Word", 21, HEADING, BRASS);
 		label.TextXAlignment = Enum.TextXAlignment.Center;
 		label.Size = UDim2.fromScale(1, 1);
 		label.Text = capitals(word);
@@ -395,6 +395,20 @@ export class Hud {
 		TweenService.Create(sign, rise, { StudsOffsetWorldSpace: new Vector3(0, 4, 0) }).Play();
 		TweenService.Create(label, rise, { TextTransparency: 1, TextStrokeTransparency: 1 }).Play();
 		Debris.AddItem(sign, 0.75);
+	}
+
+	/** Somebody stands open: strike now. Gone the moment it is too late. */
+	public lightStrike(seconds: number): void {
+		const ends = os.clock() + seconds;
+		this.litUntil = ends;
+		if (!this.ordering) this.firePlate.setMain(true);
+		if (!this.isTouch()) this.setHint("Click to strike back");
+		task.delay(seconds, () => {
+			if (this.litUntil !== ends) return;
+			this.litUntil = 0;
+			this.firePlate.setMain(this.ordering);
+			if (!this.isTouch() && !this.ordering) this.setHint(undefined);
+		});
 	}
 
 	/** While an order is being aimed, confirming it takes the place of Strike and Fire. */
@@ -509,6 +523,8 @@ export class Hud {
 		const calm = this.setting === "home" || this.setting === "strip";
 		const driving = this.setting === "wheel" || this.setting === "rolling";
 		this.status.Visible = !driving && !(calm && this.isSmall());
+		// On a phone both portraits stand here while the wheel is open.
+		this.task.Visible = !(wheelOpen && touch && this.isSmall());
 		const attack = touch && this.setting === "fight" && !this.carrying && !ordering;
 		this.fire.Visible = !wheelOpen && (attack || (touch && ordering));
 		this.cancel.Visible = touch && ordering && !wheelOpen;
@@ -614,12 +630,9 @@ export class Hud {
 	/** The crew stands top right for thumbs. On PC the player list is there, so they go bottom left. */
 	private layoutPeople(small: boolean): void {
 		const touch = this.isTouch();
-		const menu = GuiService.TopbarInset.Min.X + 8;
 		this.status.AnchorPoint = small ? new Vector2(0, 0) : new Vector2(0.5, 1);
-		// It moves up into the room the menus leave.
-		this.status.Position = small
-			? UDim2.fromOffset(menu, this.menus.Visible ? 130 : 78)
-			: new UDim2(0.5, 0, 1, -14);
+		// On a phone at the very edge, out of the way of whoever stands in front of you, below the menus if they are there.
+		this.status.Position = small ? UDim2.fromOffset(8, this.menus.Visible ? 130 : 78) : new UDim2(0.5, 0, 1, -14);
 		this.crew.Size = UDim2.fromOffset(CARD.width * 2 + CARD.gap, CARD.height);
 		this.crew.AnchorPoint = touch ? new Vector2(1, 0) : new Vector2(0, 1);
 		// Both portraits stay in sight beside an open wheel.

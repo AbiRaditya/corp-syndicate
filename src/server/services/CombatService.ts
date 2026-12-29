@@ -6,6 +6,7 @@
 import { CarryService } from "server/services/CarryService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Point } from "shared/carry/carryRules";
+import { Doing } from "shared/family/people/history";
 import {
 	applyDamage,
 	AttackVerdict,
@@ -43,7 +44,7 @@ import {
 	strikeDamage,
 	pelletPaths,
 } from "shared/combat/weapons";
-import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS } from "shared/config/balance";
+import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS, WALK_SPEED } from "shared/config/balance";
 import { Rng } from "shared/rng";
 import { ROOF_FOOT } from "shared/defense/layout";
 import { LOOKOUT_FOOT } from "shared/world/districtLayout";
@@ -397,12 +398,16 @@ export class CombatService {
 	public hurt(target: Body, amount: number, blow?: Blow): void {
 		const { fighter } = target;
 		const armored = fighter.armor >= amount;
+		const vest = fighter.armor > 0;
 		const wasUp = isUp(fighter);
 		const down = applyDamage(fighter, amount, os.clock());
 		if (!wasUp) return;
 		target.struckAt = os.clock();
+		// Before anything is dropped, because that is what it may have cost them.
+		if (down) target.doing = this.doingOf(target);
 		this.onInterrupted(target.setup.id);
-		if (blow !== undefined) this.tellContact(target, blow, "hit", amount, armored, down);
+		if (blow !== undefined)
+			this.tellContact(target, blow, "hit", amount, armored, down, vest && fighter.armor === 0);
 		if (!down) {
 			this.fighters.refresh(target.setup.id);
 			return;
@@ -431,6 +436,11 @@ export class CombatService {
 		this.fighters.refresh(target.setup.id);
 	}
 
+	private doingOf({ setup, root }: Body): Doing {
+		if (this.fighters.isHolding(setup.id)) return "carrying";
+		return root.AssemblyLinearVelocity.mul(FLAT).Magnitude > WALK_SPEED + 2 ? "sprinting" : "other";
+	}
+
 	private tellContact(
 		target: Body,
 		{ by, heavy, at }: Blow,
@@ -438,6 +448,7 @@ export class CombatService {
 		damage: number,
 		armored: boolean,
 		down: boolean,
+		stripped = false,
 	): void {
 		const gap = target.root.Position.sub(by.root.Position).mul(FLAT);
 		const push = gap.Magnitude > 0.1 ? gap.Unit : by.root.CFrame.LookVector;
@@ -454,6 +465,7 @@ export class CombatService {
 			push,
 			damage,
 			armored,
+			stripped,
 			down,
 			gives,
 		});

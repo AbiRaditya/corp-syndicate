@@ -13,6 +13,7 @@ import { settleTies } from "shared/family/community/ties";
 import { plural } from "shared/family/familyText";
 import { Rescue } from "shared/family/home/settle";
 import { applyOutcome, Fired, Practiced } from "shared/family/operations";
+import { Doing, Heavy, Proof } from "shared/family/people/history";
 import { Fate, RaidSide } from "shared/raid/casualties";
 import { Collection, Haul, Quote, valueOf } from "shared/raid/raidEconomy";
 import { rememberDefense, rememberRaid } from "shared/raid/raidRules";
@@ -34,6 +35,10 @@ export interface Participant {
 	readonly savedBy?: number;
 	/** Skills they really used. */
 	readonly practiced?: ReadonlyArray<Skill>;
+	/** What they were doing when they went down for the last time. */
+	readonly doing?: Doing;
+	/** What they did that may become a habit. */
+	readonly proofs?: ReadonlyArray<Omit<Proof, "id">>;
 }
 
 export interface LogLine {
@@ -70,6 +75,8 @@ export interface RaidOutcome {
 	/** Only when nothing got out. */
 	readonly collection?: Collection;
 	readonly keepsake?: Keepsake;
+	/** The owner was there from the start and stayed, so their guards fought for real. */
+	readonly present?: boolean;
 	/** What each side fired. */
 	readonly fired?: { readonly attacker?: Fired; readonly defender?: Fired };
 	readonly recovered: number;
@@ -155,6 +162,19 @@ function practicedBy(people: ReadonlyArray<Participant>): Array<Practiced> {
 }
 
 /** Returns undefined when this family has already settled this raid. */
+function proofsOf(people: ReadonlyArray<Participant>): Array<Proof> {
+	const out = new Array<Proof>();
+	for (const { id, proofs } of people) for (const proof of proofs ?? []) out.push({ ...proof, id });
+	return out;
+}
+
+/** Attackers chose to be there. Guards only count beside their own Boss. */
+function heavyIn(role: RaidSide, outcome: RaidOutcome): Array<Heavy> {
+	if (role === "defender" && (outcome.present !== true || outcome.offline)) return [];
+	const people = role === "attacker" ? outcome.attackers : outcome.guards;
+	return people.filter((each) => each.fate === "hurt").map((each) => ({ id: each.id, doing: each.doing ?? "other" }));
+}
+
 export function settleRaid(state: FamilyState, role: RaidSide, outcome: RaidOutcome, rng: Rng): RaidReport | undefined {
 	if (state.paid.includes(outcome.id)) return undefined;
 	const won = role === "attacker" ? gave(outcome.taken) : !gave(outcome.taken);
@@ -181,6 +201,8 @@ export function settleRaid(state: FamilyState, role: RaidSide, outcome: RaidOutc
 				.map((each) => ({ id: each.id, misses: each.fate === "rescued" ? 1 : 2 })),
 			rescuers: people.filter((each) => each.rescuer).map((each) => each.id),
 			practiced: practicedBy(people),
+			heavy: heavyIn(role, outcome),
+			proofs: proofsOf(people),
 			rescues: rescuesIn(people),
 			fired: role === "attacker" ? outcome.fired?.attacker : undefined,
 			now: outcome.at,

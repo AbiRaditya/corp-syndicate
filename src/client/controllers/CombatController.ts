@@ -15,6 +15,7 @@ import {
 	finishStrike,
 	HEAVY_HOLD_SECONDS,
 	newStance,
+	OPEN_SECONDS,
 	PLAIN_SKILL,
 	settle,
 	startStrike,
@@ -43,6 +44,8 @@ const TOUCH_HIP_DEGREES = 22;
 const TOUCH_ASSIST_RANGE = 75;
 /** A press just before the last strike is over still counts. */
 const EARLY_SECONDS = 0.3;
+/** A rival this near leaves no time to read. */
+const PRESSED_WITHIN = 20;
 /** Close enough for a lesson to be about you. */
 const LESSON_REACH = 14;
 
@@ -142,6 +145,23 @@ export class CombatController {
 		this.hud.setAim(this.aiming || this.guarding, gunOut, this.aiming && this.isBlocked(me), ordering);
 	}
 
+	/** Somebody on the other side is close enough to matter. */
+	public isPressed(): boolean {
+		const me = this.me();
+		if (me?.root === undefined || me.encounter === 0 || me.down) return false;
+		const at = me.root.Position;
+		return this.fighters.some(
+			(each) =>
+				!each.mine &&
+				!each.down &&
+				!each.sittingOut &&
+				each.encounter === me.encounter &&
+				each.team !== me.team &&
+				each.root !== undefined &&
+				each.root.Position.sub(at).Magnitude < PRESSED_WITHIN,
+		);
+	}
+
 	/** Where a click or the centre dot is pointing. */
 	public pointer(): Vector2 {
 		if (this.aiming || this.hud.isTouch()) return Workspace.CurrentCamera!.ViewportSize.div(2);
@@ -227,7 +247,7 @@ export class CombatController {
 		if (lands === undefined) return false;
 		this.strikes.FireServer(strike, this.aimPoint());
 		this.poser.strikeNow(me.id, weapon, strike, chainStep(this.stance), lands - now);
-		this.impact.swing(me, weapon, strike, lands - now);
+		this.impact.swing(me, weapon, strike, lands - now, chainStep(this.stance));
 		task.delay(lands - now, () => {
 			const landed = os.clock();
 			finishStrike(this.stance, weapon, this.wouldTouch(weapon), landed, PLAIN_SKILL);
@@ -256,8 +276,8 @@ export class CombatController {
 	/** A slow first punch comes with a word about what to do. */
 	private teach(event: FightEvent): void {
 		if (event.kind === "contact" && event.contact === "parried" && event.id === this.me()?.id) {
-			this.hud.setLesson("Parried. Now hit back while they stand open");
-			task.delay(2.5, () => this.hud.setLesson(undefined));
+			// Exactly as long as they stand open.
+			this.hud.lightStrike(OPEN_SECONDS);
 		}
 		if (event.kind !== "strike" || event.lesson !== true) return;
 		const [from, me] = [this.fighters.find((each) => each.id === event.id)?.root, this.me()?.root];

@@ -17,7 +17,8 @@ import {
 	useSizes,
 } from "client/ui/family/theme";
 import { firstName, initials } from "shared/family/familyText";
-import { Candidate } from "shared/family/familyTypes";
+import { Candidate, Recruit } from "shared/family/familyTypes";
+import { visibleScars } from "shared/family/people/history";
 import { buildFigure } from "shared/family/wardrobe/dress";
 import { Outfit, PARTS } from "shared/family/wardrobe/outfit";
 
@@ -25,10 +26,12 @@ import { Outfit, PARTS } from "shared/family/wardrobe/outfit";
 export interface Pictured {
 	readonly complexion: number;
 	readonly outfit: Outfit;
+	/** Healed scars that show. */
+	readonly marks?: number;
 }
 
-export function picture({ complexion, wardrobe }: Pick<Candidate, "complexion" | "wardrobe">): Pictured {
-	return { complexion, outfit: wardrobe.strip };
+export function picture(who: Pick<Candidate, "complexion" | "wardrobe"> & Pick<Recruit, "history">): Pictured {
+	return { complexion: who.complexion, outfit: who.wardrobe.strip, marks: visibleScars(who) };
 }
 
 interface LikenessProps {
@@ -44,16 +47,16 @@ interface LikenessProps {
 /** Somebody's likeness, drawn from what they wear. */
 export function Likeness({ person, whole = false, turn = 0, zoom = 1, grey = false }: LikenessProps) {
 	const ref = React.useRef<ViewportFrame>();
-	const { complexion, outfit } = person;
+	const { complexion, outfit, marks = 0 } = person;
 	const key = PARTS.map((part) => outfit[part]).join(",");
 	React.useEffect(() => {
 		const frame = ref.current;
 		if (frame === undefined) return;
-		const figure = buildFigure(outfit, complexion, whole);
+		const figure = buildFigure(outfit, complexion, whole, marks);
 		figure.Name = "Figure";
 		figure.Parent = frame;
 		return () => figure.Destroy();
-	}, [key, complexion, whole]);
+	}, [key, complexion, whole, marks]);
 	React.useEffect(() => {
 		const frame = ref.current;
 		if (frame === undefined) return;

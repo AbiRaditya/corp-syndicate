@@ -2,7 +2,17 @@
 
 import { Recruit } from "shared/family/familyTypes";
 
-export type MemoryKind = "hired" | "job" | "takeover" | "raid" | "rescue" | "carried" | "lesson" | "home" | "back";
+export type MemoryKind =
+	| "hired"
+	| "job"
+	| "takeover"
+	| "raid"
+	| "rescue"
+	| "carried"
+	| "lesson"
+	| "home"
+	| "back"
+	| "scar";
 
 export interface Memory {
 	readonly kind: MemoryKind;
@@ -17,7 +27,7 @@ export interface Memory {
 
 const KEPT = 12;
 /** Never crowded out by ordinary days. */
-const PRECIOUS: ReadonlyArray<MemoryKind> = ["hired", "rescue", "carried", "lesson", "back"];
+const PRECIOUS: ReadonlyArray<MemoryKind> = ["hired", "rescue", "carried", "lesson", "back", "scar"];
 
 export function remember(recruit: Recruit, memory: Memory): void {
 	const { memories } = recruit;

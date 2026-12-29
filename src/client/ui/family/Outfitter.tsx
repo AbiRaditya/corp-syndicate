@@ -19,6 +19,7 @@ import { coverText } from "shared/family/moves";
 import { CrewSize } from "shared/raid/raidEconomy";
 import { billFor, guardText, lootText, riskText as dangerText, shortText } from "shared/raid/raidText";
 import { reviveWarning } from "shared/family/safety";
+import { limitWarning } from "shared/family/people/history";
 
 /** Still here this long after confirming means the server said no, so look at how things stand now. */
 const ANSWER_SECONDS = 4;
@@ -35,6 +36,7 @@ interface SeatProps extends Placed {
 function Seat({ recruit, price, aboard, full, onPress, order }: SeatProps) {
 	const { compact } = useSizes();
 	const size = compact ? 42 : 62;
+	const warning = limitWarning(recruit);
 	return (
 		<Card order={order} shade={aboard ? "picked" : "quiet"}>
 			<Beside
@@ -50,6 +52,7 @@ function Seat({ recruit, price, aboard, full, onPress, order }: SeatProps) {
 					<Note
 						text={`${SPECIALTIES[recruit.specialty].title} · ${rankOf(recruit.level)} · ${!aboard && full ? "both seats are taken" : price > 0 ? `adds ${money(price)}` : "adds nothing"}`}
 					/>
+					{aboard && warning !== undefined && <Note text={`${warning}.`} tone="bad" />}
 				</Beside>
 			</Beside>
 		</Card>

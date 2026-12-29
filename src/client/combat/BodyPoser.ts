@@ -14,6 +14,7 @@ import {
 	PISTOL_LOW,
 	PISTOL_UP,
 	RELOADING,
+	RELOADING_BELT,
 	SHOTGUN_LOW,
 	SHOTGUN_UP,
 	STANCES,
@@ -34,6 +35,13 @@ const EASY = 13;
 const SNAP = 34;
 const HIT_LEAD = 0.07;
 const THROUGH_SECONDS = 0.2;
+/** All that weight has to go somewhere, and comes back slowly. */
+const HEAVY_THROUGH_SECONDS = 0.38;
+/** Both stand still for a moment when a blow lands. Only what you see: the fight itself goes on. */
+const LIGHT_PAUSE = 0.06;
+const HEAVY_PAUSE = 0.1;
+/** One hand goes to the belt and back this often while loading. */
+const RELOAD_BEAT = 0.5;
 /** A strike of your own is drawn at once. The server's word on it comes this much later at most. */
 const ECHO_SECONDS = 0.6;
 const STIFFNESS = 210;
@@ -207,16 +215,25 @@ export class BodyPoser {
 		const { armored, contact, gives, heavy, push, weapon } = event;
 		const target = this.dolls.get(event.id);
 		const attacker = this.dolls.get(event.by);
-		const pause = heavy ? 0.085 : 0.045;
-		if (attacker !== undefined && !isGun(weapon)) attacker.frozenUntil = now + pause;
+		const pause = heavy ? HEAVY_PAUSE : LIGHT_PAUSE;
+		if (attacker !== undefined && !isGun(weapon)) {
+			attacker.frozenUntil = now + pause;
+			const { playing } = attacker;
+			if (playing !== undefined) {
+				const { back, hit, through } = playing.swing;
+				// The swing goes on where it stopped, or bounces off whatever stopped it.
+				const after = contact === "blocked" ? back : through;
+				attacker.playing = { ...playing, swing: { back, hit, through: after }, landsAt: now + pause - 0.03 };
+			}
+		}
 		if (attacker !== undefined && contact === "parried") {
 			this.jolt(attacker, "RightShoulder", new Vector3(500, 0, 700));
 			this.jolt(attacker, "Waist", new Vector3(-300, -200, 0));
 		}
 		if (target === undefined) return;
+		target.frozenUntil = now + pause;
 		// Joints that give way are moved by the server, and look the same to everyone.
 		if (gives) return;
-		target.frozenUntil = now + pause;
 		const way = target.root.CFrame.VectorToObjectSpace(push);
 		if (contact === "blocked" || contact === "parried") {
 			const size = contact === "parried" ? 200 : 380;
@@ -226,7 +243,7 @@ export class BodyPoser {
 			return;
 		}
 		// Whatever pushes them back bends them back, and their head follows late and goes farther.
-		const size = armored ? 180 : heavy ? 1000 : isGun(weapon) ? 620 : 480;
+		const size = armored ? 180 : heavy ? 1200 : isGun(weapon) ? 620 : 480;
 		const bend = new Vector3(-way.Z, 0, -way.X);
 		const twist = (math.random() - 0.5) * size * 0.7;
 		this.jolt(target, "Waist", bend.mul(size).add(new Vector3(0, twist, 0)));
@@ -247,7 +264,9 @@ export class BodyPoser {
 		if (playing !== undefined) {
 			if (now < playing.landsAt - HIT_LEAD) return { pose: playing.swing.back, speed: SNAP * 0.7 };
 			if (now < playing.landsAt + 0.03) return { pose: playing.swing.hit, speed: SNAP * 1.7 };
-			if (now < playing.landsAt + THROUGH_SECONDS) return { pose: playing.swing.through, speed: SNAP };
+			const heavy = playing.strike === "heavy";
+			if (now < playing.landsAt + (heavy ? HEAVY_THROUGH_SECONDS : THROUGH_SECONDS))
+				return { pose: playing.swing.through, speed: heavy ? SNAP * 0.6 : SNAP };
 			doll.playing = undefined;
 		}
 		if (view.holding !== "") return undefined;
@@ -259,7 +278,10 @@ export class BodyPoser {
 			return { pose: GUARDS[view.weapon], speed: SNAP };
 		if (!view.drawn) return undefined;
 		if (isGun(view.weapon)) {
-			if (view.reloading) return { pose: RELOADING, speed: EASY };
+			if (view.reloading) {
+				const belt = now % RELOAD_BEAT < RELOAD_BEAT * 0.45;
+				return { pose: belt ? RELOADING_BELT : RELOADING, speed: EASY * 1.3 };
+			}
 			const up = now < doll.aimUntil || (this.aiming && view.mine && view.slot === 0);
 			if (view.weapon === "pistol") return { pose: up ? PISTOL_UP : PISTOL_LOW, speed: up ? SNAP : EASY };
 			return { pose: up ? SHOTGUN_UP : SHOTGUN_LOW, speed: up ? SNAP : EASY };

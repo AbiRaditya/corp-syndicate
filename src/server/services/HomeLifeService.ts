@@ -11,6 +11,7 @@ import { SEATED } from "server/jobs/tuesday/poses";
 import { strike } from "server/world/StripDisplay";
 import { createCrewModel } from "server/world/CrewModels";
 import { distance } from "shared/carry/carryRules";
+import { visibleScars } from "shared/family/people/history";
 import { findRecruit } from "shared/family/familyRules";
 import { Recruit } from "shared/family/familyTypes";
 import { farewellFor, finishFarewell, waitingFarewell } from "shared/family/home/farewell";
@@ -163,7 +164,7 @@ export class HomeLifeService {
 			// Held in place by hand: the sitting animation expects a real seat.
 			for (const part of model.GetDescendants()) if (part.IsA("BasePart")) part.Anchored = true;
 			strike(model, SEATED);
-			dressBody(model, recruit.wardrobe.home, recruit.complexion);
+			dressBody(model, recruit.wardrobe.home, recruit.complexion, undefined, visibleScars(recruit));
 			model.FindFirstChild("Prop")?.Destroy();
 			giveProp(model, at.prop);
 		}

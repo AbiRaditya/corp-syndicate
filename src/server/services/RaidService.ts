@@ -26,6 +26,7 @@ import {
 import { Stage, StageService } from "server/services/StageService";
 import { arrange, buildDistrict, lightBay } from "server/world/WorldBuilder";
 import { distance, Point } from "shared/carry/carryRules";
+import { HabitId } from "shared/crew/tasks";
 import { ALARMS, crateSpots, postOf } from "shared/defense/layout";
 import { DefensePlan, ORIGINAL_PLAN } from "shared/defense/plan";
 import { cardFor, DefenseSheet, PostedGuard, RivalCard, sheetOf, strengthOf } from "shared/defense/sheet";
@@ -726,6 +727,13 @@ export class RaidService {
 		return raid.guards.find((each) => each.body === body)?.posted?.recruit.id ?? 0;
 	}
 
+	private proofsOf(id: string): Array<{ habit: HabitId; partner?: string }> {
+		const out = new Array<{ habit: HabitId; partner?: string }>();
+		for (const [habit, partner] of this.fighters.get(id)?.proofs ?? new Map<HabitId, string>())
+			out.push({ habit, partner: partner !== "" ? partner : undefined });
+		return out;
+	}
+
 	private outcomeOf(raid: Raid, now: number): RaidOutcome {
 		const { sheet, rescues, attacker, quote } = raid;
 		const taken = addUp(raid.delivered);
@@ -736,6 +744,8 @@ export class RaidService {
 			rescuer: raid.rescuers.has(body),
 			savedBy: this.numberOf(raid, raid.savedBy.get(body)),
 			practiced: this.fighters.practiceOf(body),
+			doing: this.fighters.get(body)?.doing,
+			proofs: this.proofsOf(body),
 		});
 		const attackers = new Array<Participant>();
 		const levels = new Array<number>();
@@ -762,6 +772,7 @@ export class RaidService {
 			defenderId: sheet.id,
 			defenderName: sheet.name,
 			offline: raid.defender === undefined || raid.defender.gone,
+			present: raid.present,
 			revenge: raid.revenge,
 			quote,
 			exposed: sheet.haul,

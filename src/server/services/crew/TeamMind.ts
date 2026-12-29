@@ -26,6 +26,8 @@ const SHARE_SECONDS = 0.25;
 const BEGINS_WITHIN = 24;
 /** What the Boss stands beside is theirs to take. After this long without touching it, anybody may. */
 const LEFT_TO_BOSS_SECONDS = 3;
+/** A rival this near to somebody with full hands makes it a trip worth telling. */
+const CONTESTED_WITHIN = 20;
 /** Told to come back, they are back once they are this near. */
 const BACK_WITHIN = 9;
 /** What they could not reach is worth another try after this long. */
@@ -57,6 +59,8 @@ interface Team {
 	nextAt: number;
 	/** Since when the Boss has stood beside each thing without touching it. */
 	readonly beside: Map<number, number>;
+	/** Trips a rival came close to, by who carries, with everyone who looked after them on the way. */
+	readonly contested: Map<string, Set<Body>>;
 }
 
 export class TeamMind {
@@ -79,6 +83,7 @@ export class TeamMind {
 			// Set down on purpose: nobody picks it up again without being told.
 			if (body.setup.isPlayer) this.teams.get(body.setup.owner)?.permits.close(itemId);
 		};
+		carry.onLoaded = (body) => this.loaded(body);
 	}
 
 	/** Look at things again right away. */
@@ -104,6 +109,7 @@ export class TeamMind {
 				turnedSince: undefined,
 				nextAt: 0,
 				beside: new Map<number, number>(),
+				contested: new Map<string, Set<Body>>(),
 			};
 			this.teams.set(owner, team);
 		}
@@ -120,6 +126,7 @@ export class TeamMind {
 		}
 		const situation = this.look(team, claims, boss, mates);
 		const tasks = assign(situation);
+		this.watchTrips(team, boss, mates, situation.threats);
 		for (const mate of mates) {
 			const { id } = mate.body.setup;
 			const task = tasks.get(id);
@@ -189,6 +196,43 @@ export class TeamMind {
 		const source = this.carry.placeOf(itemId);
 		if (source !== undefined) team.permits.spend(source);
 		team.permits.close(itemId);
+	}
+
+	/** What a habit grows from: a rival near somebody with full hands, and who stood by them. */
+	private watchTrips(
+		{ contested }: Team,
+		boss: Body,
+		mates: ReadonlyArray<Mate>,
+		threats: ReadonlyArray<Threat>,
+	): void {
+		const people = [boss, ...mates.map((mate) => mate.body)];
+		for (const carrier of people) {
+			const { id } = carrier.setup;
+			const held = this.carry.board.carriedBy(id);
+			if (held === undefined || held.kind === "person") {
+				contested.delete(id);
+				continue;
+			}
+			const at = this.fighters.pointOf(carrier);
+			if (!threats.some((threat) => distance(threat.at, at) <= CONTESTED_WITHIN)) continue;
+			const beside = contested.get(id) ?? new Set<Body>();
+			contested.set(id, beside);
+			for (const { body, given, task } of mates) {
+				const order = given ?? task?.order;
+				const guards = order?.kind === "protect" || order?.kind === "cover";
+				if (guards && order.allyId === id) beside.add(body);
+			}
+		}
+	}
+
+	private loaded(body: Body): void {
+		const team = this.teams.get(body.setup.owner);
+		const beside = team?.contested.get(body.setup.id);
+		if (beside === undefined) return;
+		team!.contested.delete(body.setup.id);
+		const { isPlayer, name } = body.setup;
+		if (!isPlayer) body.proofs.set("courier", "");
+		for (const friend of beside) friend.proofs.set("watch", isPlayer ? "the Boss" : name);
 	}
 
 	/** Called back: once they are there with empty hands they make themselves useful again. */

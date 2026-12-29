@@ -16,6 +16,7 @@ import { Chore, HandsService } from "server/services/HandsService";
 import { Stage } from "server/services/StageService";
 import { arrange, buildDistrict } from "server/world/WorldBuilder";
 import { distance } from "shared/carry/carryRules";
+import { Heavy } from "shared/family/people/history";
 import { CHAPTERS, phaseOf, tacticOf, Target } from "shared/campaign/chapters";
 import { STAND_SECONDS } from "shared/campaign/lastStand";
 import { leadAfter } from "shared/campaign/next";
@@ -247,11 +248,16 @@ export class CampaignService {
 		const { families, stages, fighters, remotes } = this.on;
 		if (!this.takeovers.delete(family.id)) return;
 		const hurt = new Array<{ id: number; misses: number }>();
+		const heavy = new Array<Heavy>();
 		takeover.crew.forEach((body, index) => {
 			const id = lineup.crew[index];
 			if (takeover.saved.has(body)) hurt.push({ id, misses: 1 });
-			else if (fighters.get(body)?.fighter.downSince !== undefined) hurt.push({ id, misses: 2 });
+			else if (fighters.get(body)?.fighter.downSince !== undefined) {
+				hurt.push({ id, misses: 2 });
+				if (won && !again && !fight.atHome) heavy.push({ id, doing: fighters.get(body)!.doing });
+			}
 		});
+		const proofs = fight.atHome ? [] : families.proofsOf(family);
 		const people = [bossId(family.id), ...takeover.crew];
 		const fired = fighters.firedBy(people);
 		// At home, rounds come out of what was set aside there.
@@ -285,6 +291,9 @@ export class CampaignService {
 				minutes: 0,
 				pay: { cash: 0, crates: 0 },
 				hurt,
+				heavy,
+				proofs,
+				place: `the fight for ${title}`,
 				rescuers: [...takeover.rescuers],
 				rescues: takeover.rescues,
 				practiced,

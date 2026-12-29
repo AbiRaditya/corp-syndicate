@@ -8,6 +8,7 @@ import { DistrictService } from "server/services/DistrictService";
 import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { OpenSave, savesAreReal } from "server/services/SaveService";
 import { nextMelee } from "shared/combat/weapons";
+import { equipHabit, hideScars, isHabit, Proof, visibleScars } from "shared/family/people/history";
 import { planProblem } from "shared/defense/layout";
 import { DefensePlan, parsePlan } from "shared/defense/plan";
 import { usablePlan } from "shared/defense/sheet";
@@ -347,6 +348,18 @@ export class FamilyService {
 		return undefined;
 	}
 
+	/** What the field crew did on this operation that may become a habit. */
+	public proofsOf(family: Family): Array<Proof> {
+		const out = new Array<Proof>();
+		for (const [slot, id] of family.seats) {
+			const proofs = this.fighters.get(crewId(family.id, slot))?.proofs;
+			if (proofs === undefined) continue;
+			for (const [habit, partner] of proofs)
+				out.push({ id, habit, partner: partner !== "" ? partner : undefined });
+		}
+		return out;
+	}
+
 	/** Who in the field crew really used a skill on this operation. */
 	public practiceOf(family: Family): Array<Practiced> {
 		const out = new Array<Practiced>();
@@ -424,7 +437,7 @@ export class FamilyService {
 		const family = body !== undefined ? this.families.get(body.setup.owner) : undefined;
 		const recruit = family !== undefined ? this.recruitOf(family, fighterId) : undefined;
 		if (body !== undefined && recruit !== undefined)
-			dressBody(body.model, recruit.wardrobe[slot], recruit.complexion);
+			dressBody(body.model, recruit.wardrobe[slot], recruit.complexion, undefined, visibleScars(recruit));
 	}
 
 	/** Where someone in this slot spends their time while the Boss is at home. */
@@ -497,7 +510,17 @@ export class FamilyService {
 
 		let refusal: string | undefined;
 		if (kind === "weapon" && isWhole(id)) this.changeWeapon(family, id);
-		else if (kind === "train" && isWhole(id) && typeIs(ask.spend, "table")) {
+		else if (kind === "habit" && isWhole(id)) {
+			const recruit = findRecruit(state, id);
+			if (recruit === undefined || recruit.fellAt !== undefined) return undefined;
+			if (ask.habit !== undefined && !isHabit(ask.habit)) return undefined;
+			refusal = equipHabit(recruit, ask.habit);
+			this.updateStats(family);
+		} else if (kind === "scars" && isWhole(id) && typeIs(ask.hidden, "boolean")) {
+			const recruit = findRecruit(state, id);
+			if (recruit !== undefined) hideScars(recruit, ask.hidden);
+			this.dressAtHome(family);
+		} else if (kind === "train" && isWhole(id) && typeIs(ask.spend, "table")) {
 			refusal = this.trainThem(family, id, ask.spend as Record<string, unknown>);
 		} else if (kind === "look" && isWhole(id) && SLOTS_OF_LOOKS.some((each) => each.id === ask.slot)) {
 			refusal = saveLook(state, id, ask.slot as Slot, ask.outfit);

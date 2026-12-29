@@ -82,6 +82,7 @@ export class CarryService {
 	/** Something is in somebody's hands now, or was put down on purpose. */
 	public onTaken: (body: Body, itemId: number) => void = () => {};
 	public onPutDown: (body: Body, itemId: number) => void = () => {};
+	public onLoaded: (body: Body, itemId: number) => void = () => {};
 
 	constructor(private readonly fighters: FighterService) {
 		this.folder = new Instance("Folder");
@@ -362,10 +363,12 @@ export class CarryService {
 		this.show(item, body.root);
 		if (saved !== undefined) {
 			this.fighters.refresh(saved.setup.id);
+			body.proofs.set("responder", saved.setup.name);
 			this.watches.get(item.district)?.saved(saved.setup.id, body.setup.id);
 		}
 		this.describeHands(body);
 		const pile = this.piles.get(item.id);
+		if (pile !== undefined && result.action === "deliver") this.onLoaded(body, item.id);
 		if (pile !== undefined && result.action === "deliver")
 			this.watches.get(item.district)?.delivered(item.id, pile);
 	}

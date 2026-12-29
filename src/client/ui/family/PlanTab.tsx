@@ -10,6 +10,7 @@ import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { companyText } from "shared/defense/editor";
 import { SPECIALTIES } from "shared/family/crewTraits";
+import { limitWarning } from "shared/family/people/history";
 import { Target } from "shared/campaign/chapters";
 import { assignedTo } from "shared/family/familyRules";
 import { firstName } from "shared/family/familyText";
@@ -79,6 +80,12 @@ function Planning({ street, people, company, onTactic }: PlanningProps) {
 							text={`${firstName(each.name)}: ${SPECIALTIES[each.specialty].text.lower()}`}
 						/>
 					))}
+					{!stand &&
+						people.mapFiltered((each) => {
+							const warning = limitWarning(each);
+							if (warning === undefined) return undefined;
+							return <Text key={`Limit${each.id}`} size="small" tone="bad" text={`${warning}.`} />;
+						})}
 				</Card>
 			</Side>
 			<Side on="paper" gap={compact ? 5 : 8}>

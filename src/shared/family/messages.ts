@@ -1,6 +1,7 @@
 /** What the server and the management screens say to each other. */
 
 import { OfferId, Purse } from "shared/shop/offers";
+import { HabitId } from "shared/crew/tasks";
 import { CommunityRequest, CommunityView } from "shared/family/community/view";
 import { FamilyCard } from "shared/family/card";
 import { DefensePlan } from "shared/defense/plan";
@@ -38,6 +39,10 @@ export type ManageRequest =
 	| { readonly kind: "assign"; readonly id: number; readonly to: Assignment }
 	/** Steps to the next weapon. */
 	| { readonly kind: "weapon"; readonly id: number }
+	/** Lead with a habit they have learned, or with none. */
+	| { readonly kind: "habit"; readonly id: number; readonly habit?: HabitId }
+	/** Healed marks can be hidden. What they cost stays. */
+	| { readonly kind: "scars"; readonly id: number; readonly hidden: boolean }
 	/** Turn flashes, shaking and vibration down, or back up. */
 	| { readonly kind: "calm"; readonly on: boolean }
 	| { readonly kind: "invest"; readonly id: number }

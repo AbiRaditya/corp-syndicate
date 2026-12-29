@@ -10,13 +10,14 @@ import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
-import { SPECIALTIES } from "shared/family/crewTraits";
+import { SPECIALTIES, statsOf } from "shared/family/crewTraits";
 import { assignedTo, incomeFor, isHealthy, LIMITS, rateOf, REVIVE_COST } from "shared/family/familyRules";
 import { expectedIncome, firstName, going, HIGH_RISK_LABEL, listNames, plural } from "shared/family/familyText";
 import { Recruit } from "shared/family/familyTypes";
 import { bondLine, pairIdea } from "shared/family/home/bonds";
 import { coverText, previewMove } from "shared/family/moves";
 import { WALLET_PER_MINUTE } from "shared/family/operations";
+import { HABIT_INFO, historyOf, LIMIT_INFO, limitWarning } from "shared/family/people/history";
 import { workAhead } from "shared/family/projects";
 import { JobId, JOBS } from "shared/jobs/catalog";
 import { jobLocks } from "shared/jobs/unlocks";
@@ -55,6 +56,17 @@ function Seat({ recruit, coming, note, bad, order }: SeatProps) {
 			</Beside>
 		</Card>
 	);
+}
+
+/** What to know about somebody who comes along: what they do, their habit, and what an old injury costs. */
+function goingNote(recruit: Recruit): string {
+	const { active, limit } = historyOf(recruit);
+	const parts = [SPECIALTIES[recruit.specialty].text];
+	if (active !== undefined) parts.push(HABIT_INFO[active].title);
+	if (limit?.kind === "wrist")
+		parts.push("%s, %.2f s pickup".format(LIMIT_INFO.wrist.title, statsOf(recruit).pickupSeconds));
+	else if (limit !== undefined) parts.push(LIMIT_INFO[limit.kind].title);
+	return parts.join(" · ");
 }
 
 /** Two people who do better side by side. Only an idea: the Boss sends whoever they like. */
@@ -158,12 +170,7 @@ export function CrewTab() {
 				<Side keep="crew" gap={compact ? 6 : 10}>
 					<Kicker text={`Field crew / You and ${crew.size()} of ${LIMITS.field}`} />
 					{crew.map((each) => (
-						<Seat
-							key={`Going${each.id}`}
-							recruit={each}
-							coming={true}
-							note={`${SPECIALTIES[each.specialty].text}`}
-						/>
+						<Seat key={`Going${each.id}`} recruit={each} coming={true} note={goingNote(each)} />
 					))}
 					{crew.size() === 0 && <Note text="Nobody comes along. Every job can be done alone." />}
 					<Text
@@ -227,6 +234,12 @@ export function CrewTab() {
 								: "Somebody who goes down misses two operations, or one if they are carried out."
 						}
 					/>
+					{!highRisk &&
+						crew.mapFiltered((each) => {
+							const warning = limitWarning(each);
+							if (warning === undefined) return undefined;
+							return <Text key={`Limit${each.id}`} size="small" tone="bad" text={`${warning}.`} />;
+						})}
 				</Side>
 			</Split>
 		</Page>

@@ -11,6 +11,8 @@ const NOTICE_SECONDS = 4;
 const READ_SECONDS = 1.2;
 const READ_PER_LETTER = 0.035;
 const GLANCE_SECONDS = 2.2;
+/** After this long they say it anyway: it may be about the work. */
+const MOST_HUSHED_SECONDS = 10;
 
 export class AlertButtons {
 	private readonly gui = new Instance("ScreenGui");
@@ -23,6 +25,8 @@ export class AlertButtons {
 	/** Lines still to be shown, so nobody is cut off by the next one. */
 	private readonly lines = new Array<string>();
 	private speaking = false;
+	/** In the middle of a fight on a small screen, talk can wait. */
+	private hushed = false;
 	/** Set once the Boss has answered, so the question does not come back. */
 	private answered = false;
 	/** Raiders switch to the other way in while preparing. */
@@ -137,6 +141,10 @@ export class AlertButtons {
 		this.caption.Visible = false;
 	}
 
+	public setHushed(on: boolean): void {
+		this.hushed = on && isCompact(this.gui.AbsoluteSize);
+	}
+
 	/** Someone speaks. Lines wait their turn. */
 	public showCaption(who: string, line: string): void {
 		this.lines.push(`<font color="#ffbe5a">${who}</font>  ${line}`);
@@ -144,7 +152,10 @@ export class AlertButtons {
 		this.speaking = true;
 		task.spawn(() => {
 			while (this.lines.size() > 0) {
-				const text = this.lines.remove(0)!;
+				const waitedFrom = os.clock();
+				while (this.hushed && os.clock() - waitedFrom < MOST_HUSHED_SECONDS) task.wait(0.1);
+				const text = this.lines.remove(0);
+				if (text === undefined) break;
 				this.caption.Text = text;
 				this.caption.Visible = true;
 				const since = os.clock();

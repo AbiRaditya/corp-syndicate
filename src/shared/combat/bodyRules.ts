@@ -46,10 +46,10 @@ const VEST: Reaction = { state: "reactive", joints: ["Waist"], torque: 330, seco
 const STRONG: Reaction = {
 	state: "powered",
 	joints: ["Waist", "Neck", "RightShoulder", "LeftShoulder", "RightElbow", "LeftElbow"],
-	torque: 170,
-	seconds: 0.36,
+	torque: 150,
+	seconds: 0.44,
 	on: "chest",
-	push: 26,
+	push: 34,
 };
 
 export function reactionTo({ contact, weapon, heavy, armored, right }: Hit): Reaction {

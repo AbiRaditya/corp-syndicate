@@ -57,8 +57,8 @@ export class LastStandShowdown extends Showdown {
 		this.ledger = carry.put(scene.site, pile, scene.world(LEDGER_SPOT), scene.world(VAN_DROP), "the ledger");
 		carry.allow(scene.site, `job:${scene.family.id}`);
 		this.hire([
-			{ name: "Runner", weapon: "fists", at: { ...FIRST_PAIR[0], y: 0 }, jacket: TOLLMEN },
-			{ name: "Tollman", weapon: "bat", at: { ...FIRST_PAIR[1], y: 0 }, jacket: TOLLMEN },
+			{ name: "Runner", weapon: "fists", at: { ...FIRST_PAIR[0], y: 0 }, jacket: TOLLMEN, van: VAN_DROP },
+			{ name: "Tollman", weapon: "bat", at: { ...FIRST_PAIR[1], y: 0 }, jacket: TOLLMEN, van: VAN_DROP },
 		]);
 		scene.say(SILAS, "Ninety seconds. That's all your little ledger is worth to me.");
 	}
@@ -96,8 +96,8 @@ export class LastStandShowdown extends Showdown {
 		this.arrived = true;
 		const { scene } = this;
 		this.hire([
-			{ name: SILAS, weapon: "crowbar", at: { ...SECOND_PAIR[0], y: 0 }, jacket: SILAS_JACKET },
-			{ name: "Runner", weapon: "fists", at: { ...SECOND_PAIR[1], y: 0 }, jacket: TOLLMEN },
+			{ name: SILAS, weapon: "crowbar", at: { ...SECOND_PAIR[0], y: 0 }, jacket: SILAS_JACKET, van: VAN_DROP },
+			{ name: "Runner", weapon: "fists", at: { ...SECOND_PAIR[1], y: 0 }, jacket: TOLLMEN, van: VAN_DROP },
 		]);
 		const guards = new Array<Spot>();
 		for (const id of scene.on.families.guards(scene.family)) {

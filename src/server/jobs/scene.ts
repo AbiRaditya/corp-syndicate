@@ -81,6 +81,8 @@ export interface Rival {
 	readonly jacket?: Color3;
 	/** Less than usual for someone who isn't here to fight. */
 	readonly health?: number;
+	/** Where they carry what they take. Without one they only defend their post. */
+	readonly van?: Spot;
 }
 
 interface Moving {
@@ -181,7 +183,7 @@ export class Scene {
 	}
 
 	public hire(rivals: ReadonlyArray<Rival>): void {
-		for (const { name, weapon, at, walksTo, jacket, health } of rivals) {
+		for (const { name, weapon, at, walksTo, jacket, health, van } of rivals) {
 			const id = `job:${this.family.id}:${this.rivals.size()}`;
 			this.rivals.push(id);
 			const post = { ...this.world(at), floor: at.y };
@@ -204,7 +206,7 @@ export class Scene {
 					teaches: this.tutorial,
 				},
 				{
-					rescueAt: post,
+					rescueAt: van !== undefined ? this.world(van) : post,
 					defending: true,
 					ready: () => {
 						if (health !== undefined) this.weaken(id, health);

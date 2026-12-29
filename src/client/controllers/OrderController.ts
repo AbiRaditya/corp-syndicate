@@ -30,6 +30,7 @@ const Workspace = game.GetService("Workspace");
 const COLORS = [CREAM, Color3.fromRGB(236, 160, 60)];
 /** A key held longer than this chooses when it is let go. A tap leaves the wheel open. */
 const HELD_SECONDS = 0.22;
+const SAME_CLICK_SECONDS = 0.15;
 
 const MEANS: Record<Command, string> = {
 	hold: "Stays there and fights within reach, until you say otherwise",
@@ -237,7 +238,11 @@ export class OrderController {
 		this.wheel.close();
 		this.hud.setWheel(false);
 		this.asking = command;
-		this.combat.onConfirm = () => this.pointAt(this.combat.pointer());
+		const since = os.clock();
+		this.combat.onConfirm = () => {
+			// The click that chose the order does not also point at something.
+			if (os.clock() - since > SAME_CLICK_SECONDS) this.pointAt(this.combat.pointer());
+		};
 		this.combat.onCancel = () => this.close();
 	}
 

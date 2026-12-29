@@ -18,14 +18,8 @@ const MIDDLE = 0.4;
 /** How far a mouse has to go for a flick, when it is nowhere near the wheel. */
 const FLICK = 46;
 const PART = 360 / WHEEL.size();
-
-/** Half of everything is see-through, with a sharp edge: two of these on top of each other leave one slice. */
-const HALF = new NumberSequence([
-	new NumberSequenceKeypoint(0, 1),
-	new NumberSequenceKeypoint(0.499, 1),
-	new NumberSequenceKeypoint(0.501, 0),
-	new NumberSequenceKeypoint(1, 0),
-]);
+/** Degrees that one strip of the lit part covers. */
+const STRIP = 1.5;
 
 export interface WheelView {
 	readonly name: string;
@@ -98,8 +92,7 @@ export class CommandWheel {
 	private readonly gui = new Instance("ScreenGui");
 	/** A button, so a thumb on it does not turn the camera. */
 	private readonly face = new Instance("TextButton");
-	private readonly slice = new Instance("CanvasGroup");
-	private readonly cuts = [new Instance("UIGradient"), new Instance("UIGradient")] as const;
+	private readonly slice = new Instance("Frame");
 	private readonly parts = new Map<
 		Command,
 		{ readonly icon: Frame; readonly label: TextLabel; readonly note: TextLabel }
@@ -139,21 +132,28 @@ export class CommandWheel {
 		outline(face, BRASS, 2);
 		face.Parent = gui;
 
-		// The lit part: a brass disc, cut twice.
+		// The lit part: a fan of thin strips, because nothing round can be cut to a slice.
 		slice.Name = "Lit";
 		slice.Size = UDim2.fromScale(1, 1);
+		slice.AnchorPoint = new Vector2(0.5, 0.5);
+		slice.Position = UDim2.fromScale(0.5, 0.5);
 		slice.BackgroundTransparency = 1;
 		slice.Visible = false;
-		const disc = new Instance("Frame");
-		disc.Size = UDim2.fromScale(1, 1);
-		disc.BackgroundColor3 = BRASS;
-		disc.BorderSizePixel = 0;
-		round(disc, new UDim(0.5, 0));
-		disc.Parent = slice;
-		this.cuts[0].Transparency = HALF;
-		this.cuts[0].Parent = slice;
-		this.cuts[1].Transparency = HALF;
-		this.cuts[1].Parent = disc;
+		for (let turn = -PART / 2 + STRIP / 2; turn < PART / 2; turn += STRIP) {
+			const ray = new Instance("Frame");
+			ray.Name = "Ray";
+			ray.AnchorPoint = new Vector2(0.5, 0.5);
+			ray.Position = UDim2.fromScale(0.5, 0.5);
+			ray.Size = UDim2.fromScale(math.rad(STRIP) * 0.62, 1);
+			ray.BackgroundTransparency = 1;
+			ray.Rotation = turn;
+			const strip = new Instance("Frame");
+			strip.Size = UDim2.fromScale(1, (1 - MIDDLE) / 2 + 0.02);
+			strip.BackgroundColor3 = BRASS;
+			strip.BorderSizePixel = 0;
+			strip.Parent = ray;
+			ray.Parent = slice;
+		}
 		slice.Parent = face;
 
 		WHEEL.forEach((command, index) => {
@@ -244,7 +244,14 @@ export class CommandWheel {
 		this.later.button.Activated.Connect(() => this.onMode(true));
 
 		face.InputBegan.Connect((input) => {
-			if (input.UserInputType === Enum.UserInputType.Touch) this.thumb = input;
+			if (input.UserInputType === Enum.UserInputType.MouseButton1) {
+				// A click on the wheel stays here and never reaches the attack button.
+				this.follow();
+				this.release();
+			}
+			if (input.UserInputType !== Enum.UserInputType.Touch) return;
+			this.thumb = input;
+			this.point(new Vector2(input.Position.X, input.Position.Y));
 		});
 		UserInputService.InputChanged.Connect((input) => {
 			if (!gui.Enabled) return;
@@ -316,12 +323,7 @@ export class CommandWheel {
 		}
 		const usable = lit !== undefined && view.problems[lit] === undefined;
 		this.slice.Visible = usable;
-		if (usable) {
-			const middle = WHEEL.indexOf(lit) * PART;
-			// A gradient runs to the right, and the wheel is read from the top.
-			this.cuts[0].Rotation = middle - (90 - PART / 2) - 90;
-			this.cuts[1].Rotation = middle + (90 - PART / 2) - 90;
-		}
+		if (usable) this.slice.Rotation = WHEEL.indexOf(lit) * PART;
 		this.now.setMain(!view.signal);
 		this.later.setMain(view.signal);
 		this.later.button.TextTransparency = view.canWait ? 0 : 0.5;
@@ -378,11 +380,11 @@ export class CommandWheel {
 		this.modes.Size = UDim2.fromOffset(wide, tall);
 		this.modes.AnchorPoint = new Vector2(0.5, 0);
 		this.modes.Position = this.face.Position.add(UDim2.fromOffset(0, wide / 2 + (small ? 10 : 18)));
-		// On a phone it stays clear of both thumbs.
-		const room = small ? math.min(330, screen.X - wide - right - 230) : 460;
-		this.info.AnchorPoint = small ? new Vector2(1, 1) : new Vector2(0.5, 1);
+		// Always beside the wheel. On a phone it stays clear of both thumbs.
+		const room = small ? math.min(330, screen.X - wide - right - 230) : math.min(460, screen.X - wide - right - 40);
+		this.info.AnchorPoint = new Vector2(1, 1);
 		this.info.Size = UDim2.fromOffset(math.max(200, room), 48);
-		this.info.Position = small ? new UDim2(1, -right - wide - 18, 1, -10) : new UDim2(0.5, 0, 1, -84);
+		this.info.Position = new UDim2(1, -right - wide - 18, 1, small ? -10 : -84);
 		const share = wide / 292;
 		for (const [, { label }] of this.parts) label.TextSize = math.clamp(math.floor(17 * share), 15, 22);
 		this.name.TextSize = math.clamp(math.floor(19 * share), 17, 25);

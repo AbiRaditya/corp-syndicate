@@ -60,6 +60,8 @@ export class CombatController {
 	private readonly guards = waitForRemote(RemoteName.Guard);
 	/** While a recruit is selected the attack button confirms the order instead. */
 	public onConfirm: (() => void) | undefined;
+	/** The other mouse button forgets about it. */
+	public onCancel: (() => void) | undefined;
 
 	constructor(
 		private readonly hud: Hud,
@@ -126,7 +128,7 @@ export class CombatController {
 		if (raid !== undefined) this.hud.setSetting(raid.peaceful ? "quiet job" : "fight");
 		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;
-		this.hud.setAttackLabel(ordering ? "Confirm order" : gunOut ? "Fire" : "Strike", ordering);
+		this.hud.setAttackLabel(ordering ? "Confirm" : gunOut ? "Fire" : "Strike", ordering);
 		this.hud.setAim(this.aiming || this.guarding, gunOut, this.aiming && this.isBlocked(me), ordering);
 	}
 
@@ -250,6 +252,10 @@ export class CombatController {
 	// ── Guard and aim ──────────────────────────────────────────────────────
 
 	private second(on: boolean): void {
+		if (on && this.onConfirm !== undefined) {
+			this.onCancel?.();
+			return;
+		}
 		if (on && !this.hasGunOut()) this.setGuard(true);
 		else if (on) this.setAim(true);
 		else {

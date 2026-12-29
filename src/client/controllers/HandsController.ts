@@ -79,7 +79,6 @@ export class HandsController {
 
 	public refresh(fighters: ReadonlyArray<FighterView>): void {
 		const raid = myRaid();
-		this.hud.raid.Visible = raid === undefined;
 		this.hud.setHeadline(this.headline(raid));
 		// Someone running out of time matters more than anything else.
 		const urgent = fighters.find((each) => each.mine && each.down && !each.carried && each.rescueIn !== undefined);
@@ -93,8 +92,7 @@ export class HandsController {
 		const me = fighters.find((each) => each.mine && each.slot === 0);
 		if (me === undefined) return;
 		this.hud.setRun(this.running, me.holding === "");
-		if (me.down) this.hud.setContext("Down", false);
-		else if (me.offer === "") this.hud.setContext("Take", false);
+		if (me.down || me.offer === "") this.hud.setContext("", false);
 		else this.hud.setContext(me.offer, true, !isInstant(me.offer));
 		this.hud.setProgress(me.progress);
 	}

@@ -1,8 +1,7 @@
-/** A row of buttons where the picked one is gold. */
+/** A row of buttons where the picked one is brass. */
 
 import React from "@rbxts/react";
 import { Button, Columns, Placed, Stack, Text } from "client/ui/family/kit";
-import { WARNING } from "client/ui/family/theme";
 
 export interface Option<T extends string> {
 	readonly id: T;
@@ -12,7 +11,6 @@ export interface Option<T extends string> {
 }
 
 interface ChoiceProps<T extends string> extends Placed {
-	readonly width: number;
 	readonly count: number;
 	readonly options: ReadonlyArray<Option<T>>;
 	readonly picked: ReadonlyArray<T>;
@@ -21,7 +19,7 @@ interface ChoiceProps<T extends string> extends Placed {
 	readonly onPick: (id: T) => void;
 }
 
-export function Choice<T extends string>({ width, count, options, picked, lock, onPick, order }: ChoiceProps<T>) {
+export function Choice<T extends string>({ count, options, picked, lock, onPick, order }: ChoiceProps<T>) {
 	const reasons = new Array<string>();
 	if (lock !== undefined) reasons.push(lock);
 	else {
@@ -31,12 +29,12 @@ export function Choice<T extends string>({ width, count, options, picked, lock, 
 	}
 	return (
 		<Stack order={order} gap={4}>
-			<Columns width={width} count={count} gap={6}>
+			<Columns count={count} gap={6}>
 				{options.map(({ id, title, lock: own }) => (
 					<Button
 						key={id}
 						text={title}
-						kind={picked.includes(id) ? "gold" : "plain"}
+						kind={picked.includes(id) ? "picked" : "plain"}
 						disabled={lock !== undefined || own !== undefined}
 						onPress={() => {
 							if (!picked.includes(id)) onPick(id);
@@ -45,7 +43,7 @@ export function Choice<T extends string>({ width, count, options, picked, lock, 
 				))}
 			</Columns>
 			{reasons.map((reason) => (
-				<Text key={reason} size="small" color={WARNING} text={reason} />
+				<Text key={reason} size="small" tone="bad" text={reason} />
 			))}
 		</Stack>
 	);

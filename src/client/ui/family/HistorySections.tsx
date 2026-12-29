@@ -3,14 +3,15 @@
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { useFolded } from "client/ui/family/folded";
-import { Button, Card, Columns, Face, Placed, Stack, Text } from "client/ui/family/kit";
-import { FADED, GOLD, LIGHT, RAISED, useSizes, WARNING } from "client/ui/family/theme";
+import { Button, Card, Columns, Heading, Note, Placed, Quote, Stack, Text } from "client/ui/family/kit";
+import { Face } from "client/ui/family/portrait";
+import { Tone, useSizes } from "client/ui/family/theme";
 import { localDate } from "client/ui/family/time";
 import { SPECIALTIES } from "shared/family/crewTraits";
 import { firstName } from "shared/family/familyText";
 import { Jewel, Keepsake } from "shared/family/familyTypes";
 import { portraitOf } from "shared/family/portrait";
-import { giftTitle, JewelPlace, jewelPlace, jewelStory, jewelTitle, raidLine } from "shared/raid/raidText";
+import { giftTitle, JewelPlace, jewelPlace, jewelStory, jewelTitle } from "shared/raid/raidText";
 
 const JEWELS_SHOWN = 4;
 const GIFTS_SHOWN = 2;
@@ -19,30 +20,29 @@ export function newestFirst<T extends defined>(list: ReadonlyArray<T>): Array<T>
 	return list.map((_, index) => list[list.size() - 1 - index]);
 }
 
-const PLACES: Record<JewelPlace, { readonly text: string; readonly color: Color3 }> = {
-	case: { text: "In the case: raiders can take it", color: WARNING },
-	vault: { text: "In the vault: nobody can take it", color: GOLD },
-	storage: { text: "Put away: not at stake", color: FADED },
+const PLACES: Record<JewelPlace, { readonly text: string; readonly tone: Tone }> = {
+	case: { text: "In the case: raiders can take it", tone: "bad" },
+	vault: { text: "In the vault: nobody can take it", tone: "good" },
+	storage: { text: "Put away: not at stake", tone: "faded" },
 };
 
-function Piece({ jewel, width, order }: { readonly jewel: Jewel; readonly width: number } & Placed) {
+function Piece({ jewel, order }: { readonly jewel: Jewel } & Placed) {
 	const { view, send } = useDesk();
-	const { pad } = useSizes();
 	const { state } = view;
 	const place = jewelPlace(state, jewel);
-	const { text, color } = PLACES[place];
+	const { text, tone } = PLACES[place];
 	return (
 		<Card order={order} gap={6}>
-			<Text text={jewelTitle(jewel)} />
+			<Heading text={jewelTitle(jewel)} />
 			<Text
 				size="small"
-				light={true}
 				text={`${jewelStory(jewel, state.name)} · ${localDate(jewel.takenAt ?? jewel.madeAt)}`}
 			/>
-			<Text size="small" color={color} text={text} />
-			<Columns width={width - pad * 2} count={2} gap={6}>
+			<Text size="small" tone={tone} text={text} />
+			<Columns count={2} gap={6}>
 				<Button
 					text="Show in the case"
+					sends={true}
 					disabled={place !== "storage"}
 					onPress={() => send({ kind: "show", jewel: jewel.id })}
 				/>
@@ -58,23 +58,19 @@ function Piece({ jewel, width, order }: { readonly jewel: Jewel; readonly width:
 /** The founders, as they looked when they started. It never changes, except for the frame. */
 export function FirstFour({ order }: Placed) {
 	const portrait = portraitOf(useDesk().view.state);
-	const { width, pad, compact } = useSizes();
+	const { compact } = useSizes();
 	if (portrait === undefined) {
 		return (
 			<Stack order={order}>
-				<Text text="First Four" />
-				<Text
-					size="small"
-					color={FADED}
-					text="After your first job, hire two more founders. The four of them get their picture taken."
-				/>
+				<Heading text="First Four" />
+				<Note text="After your first job, hire two more founders. The four of them get their picture taken." />
 			</Stack>
 		);
 	}
 	return (
-		<Card order={order} edge={portrait.gold ? GOLD : RAISED} gap={8}>
-			<Text text="First Four" color={portrait.gold ? GOLD : LIGHT} />
-			<Columns width={width - pad * 2} count={4} gap={4}>
+		<Card order={order} shade={portrait.gold ? "picked" : "panel"} gap={8}>
+			<Heading text="First Four" />
+			<Columns count={4} gap={8}>
 				{portrait.people.map(({ id, name, look, specialty, complexion, outfit }) => (
 					<Stack key={`Founder${id}`} gap={4}>
 						<Face
@@ -85,14 +81,11 @@ export function FirstFour({ order }: Placed) {
 							wide={true}
 						/>
 						<Text size="small" center={true} text={firstName(name)} />
-						<Text size="small" center={true} color={FADED} text={SPECIALTIES[specialty].title} />
+						<Note center={true} text={SPECIALTIES[specialty].title} />
 					</Stack>
 				))}
 			</Columns>
-			<Text
-				size="small"
-				light={true}
-				color={FADED}
+			<Note
 				text={
 					portrait.gold
 						? "All four made Capo. The gold frame is theirs."
@@ -105,24 +98,20 @@ export function FirstFour({ order }: Placed) {
 
 export function Jewelry({ order }: Placed) {
 	const { jewelry } = useDesk().view.state;
-	const { width, gap } = useSizes();
 	const [shown, more] = useFolded(newestFirst(jewelry), JEWELS_SHOWN);
 	return (
 		<Stack order={order}>
-			<Text text="Jewelry" />
-			<Text
-				size="small"
-				light={true}
-				color={FADED}
+			<Heading text="Jewelry" />
+			<Note
 				text={
 					jewelry.size() === 0
 						? "None yet. Every so often a client adds a piece to what they pay for a job."
 						: "The case shows one piece, and a raid can take it. The vault holds one piece that can't be stolen."
 				}
 			/>
-			<Columns width={width} count={2}>
+			<Columns count={1}>
 				{shown.map((jewel) => (
-					<Piece key={jewel.id} jewel={jewel} width={math.floor((width - gap) / 2)} />
+					<Piece key={jewel.id} jewel={jewel} />
 				))}
 			</Columns>
 			{more}
@@ -133,9 +122,9 @@ export function Jewelry({ order }: Placed) {
 function Gift({ keepsake, order }: { readonly keepsake: Keepsake } & Placed) {
 	return (
 		<Card order={order}>
-			<Text text={giftTitle(keepsake)} />
-			<Text size="small" light={true} text={`"${keepsake.note}"`} />
-			<Text size="small" color={FADED} text={`${keepsake.sender} · ${localDate(keepsake.at)}`} />
+			<Text face="strong" text={giftTitle(keepsake)} />
+			<Quote size="small" text={keepsake.note} />
+			<Note text={`${keepsake.sender} · ${localDate(keepsake.at)}`} />
 		</Card>
 	);
 }
@@ -145,39 +134,14 @@ export function Gifts({ order }: Placed) {
 	const [shown, more] = useFolded(newestFirst(album), GIFTS_SHOWN);
 	return (
 		<Stack order={order}>
-			<Text text="Gifts from the neighbors" />
+			<Heading text="Gifts from the neighbors" />
 			{album.size() === 0 && (
-				<Text
-					size="small"
-					color={FADED}
-					text="None yet. Stop a raid without losing a thing and someone will drop by."
-				/>
+				<Note text="None yet. Stop a raid without losing a thing and someone will drop by." />
 			)}
 			{shown.map((keepsake, index) => (
 				<Gift key={`Gift${index}`} keepsake={keepsake} />
 			))}
 			{more}
-		</Stack>
-	);
-}
-
-export function PastRaids({ order }: Placed) {
-	const { reports } = useDesk().view.state;
-	return (
-		<Stack order={order}>
-			<Text text="Your last raids" />
-			<Card>
-				{reports.size() === 0 && <Text size="small" color={FADED} text="No raids yet, in either direction." />}
-				{newestFirst(reports).map((report) => (
-					<Text
-						key={report.id}
-						size="small"
-						light={true}
-						color={report.won ? LIGHT : WARNING}
-						text={`${localDate(report.at)} · ${raidLine(report)}`}
-					/>
-				))}
-			</Card>
 		</Stack>
 	);
 }

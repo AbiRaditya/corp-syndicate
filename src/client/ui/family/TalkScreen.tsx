@@ -1,10 +1,11 @@
 /** Somebody has asked the Boss something. A small card, never the whole screen. */
 
 import React from "@rbxts/react";
-import { Beside, Button, Dialog, Face, Stack, Text } from "client/ui/family/kit";
-import { GOLD, useSizes } from "client/ui/family/theme";
-import { Conversation } from "shared/family/home/talk";
+import { Beside, Button, Dialog, Kicker, Quote, Stack } from "client/ui/family/kit";
+import { Face } from "client/ui/family/portrait";
+import { useSizes } from "client/ui/family/theme";
 import { Candidate } from "shared/family/familyTypes";
+import { Conversation } from "shared/family/home/talk";
 
 interface TalkProps {
 	readonly talk: Conversation;
@@ -15,23 +16,23 @@ interface TalkProps {
 
 export function TalkScreen({ talk, person, onAnswer }: TalkProps) {
 	const { compact } = useSizes();
-	const size = compact ? 72 : 104;
+	const size = compact ? 88 : 148;
 	return (
 		<Dialog
-			width={520}
-			edge={GOLD}
+			width={540}
 			footer={
-				<Stack gap={6}>
+				<Stack gap={7}>
 					{talk.answers.map((answer, index) => (
 						<Button key={`Answer${index}`} text={answer} onPress={() => onAnswer(index)} />
 					))}
 					{talk.about !== "farewell" && (
-						<Button key="Later" kind="outline" text="Another time" onPress={() => onAnswer(undefined)} />
+						<Button key="Later" text="Another time" onPress={() => onAnswer(undefined)} />
 					)}
 				</Stack>
 			}
 		>
 			<Beside
+				gap={6}
 				sideWidth={size}
 				side={
 					<Face
@@ -42,8 +43,8 @@ export function TalkScreen({ talk, person, onAnswer }: TalkProps) {
 					/>
 				}
 			>
-				<Text text={talk.name} color={GOLD} />
-				<Text light={true} text={talk.line} />
+				<Kicker text={talk.name} />
+				<Quote text={talk.line} />
 			</Beside>
 		</Dialog>
 	);

@@ -1,237 +1,208 @@
-/** The wall of portraits. Tapping one opens that person's page in the ledger. */
+/** The wall of portraits, and who is picked on it. */
 
 import React from "@rbxts/react";
-import { useDesk } from "client/ui/family/desk";
-import {
-	Beside,
-	Button,
-	Card,
-	Columns,
-	Face,
-	Pad,
-	Placed,
-	Round,
-	Scroll,
-	Text,
-	picture as pictured,
-} from "client/ui/family/kit";
-import { CARD, DARK, FADED, GOLD, LIGHT, RAISED, WARNING, useSizes } from "client/ui/family/theme";
+import { TabId, useDesk, useKept } from "client/ui/family/desk";
+import { familyViews } from "client/ui/family/familyViews";
+import { Button, Columns, Heading, Kicker, Line, Note, Outline, Placed, Quote, Round, Tag } from "client/ui/family/kit";
+import { Page } from "client/ui/family/Page";
+import { Row } from "client/ui/family/paper";
+import { Framed, picture } from "client/ui/family/portrait";
+import { Side, Split } from "client/ui/family/Split";
+import { BRASS, EDGE, FADED, FIGURES, HEADING, INK, useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
-import { familyTitle } from "shared/family/house";
-import { hasDecision } from "shared/family/home/talk";
-import { hasToken } from "shared/family/gear";
-import { perkChoice, SPECIALTIES } from "shared/family/crewTraits";
-import { rankOf } from "shared/family/familyRules";
-import { conditionOf, countdown, openSeats, reviveSecondsLeft, seatSummary } from "shared/family/familyText";
+import { money } from "client/world";
+import { perkChoice, SPECIALTIES, TRAITS } from "shared/family/crewTraits";
+import { capacity, LAST_SEATS, priceTag, rankOf, REVIVE_COST, SEATS } from "shared/family/familyRules";
+import { conditionOf, countdown, openSeats, plural, reviveSecondsLeft } from "shared/family/familyText";
 import { Recruit } from "shared/family/familyTypes";
-import { firstLookProblem } from "shared/family/style";
+import { hasDecision } from "shared/family/home/talk";
+import { rankAt, RANKS } from "shared/family/people/practice";
+import { storyOf } from "shared/family/people/stories";
 
-function Line({ text, y, color = LIGHT }: { readonly text: string; readonly y: number; readonly color?: Color3 }) {
-	const { small } = useSizes();
-	return (
-		<textlabel
-			Position={UDim2.fromOffset(0, y)}
-			Size={new UDim2(1, 0, 0, small + 4)}
-			BackgroundTransparency={1}
-			Font={Enum.Font.GothamBold}
-			Text={text}
-			TextColor3={color}
-			TextSize={small}
-			TextTruncate={Enum.TextTruncate.AtEnd}
-			TextXAlignment={Enum.TextXAlignment.Left}
-		/>
-	);
+function seatName(seat: number): string {
+	return seat < 9 ? `Seat 0${seat + 1}` : `Seat ${seat + 1}`;
 }
 
-/** Short enough on a phone that the third row peeks out and invites a scroll. */
-function pictureHeight(compact: boolean): number {
-	return compact ? 48 : 84;
+/** Short enough on a phone that two rows fit and the third peeks out. */
+function seatHeight(compact: boolean, narrow: boolean): number {
+	return compact ? (narrow ? 112 : 126) : 196;
 }
 
-interface PortraitProps extends Placed {
-	readonly recruit: Recruit;
-	readonly now: number;
-	readonly onOpen: () => void;
-}
-
-function Portrait({ recruit, now, onOpen, order }: PortraitProps) {
-	const { compact, small } = useSizes();
-	const left = reviveSecondsLeft(recruit, now);
-	const fallen = left !== undefined;
-	const promotion = !fallen && perkChoice(recruit) !== undefined;
-	const wantsWord = hasDecision(useDesk().view.state, recruit);
-	const picture = pictureHeight(compact);
-	const line = small + 4;
+function EmptySeat({ seat, onPress, order }: { readonly seat: number; readonly onPress: () => void } & Placed) {
+	const { compact, narrow, heading, figure } = useSizes();
 	return (
 		<textbutton
 			LayoutOrder={order}
-			Size={new UDim2(1, 0, 0, picture + line * 3 + 20)}
-			BackgroundColor3={CARD}
+			Size={new UDim2(1, 0, 0, seatHeight(compact, narrow))}
+			BackgroundColor3={INK}
+			BackgroundTransparency={0.3}
 			BorderSizePixel={0}
 			Text=""
-			Event={{ Activated: onOpen }}
+			Event={{ Activated: onPress }}
 		>
 			<Round />
-			<Pad x={7} y={7} />
-			<uistroke
-				Color={promotion ? GOLD : fallen ? WARNING : RAISED}
-				Thickness={2}
-				ApplyStrokeMode={Enum.ApplyStrokeMode.Border}
+			<Outline color={EDGE} />
+			<textlabel
+				key="Seat"
+				AnchorPoint={new Vector2(0.5, 1)}
+				Position={UDim2.fromScale(0.5, 0.46)}
+				Size={new UDim2(1, 0, 0, figure)}
+				BackgroundTransparency={1}
+				FontFace={FIGURES}
+				Text={seatName(seat).upper()}
+				TextColor3={FADED}
+				TextSize={figure}
 			/>
-			<Face
-				name={recruit.name}
-				look={recruit.look}
-				person={pictured(recruit)}
-				size={picture}
-				wide={true}
-				grey={fallen}
-				low={promotion ? small + 6 : 0}
-			>
-				<textlabel
-					key="Level"
-					Position={UDim2.fromOffset(4, 4)}
-					Size={UDim2.fromOffset(small * 2 + 10, small + 6)}
-					BackgroundColor3={DARK}
-					BackgroundTransparency={0.2}
-					BorderSizePixel={0}
-					Font={Enum.Font.GothamBold}
-					Text={`Lv ${recruit.level}`}
-					TextColor3={LIGHT}
-					TextSize={small}
-				>
-					<Round radius={5} />
-				</textlabel>
-				{promotion && (
-					<textlabel
-						key="Promotion"
-						AnchorPoint={new Vector2(0.5, 1)}
-						Position={new UDim2(0.5, 0, 1, 0)}
-						Size={new UDim2(1, 0, 0, small + 6)}
-						BackgroundColor3={GOLD}
-						BorderSizePixel={0}
-						Font={Enum.Font.GothamBold}
-						Text="Promotion waiting"
-						TextColor3={DARK}
-						TextSize={small}
-					/>
-				)}
-			</Face>
-			<Line y={picture + 5} text={recruit.name} />
-			<Line
-				y={picture + 5 + line}
-				text={`${rankOf(recruit.level)} ${SPECIALTIES[recruit.specialty].title.lower()}`}
-				color={FADED}
-			/>
-			<Line
-				y={picture + 5 + line * 2}
-				text={
-					left !== undefined
-						? `${countdown(left)} to revive`
-						: wantsWord
-							? "Wants a word"
-							: conditionOf(recruit)
-				}
-				color={fallen || recruit.injury > 0 ? WARNING : GOLD}
+			<textlabel
+				key="Recruit"
+				AnchorPoint={new Vector2(0.5, 0)}
+				Position={UDim2.fromScale(0.5, 0.5)}
+				Size={new UDim2(1, 0, 0, heading)}
+				BackgroundTransparency={1}
+				FontFace={HEADING}
+				Text="RECRUIT"
+				TextColor3={BRASS}
+				TextSize={heading}
 			/>
 		</textbutton>
 	);
 }
 
-function EmptyFrame({ onOpen, order }: { readonly onOpen: () => void } & Placed) {
-	const { compact, small } = useSizes();
+export function isReady(recruit: Recruit): boolean {
+	return recruit.fellAt === undefined && (recruit.points > 0 || perkChoice(recruit) !== undefined);
+}
+
+function readyText(recruit: Recruit): string {
+	const parts = new Array<string>();
+	if (recruit.points > 0) parts.push(plural(recruit.points, "point"));
+	if (perkChoice(recruit) !== undefined) parts.push("a perk");
+	return parts.size() > 0 ? parts.join(" and ") : "None waiting";
+}
+
+function Detail({ recruit, seat, now }: { readonly recruit: Recruit; readonly seat: number; readonly now: number }) {
+	const { compact } = useSizes();
+	const left = reviveSecondsLeft(recruit, now);
+	const well = left === undefined && recruit.injury === 0;
+	const ready = isReady(recruit);
 	return (
-		<textbutton
-			LayoutOrder={order}
-			Size={new UDim2(1, 0, 0, pictureHeight(compact) + (small + 4) * 3 + 20)}
-			BackgroundColor3={CARD}
-			BackgroundTransparency={0.7}
-			BorderSizePixel={0}
-			Font={Enum.Font.GothamBold}
-			Text={"Open seat\nSee who's looking"}
-			TextColor3={FADED}
-			TextSize={small}
-			TextWrapped={true}
-			Event={{ Activated: onOpen }}
-		>
-			<Round />
-			<uistroke Color={CARD} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-		</textbutton>
+		<Side on="panel" gap={compact ? 5 : 9}>
+			<Line key="Seat" center={true}>
+				<Tag
+					text={left !== undefined ? "Fallen" : well ? "Ready" : `Misses ${recruit.injury}`}
+					tone={well ? "good" : "bad"}
+				/>
+				{!compact && <Tag text={seatName(seat)} tone="faded" />}
+			</Line>
+			<Kicker text={`${SPECIALTIES[recruit.specialty].title} / ${rankOf(recruit.level)}`} />
+			<Heading text={recruit.name} size="title" />
+			{!compact && <Quote text={storyOf(recruit.story).voice} size="small" />}
+			{left !== undefined && <Row label="Time to bring them back" value={countdown(left)} tone="bad" />}
+			<Row label="Assignment" value={conditionOf(recruit)} />
+			<Row label="Trait" value={TRAITS[recruit.trait].title} />
+			<Row label="Melee" value={RANKS[rankAt(recruit.melee)].title} />
+			<Row label="Promotion" value={readyText(recruit)} tone={ready ? "accent" : "faded"} />
+		</Side>
 	);
 }
 
-export function FamilyTab({ onOpen }: { readonly onOpen: (id: number) => void }) {
-	const { view, goTo } = useDesk();
-	const { compact, width } = useSizes();
-	const { state, saved } = view;
-	const now = useNow(state.recruits.some((each) => each.fellAt !== undefined));
-	const freeLook = firstLookProblem(state) === undefined;
+export function FamilyTab() {
+	const { view, goTo, start } = useDesk();
+	const { compact, narrow } = useSizes();
+	const { state } = view;
+	const { recruits } = state;
+	const now = useNow(recruits.some((each) => each.fellAt !== undefined));
+	const [picked, pick] = useKept("seat on the wall", recruits[0]?.id ?? 0);
+	const chosen = recruits.find((each) => each.id === picked) ?? recruits[0];
 	const empty = new Array<number>();
-	for (let seat = 1; seat <= openSeats(state); seat++) empty.push(seat);
+	for (let seat = 0; seat < openSeats(state); seat++) empty.push(recruits.size() + seat);
+	const following = state.seatsBought < LAST_SEATS ? SEATS[state.seatsBought + 1] : undefined;
+	const expand = following && `Next: ${following.slots} seats for ${priceTag(following.cost)}`;
+	const lineOf = (each: Recruit) => {
+		const left = reviveSecondsLeft(each, now);
+		if (left !== undefined) return countdown(left);
+		return hasDecision(state, each) ? "Wants a word" : conditionOf(each);
+	};
 	return (
-		<Scroll>
-			<Beside
-				key="Seats"
-				after={true}
-				sideWidth={compact ? 390 : 560}
-				side={
-					<Columns
-						width={compact ? 390 : 560}
-						count={2 + (state.everything === true ? 1 : 0) + (state.house !== undefined ? 1 : 0)}
-						gap={6}
-					>
+		<Page
+			kicker={`Pool hall / ${recruits.size()} of ${capacity(state)} seats`}
+			title="Family wall"
+			views={familyViews(state)}
+			view="family"
+			onView={(id) => start(id as TabId)}
+			left={
+				!compact &&
+				expand !== undefined && (
+					<Button text="Add seats" width="text" onPress={() => goTo("district", "pool hall")} />
+				)
+			}
+			note={compact ? undefined : expand}
+			right={
+				chosen !== undefined && [
+					<Button key="Record" text="Record" width="text" onPress={() => goTo("person", chosen.id)} />,
+					chosen.fellAt !== undefined ? (
 						<Button
-							kind={freeLook ? "gold" : "plain"}
-							text={freeLook ? "Free suit" : "Car and suit"}
-							onPress={() => goTo("style")}
+							key="Main"
+							kind="main"
+							text={`Revive · ${money(REVIVE_COST)}`}
+							width="text"
+							onPress={() => goTo("person", chosen.id)}
 						/>
+					) : isReady(chosen) ? (
 						<Button
-							kind={hasToken(state) ? "gold" : "plain"}
-							text={hasToken(state) ? "Rosa's token" : "Gear"}
-							onPress={() => goTo("gear")}
+							key="Main"
+							kind="main"
+							text="Promote"
+							width="text"
+							onPress={() => goTo("person", `${chosen.id} promote`)}
 						/>
-						{state.everything === true && <Button text="Friends" onPress={() => goTo("club")} />}
-						{state.house !== undefined && <Button text="Name" onPress={() => goTo("house")} />}
+					) : (
+						<Button
+							key="Main"
+							kind="main"
+							text="Change post"
+							width="text"
+							onPress={() => goTo("person", `${chosen.id} post`)}
+						/>
+					),
+				]
+			}
+		>
+			<Split shares={compact ? [0.58, 0.42] : [0.64, 0.36]}>
+				<Side keep="family wall">
+					<Columns count={3}>
+						{recruits.map((each) => {
+							const hurt = each.fellAt !== undefined || each.injury > 0;
+							return (
+								<Framed
+									key={`Recruit${each.id}`}
+									name={each.name}
+									look={each.look}
+									person={picture(each)}
+									level={each.level}
+									line={lineOf(each)}
+									alarm={hurt}
+									good={!hurt && hasDecision(state, each)}
+									grey={each.fellAt !== undefined}
+									picked={each === chosen}
+									badge={isReady(each) ? "Ready" : undefined}
+									height={seatHeight(compact, narrow)}
+									onPress={() => (each === chosen ? goTo("person", each.id) : pick(each.id))}
+								/>
+							);
+						})}
+						{empty.map((seat) => (
+							<EmptySeat key={`Seat${seat}`} seat={seat} onPress={() => start("hire")} />
+						))}
 					</Columns>
-				}
-			>
-				<Text text={familyTitle(state)} />
-				<Text size="small" color={FADED} text={seatSummary(state)} />
-			</Beside>
-			{state.house === undefined && (
-				<Card key="House" edge={GOLD}>
-					<Beside
-						after={true}
-						sideWidth={compact ? 150 : 220}
-						side={<Button kind="gold" text="Name the family" onPress={() => goTo("house")} />}
-					>
-						<Text text="Your family has no name yet" />
-						<Text
-							size="small"
-							color={FADED}
-							text="Pick one, and the two colors that go on the pool hall."
-						/>
-					</Beside>
-				</Card>
-			)}
-			{!state.opened && (
-				<Card key="Memory">
-					<Text size="small" light={true} text={state.sharedMemory} />
-				</Card>
-			)}
-			{!saved && <Text key="Unsaved" size="small" color={WARNING} text="This place can't save your progress" />}
-			<Columns key="Wall" width={width} count={compact ? 4 : math.max(4, math.floor(width / 180))}>
-				{state.recruits.map((recruit) => (
-					<Portrait
-						key={`Recruit${recruit.id}`}
-						recruit={recruit}
-						now={now}
-						onOpen={() => onOpen(recruit.id)}
-					/>
-				))}
-				{empty.map((seat) => (
-					<EmptyFrame key={`Seat${seat}`} onOpen={() => goTo("hire")} />
-				))}
-			</Columns>
-		</Scroll>
+				</Side>
+				{chosen !== undefined ? (
+					<Detail recruit={chosen} seat={recruits.indexOf(chosen)} now={now} />
+				) : (
+					<Side on="panel">
+						<Note text="Nobody is here yet" />
+					</Side>
+				)}
+			</Split>
+		</Page>
 	);
 }

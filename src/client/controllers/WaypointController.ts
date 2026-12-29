@@ -3,6 +3,7 @@
  * are full. Labels stick to the edge of the screen when the place is out of view.
  */
 
+import { BRASS, INK, STRONG } from "client/ui/family/theme";
 import { FighterView, flat, isGuarding, myRaid, raidLoot } from "client/world";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 
@@ -103,15 +104,15 @@ export class WaypointController {
 		const label = new Instance("TextLabel");
 		label.Name = "Waypoint";
 		label.AnchorPoint = new Vector2(0.5, 0.5);
-		label.Size = UDim2.fromOffset(92, 20);
-		label.BackgroundColor3 = Color3.fromRGB(28, 26, 28);
-		label.BackgroundTransparency = 0.3;
+		label.Size = UDim2.fromOffset(104, 22);
+		label.BackgroundColor3 = INK;
+		label.BackgroundTransparency = 0.2;
 		label.BorderSizePixel = 0;
-		label.Font = Enum.Font.GothamBold;
-		label.TextSize = 12;
-		label.TextColor3 = Color3.fromRGB(236, 182, 44);
+		label.FontFace = STRONG;
+		label.TextSize = 14;
+		label.TextColor3 = BRASS;
 		const corner = new Instance("UICorner");
-		corner.CornerRadius = new UDim(0, 6);
+		corner.CornerRadius = new UDim(0, 3);
 		corner.Parent = label;
 		label.Parent = this.gui;
 		const waypoint: Waypoint = { label, target: Vector3.zero };

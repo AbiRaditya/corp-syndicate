@@ -1,10 +1,12 @@
 /** Friends: the alliance, the weekend Motor Show, rivals and what visitors said. */
 
 import React from "@rbxts/react";
-import { useDesk } from "client/ui/family/desk";
-import { Button, Card, Columns, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
-import { FADED, GOLD, LIGHT, useSizes } from "client/ui/family/theme";
-import { Tile } from "client/ui/family/Tile";
+import { TabId, useDesk } from "client/ui/family/desk";
+import { Button, Card, Columns, Heading, Placed, Text } from "client/ui/family/kit";
+import { Page } from "client/ui/family/Page";
+import { Pick } from "client/ui/family/Pick";
+import { Side, Split } from "client/ui/family/Split";
+import { stripViews } from "client/ui/family/StripTab";
 import { localDate } from "client/ui/family/time";
 import { plural } from "shared/family/familyText";
 import { ALLIANCE_NAMES, MOST_MEMBERS, PHOTO_JOBS } from "shared/family/community/alliance";
@@ -15,27 +17,24 @@ import { styleItem } from "shared/family/style";
 
 function Alliance({ order }: Placed) {
 	const { view, ask } = useDesk();
-	const { width } = useSizes();
 	const alliance = view.community?.alliance;
 	if (alliance === undefined) {
 		return (
 			<Card order={order} gap={6}>
-				<Text text="The Five Families" />
+				<Heading text="The Five Families" />
 				<Text
 					size="small"
-					light={true}
 					text="Up to five families who do jobs together. Nobody in it can raid another. It costs nothing, and you can leave whenever you like."
 				/>
 				<Text
 					size="small"
-					color={FADED}
+					tone="faded"
 					text="Pick a name to found one, or wait for another Boss to invite you:"
 				/>
-				<Columns width={width / 2 - 24} count={2} gap={6}>
+				<Columns count={2} gap={6}>
 					{ALLIANCE_NAMES.map((name, index) => (
 						<Button
 							key={name}
-							kind="outline"
 							text={name}
 							onPress={() =>
 								ask({
@@ -54,9 +53,9 @@ function Alliance({ order }: Placed) {
 	}
 	const { name, members, clears, photo } = alliance;
 	return (
-		<Card order={order} gap={6} edge={GOLD}>
-			<Text size="title" text={name} />
-			<Text size="small" color={FADED} text={`${members.size()} of ${MOST_MEMBERS} seats taken`} />
+		<Card order={order} gap={6} shade="picked">
+			<Heading size="title" text={name} />
+			<Text size="small" tone="faded" text={`${members.size()} of ${MOST_MEMBERS} seats taken`} />
 			{members.map((each) => (
 				<Text
 					key={`Member${each.id}`}
@@ -66,7 +65,7 @@ function Alliance({ order }: Placed) {
 			))}
 			<Text
 				size="small"
-				color={photo ? GOLD : LIGHT}
+				tone={photo ? "accent" : "text"}
 				text={
 					photo
 						? "This week's photo is on the wall"
@@ -74,7 +73,6 @@ function Alliance({ order }: Placed) {
 				}
 			/>
 			<Button
-				kind="outline"
 				text="Leave the alliance"
 				onPress={() =>
 					ask({
@@ -105,41 +103,44 @@ function phaseText({ phase, entered, entries, ballotsLeft }: ShowView): string {
 
 function MotorShow({ order }: Placed) {
 	const { view, send } = useDesk();
-	const { width } = useSizes();
 	const show = view.community?.show;
 	if (show === undefined) return undefined;
 	const { phase, entered, ballot, ballotsLeft, winner, finalists } = show;
 	return (
 		<Card order={order} gap={6}>
-			<Text text="Weekend Motor Show" />
-			<Text size="small" light={true} text={phaseText(show)} />
-			{winner !== undefined && <Text size="small" color={GOLD} text={`On the turntable this week: ${winner}`} />}
+			<Heading text="Weekend Motor Show" />
+			<Text size="small" text={phaseText(show)} />
+			{winner !== undefined && <Text size="small" tone="accent" text={`On the turntable this week: ${winner}`} />}
 			{winner === undefined && finalists.size() > 0 && (
 				<Text
 					size="small"
-					color={FADED}
+					tone="faded"
 					text={`Too close to call last week. Finalists: ${finalists.join(", ")}`}
 				/>
 			)}
 			{phase === "entries" && !entered && (
-				<Button kind="gold" text="Enter your car, as it is now" onPress={() => send({ kind: "enter show" })} />
+				<Button
+					kind="main"
+					sends={true}
+					text="Enter your car, as it is now"
+					onPress={() => send({ kind: "enter show" })}
+				/>
 			)}
 			{phase === "votes" && ballot === undefined && ballotsLeft > 0 && (
-				<Button kind="gold" text="Show me three cars" onPress={() => send({ kind: "ballot" })} />
+				<Button kind="main" sends={true} text="Show me three cars" onPress={() => send({ kind: "ballot" })} />
 			)}
 			{ballot !== undefined && (
-				<Text size="small" color={FADED} text="Which one is the best? Nobody sees whose they are" />
+				<Text size="small" tone="faded" text="Which one is the best? Nobody sees whose they are" />
 			)}
 			{ballot !== undefined && (
-				<Columns width={width / 2 - 24} count={3} gap={6}>
+				<Columns count={3} gap={6}>
 					{ballot.map((car, index) => {
-						const color = styleItem(car.paint)?.color;
 						return (
-							<Tile
+							<Pick
 								key={`Car${car.id}`}
 								title={`Car ${index + 1}`}
 								note={carText(car.paint, car.pose)}
-								color={color && Color3.fromRGB(color[0], color[1], color[2])}
+								slim={true}
 								onPress={() => send({ kind: "vote", choice: car.id })}
 							/>
 						);
@@ -150,7 +151,7 @@ function MotorShow({ order }: Placed) {
 				<Text
 					key={`Plaque${week}`}
 					size="small"
-					color={won ? GOLD : FADED}
+					tone={won ? "accent" : "faded"}
 					text={`${won ? "Best in show" : "Dashboard plaque"}, week of ${localDate(weekStarts(week))}`}
 				/>
 			))}
@@ -164,16 +165,16 @@ function Rivals({ order }: Placed) {
 	for (const [, rivalry] of pairs(rivalries)) lines.push(`${rivalry.name}: ${recordLine(rivalry).lower()}`);
 	return (
 		<Card order={order} gap={4}>
-			<Text text="Rivals and partners" />
+			<Heading text="Rivals and partners" />
 			{lines.size() === 0 && (
-				<Text size="small" color={FADED} text="No rivals yet. Ask another Boss from their car on the Strip" />
+				<Text size="small" tone="faded" text="No rivals yet. Ask another Boss from their car on the Strip" />
 			)}
 			{lines.map((line, index) => (
-				<Text key={`Rival${index}`} size="small" light={true} text={line} />
+				<Text key={`Rival${index}`} size="small" text={line} />
 			))}
 			<Text
 				size="small"
-				color={neighborAt !== undefined ? GOLD : FADED}
+				tone={neighborAt !== undefined ? "accent" : "faded"}
 				text={
 					neighborAt !== undefined
 						? `Good Neighbor since ${localDate(neighborAt)}`
@@ -188,8 +189,8 @@ function GuestBook({ order }: Placed) {
 	const { compliments } = useDesk().view.state.social;
 	return (
 		<Card order={order} gap={4}>
-			<Text text="Guest book" />
-			{compliments.size() === 0 && <Text size="small" color={FADED} text="Nobody has left a card yet" />}
+			<Heading text="Guest book" />
+			{compliments.size() === 0 && <Text size="small" tone="faded" text="Nobody has left a card yet" />}
 			{compliments
 				.map((_, index) => compliments[compliments.size() - 1 - index])
 				.filter((_, index) => index < 8)
@@ -197,7 +198,6 @@ function GuestBook({ order }: Placed) {
 					<Text
 						key={`Card${index}`}
 						size="small"
-						light={true}
 						text={`“${COMPLIMENTS[which]}” ${from}, ${localDate(at)}`}
 					/>
 				))}
@@ -206,21 +206,25 @@ function GuestBook({ order }: Placed) {
 }
 
 export function ClubTab() {
-	const { goTo } = useDesk();
-	const { width, gap, compact } = useSizes();
+	const { view, start } = useDesk();
 	return (
-		<Scroll>
-			<Button key="Back" text="Back to the family" width={compact ? 170 : 220} onPress={() => goTo("family")} />
-			<Columns width={width} count={2}>
-				<Stack gap={gap}>
+		<Page
+			kicker="The Strip / Other Bosses"
+			title="Friends"
+			views={stripViews(view.state)}
+			view="club"
+			onView={(id) => start(id as TabId)}
+		>
+			<Split shares={[0.5, 0.5]}>
+				<Side keep="alliance">
 					<Alliance />
 					<Rivals />
-				</Stack>
-				<Stack gap={gap}>
+				</Side>
+				<Side keep="show">
 					<MotorShow />
 					<GuestBook />
-				</Stack>
-			</Columns>
-		</Scroll>
+				</Side>
+			</Split>
+		</Page>
 	);
 }

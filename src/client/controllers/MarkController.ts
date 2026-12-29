@@ -1,5 +1,6 @@
 /** Markers for what others have seen for you: rivals your Lookout spotted, and the bay Dock watch is calling about. */
 
+import { BRASS, HEADING, INK } from "client/ui/family/theme";
 import { FighterView } from "client/world";
 import { EffectName, RemoteName, waitForRemote } from "shared/remotes";
 import { FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
@@ -9,8 +10,6 @@ const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const Workspace = game.GetService("Workspace");
 const ABOVE_HEAD = new Vector3(0, 4.2, 0);
 const DOCK_SECONDS = 3;
-const GOLD = Color3.fromRGB(236, 182, 44);
-const INK = Color3.fromRGB(28, 26, 28);
 
 export class MarkController {
 	private readonly player = Players.LocalPlayer;
@@ -36,10 +35,10 @@ export class MarkController {
 		label.Size = UDim2.fromScale(1, 1);
 		label.BackgroundColor3 = INK;
 		label.BorderSizePixel = 0;
-		label.Font = Enum.Font.GothamBold;
-		label.Text = "Crate taken here";
-		label.TextColor3 = GOLD;
-		label.TextSize = 15;
+		label.FontFace = HEADING;
+		label.Text = "CRATE TAKEN HERE";
+		label.TextColor3 = BRASS;
+		label.TextSize = 19;
 		label.Parent = gui;
 		gui.Parent = holder;
 		holder.Parent = Workspace.Terrain;
@@ -81,7 +80,7 @@ export class MarkController {
 		shape.Position = UDim2.fromScale(0.5, 0.5);
 		shape.Size = UDim2.fromOffset(13, 13);
 		shape.Rotation = 45;
-		shape.BackgroundColor3 = GOLD;
+		shape.BackgroundColor3 = BRASS;
 		shape.BorderSizePixel = 0;
 		const edge = new Instance("UIStroke");
 		edge.Color = INK;

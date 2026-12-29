@@ -34,7 +34,7 @@ const RECEIPTS_KEPT = 60;
 const OPERATIONS_PER_CANDIDATES = 2;
 const JOBS_PER_JEWEL = 5;
 const JEWEL_KINDS = ["watch", "ring", "chain"] as const;
-const WALLET_PER_MINUTE = 50;
+export const WALLET_PER_MINUTE = 50;
 
 /** Who was doing what when the operation began, and what each manager earned then. */
 export interface Lineup {

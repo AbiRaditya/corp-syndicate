@@ -1,65 +1,201 @@
-/** Nell's counter and the workwear shop: guns, rounds, and the Boss's own protection. */
+/** Nell's counter and the workwear shop: who it is for, what it costs, and rounds as a separate decision. */
 
 import React from "@rbxts/react";
-import { useDesk } from "client/ui/family/desk";
-import { AmmoCard, ArmsCard, halfOf, KitCard } from "client/ui/family/GearParts";
-import { Button, Card, Columns, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
-import { FADED, GOLD, useSizes } from "client/ui/family/theme";
-import { BOSS, hasToken, tokenNeeds } from "shared/family/gear";
+import { Choice } from "client/ui/family/Choice";
+import { useDesk, useKept } from "client/ui/family/desk";
+import { ArmsCard, gearAction, GearPicks, GearQuote, riskText } from "client/ui/family/GearParts";
+import { Button, Card, Heading, Kicker, Note, Text } from "client/ui/family/kit";
+import { Page, View } from "client/ui/family/Page";
+import { Row } from "client/ui/family/paper";
+import { Pick } from "client/ui/family/Pick";
+import { Side, Split } from "client/ui/family/Split";
+import { useSizes } from "client/ui/family/theme";
+import { money } from "client/world";
+import { GunId } from "shared/combat/weapons";
+import { plural } from "shared/family/familyText";
+import {
+	ACCESSORIES,
+	AccessoryId,
+	AMMO,
+	BOSS,
+	GARMENTS,
+	GarmentId,
+	GearId,
+	GUN_LIST,
+	hasToken,
+	kitOf,
+	nameOf,
+	notForSale,
+	roundPrice,
+} from "shared/family/gear";
 
-function NightWindow({ order }: Placed) {
-	const { state } = useDesk().view;
-	if (state.metNell === true) {
-		return (
-			<Card order={order} gap={4}>
-				<Text text="The night window is open" color={GOLD} />
-				<Text
-					size="small"
-					light={true}
-					text="Nell sells vests, guns and rounds. Nobody ever needs one to win an area."
-				/>
-			</Card>
-		);
-	}
-	const token = hasToken(state);
-	return (
-		<Card order={order} gap={4} edge={token ? GOLD : undefined}>
-			<Text
-				text={token ? "Rosa left a brass token" : "The night window is shut"}
-				color={token ? GOLD : undefined}
-			/>
-			<Text
-				size="small"
-				light={true}
-				text={
-					token
-						? "Take it to the shutter at the end of your street, between the two loading bays."
-						: "Somebody works behind that shutter by the loading bay. You'd need a token to find out who."
-				}
-			/>
-			{tokenNeeds(state).map((need) => (
-				<Text key={need} size="small" color={FADED} text={`•  ${need}`} />
-			))}
-		</Card>
-	);
-}
+type Counter = "shelf" | "rounds" | "armed";
+const VIEWS: ReadonlyArray<View & { readonly id: Counter }> = [
+	{ id: "shelf", title: "Shelf" },
+	{ id: "rounds", title: "Rounds" },
+	{ id: "armed", title: "Armed" },
+];
+const SHELF: ReadonlyArray<GearId> = [...GUN_LIST, ...GARMENTS, ...ACCESSORIES];
 
 export function GearTab() {
-	const { goTo } = useDesk();
-	const { width, gap, compact } = useSizes();
-	const half = halfOf(width, gap);
+	const { view, send, goTo } = useDesk();
+	const { compact } = useSizes();
+	const { state, spendable } = view;
+	const [counter, setCounter] = useKept<Counter>("counter", "shelf");
+	const [item, pick] = useKept<GearId>("on the counter", "padded");
+	const [gun, pickGun] = useKept<GunId>("rounds for", "pistol");
+	const [wanted, setWho] = useKept("wearer", BOSS);
+	const who = kitOf(state, wanted) !== undefined ? wanted : BOSS;
+	const met = state.metNell === true;
+	const page = {
+		kicker: met ? "Nell / Family cash only" : "Workwear shop / Family cash only",
+		title: compact ? "Counter" : met ? "The Night Window" : "The counter",
+		views: VIEWS,
+		view: counter,
+		onView: (id: string) => setCounter(id as Counter),
+	};
+	if (counter === "armed") {
+		return (
+			<Page {...page}>
+				<Split shares={[0.5, 0.5]}>
+					<Side>
+						<ArmsCard side="field" />
+					</Side>
+					<Side>
+						<ArmsCard side="home" />
+					</Side>
+				</Split>
+			</Page>
+		);
+	}
+	if (counter === "rounds") {
+		const { title, cost, rounds } = AMMO[gun];
+		const closed = notForSale(state, gun);
+		const left = spendable.cash - cost;
+		const why = closed ?? (left < 0 ? `You need ${money(-left)} more` : undefined);
+		const unit = gun === "pistol" ? "round" : "shell";
+		return (
+			<Page
+				{...page}
+				why={why}
+				right={
+					<Button
+						kind="main"
+						sends={true}
+						width="text"
+						text={`Buy ${plural(rounds, unit)} · ${money(cost)}`}
+						disabled={why !== undefined}
+						onPress={() => send({ kind: "buy rounds", gun })}
+					/>
+				}
+			>
+				<Split shares={[0.5, 0.5]}>
+					<Side>
+						{GUN_LIST.map((each) => (
+							<Pick
+								key={each}
+								title={AMMO[each].title}
+								note={
+									notForSale(state, each) ??
+									`${state.ammo[each]} in stock · ${money(roundPrice(each))} a shot`
+								}
+								noteTone={notForSale(state, each) !== undefined ? "bad" : "faded"}
+								value={money(AMMO[each].cost)}
+								valueTone={notForSale(state, each) !== undefined ? "faded" : "accent"}
+								picked={each === gun}
+								onPress={() => pickGun(each)}
+							/>
+						))}
+						<Note text="Rounds go into one shared stock. Nobody is armed until you say so." />
+					</Side>
+					<Side on="paper" gap={7}>
+						<Kicker text="A separate decision" />
+						<Heading text={title} size="title" />
+						<Row label="In stock" value={plural(state.ammo[gun], unit)} />
+						<Row label="After you buy" value={plural(state.ammo[gun] + rounds, unit)} tone="good" />
+						<Row
+							label="Family cash left"
+							value={left >= 0 ? money(left) : `${money(-left)} short`}
+							tone={left >= 0 ? "text" : "bad"}
+						/>
+						<Text
+							size="small"
+							text="Skip it and the cash stays where it is. Fired rounds are never replaced by themselves."
+						/>
+					</Side>
+				</Split>
+			</Page>
+		);
+	}
+	const { text, why } = gearAction(state, spendable.cash, who, item);
+	const owned = kitOf(state, who)!.owned.includes(item);
+	const people = [BOSS, ...state.recruits.filter((each) => each.fellAt === undefined).map((each) => each.id)];
 	return (
-		<Scroll>
-			<Button key="Back" text="Back to the family" width={compact ? 170 : 220} onPress={() => goTo("family")} />
-			<Columns width={width} count={2}>
-				<Stack gap={gap}>
-					<NightWindow />
-					<ArmsCard side="field" width={half} />
-					<ArmsCard side="home" width={half} />
-					<AmmoCard />
-				</Stack>
-				<KitCard who={BOSS} />
-			</Columns>
-		</Scroll>
+		<Page
+			{...page}
+			why={why}
+			right={[
+				!met && (
+					<Button
+						key="Nell"
+						text={hasToken(state) ? "Rosa's token" : "Who is Nell?"}
+						kind={hasToken(state) ? "picked" : "plain"}
+						width="text"
+						onPress={() => goTo("district", "introduction")}
+					/>
+				),
+				<Button
+					key="Buy"
+					kind="main"
+					sends={true}
+					width="text"
+					text={text}
+					disabled={why !== undefined}
+					onPress={() =>
+						send(
+							owned
+								? { kind: "wear gear", who, item: item as GarmentId | AccessoryId }
+								: { kind: "buy gear", who, item },
+						)
+					}
+				/>,
+			]}
+		>
+			<Split shares={compact ? [0.5, 0.5] : [0.26, 0.38, 0.36]}>
+				{!compact && (
+					<Side keep="wearer">
+						<Kicker text="Who is it for?" />
+						{people.map((each) => (
+							<Pick
+								key={`Wearer${each}`}
+								title={each === BOSS ? "Yourself" : nameOf(state, each)}
+								picked={each === who}
+								slim={true}
+								onPress={() => setWho(each)}
+							/>
+						))}
+						<Note text={riskText(state, who) ?? "What you buy for somebody is theirs for good."} />
+					</Side>
+				)}
+				<Side keep="shelf">
+					{compact && (
+						<Card gap={5}>
+							<Kicker text="Who is it for?" />
+							<Choice
+								count={3}
+								options={people.map((each) => ({
+									id: tostring(each),
+									title: each === BOSS ? "You" : nameOf(state, each),
+								}))}
+								picked={[tostring(who)]}
+								onPick={(id) => setWho(tonumber(id) ?? BOSS)}
+							/>
+						</Card>
+					)}
+					<GearPicks who={who} items={SHELF} picked={item} onPick={pick} />
+				</Side>
+				<GearQuote who={who} item={item} />
+			</Split>
+		</Page>
 	);
 }

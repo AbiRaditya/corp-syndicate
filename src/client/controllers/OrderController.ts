@@ -2,6 +2,7 @@
 
 import { bind } from "client/input";
 import { CombatController } from "client/controllers/CombatController";
+import { BRASS, CREAM } from "client/ui/family/theme";
 import { Hud } from "client/ui/Hud";
 import { alliesOf, commandSlots, FighterView, flat, isGuarding, lookAlong, myRaid, raidLoot } from "client/world";
 import { describeOrder, orderFromPoint } from "shared/crew/orders";
@@ -9,7 +10,7 @@ import { RemoteName, waitForRemote } from "shared/remotes";
 
 const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
-const COLORS = [Color3.fromRGB(255, 240, 214), Color3.fromRGB(236, 160, 60)];
+const COLORS = [CREAM, Color3.fromRGB(236, 160, 60)];
 
 function createMarker(color: Color3): Part {
 	const marker = new Instance("Part");
@@ -44,7 +45,7 @@ export class OrderController {
 	private readonly orderRemote = waitForRemote(RemoteName.Order);
 	private readonly regroupRemote = waitForRemote(RemoteName.Regroup);
 	private readonly markers = COLORS.map(createMarker);
-	private readonly preview = createMarker(Color3.fromRGB(236, 182, 44));
+	private readonly preview = createMarker(BRASS);
 
 	constructor(
 		private readonly hud: Hud,
@@ -57,6 +58,7 @@ export class OrderController {
 			this.close();
 			this.regroupRemote.FireServer(0);
 		});
+		bind({ name: "CancelOrder", button: hud.cancel }, () => this.close());
 		// On a phone, tapping the street itself is quicker than aiming the centre dot.
 		UserInputService.TouchTapInWorld.Connect((position, handled) => {
 			if (!handled && this.selected !== 0) this.confirm(position);
@@ -98,6 +100,7 @@ export class OrderController {
 		if (!this.canOrder(slot)) return;
 		this.selected = slot;
 		this.combat.onConfirm = () => this.confirm(this.combat.pointer());
+		this.combat.onCancel = () => this.close();
 		this.showPreview();
 	}
 

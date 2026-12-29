@@ -4,8 +4,9 @@
  */
 
 import React, { useEffect, useState } from "@rbxts/react";
-import { Beside, Button, Card, Dialog, Face, Pair, Text } from "client/ui/family/kit";
-import { FADED, GOLD, useSizes, WARNING } from "client/ui/family/theme";
+import { Beside, Button, Card, Dialog, Heading, Kicker, Note, Pair, Text } from "client/ui/family/kit";
+import { Face } from "client/ui/family/portrait";
+import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
 import { rankOf, REVIVE_SECONDS } from "shared/family/familyRules";
 import { firstName, listNames } from "shared/family/familyText";
@@ -40,40 +41,35 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 	const one = people.size() === 1;
 	const hours = REVIVE_SECONDS / 3600;
 	const goBack = resumed ? "Forfeit the payout" : `Return for ${names}`;
-	const size = compact ? 48 : 72;
+	const size = compact ? 52 : 84;
 
 	if (leaving) {
 		return (
 			<Dialog
 				key="Confirm"
-				edge={WARNING}
+				warning={true}
 				footer={
 					<Pair>
-						<Button
-							kind="outline"
-							text={`Leave without ${names}`}
-							disabled={waiting}
-							onPress={() => answer("leave")}
-						/>
-						<Button kind="primary" text="Don't leave yet" onPress={() => setLeaving(false)} />
+						<Button text={`Leave without ${names}`} disabled={waiting} onPress={() => answer("leave")} />
+						<Button kind="main" text="Don't leave yet" onPress={() => setLeaving(false)} />
 					</Pair>
 				}
 			>
-				<Text size="title" text={`Leave without ${names}?`} />
+				<Kicker text="At the car / Are you sure?" tone="bad" />
+				<Heading text={`Leave without ${names}?`} size="title" />
 				<Text
 					text={`${one ? `${names} has` : "They each have"} ${hours} real hours. After that they're gone for good.`}
 				/>
 				<Text
 					text={`Bringing them back costs ${money(reviveCost)}${one ? "" : " each"}, any time before the ${hours} hours run out.`}
 				/>
-				<Text color={WARNING} text="The clock keeps running while you're offline." />
+				<Text face="strong" tone="bad" text="The clock keeps running while you're offline." />
 				{people
 					.filter((each) => each.invested > 0)
 					.map((each) => (
-						<Text
+						<Note
 							key={`Risk${each.id}`}
-							size="small"
-							text={`${money(each.invested)} of gear and investments would be lost with ${firstName(each.name)}`}
+							text={`${money(each.invested)} of gear and investments would be lost with ${firstName(each.name)}.`}
 						/>
 					))}
 			</Dialog>
@@ -82,19 +78,17 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 	return (
 		<Dialog
 			key="Choice"
-			edge={WARNING}
+			warning={true}
 			footer={[
 				<Button
 					key="Back"
-					kind="primary"
-					height={compact ? 50 : 60}
+					kind="main"
 					text={goBack}
 					disabled={waiting}
 					onPress={() => answer(resumed ? "forfeit" : "return")}
 				/>,
 				<Button
 					key="Leave"
-					kind="outline"
 					text={`Leave without ${names}`}
 					disabled={waiting}
 					onPress={() => {
@@ -104,7 +98,8 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 				/>,
 			]}
 		>
-			<Text
+			<Kicker text="At the car" tone="bad" />
+			<Heading
 				size="title"
 				text={one ? `${names} is still in there` : `${people.size()} people are still in there`}
 			/>
@@ -119,12 +114,12 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 						sideWidth={size}
 						side={<Face name={person.name} look={person.look} person={person} size={size} />}
 					>
-						<Text text={person.name} />
-						<Text size="small" color={FADED} text={`${rankOf(person.level)} · level ${person.level}`} />
+						<Heading text={person.name} />
+						<Note text={`${rankOf(person.level)} · level ${person.level}`} />
 						<Text
 							size="small"
-							color={GOLD}
-							text={`${firstName(person.name)} brings in ${money(person.rate)} every two minutes as a manager`}
+							tone="accent"
+							text={`Brings in ${money(person.rate)} every two minutes as a manager`}
 						/>
 					</Beside>
 				</Card>

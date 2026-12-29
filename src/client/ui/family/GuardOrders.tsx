@@ -3,8 +3,7 @@
 import React from "@rbxts/react";
 import { Choice } from "client/ui/family/Choice";
 import { useDesk } from "client/ui/family/desk";
-import { Card, Placed, Text } from "client/ui/family/kit";
-import { FADED, useSizes, WARNING } from "client/ui/family/theme";
+import { Card, Heading, Kicker, Note, Placed, Text } from "client/ui/family/kit";
 import { freshOrder, GuardIndex, postLock, walkTo, withGuard } from "shared/defense/editor";
 import { CORNER_LIST, DefensePlan, POST_LIST } from "shared/defense/plan";
 import { assignedTo } from "shared/family/familyRules";
@@ -12,7 +11,6 @@ import { assignedTo } from "shared/family/familyRules";
 interface GuardOrdersProps extends Placed {
 	readonly plan: DefensePlan;
 	readonly index: GuardIndex;
-	readonly width: number;
 	readonly onChange: (plan: DefensePlan) => void;
 }
 
@@ -21,24 +19,21 @@ function sentence(text: string): string {
 	return text.sub(1, 1).upper() + text.sub(2);
 }
 
-export function GuardOrders({ plan, index, width, onChange, order: place }: GuardOrdersProps) {
+export function GuardOrders({ plan, index, onChange, order: place }: GuardOrdersProps) {
 	const { state } = useDesk().view;
-	const { pad } = useSizes();
-	const inner = width - pad * 2;
 	const recruit = assignedTo(state, "guard")[index];
 	const { order, rescues } = plan.guards[index];
 	return (
-		<Card order={place} gap={6}>
-			<Text text={`${index + 1} · ${recruit !== undefined ? recruit.name : "Nobody yet"}`} />
+		<Card order={place} shade="panel" gap={6}>
+			<Heading text={`${index + 1} · ${recruit !== undefined ? recruit.name : "Nobody yet"}`} />
 			{recruit === undefined && (
 				<Text
 					size="small"
-					color={WARNING}
-					text="This spot is empty. Open someone's page in Family and move them to Guard."
+					tone="bad"
+					text="This spot is empty. Open People on the district board and send somebody to Guard."
 				/>
 			)}
 			<Choice
-				width={inner}
 				count={2}
 				options={[
 					{ id: "hold", title: "Hold a post" },
@@ -49,32 +44,24 @@ export function GuardOrders({ plan, index, width, onChange, order: place }: Guar
 			/>
 			{order.kind === "hold" ? (
 				<Choice
-					width={inner}
-					count={3}
+					count={2}
 					options={POST_LIST.map((id) => ({ id, title: sentence(id), lock: postLock(state, id) }))}
 					picked={[order.post]}
 					onPick={(post) => onChange(withGuard(plan, index, { order: { kind: "hold", post } }))}
 				/>
 			) : (
 				<Choice
-					width={inner}
-					count={3}
+					count={2}
 					options={CORNER_LIST.map((id) => ({ id, title: sentence(id) }))}
 					picked={[order.from, order.to]}
 					onPick={(corner) => onChange(withGuard(plan, index, { order: walkTo(order, corner) }))}
 				/>
 			)}
 			{order.kind === "patrol" && (
-				<Text
-					size="small"
-					light={true}
-					color={FADED}
-					text="They walk between the two gold corners. Tap another to swap out the older one."
-				/>
+				<Note text="They walk between the two brass corners. Tap another to swap out the older one." />
 			)}
-			<Text size="small" text="When a teammate goes down" />
+			<Kicker text="When a teammate goes down" />
 			<Choice
-				width={inner}
 				count={2}
 				options={[
 					{ id: "help", title: "Go and help" },

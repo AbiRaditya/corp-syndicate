@@ -381,7 +381,8 @@ export class Hud {
 		if (who === undefined) return;
 		const sign = new Instance("BillboardGui");
 		sign.Size = UDim2.fromOffset(170, 34);
-		sign.StudsOffsetWorldSpace = new Vector3(0, 2.6, 0);
+		// Above the name, not across it.
+		sign.StudsOffsetWorldSpace = new Vector3(0, 4.6, 0);
 		sign.AlwaysOnTop = true;
 		sign.LightInfluence = 0;
 		sign.Adornee = who;
@@ -392,7 +393,7 @@ export class Hud {
 		label.TextStrokeTransparency = 0.35;
 		sign.Parent = this.gui;
 		const rise = new TweenInfo(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
-		TweenService.Create(sign, rise, { StudsOffsetWorldSpace: new Vector3(0, 4, 0) }).Play();
+		TweenService.Create(sign, rise, { StudsOffsetWorldSpace: new Vector3(0, 5.8, 0) }).Play();
 		TweenService.Create(label, rise, { TextTransparency: 1, TextStrokeTransparency: 1 }).Play();
 		Debris.AddItem(sign, 0.75);
 	}

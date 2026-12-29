@@ -226,7 +226,8 @@ describe("Going down", () => {
 			expect(z).toBeLessThan(0);
 			expect(y).toBeGreaterThan(0);
 			// Even the hardest blow only carries someone a few steps.
-			expect(-z).toBeLessThan(24);
+			expect(-z).toBeLessThan(42);
+			expect(y).toBeLessThan(36);
 		}
 	});
 

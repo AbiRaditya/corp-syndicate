@@ -68,11 +68,12 @@ export const STEP_SECONDS = 0.18;
 /** A guard raised this late on a slow connection still counts, because that is what the player saw. */
 export const MOST_LAG_SECONDS = 0.1;
 /** How fast each weapon sends someone it knocks down, in studs a second. */
-export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 5, bat: 8, crowbar: 7, pistol: 6, shotgun: 13 };
+export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 10, bat: 18, crowbar: 16, pistol: 12, shotgun: 24 };
 /** A heavy strike sends them this much faster. */
-export const HEAVY_FALL = 1.6;
-/** Enough lift to leave their feet. */
-export const FALL_LIFT = 3;
+export const HEAVY_FALL = 1.35;
+/** Off their feet, and higher the harder they are hit. */
+export const FALL_LIFT = 12;
+export const FALL_LIFT_SHARE = 0.55;
 /** In a raid, a knocked-out Boss gets up at their own start after this long. */
 export const BOSS_RETURN_SECONDS = 5;
 

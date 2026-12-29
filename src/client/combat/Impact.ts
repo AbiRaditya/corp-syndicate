@@ -25,6 +25,8 @@ const CAMERA_SPRING = 170;
 const CAMERA_DAMPING = 17;
 const MOST_NUDGE = 0.9;
 const MOST_ROLL = 4;
+/** Coming down faster than this, in studs a second, ends in a thud. */
+const FALLS = -9;
 
 type Contact = Extract<FightEvent, { kind: "contact" }>;
 
@@ -217,11 +219,7 @@ export class Impact {
 		}
 		if (down) {
 			const root = this.fighters.get(id)?.root;
-			task.delay(0.45, () => {
-				if (root?.Parent === undefined) return;
-				playAt("fall", root.Position);
-				puff(root.Position.sub(new Vector3(0, 0.5, 0)), Vector3.yAxis, dust(12, 1.1));
-			});
+			if (root !== undefined) task.spawn(() => this.watchLanding(root, mine));
 		}
 		const full = contact === "hit" || contact === "broken";
 		if (mine) {
@@ -231,6 +229,33 @@ export class Impact {
 		} else if (byMe) {
 			this.shake(push, (heavy ? 6 : 2.6) * (isGun(weapon) ? 0.4 : 1), heavy ? 24 : 9);
 			this.buzz(false);
+		}
+	}
+
+	/** A thud where they really come down, and a smaller one if they bounce. */
+	private watchLanding(root: BasePart, mine: boolean): void {
+		const began = os.clock();
+		let before = root.Position.Y;
+		let falling = false;
+		let landed = 0;
+		while (landed < 2 && os.clock() - began < 2.5) {
+			const seconds = task.wait(0.05);
+			if (root.Parent === undefined) return;
+			const speed = (root.Position.Y - before) / seconds;
+			before = root.Position.Y;
+			if (speed < FALLS) falling = true;
+			else if (falling && speed > FALLS / 3) {
+				falling = false;
+				landed++;
+				const share = landed === 1 ? 1 : 0.45;
+				playAt("fall", root.Position, share, landed === 1 ? 1 : 1.2);
+				puff(
+					root.Position.sub(new Vector3(0, 0.5, 0)),
+					Vector3.yAxis,
+					dust(landed === 1 ? 14 : 5, 1.1 * share + 0.2),
+				);
+				if (mine) this.shake(new Vector3(0, -1, 0), 11 * share, 26 * share);
+			}
 		}
 	}
 

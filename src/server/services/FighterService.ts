@@ -1,7 +1,7 @@
 /** Everyone who can fight: their body in the world and the record clients read. */
 
 import { Falldown } from "server/ragdoll/Falldown";
-import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, putInGroup, showWeapon } from "server/world/CrewModels";
+import { BOSS_GROUP, CARRIED_GROUP, CREW_GROUP, FALLEN_GROUP, putInGroup, showWeapon } from "server/world/CrewModels";
 import { Point } from "shared/carry/carryRules";
 import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "shared/combat/combatRules";
 import { seenPhase } from "shared/combat/events";
@@ -21,7 +21,16 @@ import { FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
 
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
+const Workspace = game.GetService("Workspace");
 const JUMP_HEIGHT = 7.2;
+/** About how long somebody who is thrown keeps going, and how high they go when a low wall should stop them. */
+const THROWN_SECONDS = 0.7;
+const LOW_LIFT = 10;
+/** A drop deeper than this below the hips is an edge. */
+const DEEP = 9;
+/** How far they may roll after landing, and how fast they fall inwards when there is no room for that. */
+const ROLLS = 6;
+const INWARD = 7;
 /** A Boss wears work gloves like everyone else. */
 
 export interface FighterSetup {
@@ -389,10 +398,36 @@ export class FighterService {
 		if (humanoid.Sit !== sits) humanoid.Sit = sits;
 	}
 
-	/** Send someone who has just been knocked down flying a little. */
+	/** Send someone who has just been knocked down flying. */
 	public knock(id: string, velocity: Vector3, part?: BasePart): void {
 		const body = this.bodies.get(id);
-		if (body !== undefined) Falldown.AddVelocity(body.model, velocity, part);
+		if (body !== undefined) Falldown.AddVelocity(body.model, this.tamed(body, velocity), part);
+	}
+
+	/** Nobody is thrown to where they cannot be reached: not off an edge, and not over a low wall. */
+	private tamed({ root }: Body, velocity: Vector3): Vector3 {
+		const flat = new Vector3(velocity.X, 0, velocity.Z);
+		if (flat.Magnitude < 1) return velocity;
+		const params = new RaycastParams();
+		params.FilterDescendantsInstances = this.models();
+		params.FilterType = Enum.RaycastFilterType.Exclude;
+		params.CollisionGroup = FALLEN_GROUP;
+		params.RespectCanCollide = true;
+		const [from, way] = [root.Position, flat.Unit];
+		const far = flat.Magnitude * THROWN_SECONDS + 3;
+		const knees = from.sub(new Vector3(0, 1.8, 0));
+		const low = Workspace.Raycast(knees, way.mul(far), params);
+		const over = Workspace.Raycast(from.add(new Vector3(0, 2, 0)), way.mul(far), params);
+		const lift = low !== undefined && over === undefined ? math.min(velocity.Y, LOW_LIFT) : velocity.Y;
+		const room = low !== undefined ? low.Distance : far;
+		for (let gone = 2; gone <= room; gone += 2) {
+			const under = Workspace.Raycast(from.add(way.mul(gone)), new Vector3(0, -DEEP, 0), params);
+			if (under !== undefined) continue;
+			// Close to the edge they fold back towards whoever hit them.
+			const speed = gone > ROLLS ? math.min(flat.Magnitude, (gone - ROLLS) / THROWN_SECONDS) : -INWARD;
+			return way.mul(speed).add(new Vector3(0, math.min(lift, LOW_LIFT), 0));
+		}
+		return flat.add(new Vector3(0, lift, 0));
 	}
 
 	/** Attach someone to their carrier, or set them down where they are. */

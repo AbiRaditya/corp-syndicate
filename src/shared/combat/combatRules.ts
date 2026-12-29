@@ -1,6 +1,6 @@
 /** The fight itself, with no engine calls: time always comes in as an argument. */
 
-import { FALL_LIFT, FALL_SPEEDS, HEAVY_FALL, MAX_HEALTH } from "shared/config/balance";
+import { FALL_LIFT, FALL_LIFT_SHARE, FALL_SPEEDS, HEAVY_FALL, MAX_HEALTH } from "shared/config/balance";
 import { distance, Point } from "shared/carry/carryRules";
 import { isExposed, newStance, resetStance, settle, Stance } from "shared/combat/melee";
 import { GunId, GUNS, isGun, MeleeId, WeaponId } from "shared/combat/weapons";
@@ -92,8 +92,10 @@ export function fallVelocity(
 	to: Point,
 ): { x: number; y: number; z: number } {
 	const gap = distance(from, to);
-	const speed = gap > 0 ? (FALL_SPEEDS[weapon] * (heavy ? HEAVY_FALL : 1)) / gap : 0;
-	return { x: (to.x - from.x) * speed, y: FALL_LIFT, z: (to.z - from.z) * speed };
+	const speed = FALL_SPEEDS[weapon] * (heavy ? HEAVY_FALL : 1);
+	const y = FALL_LIFT + speed * FALL_LIFT_SHARE;
+	if (gap === 0) return { x: 0, y, z: 0 };
+	return { x: ((to.x - from.x) * speed) / gap, y, z: ((to.z - from.z) * speed) / gap };
 }
 
 export function canHurt(attacker: Fighter, target: Fighter): boolean {

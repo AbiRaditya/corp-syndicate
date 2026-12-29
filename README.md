@@ -10,14 +10,15 @@ Built with [roblox-ts](https://roblox-ts.com/) (TypeScript compiled to Luau) and
 
 The whole loop can be played alone or with others:
 
-- **Fighting:** light and heavy strikes, combos, guard, parry and a sidestep, with bodies that react to every hit
-  and go limp when they are knocked down. Guns come from Nell's market, one per crew, with bought ammunition.
+- **Fighting:** light and heavy strikes, combos, guard, parry and a sidestep, with joints that give way
+  when somebody is hit. Whoever is knocked down is thrown a few steps and sits up where help can reach them. Guns come from Nell's market, one per crew, with bought ammunition.
 - **People:** every recruit is generated once with a face, a past, ten attributes, a talent to discover, friends,
   arguments and a goal that leaves something behind in the pool hall. A dressing room gives them three looks.
-- **Jobs:** all 14 jobs in three versions each. All are listed in `src/shared/jobs/catalog.ts`. The first run comes
-  first, then return calls that play differently. Two of the jobs are driven.
-- **Taking the district:** four areas to win, ending in a last stand on the defense you built. Holding all
-  five opens raids in both directions.
+- **Jobs:** all 14 jobs in three versions each, listed in `src/shared/jobs/catalog.ts`. The first test shows three of
+  them (`FIRST_TEST`). The rest open with a tester shortcut in Settings.
+- **Driving:** gas, brake and a handbrake to slide with. A car that is stuck can be put back where it last had room.
+- **Taking the district:** four chapters. Scout, do a favor, spoil a plan and pick one of two tricks for the fight. The
+  last one is a stand on the defense you built. Holding all five areas opens raids in both directions.
 - **Defense and raids:** place cover, post guards, test it for free and publish it. It defends the block even while
   you are away. Recruits who come along on a raid can die if nobody carries them out in time.
 - **Other Bosses:** one shared Strip, visits to each other's blocks, rivalries, friendly practice, a job for two
@@ -49,9 +50,12 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Guard, or parry just in time | Hold right click | Hold Guard |
 | Sidestep | `F` and a direction | Step |
 | Draw or holster a gun, reload | `V`, `R` | Tap the gun |
-| Drive | The walking keys: point where to go | The stick |
-| Manage the family | `B` | Family |
-| Choose a raid | `T` | Raid |
+| Steer, gas | `A` `D`, `W` | The stick, Gas |
+| Brake, then press again to reverse | `S` | Brake |
+| Handbrake, horn, lights | `Space`, `H`, `L` | Their buttons |
+| Put a stuck car back | Hold `R` | Hold Recover |
+| Manage the family | `B` | Back room |
+| Choose a raid | `T` | Raids |
 | Take, load, lift, recover, open or drive off | Hold `E` | Hold the red button |
 | Put down | `E` | Red button |
 | Run | Hold `Shift` | Run |
@@ -66,6 +70,8 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/shared/jobs/`: every job, what opens it, which version comes next, and each version's map and rules.
 - `src/server/jobs/`: one file per playable version. `JobService` does what all jobs share.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions.
+- `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.
+- `src/shared/sim/`: driving and the sidestep, worked out on the player's screen and the server alike.
 - `src/shared/defense/`, `raid/`, `family/`: defense plans, raids and what they change, and the family.
 - `src/shared/family/testRound.ts`: shortcuts for testers. Turn `TEST_ROUND` off before opening the game up.
 - `src/server/`: builds the world and decides everything.
@@ -74,5 +80,9 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 
 ## Credits
 
-People going limp (`src/server/ragdoll/Falldown.ts`) is adapted from
+Bodies fall with Roblox's own R15 joints (`src/server/ragdoll/NativeBody.ts`). The fallback for other bodies
+(`src/server/ragdoll/Falldown.ts`) is adapted from
 [rbxts-falldown](https://github.com/IrishFix/rbxts-falldown) by irishfix, under the MIT License.
+
+Sounds are free ones from the Creator Store, mostly by ProSoundEffects. The engine loop is by SpartanXGeneral and the
+car horn by zwierze24.

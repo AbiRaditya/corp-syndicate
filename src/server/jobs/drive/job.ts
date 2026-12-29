@@ -94,6 +94,8 @@ export abstract class DriveJob implements Scenario {
 		if (car.isDriven()) {
 			const special = this.atTheWheel(here);
 			if (special !== undefined || this.done || math.abs(car.speed()) > STANDING) return special;
+			if (car.door() === undefined)
+				return { key: "no door", label: "No room for the door", seconds: 0, done: () => {} };
 			return { key: "get out", label: "Get out", seconds: 0, done: () => car.leave() };
 		}
 		const job = this.onFoot(here);

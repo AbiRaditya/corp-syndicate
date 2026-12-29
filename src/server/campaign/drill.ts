@@ -68,9 +68,13 @@ export class DrillScene extends ChapterScene {
 		this.ready = true;
 	}
 
-	/** One seat, and a case is lying on it. */
+	/** One seat, and a case is lying on it. As on a real job, whoever is hurt always gets it. */
 	public hasRoom(person: boolean): boolean {
-		return !person || this.loaded === undefined;
+		if (person && this.loaded !== undefined) {
+			this.makeRoom();
+			this.scene.tell("Took a case out to make room");
+		}
+		return true;
 	}
 
 	public choreFor(_boss: Body, here: Spot): Chore | undefined {
@@ -100,7 +104,7 @@ export class DrillScene extends ChapterScene {
 	public task(): string {
 		if (this.isDone()) return "You know how to bring people home";
 		return this.loaded !== undefined
-			? "Make room in the car, then carry them over"
+			? "Carry the volunteer over. A case makes room"
 			: "Carry the volunteer to the car";
 	}
 }

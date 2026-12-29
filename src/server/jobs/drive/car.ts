@@ -1,6 +1,7 @@
 /**
  * A car the Boss can get into. Parked it is scenery with a solid middle. At the
- * wheel the Boss wears it: hidden inside, and moved by shared/sim/driving.
+ * wheel the Boss wears it: hidden inside, and moved by shared/sim/driving. It
+ * remembers where it had room, so it can be put back there when it is stuck.
  */
 
 import { Scene } from "server/jobs/scene";
@@ -8,7 +9,21 @@ import { Body } from "server/services/FighterService";
 import { drawCar } from "server/world/Dressing";
 import { box } from "server/world/JobProps";
 import { yawTowards } from "shared/sim/carMotion";
-import { DRIVE_SPEED, DRIVE_TOP, DRIVE_YAW } from "shared/sim/driving";
+import {
+	DRIVE_FLAGS,
+	DRIVE_MARKS,
+	DRIVE_SLIDE,
+	DRIVE_SLOPE,
+	DRIVE_SPEED,
+	DRIVE_STUCK,
+	DRIVE_TOP,
+	DRIVE_YAW,
+	isHeld,
+	PARKED,
+	Pedal,
+	STALE_GAS,
+} from "shared/sim/driving";
+import { distance } from "shared/carry/carryRules";
 import { Spot } from "shared/world/districtLayout";
 
 /** A Boss's middle above the ground. */
@@ -19,6 +34,27 @@ const CAR_WIDTH = 5.4;
 const BUMPER = 1.9;
 const DOOR_SIDE = 5;
 export const CAR_REACH = 8;
+/** A place to be put back to is noted this often, and this many are kept. */
+const NOTES_SECONDS = 0.4;
+const KEPT_NOTES = 12;
+/** Far enough back to have room to try again. */
+const BACK_FAR = 9;
+const STUCK_SECONDS = 1.3;
+const RECOVER_SECONDS = 0.9;
+/** Standing against something, it does not even reach this speed. */
+const HARDLY = 1.5;
+/** Leaning further than this it is not coming back by itself. */
+const TIPPED = 0.45;
+/** Falls no deeper than a loading dock below where it was. */
+const DROP = 40;
+
+const Players = game.GetService("Players");
+const Workspace = game.GetService("Workspace");
+
+interface Note {
+	readonly at: Spot;
+	readonly way: Spot;
+}
 
 interface Hidden {
 	readonly item: BasePart | Decal;
@@ -36,6 +72,12 @@ export class DriveCar {
 	private readonly hidden = new Array<Hidden>();
 	private at: Spot = { x: 0, z: 0 };
 	private way: Spot = { x: 0, z: -1 };
+	private notes = new Array<Note>();
+	private notedAt = 0;
+	private stuckSince: number | undefined;
+	private recoverSince: number | undefined;
+	private readonly down = new Set<Pedal>();
+	private lamps: SpotLight | undefined;
 
 	constructor(
 		private readonly scene: Scene,
@@ -81,6 +123,7 @@ export class DriveCar {
 		if (driver === boss && this.isDriven()) {
 			this.at = this.where();
 			this.way = this.ahead();
+			this.tend(driver);
 			return;
 		}
 		this.driver = undefined;
@@ -88,6 +131,158 @@ export class DriveCar {
 		// The new body has never sat in the car, so it may walk again.
 		this.scene.on.fighters.root(driver.setup.id, false);
 		this.park(this.at, this.way);
+	}
+
+	// ── While somebody drives ──────────────────────────────────────────────
+
+	private pressed(player: Player, pedal: Pedal): boolean {
+		const held = isHeld(player, pedal);
+		const fresh = held && !this.down.has(pedal);
+		if (held) this.down.add(pedal);
+		else this.down.delete(pedal);
+		return fresh;
+	}
+
+	private tend(driver: Body): void {
+		const player = Players.GetPlayerFromCharacter(driver.model);
+		if (player === undefined) return;
+		if (this.pressed(player, "Horn")) this.solid?.SetAttribute("Horn", os.clock());
+		if (this.pressed(player, "Lights")) this.setLights(this.lamps === undefined);
+		const now = os.clock();
+		const stuck = this.isStuck(driver, player, now);
+		if ((driver.root.GetAttribute(DRIVE_STUCK) === true) !== stuck) driver.root.SetAttribute(DRIVE_STUCK, stuck);
+		if (!stuck) {
+			this.recoverSince = undefined;
+			this.note(now);
+			return;
+		}
+		if (!isHeld(player, "Recover")) this.recoverSince = undefined;
+		else if (this.recoverSince === undefined) this.recoverSince = now;
+		else if (now - this.recoverSince >= RECOVER_SECONDS) this.recover();
+	}
+
+	/** Pushing without moving, or lying on its side. It stays offered until the car moves again. */
+	private isStuck({ root }: Body, player: Player, now: number): boolean {
+		const moving = root.AssemblyLinearVelocity.mul(new Vector3(1, 0, 1)).Magnitude;
+		const pushing = isHeld(player, "Gas") || isHeld(player, "Brake") || root.GetAttribute(DRIVE_STUCK) === true;
+		const slope = root.GetAttribute(DRIVE_SLOPE) !== undefined;
+		const lost = root.CFrame.UpVector.Y < TIPPED || root.Position.Y < this.scene.place(this.at).Y - DROP;
+		const resting = isHeld(player, "Brake") && math.abs(this.speed()) < 0.1;
+		if (!lost && (moving > HARDLY || root.Anchored || (!pushing && !slope) || resting || this.isParked())) {
+			this.stuckSince = undefined;
+			return false;
+		}
+		if (this.stuckSince === undefined) this.stuckSince = now;
+		return now - this.stuckSince >= STUCK_SECONDS;
+	}
+
+	/** Nothing moves it until the brake has been pressed and let go. */
+	public isParked(): boolean {
+		const flags = (this.driver?.root.GetAttribute(DRIVE_FLAGS) as number | undefined) ?? 0;
+		return bit32.btest(flags, PARKED);
+	}
+
+	private note(now: number): void {
+		if (now - this.notedAt < NOTES_SECONDS || math.abs(this.speed()) < 4) return;
+		this.notedAt = now;
+		const last = this.notes[this.notes.size() - 1] as Note | undefined;
+		if (last !== undefined && distance(last.at, this.at) < 4) return;
+		if (!this.hasRoom(this.at, this.way)) return;
+		this.notes.push({ at: this.at, way: this.way });
+		if (this.notes.size() > KEPT_NOTES) this.notes.remove(0);
+	}
+
+	/** Nothing solid where the car would stand. */
+	private hasRoom(at: Spot, way: Spot): boolean {
+		const middle = this.scene.place(at, 3);
+		const facing = CFrame.lookAt(middle, middle.add(new Vector3(way.x, 0, way.z)));
+		return this.isFree(facing, new Vector3(CAR_WIDTH, 2.4, CAR_LENGTH));
+	}
+
+	private isFree(at: CFrame, size: Vector3): boolean {
+		const params = new OverlapParams();
+		params.FilterType = Enum.RaycastFilterType.Exclude;
+		params.FilterDescendantsInstances = this.driver !== undefined ? [this.driver.model] : [];
+		return Workspace.GetPartBoundsInBox(at, size, params).every((part) => !part.CanCollide);
+	}
+
+	/** Back to the last place with room, at rest. Always somewhere it has already been, so nothing is skipped. */
+	private recover(): void {
+		const { driver } = this;
+		if (driver === undefined) return;
+		const here = this.where();
+		let found: Note = { at: this.at, way: this.way };
+		while (this.notes.size() > 0) {
+			found = this.notes.pop()!;
+			if (distance(found.at, here) >= BACK_FAR && this.hasRoom(found.at, found.way)) break;
+		}
+		this.recoverSince = undefined;
+		this.stuckSince = undefined;
+		this.standAt(found.at, found.way);
+		driver.root.SetAttribute(DRIVE_STUCK, false);
+	}
+
+	/** The whole car, driver and all, at rest here. */
+	public standAt(at: Spot, way: Spot, parked = false): void {
+		const { driver } = this;
+		if (driver === undefined) return;
+		const { root, model } = driver;
+		const middle = this.scene.place(at, MIDDLE + 0.2);
+		root.AssemblyLinearVelocity = new Vector3();
+		root.AssemblyAngularVelocity = new Vector3();
+		model.PivotTo(CFrame.lookAt(middle, middle.add(new Vector3(way.x, 0, way.z))));
+		this.settle(way, parked);
+	}
+
+	private settle(way: Spot, parked: boolean): void {
+		const root = this.driver!.root;
+		root.SetAttribute(DRIVE_YAW, yawTowards(new Vector3(way.x, 0, way.z)));
+		root.SetAttribute(DRIVE_SPEED, 0);
+		root.SetAttribute(DRIVE_SLIDE, 0);
+		root.SetAttribute(DRIVE_FLAGS, STALE_GAS + (parked ? PARKED : 0));
+	}
+
+	/** Drawn along by a cable, driver and all. */
+	public pull(to: Spot, speed: number, arrived: () => void): void {
+		const { driver, scene } = this;
+		if (driver === undefined) return;
+		const { root, model } = driver;
+		const from = root.CFrame;
+		const goal = from.Rotation.add(scene.place(to, from.Position.Y));
+		const seconds = goal.Position.sub(from.Position).Magnitude / speed;
+		root.Anchored = true;
+		task.spawn(() => {
+			const began = os.clock();
+			let share = 0;
+			while (share < 1) {
+				task.wait();
+				// They dropped out on the way. The car waits where it was.
+				if (this.driver !== driver || !this.isDriven()) return;
+				share = math.min(1, (os.clock() - began) / math.max(seconds, 0.1));
+				model.PivotTo(from.Lerp(goal, share));
+			}
+			root.Anchored = false;
+			arrived();
+		});
+	}
+
+	/** Without an engine the floor does the work. Undefined gives the engine back. */
+	public setSlope(falls: Vector3 | undefined): void {
+		this.driver?.root.SetAttribute(DRIVE_SLOPE, falls);
+	}
+
+	private setLights(on: boolean): void {
+		this.lamps?.Destroy();
+		this.lamps = undefined;
+		if (!on || this.solid === undefined) return;
+		const light = new Instance("SpotLight");
+		light.Face = Enum.NormalId.Front;
+		light.Range = 60;
+		light.Brightness = 4;
+		light.Angle = 70;
+		light.Color = Color3.fromRGB(255, 240, 210);
+		light.Parent = this.solid;
+		this.lamps = light;
 	}
 
 	/** Leave it standing here. */
@@ -106,7 +301,7 @@ export class DriveCar {
 		this.solid.CanCollide = true;
 	}
 
-	public enter(boss: Body): void {
+	public enter(boss: Body, parked = false): void {
 		if (this.driver !== undefined) return;
 		const { x, z } = this.way;
 		const { fighters } = this.scene.on;
@@ -148,9 +343,9 @@ export class DriveCar {
 		// Legs only get in the way: walking would brake the car.
 		humanoid.AutoRotate = false;
 		humanoid.PlatformStand = true;
-		root.SetAttribute(DRIVE_YAW, yawTowards(new Vector3(x, 0, z)));
-		root.SetAttribute(DRIVE_SPEED, 0);
+		this.settle(this.way, parked);
 		root.SetAttribute(DRIVE_TOP, this.top);
+		this.notes = [{ at: this.at, way: this.way }];
 	}
 
 	/** Twice, quickly. */
@@ -169,15 +364,25 @@ export class DriveCar {
 		task.delay(0.5, () => light.Destroy());
 	}
 
-	/** Step out on the driver's side and leave it standing. */
+	/** Beside the car with room to stand, on the driver's side if possible. Undefined when both sides are blocked. */
+	public door(): Spot | undefined {
+		const [at, way] = [this.where(), this.ahead()];
+		for (const side of [1, -1]) {
+			const beside = { x: at.x + way.z * DOOR_SIDE * side, z: at.z - way.x * DOOR_SIDE * side };
+			if (this.isFree(new CFrame(this.scene.place(beside, 3.2)), new Vector3(2, 4.4, 2))) return beside;
+		}
+		return undefined;
+	}
+
+	/** Step out and leave it standing. Nothing happens while both sides are blocked. */
 	public leave(): void {
 		const { driver, scene } = this;
-		if (driver === undefined) return;
+		const door = this.door();
+		if (driver === undefined || door === undefined) return;
 		const [at, way] = [this.where(), this.ahead()];
 		this.release();
 		this.park(at, way);
-		const beside = { x: at.x + way.z * DOOR_SIDE, z: at.z - way.x * DOOR_SIDE };
-		scene.on.fighters.place(driver.setup.id, scene.world(beside), 0, new Vector3(way.x, 0, way.z));
+		scene.on.fighters.place(driver.setup.id, scene.world(door), 0, new Vector3(way.x, 0, way.z));
 	}
 
 	/** The Boss is themself again, wherever they are. */
@@ -186,7 +391,11 @@ export class DriveCar {
 		if (driver === undefined) return;
 		this.driver = undefined;
 		const { root, humanoid, setup } = driver;
-		for (const name of [DRIVE_TOP, DRIVE_SPEED, DRIVE_YAW]) root.SetAttribute(name, undefined);
+		root.Anchored = false;
+		for (const name of [...DRIVE_MARKS, DRIVE_STUCK]) root.SetAttribute(name, undefined);
+		this.down.clear();
+		this.stuckSince = undefined;
+		this.recoverSince = undefined;
 		root.AssemblyLinearVelocity = new Vector3();
 		root.AssemblyAngularVelocity = new Vector3();
 		humanoid.AutoRotate = true;
@@ -202,6 +411,7 @@ export class DriveCar {
 		this.solid?.Destroy();
 		this.model = undefined;
 		this.solid = undefined;
+		this.lamps = undefined;
 	}
 }
 

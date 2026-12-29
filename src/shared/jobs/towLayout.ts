@@ -57,9 +57,10 @@ export const EXTRA = {
 	shutterShut: solid("Fence", "metal", [SHUTTER.x0, SHUTTER.x1], [SHUTTER.z0, SHUTTER.z1], FENCE),
 	/** A line of flat old cars at the end of the bank. Low enough to roll over. */
 	scrapLine: solid("ScrapLine", "metal", [BANK_GAP.x0, BANK_GAP.x1], [-119, -109], [0, 5]),
+	/** All the way to the fence, so nobody drives round the bank instead of over it. */
 	bankSide: [
-		solid("BankSide", "concrete", [BANK_GAP.x0 - 1, BANK_GAP.x0], [-119, -92], [0, 5]),
-		solid("BankSide", "concrete", [BANK_GAP.x1, BANK_GAP.x1 + 1], [-119, -92], [0, 5]),
+		solid("BankSide", "concrete", [BANK_GAP.x0 - 1, BANK_GAP.x0], [-130, -92], [0, 5]),
+		solid("BankSide", "concrete", [BANK_GAP.x1, BANK_GAP.x1 + 1], [-130, -92], [0, 5]),
 	],
 	/** Fences the tires in, so they are the only thing between the yard and the gate. */
 	funnel: [
@@ -85,6 +86,8 @@ export const GIVE_UP: Spot = { x: -20, z: -20 };
 export const WINCH: Spot = { x: 55, z: -76 };
 export const WINCH_REACH = 8;
 export const SHUTTER_SPOT: Spot = { x: 54, z: -91 };
+/** The long way: through the left fence and round the outside to Rosa. */
+export const SERVICE_ROAD: Spot = { x: -61, z: -54 };
 
 /** Past the fence, wherever that was. */
 export function isOut({ x, z }: Spot): boolean {

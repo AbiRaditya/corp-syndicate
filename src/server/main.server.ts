@@ -27,7 +27,7 @@ import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewM
 import { buildWorld } from "server/world/WorldBuilder";
 import { planProblem } from "shared/defense/layout";
 import { parsePlan } from "shared/defense/plan";
-import { startDriving } from "shared/sim/driving";
+import { givePedals, startDriving } from "shared/sim/driving";
 import { giveControls, startSidestep } from "shared/sim/sidestep";
 import { createRemotes, RaidRequest, RemoteName } from "shared/remotes";
 import { ChapterService } from "server/campaign/ChapterService";
@@ -353,8 +353,14 @@ handleHeld(RemoteName.Action, (id, on) => hands.press(id, on));
 // Told outside the simulation, where messages may be sent.
 startSidestep((player, way) => task.defer(() => combat.tellStep(bossId(player.UserId), way)));
 startDriving();
-Players.PlayerAdded.Connect(giveControls);
-for (const player of Players.GetPlayers()) giveControls(player);
+Players.PlayerAdded.Connect((player) => {
+	giveControls(player);
+	givePedals(player);
+});
+for (const player of Players.GetPlayers()) {
+	giveControls(player);
+	givePedals(player);
+}
 
 Players.PlayerAdded.Connect(onJoin);
 Players.PlayerRemoving.Connect(onLeave);

@@ -1,6 +1,7 @@
 /**
- * Last Car Out: a car without an engine rolls down the workshop. Turn it at
- * the turntable, let go, and steer it through whichever shutter is open.
+ * Last Car Out: a car without an engine rolls down the workshop with the Boss
+ * at the wheel. Turn it at the turntable, let the brake go, and steer and brake
+ * it past the shutters.
  */
 
 import { Block, Rect, Spot } from "shared/world/districtLayout";
@@ -13,24 +14,22 @@ const HEADINGS: ReadonlyArray<Heading> = ["left", "ahead", "right"];
 export const CAR_START: Spot = { x: 0, z: -88 };
 export const TABLE: Spot = { x: 0, z: -68 };
 export const BAYS: Record<Exclude<Heading, "ahead">, Spot> = { left: { x: -28, z: -68 }, right: { x: 28, z: -68 } };
-/** Where the winch for each bay is worked. */
-export const WINCHES: Record<Exclude<Heading, "ahead">, Spot> = { left: { x: -20, z: -60 }, right: { x: 20, z: -60 } };
-export const TABLE_LEVER: Spot = { x: 9, z: -76 };
-export const BRAKE: Spot = { x: 6, z: -88 };
-/** Beside the ramp, for a car that ran into a shutter. */
-export const RAMP_WINCH: Spot = { x: 14, z: -56 };
+/** Where Rosa works the plate and the winch. */
+export const LEVERS: Spot = { x: 11, z: -76 };
 export const LANES: ReadonlyArray<number> = [-7, 7];
-export const RAMP_TOP: Spot = { x: 0, z: -56 };
-export const FIRST_LANE_Z = -46;
+/** Rails keep the car between the shutters from here on. */
+export const RAILS_Z = -44;
 /** Two rows of shutters, and the line behind them. */
 export const ROWS: ReadonlyArray<number> = [-30, -14];
 export const EXIT_Z = 2;
 export const SHOP_START: Spot = { x: 10, z: -92 };
 
-export const CAR_SPEED = 6.5;
-export const WINCH_SPEED = 14;
-/** How far along the car goes while it changes lanes. */
-export const DRIFT = 5;
+/** Studs a second it gains by itself, and the most it rolls. */
+export const PULLS = 7;
+export const ROLL_TOP = 15;
+export const WINCH_SPEED = 16;
+/** A shutter waits for a car whose middle is this close. */
+export const UNDER = 7.5;
 /** Each shutter stays up this long before the other one opens. */
 export const SHUTTER_SECONDS = 5;
 export const WARNING_SECONDS = 1.6;
@@ -46,69 +45,62 @@ export function closesSoon(row: number, seconds: number): boolean {
 	return into > SHUTTER_SECONDS - WARNING_SECONDS;
 }
 
-export type Where = "top" | "table" | "bay" | "ramp" | "shutter" | "out";
+export type Where = "top" | "plate" | "bay" | "ramp" | "out";
 
-/** Where the car stands, and what can be done about it. */
+const WAYS: Record<Heading, Spot> = { left: { x: -1, z: 0 }, ahead: { x: 0, z: 1 }, right: { x: 1, z: 0 } };
+
+/** Where the car is, and what can be done about it. */
 export class LastCar {
 	public where: Where = "top";
-	public heading: Heading;
-	public lane = 0;
-	/** On its way somewhere. Nobody can turn it now. */
-	public rolling = false;
-	/** Shutters it has run into, for the report. */
-	public bumps = 0;
+	public heading: Heading = "ahead";
+	/** Times it had to be winched back, for the report. */
+	public winched = 0;
 
-	constructor(first: Heading) {
-		this.heading = first;
+	/** The plate swings round as soon as there is weight on it. */
+	constructor(private readonly swings: Exclude<Heading, "ahead">) {}
+
+	/** The way its nose points, and the way the floor falls. */
+	public way(): Spot {
+		return WAYS[this.heading];
+	}
+
+	/** Has it just reached the plate, a bay or the street? */
+	public passes({ x, z }: Spot): Where | undefined {
+		if (this.where === "top" && z >= TABLE.z - 0.6) {
+			this.where = "plate";
+			this.heading = this.swings;
+		} else if (this.where === "bay" && math.abs(x) >= BAYS.right.x - 0.6) {
+			return "bay";
+		} else if (this.where === "ramp" && z >= EXIT_Z) {
+			this.where = "out";
+		} else return undefined;
+		return this.where;
 	}
 
 	/** One notch round. */
 	public turn(): Heading | undefined {
-		if (this.where !== "table" || this.rolling) return undefined;
+		if (this.where !== "plate") return undefined;
 		this.heading = HEADINGS[(HEADINGS.indexOf(this.heading) + 1) % HEADINGS.size()];
 		return this.heading;
 	}
 
-	/** Off the brake. */
-	public release(): boolean {
-		if (this.rolling || (this.where !== "top" && this.where !== "table")) return false;
-		this.rolling = true;
-		if (this.where === "table") this.where = this.heading === "ahead" ? "ramp" : "bay";
-		else this.where = "table";
-		return true;
+	/** The brake has been let go on the plate. */
+	public leaves(): void {
+		if (this.where === "plate") this.where = this.heading === "ahead" ? "ramp" : "bay";
 	}
 
-	public stopped(): void {
-		this.rolling = false;
-	}
-
-	/** Back to the turntable, from anywhere it got stuck. */
+	/** Back onto the plate, pointing the way it left. */
 	public winch(): boolean {
-		if (this.rolling || (this.where !== "bay" && this.where !== "shutter")) return false;
-		this.where = "table";
-		this.rolling = true;
+		if (this.where !== "bay" && this.where !== "ramp") return false;
+		this.where = "plate";
+		this.winched += 1;
 		return true;
 	}
+}
 
-	public steer(): number | undefined {
-		if (this.where !== "ramp" || !this.rolling) return undefined;
-		this.lane = 1 - this.lane;
-		return this.lane;
-	}
-
-	/** At a row of shutters. Returns whether it goes through. */
-	public meets(open: number): boolean {
-		if (this.lane === open) return true;
-		this.where = "shutter";
-		this.rolling = false;
-		this.bumps += 1;
-		return false;
-	}
-
-	public crosses(): void {
-		this.where = "out";
-		this.rolling = false;
-	}
+/** Whether a car here keeps this shutter from coming down. */
+export function isUnder(row: number, lane: number, { x, z }: Spot): boolean {
+	return math.abs(z - ROWS[row]) < UNDER && math.abs(x - LANES[lane]) < 8.5;
 }
 
 // ── The workshop ───────────────────────────────────────────────────────────
@@ -122,7 +114,8 @@ shop.add("ShopFront", "brick", [SHOP.x0 - 2, -14], [SHOP.z1 - 2, SHOP.z1], [0, 1
 shop.add("ShopFront", "brick", [14, SHOP.x1 + 2], [SHOP.z1 - 2, SHOP.z1], [0, 18]);
 shop.add("ShopFrontTop", "brick", [-14, 14], [SHOP.z1 - 2, SHOP.z1], [13, 18]);
 shop.add("StreetEnd", "brick", [SHOP.x0, SHOP.x1], [SHOP.z1 + 22, SHOP.z1 + 24], [0, 12]);
-// Low walls that keep the car in its lane, and leave room to run beside it.
+// Low rails keep the car between the shutters.
+for (const x of [-16, 15]) shop.add("ShopRail", "stripe", [x, x + 1], [RAILS_Z, SHOP.z1 - 2], [0, 2.6]);
 for (const z of ROWS) {
 	shop.add("ShutterPost", "stripe", [-1, 1], [z - 1, z + 1], [0, 12]);
 	shop.add("ShutterPost", "stripe", [-15, -13], [z - 1, z + 1], [0, 12]);

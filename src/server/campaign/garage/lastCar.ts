@@ -1,36 +1,31 @@
-/** Last Car Out: turn it, let it roll, and steer it past the shutters. */
+/** Last Car Out: turn it, let the brake go, and bring it past the shutters yourself. */
 
 import { ChapterScene } from "server/campaign/chapterScene";
+import { CAR_REACH, DriveCar, saloon } from "server/jobs/drive/car";
 import { Goal } from "server/jobs/scene";
+import { buildPlace } from "server/jobs/scenery";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
-import { buildPlace } from "server/jobs/scenery";
-import { drawCar } from "server/world/Dressing";
 import { box, buildLowLever, group, lightLamp } from "server/world/JobProps";
 import { buildBlock, buildSign } from "server/world/WorldBuilder";
 import {
 	BAYS,
-	BRAKE,
-	CAR_SPEED,
 	CAR_START,
 	closesSoon,
-	DRIFT,
-	EXIT_Z,
-	FIRST_LANE_Z,
 	Heading,
+	isUnder,
 	LANES,
 	LastCar,
+	LEVERS,
 	openLane,
-	RAMP_TOP,
-	RAMP_WINCH,
+	PULLS,
+	ROLL_TOP,
 	ROWS,
 	SHOP_BLOCKS,
 	SHOP_START,
 	shutterBlock,
 	TABLE,
-	TABLE_LEVER,
 	WINCH_SPEED,
-	WINCHES,
 } from "shared/campaign/lastCar";
 import { Spot } from "shared/world/districtLayout";
 
@@ -39,8 +34,8 @@ const STEEL = Color3.fromRGB(112, 118, 126);
 const YELLOW = Color3.fromRGB(236, 182, 44);
 const TURNS: Record<Heading, number> = { left: 90, ahead: 180, right: -90 };
 const LAMP_OFF = Color3.fromRGB(70, 68, 70);
-const CAR_REACH = 10;
-const flat = ({ x, z }: Spot) => new Vector3(x, 0, z);
+/** Slower than this it has stopped, wherever that is. */
+const STOPPED = 1;
 
 export class LastCarScene extends ChapterScene {
 	public readonly start = SHOP_START;
@@ -49,13 +44,10 @@ export class LastCarScene extends ChapterScene {
 	private readonly firstOpen = this.scene.rng.nextInteger(0, 1);
 	private readonly shutters = new Array<ReadonlyArray<Part>>();
 	private readonly lamps = new Array<ReadonlyArray<Part>>();
-	private car: Model | undefined;
+	private car!: DriveCar;
 	private table: Model | undefined;
 	private startedAt = 0;
-	/** Between the posts of a row. Nobody can steer it there. */
-	private passing = false;
-	/** The next row it comes to. */
-	private row = 0;
+	private winding = false;
 
 	public build(): Instance {
 		const { scene } = this;
@@ -74,12 +66,10 @@ export class LastCarScene extends ChapterScene {
 			material: M.Neon,
 		});
 		this.table = group("Table", [arrow, round, tip], level);
-		buildLowLever("TURN", scene.place(TABLE_LEVER), level);
+		buildLowLever("TURN", scene.place(LEVERS), level);
 		for (const side of ["left", "right"] as const) {
-			buildLowLever("WINCH", scene.place(WINCHES[side]), level);
 			buildSign("SERVICE", scene.place(BAYS[side], 9), new Vector3(0, 0, -1), 9, level);
 		}
-		buildLowLever("WINCH", scene.place(RAMP_WINCH), level);
 		ROWS.forEach((z, row) => {
 			this.shutters.push(LANES.map((_, lane) => buildBlock(shutterBlock(row, lane), scene.placement, level)));
 			this.lamps.push(
@@ -95,117 +85,72 @@ export class LastCarScene extends ChapterScene {
 			);
 		});
 		for (const x of LANES) this.prop("Lane", new Vector3(0.5, 0.06, 44), { x, z: -22 }, 0.14, { color: YELLOW });
-		this.car = drawCar(new CFrame(scene.place(CAR_START)), Color3.fromRGB(62, 104, 158));
-		this.car.Name = "CustomerCar";
-		this.car.Parent = level;
+		this.car = new DriveCar(scene, level, ROLL_TOP, saloon(Color3.fromRGB(62, 104, 158)));
+		this.car.park(CAR_START, this.rules.way());
 		this.pointTable();
 		return level;
 	}
 
 	public begin(): void {
 		this.startedAt = this.scene.now();
-		this.scene.say(
-			"Rosa",
-			"No engine, but the floor slopes. Let the brake off and mind which way the plate points.",
-		);
+		this.scene.say("Rosa", "No engine, but the floor slopes. Get in, and I'll work the plate and the winch.");
 	}
 
 	// ── The car ────────────────────────────────────────────────────────────
 
-	private drive(points: ReadonlyArray<Vector3>, speed: number, arrived: () => void): void {
-		if (this.car !== undefined && this.level?.Parent !== undefined)
-			this.scene.send(this.car, points, speed, { arrived });
+	private slope(): void {
+		const { x, z } = this.rules.way();
+		this.car.setSlope(new Vector3(x, 0, z).mul(PULLS));
 	}
 
-	private release(): void {
-		const { rules } = this;
-		if (!rules.release()) return;
-		if (rules.where === "table") {
-			this.drive([flat(CAR_START), flat(TABLE)], CAR_SPEED, () => {
-				rules.stopped();
-				this.scene.say("Rosa", "It's on the plate. Turn it towards the ramp before you let go again.");
-			});
-		} else if (rules.where === "bay") {
-			const bay = rules.heading as "left" | "right";
-			this.drive([flat(TABLE), flat(BAYS[bay])], CAR_SPEED, () => {
-				rules.stopped();
-				this.scene.say("Rosa", "That's the service bay. No harm done, use the winch.");
-			});
-		} else {
-			rules.lane = this.scene.rng.nextInteger(0, 1);
-			const x = LANES[rules.lane];
-			this.drive([flat(TABLE), flat(RAMP_TOP), new Vector3(x, 0, FIRST_LANE_Z)], CAR_SPEED, () => this.rollTo(0));
-		}
+	private onPlate(): void {
+		this.car.standAt(TABLE, this.rules.way(), true);
+		this.slope();
+		this.pointTable();
 	}
 
-	/** On to the next row of shutters, or out. */
-	private rollTo(row: number): void {
-		const at = this.carAt();
-		const z = row < ROWS.size() ? ROWS[row] - 6 : EXIT_Z;
-		this.drive([flat(at), new Vector3(LANES[this.rules.lane], 0, z)], CAR_SPEED, () => this.reach(row));
-	}
-
-	private reach(row: number): void {
-		const { rules, scene } = this;
-		if (row >= ROWS.size()) {
-			rules.crosses();
+	private roll(): void {
+		const { car, rules, scene } = this;
+		if (rules.where === "plate" && !car.isParked()) rules.leaves();
+		const reached = rules.passes(car.where());
+		if (reached === "plate") {
+			this.onPlate();
+			scene.say("Rosa", "Whoa, the plate swings when there's weight on it! Have me turn it towards the ramp.");
+		} else if (reached === "bay" && !car.isParked()) {
+			car.standAt(BAYS[rules.heading as "left" | "right"], rules.way(), true);
+			scene.say("Rosa", "That's the service bay. No harm done, I'll winch you back.");
+		} else if (reached === "out") {
+			car.leave();
 			scene.say("Customer", "Would you look at that. She's never been so quiet!");
 			this.finish();
-			return;
 		}
-		if (!rules.meets(this.openNow(row))) {
-			scene.say("Shutter", "Clang! It stops at the shutter. The winch by the ramp can pull it back up.");
-			return;
-		}
-		// Past the shutter before anyone can steer it into the post beside it.
-		const x = LANES[rules.lane];
-		this.passing = true;
-		this.drive([flat(this.carAt()), new Vector3(x, 0, ROWS[row] + 7)], CAR_SPEED, () => {
-			this.passing = false;
-			this.row = row + 1;
-			this.rollTo(row + 1);
-		});
-	}
-	private steer(): void {
-		const lane = this.rules.steer();
-		if (lane === undefined) return;
-		const at = this.carAt();
-		const stop = this.row < ROWS.size() ? ROWS[this.row] - 6 : EXIT_Z;
-		const x = LANES[lane];
-		const settled = math.min(at.z + DRIFT, stop);
-		this.drive([flat(at), new Vector3(x, 0, settled), new Vector3(x, 0, stop)], CAR_SPEED, () =>
-			this.reach(this.row),
-		);
 	}
 
 	private winch(): void {
-		const from = this.carAt();
-		if (!this.rules.winch()) return;
-		this.row = 0;
-		this.drive([flat(from), flat(RAMP_TOP), flat(TABLE)], WINCH_SPEED, () => this.rules.stopped());
-	}
-
-	private carAt(): Spot {
-		const { car, scene } = this;
-		if (car === undefined) return CAR_START;
-		const { X, Z } = car.GetPivot().Position;
-		return scene.whereIs(car) ?? { x: X - scene.placement.originX, z: Z - scene.placement.originZ };
+		const { car, rules } = this;
+		if (this.winding || !rules.winch()) return;
+		this.winding = true;
+		car.pull(TABLE, WINCH_SPEED, () => {
+			this.winding = false;
+			this.onPlate();
+		});
 	}
 
 	// ── The shutters ───────────────────────────────────────────────────────
 
-	private openNow(row: number): number {
-		return openLane(row, this.scene.now() - this.startedAt, this.firstOpen);
-	}
-
 	public step(): void {
 		const seconds = this.scene.now() - this.startedAt;
+		this.car.check(this.scene.boss());
+		if (!this.isDone() && !this.winding && this.car.isDriven()) this.roll();
+		const at = this.car.where();
 		this.shutters.forEach((row, index) => {
 			const open = openLane(index, seconds, this.firstOpen);
 			const soon = closesSoon(index, seconds);
 			row.forEach((shutter, lane) => {
 				const up = lane === open;
-				if (shutter.CanCollide === up) {
+				// It never comes down on a car.
+				const waits = !up && !shutter.CanCollide && isUnder(index, lane, at);
+				if (shutter.CanCollide === up && !waits) {
 					shutter.CanCollide = !up;
 					shutter.Transparency = up ? 1 : 0;
 				}
@@ -221,58 +166,53 @@ export class LastCarScene extends ChapterScene {
 
 	// ── The Boss ───────────────────────────────────────────────────────────
 
-	public choreFor(_boss: Body, here: Spot): Chore | undefined {
-		const { rules } = this;
-		if (this.isDone()) return undefined;
-		if (rules.where === "top" && this.near(here, BRAKE, 9)) {
-			return { key: "brake", label: "Let the brake off", seconds: 0.5, done: () => this.release() };
+	public choreFor(boss: Body, here: Spot): Chore | undefined {
+		const { car, rules } = this;
+		if (this.isDone() || this.winding) return undefined;
+		if (!car.isDriven()) {
+			if (!this.near(here, car.where(), CAR_REACH)) return undefined;
+			const enter = () => {
+				car.enter(boss, true);
+				this.slope();
+			};
+			return { key: "get in", label: "Get in", seconds: 0, done: enter };
 		}
-		if (rules.where === "table" && !rules.rolling) {
-			if (this.near(here, TABLE_LEVER)) {
-				const done = () => {
-					rules.turn();
-					this.pointTable();
-				};
-				return { key: `turn ${rules.heading}`, label: "Turn the plate", seconds: 0.5, done };
-			}
-			if (this.near(here, TABLE, 9)) {
-				return { key: "roll", label: "Let it roll", seconds: 0.4, done: () => this.release() };
-			}
+		if (rules.where === "plate" && car.isParked()) {
+			const turn = () => {
+				rules.turn();
+				this.onPlate();
+			};
+			return { key: `turn ${rules.heading}`, label: "Turn the plate", seconds: 0.3, done: turn };
 		}
-		const winch = this.winchSpot();
-		if (winch !== undefined && this.near(here, winch, 7)) {
-			return { key: "winch", label: "Winch it back", seconds: 1, done: () => this.winch() };
+		if ((rules.where === "bay" || rules.where === "ramp") && math.abs(car.speed()) < STOPPED) {
+			return { key: "winch", label: "Winch it back", seconds: 0.8, done: () => this.winch() };
 		}
-		if (rules.where !== "ramp" || this.passing || !this.near(here, this.carAt(), CAR_REACH)) return undefined;
-		const at = this.carAt();
-		if (at.z < FIRST_LANE_Z || this.row >= ROWS.size() || at.z + DRIFT > ROWS[this.row] - 6) return undefined;
-		return { key: `steer ${rules.lane}`, label: "Steer it across", seconds: 0.3, done: () => this.steer() };
+		return undefined;
 	}
 
-	private winchSpot(): Spot | undefined {
-		const { rules } = this;
-		if (rules.rolling) return undefined;
-		if (rules.where === "shutter") return RAMP_WINCH;
-		return rules.where === "bay" ? WINCHES[rules.heading as "left" | "right"] : undefined;
+	public close(): void {
+		this.car.release();
 	}
 
 	public goal(): Goal | undefined {
-		const { rules } = this;
-		const winch = this.winchSpot();
-		if (winch !== undefined) return { at: winch, label: "Winch" };
-		if (rules.where === "table" && !rules.rolling && rules.heading !== "ahead")
-			return { at: TABLE_LEVER, label: "Turn" };
-		return { at: this.carAt(), label: "The car" };
+		const { car, rules } = this;
+		if (!car.isDriven()) return { at: car.where(), label: "The car" };
+		if (rules.where === "top") return { at: TABLE, label: "The plate" };
+		return { at: { x: 0, z: 4 }, label: "The street" };
 	}
 
 	public task(): string {
-		const { rules } = this;
+		const { car, rules } = this;
 		if (this.isDone()) return "Out on the street!";
-		if (this.winchSpot() !== undefined) return "Winch the car back to the plate";
-		if (rules.where === "top") return "Let the brake off";
-		if (rules.where === "table") {
-			return rules.heading === "ahead" ? "Let it roll down the ramp" : "Turn the plate towards the ramp";
+		if (!car.isDriven()) return "Get in the car";
+		if (this.winding) return "Rosa winds you back to the plate";
+		if (rules.where === "top") return "Tap the brake to let it roll";
+		if (rules.where === "plate") {
+			return rules.heading === "ahead"
+				? "Tap the brake to roll down the ramp"
+				: "Turn the plate until you face the ramp";
 		}
-		return "Run along and steer it to the open shutter";
+		if (rules.where === "bay") return "Have Rosa winch it back to the plate";
+		return "Steer for the open shutter. Brake to wait";
 	}
 }

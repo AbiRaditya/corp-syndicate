@@ -19,7 +19,9 @@ import {
 } from "shared/crew/tasks";
 
 /** A rival this close to somebody who cannot defend themselves is a threat to them. */
-export const THREAT_REACH = 16;
+export const THREAT_REACH = 20;
+/** Whoever is already dealing with a rival keeps at it until they are this much farther away. */
+const LETS_GO = 7;
 /** A rival this close to the Boss or the crew is worth stopping. */
 export const NEAR_US = 20;
 /** Nobody runs farther than this to protect somebody. */
@@ -183,11 +185,13 @@ export function assign(situation: Situation): Map<string, Task> {
 		return best;
 	};
 	const handled = new Set<string>();
+	const isOn = (claim: string) => free.some((helper) => helper.current?.claim === claim);
 	const protect = (ward: Ward) => {
-		const waiting = ward.goal !== undefined ? nearestTo(ward.goal, THREAT_REACH, handled) : undefined;
-		const threat = nearestTo(ward.at, THREAT_REACH, handled) ?? waiting;
-		if (threat === undefined) return;
 		const claim = `protect ${ward.id}`;
+		const reach = THREAT_REACH + (isOn(claim) ? LETS_GO : 0);
+		const waiting = ward.goal !== undefined ? nearestTo(ward.goal, reach, handled) : undefined;
+		const threat = nearestTo(ward.at, reach, handled) ?? waiting;
+		if (threat === undefined) return;
 		const guard = pick(
 			PROTECTS,
 			(helper) =>
@@ -206,12 +210,12 @@ export function assign(situation: Situation): Map<string, Task> {
 	// One each and no more: somebody always stays free for the rest of the work.
 	for (const threat of threats) {
 		if (handled.has(threat.id) || free.size() === 0) continue;
-		const close = [boss, ...helpers].some((each) => distance(each.at, threat.at) <= NEAR_US);
-		if (!close) continue;
 		const claim = `stop ${threat.id}`;
+		const near = NEAR_US + (isOn(claim) ? LETS_GO : 0);
+		if (![boss, ...helpers].some((each) => distance(each.at, threat.at) <= near)) continue;
 		const fighter = pick(
 			STOPS,
-			(helper) => (distance(helper.at, threat.at) <= NEAR_US ? walk(helper, threat.at) : undefined),
+			(helper) => (distance(helper.at, threat.at) <= near ? walk(helper, threat.at) : undefined),
 			claim,
 		);
 		if (fighter === undefined) continue;

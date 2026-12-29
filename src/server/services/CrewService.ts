@@ -56,6 +56,7 @@ const FIGHTING_REACH = 9;
 /** They close in this long before their next strike. */
 const STEP_IN_SECONDS = 0.45;
 const CIRCLING_SPEED = 9;
+const REFUSED_SECONDS = 2.5;
 /** This near to where they wait, they are ready. */
 const IN_PLACE = 3;
 /** After this long without anybody to fight, the next one is a surprise again. */
@@ -103,6 +104,10 @@ interface Member extends Mate {
 	spot: Point | undefined;
 	/** An order that waits for the signal, and how far they are with getting into place. */
 	plan: { readonly order: CrewOrder; readonly spot: CrewOrder; state: PlanState } | undefined;
+	/** The errand they have already chosen the safest way for. */
+	sheltered: CrewOrder | undefined;
+	/** Why their last order was not taken, and until when that shows. */
+	refused: { readonly why: string; readonly till: number } | undefined;
 	/** When they last had somebody to fight. Switching to another does not start them over. */
 	foughtAt: number;
 	/** Times in a row that they got stuck on their way. */
@@ -248,6 +253,8 @@ export class CrewService {
 			givenUp: new Map<string, number>(),
 			spot: undefined,
 			plan: undefined,
+			sheltered: undefined,
+			refused: undefined,
 			foughtAt: -math.huge,
 			stuck: 0,
 			allyLeftVan: false,
@@ -290,7 +297,7 @@ export class CrewService {
 		const member = this.members.get(id);
 		if (member === undefined) return;
 		if (!isUp(member.body.fighter)) {
-			this.report(member, "", "Can't take orders right now");
+			this.refuse(member, "Can't take orders right now");
 			return;
 		}
 		if (request.kind === "regroup") {
@@ -313,12 +320,13 @@ export class CrewService {
 		const order = orderFrom(request, choices);
 		if (typeIs(order, "string")) {
 			// Whatever they were doing goes on.
-			this.report(member, "", order);
+			this.refuse(member, order);
 			return;
 		}
 		// The same thing twice changes nothing: no fresh start, no second trip.
 		if (request.signal !== true && member.plan === undefined && sameOrder(member.given, order)) return;
 		this.onOrdered(member.body);
+		member.refused = undefined;
 		if (needsHands(request.kind, choices.hands)) this.carry.forceDrop(member.body);
 		const leader = this.leaderNear(member.body, false);
 		const at = os.clock() + orderDelayBeside(leader?.stats.leadership ?? MIDDLE);
@@ -492,7 +500,8 @@ export class CrewService {
 			const plain = own ? `${decision.status} · your order` : decision.status;
 			const waits = member.plan !== undefined ? this.planLine(member.plan) : plain;
 			const status = leader !== undefined ? this.rallyLine(leader, member.body) : waits;
-			if (member.body.setup.owner !== 0) this.report(member, status, decision.problem ?? "");
+			const refused = member.refused !== undefined && now < member.refused.till ? member.refused.why : undefined;
+			if (member.body.setup.owner !== 0) this.report(member, status, refused ?? decision.problem ?? "");
 			if (decision.finished === true) {
 				this.setOrder(member, member.standing);
 				this.mind.hurry(member.body.setup.owner);
@@ -674,6 +683,12 @@ export class CrewService {
 		const following = order === member.standing || member.given === undefined || order.kind === "regroup";
 		member.body.record.SetAttribute(FighterAttribute.OrderX, following ? undefined : order.point.x);
 		member.body.record.SetAttribute(FighterAttribute.OrderZ, following ? undefined : order.point.z);
+	}
+
+	/** Why an order was not taken, long enough to be read. What they were doing goes on. */
+	private refuse(member: Member, why: string): void {
+		member.refused = { why, till: os.clock() + REFUSED_SECONDS };
+		this.report(member, "", why);
 	}
 
 	private report(member: Member, status: string, problem: string): void {
@@ -921,12 +936,14 @@ export class CrewService {
 	 * Up close, people keep their distance, circle, and step in to strike,
 	 * instead of walking into each other.
 	 */
-	private footwork(member: Member, { goal }: CrewDecision, now: number): Point {
+	private footwork(member: Member, { goal, hands }: CrewDecision, now: number): Point {
 		const { body, mind } = member;
 		const { fighter } = body;
 		const { humanoid } = body;
 		// Told to stay, they fight from where they are.
 		if (member.given?.kind === "hold" && member.given === member.order) return goal;
+		// Nor does anybody dance away from what they are lifting. Their partner is there for that.
+		if (hands === "take") return goal;
 		const target = member.targetId !== undefined ? this.fighters.get(member.targetId) : undefined;
 		const here = this.fighters.pointOf(body);
 		const there = target !== undefined ? this.fighters.pointOf(target) : undefined;
@@ -1009,6 +1026,7 @@ export class CrewService {
 			member.blocked = false;
 			member.movedAt = now;
 			member.stuck = 0;
+			body.hurrying = false;
 			this.lookAround(member, now);
 			return;
 		}
@@ -1019,6 +1037,7 @@ export class CrewService {
 		const stuck = now - member.movedAt > body.stats.rerouteSeconds;
 		const boost = leader !== undefined ? rallyOf(leader.stats.leadership) : 0;
 		const running = gap > 14 || leader !== undefined;
+		body.hurrying = running && humanoid.AutoRotate;
 		const pace = !humanoid.AutoRotate ? CIRCLING_SPEED : running ? body.stats.sprint : WALK_SPEED + 2;
 		if (pace !== body.pace || boost !== body.boost) {
 			body.pace = pace;
@@ -1027,7 +1046,8 @@ export class CrewService {
 		}
 		const target = new Vector3(goal.x, root.Position.Y, goal.z);
 		// A careful one looks for shelter first, even when the straight way is open.
-		const careful = gap > CAREFUL_FROM && this.isCareful(member);
+		const undecided = member.sheltered !== member.order;
+		const careful = gap > CAREFUL_FROM && this.isCareful(member) && (undecided || member.route !== undefined);
 		if (!stuck && !wrongFloor && !careful && this.laneClear(root.Position, target)) {
 			member.route = undefined;
 			member.blocked = false;
@@ -1106,7 +1126,10 @@ export class CrewService {
 		const order = member.order;
 		task.spawn(() => {
 			const to = new Vector3(goal.x, height + 1, goal.z);
-			const route = this.isCareful(member) ? this.sheltered(member, from, to) : this.wayTo(from, to);
+			// Once for each errand. Thinking about it again halfway only sends them back and forth.
+			const looks = this.isCareful(member) && member.sheltered !== member.order;
+			member.sheltered = member.order;
+			const route = looks ? this.sheltered(member, from, to) : this.wayTo(from, to);
 			member.thinking = false;
 			// A newer order makes this answer meaningless.
 			if (member.order !== order) return;

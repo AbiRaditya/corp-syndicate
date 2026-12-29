@@ -44,7 +44,7 @@ import {
 	strikeDamage,
 	pelletPaths,
 } from "shared/combat/weapons";
-import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS, WALK_SPEED } from "shared/config/balance";
+import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS } from "shared/config/balance";
 import { Rng } from "shared/rng";
 import { ROOF_FOOT } from "shared/defense/layout";
 import { LOOKOUT_FOOT } from "shared/world/districtLayout";
@@ -55,6 +55,8 @@ const Debris = game.GetService("Debris");
 const Players = game.GetService("Players");
 const Workspace = game.GetService("Workspace");
 const CHEST = new Vector3(0, 1.2, 0);
+/** Studs a second. */
+const RUNS_FROM = 8;
 const FLAT = new Vector3(1, 0, 1);
 const ROOF_HEIGHT = 22;
 /** A strike pressed this much before the last one is over still counts. */
@@ -436,9 +438,10 @@ export class CombatService {
 		this.fighters.refresh(target.setup.id);
 	}
 
-	private doingOf({ setup, root }: Body): Doing {
+	private doingOf({ setup, root, hurrying }: Body): Doing {
 		if (this.fighters.isHolding(setup.id)) return "carrying";
-		return root.AssemblyLinearVelocity.mul(FLAT).Magnitude > WALK_SPEED + 2 ? "sprinting" : "other";
+		// How fast that is depends on what they wear. Standing still is never running.
+		return hurrying && root.AssemblyLinearVelocity.mul(FLAT).Magnitude > RUNS_FROM ? "sprinting" : "other";
 	}
 
 	private tellContact(

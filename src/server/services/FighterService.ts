@@ -103,6 +103,8 @@ export interface Body {
 	readonly practiced: Set<Skill>;
 	/** What they did that may become a habit, and for whom. */
 	readonly proofs: Map<HabitId, string>;
+	/** Going somewhere as fast as they can. Kept up to date for recruits only. */
+	hurrying: boolean;
 	/** What they were in the middle of when they last went down. */
 	doing: Doing;
 	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
@@ -227,6 +229,7 @@ export class FighterService {
 			struckAt: 0,
 			metAt: 0,
 			proofs: new Map<HabitId, string>(),
+			hurrying: false,
 			doing: "other",
 			practiced: new Set<Skill>(),
 			returns: true,

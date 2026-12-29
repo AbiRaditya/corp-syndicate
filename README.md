@@ -12,8 +12,12 @@ The whole loop can be played alone or with others:
 
 - **Fighting:** light and heavy strikes, combos, guard, parry and a sidestep, with joints that give way
   when somebody is hit. Whoever is knocked down is thrown a few steps and sits up where help can reach them. Guns come from Nell's market, one per crew, with bought ammunition.
+- **Crew:** recruits share the work by themselves. The Boss starts something, one fetches the case, the other covers.
+  Trait, specialty and learned habit decide who does what, and a little of how they fight. A wheel gives orders that
+  always come first, now or together on a signal.
 - **People:** every recruit is generated once with a face, a past, ten attributes, a talent to discover, friends,
-  arguments and a goal that leaves something behind in the pool hall. A dressing room gives them three looks.
+  arguments and a goal that leaves something behind in the pool hall. A dressing room gives them three looks. The work
+  leaves habits, healed scars and at most one lasting injury.
 - **Jobs:** all 14 jobs in three versions each, listed in `src/shared/jobs/catalog.ts`. The first test shows three of
   them (`FIRST_TEST`). The rest open with a tester shortcut in Settings.
 - **Driving:** gas, brake and a handbrake to slide with. A car that is stuck can be put back where it last had room.
@@ -59,7 +63,8 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Take, load, lift, recover, open or drive off | Hold `E` | Hold the red button |
 | Put down | `E` | Red button |
 | Run | Hold `Shift` | Run |
-| Order a recruit | `1` or `2`, then click | Tap a portrait, then the street |
+| Order a recruit | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel |
+| Send everyone who is ready | `C` | Go |
 | Call everyone back | `G` | Regroup |
 | Change weapon | Click its name | Tap its name |
 
@@ -69,7 +74,8 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/shared/world/`: the Strip, a family's district and the factory as plain data, and where private places are.
 - `src/shared/jobs/`: every job, what opens it, which version comes next, and each version's map and rules.
 - `src/server/jobs/`: one file per playable version. `JobService` does what all jobs share.
-- `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions.
+- `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions. `crew/choose.ts` says who
+  does what, and `src/server/services/crew/TeamMind.ts` feeds it.
 - `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.
 - `src/shared/sim/`: driving and the sidestep, worked out on the player's screen and the server alike.
 - `src/shared/defense/`, `raid/`, `family/`: defense plans, raids and what they change, and the family.

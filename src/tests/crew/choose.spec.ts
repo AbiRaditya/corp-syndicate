@@ -405,6 +405,23 @@ function payday(traits: readonly [TraitId, TraitId]) {
 }
 
 describe("A whole trip past a watchman", () => {
+	it("does not make up its mind again at every step of the watchman", () => {
+		const carrier = helper("inez", { at: { x: 0, z: 0 }, holding: "loot" });
+		let task: Helper["current"];
+		let changes = 0;
+		// To and fro over the line, like somebody who circles.
+		for (let i = 0; i < 40; i++) {
+			const guard = sentry(0, 17 + (i % 2) * 6);
+			const boss = { id: "boss", at: { x: 0, z: -30 }, up: true, holding: false };
+			const helpers = [helper("lou", { at: { x: 3, z: 4 }, current: task }), carrier];
+			const chosen = assign(scene({ helpers, boss, threats: [guard] })).get("lou")!;
+			if (task !== undefined && chosen.order.kind !== task.order.kind) changes += 1;
+			task = chosen;
+		}
+		expect(task!.order.kind).toBe("protect");
+		expect(changes).toBe(0);
+	});
+
 	it("gets the case home without ever trading places, whoever the two are", () => {
 		for (const first of TRAITS) {
 			for (const second of TRAITS) {

@@ -39,14 +39,14 @@ export type Piece = "barriers" | "fence" | "bay" | "perch";
 export function pieceLock(state: FamilyState, piece: Piece): string | undefined {
 	if (piece === "barriers") return state.areas["garage row"] === true ? undefined : "Take Garage Row first";
 	if (piece === "fence") return state.areas["freight yard"] === true ? undefined : "Take Freight Yard first";
-	if (piece === "bay") return state.built.warehouse === true ? undefined : "Build the warehouse loading bay first";
-	return state.built.lookout === true ? undefined : "Build the observation post first";
+	if (piece === "bay") return state.built.warehouse === true ? undefined : "Finish the second bay first";
+	return state.built.lookout === true ? undefined : "Finish the rooftop perch first";
 }
 
 /** Why nobody can be sent to this post yet: a raid would put them somewhere else. */
 export function postLock(state: FamilyState, post: PostId): string | undefined {
 	if (usablePost(post, state.built) === post) return undefined;
-	return post === "perch" ? pieceLock(state, "perch") : "Improve the garage first";
+	return post === "perch" ? pieceLock(state, "perch") : "Finish the garage door first";
 }
 
 // ── Changing a plan ────────────────────────────────────────────────────────

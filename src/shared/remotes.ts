@@ -80,7 +80,8 @@ export interface RaidRequest {
 	readonly seal: string;
 }
 
-export type EffectName = "alarm";
+/** "dock" is where the first crate was picked up, for a family with Dock watch. */
+export type EffectName = "alarm" | "dock";
 
 const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Action,

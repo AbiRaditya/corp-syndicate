@@ -28,6 +28,8 @@ export interface DefenseSheet {
 	readonly haul: Haul;
 	readonly jewel?: Jewel;
 	readonly strength: number;
+	/** Somebody at the docks shows where the first crate goes. */
+	readonly dockWatch?: boolean;
 }
 
 /** The one piece in the jewelry case: the Boss's pick, or the newest that is not in the vault. */
@@ -77,6 +79,7 @@ export function sheetOf(id: number, state: FamilyState, plan: DefensePlan = stat
 		haul: addUp(piles),
 		jewel,
 		strength: strengthOf(state),
+		dockWatch: state.works.line === "dock watch" ? true : undefined,
 	};
 }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "../framework";
-import { knownFamily, plainFace } from "../people";
+import { build, knownFamily, plainFace } from "../people";
 import { NORMAL_STATS, perkChoice, statsOf } from "shared/family/crewTraits";
 import { Candidate, FamilyState, Recruit } from "shared/family/familyTypes";
 import {
@@ -7,7 +7,6 @@ import {
 	areasHeld,
 	assign,
 	assignedTo,
-	build,
 	capacity,
 	choosePerk,
 	Cost,

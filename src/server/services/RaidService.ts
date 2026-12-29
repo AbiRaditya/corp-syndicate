@@ -26,7 +26,7 @@ import {
 import { Stage, StageService } from "server/services/StageService";
 import { arrange, buildDistrict, lightBay } from "server/world/WorldBuilder";
 import { distance, Point } from "shared/carry/carryRules";
-import { ALARMS, postOf } from "shared/defense/layout";
+import { ALARMS, crateSpots, postOf } from "shared/defense/layout";
 import { DefensePlan, ORIGINAL_PLAN } from "shared/defense/plan";
 import { cardFor, DefenseSheet, PostedGuard, RivalCard, sheetOf, strengthOf } from "shared/defense/sheet";
 import { NPC_BAG, RAID_PREPARE_SECONDS, RAID_SECONDS } from "shared/config/balance";
@@ -112,6 +112,8 @@ interface Raid {
 	/** Who carried whom, by body. */
 	readonly savedBy: Map<string, string>;
 	readonly log: Array<LogLine>;
+	/** Dock watch has given its one signal. */
+	dockSeen: boolean;
 	/** Which way each carrier last went. */
 	readonly ways: Map<string, string>;
 	entry: "street" | "lane";
@@ -371,6 +373,7 @@ export class RaidService {
 			rescuers: new Set<string>(),
 			savedBy: new Map<string, string>(),
 			log: [],
+			dockSeen: false,
 			ways: new Map<string, string>(),
 			entry: "street",
 			present: false,
@@ -608,7 +611,20 @@ export class RaidService {
 			if (body === undefined || place === undefined) continue;
 			const way = wayOut(toLocal(SITES[raid.stage.site], this.fighters.pointOf(body)));
 			if (way !== undefined) raid.ways.set(place, way);
+			if (place === "warehouse") this.watchDock(raid);
 		}
+	}
+
+	/** Dock watch points out the bay, once. It never follows whoever has the crate. */
+	private watchDock(raid: Raid): void {
+		if (raid.dockSeen || raid.mode !== "real" || raid.sheet.dockWatch !== true) return;
+		raid.dockSeen = true;
+		this.note(raid, "Dock watch saw the first crate go");
+		const { defender, present, sheet, stage } = raid;
+		if (defender === undefined || !present || defender.gone) return;
+		const [bay] = crateSpots(sheet.plan);
+		const at = toWorld(SITES[stage.site], bay);
+		this.remotes.get(RemoteName.Effect)!.FireClient(defender.player, "dock", new Vector3(at.x, 4, at.z));
 	}
 
 	private checkAlarm(raid: Raid, now: number): void {

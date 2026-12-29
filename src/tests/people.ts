@@ -1,8 +1,9 @@
 /** People with plain numbers, so tests can say exactly what they expect. */
 
-import { newFamily } from "shared/family/familyRules";
-import { Candidate, FamilyState, Recruit } from "shared/family/familyTypes";
+import { newFamily, Pay } from "shared/family/familyRules";
+import { Building, Candidate, FamilyState, Recruit } from "shared/family/familyTypes";
 import { ATTRIBUTES, Scores } from "shared/family/people/attributes";
+import { settleWork, startProject } from "shared/family/projects";
 import { drawOutfit, newWardrobe } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
 
@@ -49,4 +50,11 @@ export function knownFamily(name: string, now: number): FamilyState {
 		outfit: wardrobe.strip,
 	}));
 	return state;
+}
+
+/** Start a building and put all the work in at once. Returns why it could not start. */
+export function build(state: FamilyState, what: Building, pay: Pay): string | undefined {
+	const refusal = startProject(state, what, pay);
+	while (refusal === undefined && state.works.construction !== undefined) settleWork(state, false, false);
+	return refusal;
 }

@@ -7,6 +7,7 @@
 import ProfileStore from "server/vendor/ProfileStore";
 import { FamilyState } from "shared/family/familyTypes";
 import { newFamily, SAVE_VERSION } from "shared/family/familyRules";
+import { bringUpToDate } from "shared/family/projects";
 import { SAVE_ROUND } from "shared/family/testRound";
 import { Rng } from "shared/rng";
 import { RaidOutcome } from "shared/raid/settlement";
@@ -71,6 +72,7 @@ export function openSave(player: Player): OpenSave | undefined {
 	if (player.UserId > 0) profile.AddUserId(player.UserId);
 	const now = Workspace.GetServerTimeNow();
 	const state = profile.Data.family ?? newFamily(player.DisplayName, now, new Rng(os.clock() * 1e6 + player.UserId));
+	bringUpToDate(state);
 	profile.Data.family = state;
 	let closing = false;
 	profile.OnSessionEnd.Connect(() => {
@@ -105,7 +107,9 @@ export function peek(id: number): FamilyState | "online" | undefined {
 	waitForStore();
 	const profile = store.GetAsync(keyOf(id));
 	if (profile?.Data.family === undefined || profile.Data.family.version > SAVE_VERSION) return undefined;
-	return profile.Session !== undefined ? "online" : profile.Data.family;
+	if (profile.Session !== undefined) return "online";
+	bringUpToDate(profile.Data.family);
+	return profile.Data.family;
 }
 
 /** Try something with Roblox's services a few times. Yields. */

@@ -28,13 +28,11 @@ import {
 	tidyArms,
 	wearGear,
 } from "shared/family/gear";
-import { Assignment, Building, FamilyState, Recruit } from "shared/family/familyTypes";
+import { Assignment, FamilyState, Recruit } from "shared/family/familyTypes";
 import {
 	assign,
 	assignedTo,
 	bringPair,
-	build,
-	BUILDINGS,
 	choosePerk,
 	expire,
 	findRecruit,
@@ -60,6 +58,7 @@ import { togglePath } from "shared/family/home/farewell";
 import { setHouse, signsOf } from "shared/family/house";
 import { Fired, Practiced } from "shared/family/operations";
 import { LOOK_COLORS } from "shared/family/looks";
+import { connect, isAgreement, isProject, leadTo, pinProject, startProject } from "shared/family/projects";
 import { Shortcut, SHORTCUTS, TEST_ROUND, useShortcut } from "shared/family/testRound";
 import { buyStyle, feature, pickFirstLook, wear } from "shared/family/style";
 import { FamilyView } from "shared/family/messages";
@@ -520,7 +519,8 @@ export class FamilyService {
 		else if (kind === "perk" && isWhole(id) && typeIs(ask.perk, "string")) {
 			refusal = choosePerk(state, id, ask.perk);
 			if (refusal === undefined) this.updateStats(family);
-		} else if (kind === "seen") {
+		} else if (kind === "report read") state.works.extra = undefined;
+		else if (kind === "seen") {
 			state.unread = 0;
 			state.raid.offlineSpent = false;
 		} else if (kind === "revive" && isWhole(id) && family.activity !== "settling") {
@@ -581,11 +581,13 @@ export class FamilyService {
 			if (kind === "show") state.shown = jewel;
 			// Pressing the vaulted piece again takes it out.
 			else state.vaulted = state.vaulted === jewel ? undefined : jewel;
-		} else if (kind === "build" && typeIs(ask.what, "string")) {
-			const what = ask.what as Building;
-			if (what !== "pool hall" && BUILDINGS[what] === undefined) return undefined;
-			refusal = build(state, what, pay);
+		} else if ((kind === "build" || kind === "pin") && isProject(ask.what)) {
+			refusal = kind === "pin" ? pinProject(state, ask.what) : startProject(state, ask.what, pay);
 			if (refusal === undefined) this.showDistrict(family);
+		} else if (kind === "lead" && (ask.queue === "construction" || ask.queue === "contacts")) {
+			refusal = leadTo(state, ask.queue);
+		} else if (kind === "line" && (ask.line === undefined || isAgreement(ask.line))) {
+			refusal = connect(state, ask.line);
 		} else return undefined;
 		this.syncCrew(family);
 		this.updateStats(family);

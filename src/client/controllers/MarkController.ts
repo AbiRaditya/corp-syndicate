@@ -1,17 +1,50 @@
-/** A marker over every rival your Lookout has seen, kept where they were last seen. */
+/** Markers for what others have seen for you: rivals your Lookout spotted, and the bay Dock watch is calling about. */
 
 import { FighterView } from "client/world";
+import { EffectName, RemoteName, waitForRemote } from "shared/remotes";
 import { FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
 
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const Workspace = game.GetService("Workspace");
 const ABOVE_HEAD = new Vector3(0, 4.2, 0);
+const DOCK_SECONDS = 3;
+const GOLD = Color3.fromRGB(236, 182, 44);
+const INK = Color3.fromRGB(28, 26, 28);
 
 export class MarkController {
 	private readonly player = Players.LocalPlayer;
 	private readonly records = ReplicatedStorage.WaitForChild(FIGHTERS_FOLDER);
 	private readonly markers = new Map<string, Attachment>();
+
+	constructor() {
+		waitForRemote(RemoteName.Effect).OnClientEvent.Connect((name, at) => {
+			if ((name as EffectName) === "dock" && typeIs(at, "Vector3")) this.showDock(at);
+		});
+	}
+
+	/** It stays at the bay, whoever has the crate by now. */
+	private showDock(at: Vector3): void {
+		const holder = new Instance("Attachment");
+		holder.Name = "DockMark";
+		holder.WorldPosition = at;
+		const gui = new Instance("BillboardGui");
+		gui.Size = UDim2.fromOffset(150, 34);
+		gui.AlwaysOnTop = true;
+		gui.Adornee = holder;
+		const label = new Instance("TextLabel");
+		label.Size = UDim2.fromScale(1, 1);
+		label.BackgroundColor3 = INK;
+		label.BorderSizePixel = 0;
+		label.Font = Enum.Font.GothamBold;
+		label.Text = "Crate taken here";
+		label.TextColor3 = GOLD;
+		label.TextSize = 15;
+		label.Parent = gui;
+		gui.Parent = holder;
+		holder.Parent = Workspace.Terrain;
+		task.delay(DOCK_SECONDS, () => holder.Destroy());
+	}
 
 	public refresh(fighters: ReadonlyArray<FighterView>): void {
 		const now = Workspace.GetServerTimeNow();
@@ -48,10 +81,10 @@ export class MarkController {
 		shape.Position = UDim2.fromScale(0.5, 0.5);
 		shape.Size = UDim2.fromOffset(13, 13);
 		shape.Rotation = 45;
-		shape.BackgroundColor3 = Color3.fromRGB(236, 182, 44);
+		shape.BackgroundColor3 = GOLD;
 		shape.BorderSizePixel = 0;
 		const edge = new Instance("UIStroke");
-		edge.Color = Color3.fromRGB(28, 26, 28);
+		edge.Color = INK;
 		edge.Thickness = 2;
 		edge.Parent = shape;
 		shape.Parent = gui;

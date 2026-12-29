@@ -39,6 +39,7 @@ export const ASSIGNMENTS: ReadonlyArray<{
 	{ id: "pool hall", title: "Pool hall", text: "Runs it for cash" },
 	{ id: "garage", title: "Garage", text: "Runs it for cash" },
 	{ id: "training", title: "Training", text: "A Veteran trains an Associate" },
+	{ id: "lead", title: "Project lead", text: "Speeds up one project" },
 	{ id: "reserve", title: "Reserve", text: "Stays out of it" },
 ];
 
@@ -195,6 +196,13 @@ function copyOf(state: FamilyState): FamilyState {
 		founders: [...state.founders],
 		built: { ...state.built },
 		areas: { ...state.areas },
+		works: {
+			...state.works,
+			construction: state.works.construction && { ...state.works.construction },
+			contacts: state.works.contacts && { ...state.works.contacts },
+			pins: { ...state.works.pins },
+			agreements: { ...state.works.agreements },
+		},
 		graves: [...state.graves],
 		alumni: [...state.alumni],
 	};

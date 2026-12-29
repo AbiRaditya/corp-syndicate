@@ -35,7 +35,7 @@ import { newRecord } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
 import { Business } from "shared/world/districtLayout";
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const MAX_LEVEL = 7;
 export const VETERAN_LEVEL = 4;
 export const HIRE_COST = 300;
@@ -63,29 +63,39 @@ export const SEATS: ReadonlyArray<{ readonly title: string; readonly slots: numb
 	{ title: "Private clubhouse", slots: 12, cost: { cash: 5000, crates: 12 } },
 ];
 
-export const BUILDINGS: Record<Exclude<Building, "pool hall">, { title: string; text: string; cost: Cost }> = {
+export const LAST_SEATS = SEATS.size() - 1;
+
+export const BUILDINGS: Record<
+	Exclude<Building, "pool hall">,
+	{ title: string; short: string; text: string; cost: Cost }
+> = {
 	garage: {
 		title: "Garage: roll-up door",
+		short: "garage door",
 		text: "A second manager, and a shortcut either side can use",
 		cost: { cash: 200, crates: 1 },
 	},
 	lookout: {
-		title: "Observation post",
+		title: "Observation post: rooftop perch",
+		short: "rooftop perch",
 		text: "A guard watches the main road from above",
 		cost: { cash: 200, crates: 1 },
 	},
 	clinic: {
 		title: "Clinic: treatment room",
+		short: "clinic",
 		text: "Halves one serious injury now, and one after every operation",
 		cost: { cash: 450, crates: 2 },
 	},
 	warehouse: {
-		title: "Warehouse: loading bay",
+		title: "Warehouse: second bay",
+		short: "second bay",
 		text: "Choose where your crates are before a raid",
 		cost: { cash: 600, crates: 2 },
 	},
 	gym: {
 		title: "Boxing gym: training ring",
+		short: "training ring",
 		text: "A Veteran can train an Associate",
 		cost: { cash: 900, crates: 3 },
 	},
@@ -97,6 +107,7 @@ export const LIMITS: Record<Exclude<Assignment, "reserve">, number> = {
 	"pool hall": 1,
 	garage: 1,
 	training: 2,
+	lead: 1,
 };
 
 // ── New faces ──────────────────────────────────────────────────────────────
@@ -186,6 +197,7 @@ export function newFamily(name: string, now: number, rng: Rng): FamilyState {
 		milestones: {},
 		seatsBought: 0,
 		built: {},
+		works: { pins: {}, agreements: {} },
 		bonds: {},
 		marks: [],
 		heard: [],
@@ -358,10 +370,17 @@ export function assign(state: FamilyState, id: number, to: Assignment): string |
 	}
 	if (recruit.fellAt !== undefined) return `${recruit.name} has fallen`;
 	if (recruit.injury > 0) return `${recruit.name} is still recovering`;
-	if (to === "garage" && !state.built.garage) return "Improve the garage first";
+	if (to === "garage" && !state.built.garage) return "Finish the garage door first";
+	if (to === "lead") {
+		const { works } = state;
+		if (works.construction === undefined && works.contacts === undefined) return "Start a project first";
+		if (works.lead === undefined || works[works.lead] === undefined) {
+			works.lead = works.construction !== undefined ? "construction" : "contacts";
+		}
+	}
 	const there = assignedTo(state, to);
 	if (to === "training") {
-		if (!state.built.gym) return "Build the training ring first";
+		if (!state.built.gym) return "Finish the training ring first";
 		const veteran = recruit.level >= VETERAN_LEVEL;
 		if (!veteran && (recruit.level > 1 || recruit.mentorName !== undefined)) {
 			return "Only an untrained Associate can learn";
@@ -409,36 +428,18 @@ export function choosePerk(state: FamilyState, id: number, perkId: string): stri
 	return undefined;
 }
 
-export function build(state: FamilyState, what: Building, pay: Pay): string | undefined {
-	if (what === "pool hall") {
-		const step = SEATS[state.seatsBought + 1];
-		if (step === undefined) return "The clubhouse is finished";
-		const short = charge(pay, step.cost);
-		if (short !== undefined) return short;
-		state.seatsBought += 1;
-		return undefined;
-	}
-	const plan = BUILDINGS[what];
-	if (plan === undefined) return "Nothing to build there";
-	if (state.built[what]) return "Already built";
-	if (state.areas[AREA_OF[what]] !== true) return `Take ${titleCase(AREA_OF[what])} first`;
-	const short = charge(pay, plan.cost);
-	if (short !== undefined) return short;
-	state.built[what] = true;
-	if (what === "clinic") state.treatment = true;
-	return undefined;
-}
-
 /** Use the clinic's one treatment on a two-operation injury. It never clears the last operation. */
 export function treat(state: FamilyState, id: number): string | undefined {
 	const patient = findRecruit(state, id);
-	if (!state.built.clinic) return "Build the treatment room first";
-	if (!state.treatment) return "The clinic is ready again after your next operation";
+	if (!state.built.clinic) return "Finish the treatment room first";
+	const extra = !state.treatment && state.works.extra === true;
+	if (!state.treatment && !extra) return "The clinic is ready again after your next operation";
 	if (patient === undefined || patient.fellAt !== undefined || patient.injury < 2)
 		return "That isn't a serious injury";
 	if (patient.revived) return "Coming back takes as long as it takes";
 	patient.injury -= 1;
-	state.treatment = false;
+	if (extra) state.works.extra = undefined;
+	else state.treatment = false;
 	return undefined;
 }
 

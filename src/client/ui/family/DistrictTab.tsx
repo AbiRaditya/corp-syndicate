@@ -9,7 +9,6 @@ import { areaLock, companyText } from "shared/defense/editor";
 import {
 	AREAS,
 	areasHeld,
-	build,
 	BUILDINGS,
 	capacity,
 	openAreas,
@@ -17,6 +16,7 @@ import {
 	SEATS,
 	titleCase,
 } from "shared/family/familyRules";
+import { startProject } from "shared/family/projects";
 import { plural, whyNot } from "shared/family/familyText";
 import { Building } from "shared/family/familyTypes";
 import { AREA_INFO, LAST_STAND_SECONDS, Target } from "shared/world/campaign";
@@ -36,8 +36,8 @@ interface PlanProps extends Placed {
 function Plan({ title, text, what, price, built, after, order }: PlanProps) {
 	const { view, send } = useDesk();
 	const { compact } = useSizes();
-	const short = whyNot(view.state, view.spendable, (copy, pay) => build(copy, what, pay));
-	const reason = after !== undefined ? `Build the ${after.lower()} first` : short;
+	const short = whyNot(view.state, view.spendable, (copy, pay) => startProject(copy, what, pay));
+	const reason = after !== undefined ? `Finish the ${after.lower()} first` : short;
 	return (
 		<Card order={order}>
 			<Beside
@@ -45,11 +45,11 @@ function Plan({ title, text, what, price, built, after, order }: PlanProps) {
 				sideWidth={compact ? 220 : 290}
 				side={
 					built ? (
-						<Text text="Built" center={true} color={GOLD} />
+						<Text text="Finished" center={true} color={GOLD} />
 					) : (
 						<Button
 							kind="primary"
-							text={`Build for ${price}`}
+							text={`Start for ${price}`}
 							disabled={reason !== undefined}
 							onPress={() => send({ kind: "build", what })}
 						/>

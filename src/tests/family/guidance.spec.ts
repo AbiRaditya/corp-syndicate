@@ -1,7 +1,7 @@
 import { describe, expect, it } from "../framework";
-import { knownFamily } from "../people";
+import { build, knownFamily } from "../people";
 import { perkChoice } from "shared/family/crewTraits";
-import { assign, build, choosePerk, fall, hire, invest } from "shared/family/familyRules";
+import { assign, choosePerk, fall, hire, invest } from "shared/family/familyRules";
 import { nextStep } from "shared/family/guidance";
 import { board, jobLocks } from "shared/jobs/unlocks";
 import { applyOutcome, lineupOf } from "shared/family/operations";
@@ -45,7 +45,7 @@ describe("Guidance", () => {
 		invest(state, state.recruits[2].id, pay);
 		expect(nextStep(state)).toContain("Take Garage Row");
 		state.areas["garage row"] = true;
-		expect(nextStep(state)).toContain("Open the garage");
+		expect(nextStep(state)).toContain("Start on the garage door");
 		build(state, "garage", pay);
 		// New calls come before the next area, but nobody has to take them.
 		for (const job of board()) {

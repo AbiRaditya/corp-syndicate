@@ -101,6 +101,7 @@ export class CampaignService {
 		if (family.activity !== undefined) return "You're busy";
 		if (!openAreas(family.state).includes(area)) return "You can't take that one yet";
 		family.activity = "takeover";
+		family.state.works.extra = undefined;
 		this.families.publish(family);
 		task.spawn(() => this.begin(family, area));
 		return undefined;
@@ -472,6 +473,7 @@ export class CampaignService {
 				id: takeover.id,
 				title: won ? `${title} is yours` : title,
 				progress: won ? "takeover" : "none",
+				attempt: true,
 				lineup,
 				minutes: 0,
 				pay: { cash: 0, crates: 0 },

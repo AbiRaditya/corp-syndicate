@@ -1,9 +1,10 @@
 import { jobLocks } from "shared/jobs/unlocks";
 import { beforeEach, describe, expect, it } from "../framework";
 import { knownFamily, plainFace } from "../people";
+import { startProject } from "shared/family/projects";
 import { TRAITS } from "shared/family/crewTraits";
 import { FamilyState, Recruit, TraitId } from "shared/family/familyTypes";
-import { build, fall, hire, HIRE_COST, INVESTMENTS, invest, Pay, REVIVE_SECONDS } from "shared/family/familyRules";
+import { fall, hire, HIRE_COST, INVESTMENTS, invest, Pay, REVIVE_SECONDS } from "shared/family/familyRules";
 import {
 	conditionOf,
 	countdown,
@@ -141,8 +142,8 @@ describe("family text: why not", () => {
 	beforeEach(reset);
 
 	it("explains where someone cannot go", () => {
-		expect(tryMove(state, lou.id, "garage").blocked).toBe("Improve the garage first");
-		expect(tryMove(state, lou.id, "training").blocked).toBe("Build the training ring first");
+		expect(tryMove(state, lou.id, "garage").blocked).toBe("Finish the garage door first");
+		expect(tryMove(state, lou.id, "training").blocked).toBe("Finish the training ring first");
 		lou.injury = 1;
 		expect(tryMove(state, lou.id, "guard").blocked).toBe("Lou Kowal is still recovering");
 		expect(tryMove(state, lou.id, "reserve").blocked).toBe(undefined);
@@ -164,9 +165,9 @@ describe("family text: why not", () => {
 		expect(whyNot(state, POOR, buyIn)).toBe("You need $100");
 		expect(whyNot(state, RICH, buyIn)).toBe(undefined);
 		expect(lou.invested).toBe(0);
-		expect(whyNot(state, RICH, (copy, pay) => build(copy, "gym", pay))).toBe("Take Market Square first");
+		expect(whyNot(state, RICH, (copy, pay) => startProject(copy, "gym", pay))).toBe("Take Market Square first");
 		state.areas["market square"] = true;
-		expect(whyNot(state, RICH, (copy, pay) => build(copy, "gym", pay))).toBe(undefined);
+		expect(whyNot(state, RICH, (copy, pay) => startProject(copy, "gym", pay))).toBe(undefined);
 		expect(state.built.gym === undefined).toBe(true);
 	});
 

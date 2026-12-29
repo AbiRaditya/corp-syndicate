@@ -52,6 +52,11 @@ const DUTY: Record<Recruit["assignment"], ReadonlyArray<string>> = {
 		"Hands up. No, higher. No, not surrendering. Boxing.",
 		"We've been at it since breakfast. Somebody's learning. Maybe me.",
 	],
+	lead: [
+		"I've got a clipboard now. People step aside for a clipboard.",
+		"They said Tuesday. I said today. We settled on today.",
+		"Measured it twice. The wall moved. Measuring again.",
+	],
 	reserve: [
 		"Resting. It's harder than it looks.",
 		"I had a plan for today and then I sat down.",

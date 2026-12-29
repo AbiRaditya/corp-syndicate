@@ -17,11 +17,40 @@ import { CallRecord } from "shared/jobs/rotation";
 import { RaidReport } from "shared/raid/settlement";
 
 export type Specialty = "driver" | "enforcer" | "lookout" | "fixer";
-export type Assignment = "field" | "guard" | "pool hall" | "garage" | "training" | "reserve";
+export type Assignment = "field" | "guard" | "pool hall" | "garage" | "training" | "lead" | "reserve";
 export type Building = "garage" | "lookout" | "clinic" | "warehouse" | "gym" | "pool hall";
 export type TraitId = "cautious" | "quick" | "steady";
 /** The five parts of a district. The pool hall is owned from the start. */
 export type Area = "pool hall" | "garage row" | "market square" | "freight yard" | "viaduct crossing";
+
+/** What the pool hall can agree on with others. */
+export type Agreement = "introduction" | "tool library" | "ringside" | "dock watch";
+export type ProjectId = Building | Agreement;
+export type Queue = "construction" | "contacts";
+
+export interface Project {
+	readonly what: ProjectId;
+	/** Work put in so far. */
+	done: number;
+}
+
+/** What is under way between operations. The rules are in projects.ts. */
+export interface Works {
+	construction?: Project;
+	contacts?: Project;
+	/** What the Boss would like to start next. */
+	pins: Partial<Record<Queue, ProjectId>>;
+	/** Where the project lead is helping. */
+	lead?: Queue;
+	/** Everything that was ever agreed. */
+	agreements: Partial<Record<Agreement, boolean>>;
+	/** The one line that is connected. */
+	line?: Agreement;
+	/** It was changed since the last success. */
+	moved?: boolean;
+	/** One extra treatment on the report on screen. */
+	extra?: boolean;
+}
 
 /** Someone looking for work, exactly as they will be when they join. */
 export interface Candidate {
@@ -239,6 +268,8 @@ export interface FamilyState {
 	/** Which piece stands in the case. The newest when missing. */
 	shown?: string;
 	album: Array<Keepsake>;
+	/** Buildings and contacts being worked on. */
+	works: Works;
 	/** The plan that defends the block, and one still being worked on. */
 	defense: DefensePlan;
 	draft?: DefensePlan;

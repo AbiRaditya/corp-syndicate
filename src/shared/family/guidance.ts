@@ -38,9 +38,10 @@ export function nextStep(state: FamilyState): string | undefined {
 		return `Improve ${manager.name}'s income for $${INVESTMENTS[0].cost}`;
 	}
 	const { cost } = BUILDINGS.garage;
-	const canOpenGarage = state.areas["garage row"] === true && state.built.garage !== true;
+	const canOpenGarage =
+		state.areas["garage row"] === true && state.built.garage !== true && state.works.construction === undefined;
 	if (canOpenGarage && state.cash >= cost.cash && state.crates >= cost.crates) {
-		return "Open the garage: a second manager and a shortcut";
+		return "Start on the garage door: a second manager and a shortcut";
 	}
 	const [area] = openAreas(state);
 	if (area === "garage row") return NEXT_AREA[area];

@@ -4,7 +4,7 @@ import { OfferId, Purse } from "shared/shop/offers";
 import { CommunityRequest, CommunityView } from "shared/family/community/view";
 import { FamilyCard } from "shared/family/card";
 import { DefensePlan } from "shared/defense/plan";
-import { Assignment, Building, FamilyState } from "shared/family/familyTypes";
+import { Agreement, Assignment, FamilyState, ProjectId, Queue } from "shared/family/familyTypes";
 import { GunId } from "shared/combat/weapons";
 import { AccessoryId, Arms, GarmentId, GearId, Side } from "shared/family/gear";
 import { Outfit, Slot } from "shared/family/wardrobe/outfit";
@@ -78,7 +78,16 @@ export type ManageRequest =
 	/** Spend promotion points: how many on which attribute. */
 	| { readonly kind: "train"; readonly id: number; readonly spend: Partial<Record<AttributeId, number>> }
 	| { readonly kind: "perk"; readonly id: number; readonly perk: string }
-	| { readonly kind: "build"; readonly what: Building }
+	/** Pay for a building or an agreement and start on it. */
+	| { readonly kind: "build"; readonly what: ProjectId }
+	/** Remember what to start next, or forget it. */
+	| { readonly kind: "pin"; readonly what: ProjectId }
+	/** Where the project lead helps. */
+	| { readonly kind: "lead"; readonly queue: Queue }
+	/** The one line on the switchboard, or none. */
+	| { readonly kind: "line"; readonly line?: Agreement }
+	/** The report has been closed. */
+	| { readonly kind: "report read" }
 	| { readonly kind: "retire"; readonly id: number }
 	| { readonly kind: "revive"; readonly id: number }
 	/** Use the clinic's one treatment on someone. */

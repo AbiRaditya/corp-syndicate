@@ -84,6 +84,7 @@ export class JobService {
 		const setup = commit(family.state, kind, wanted, this.rng);
 		if (setup === undefined || !hasScenario(kind, setup.version)) return "That call isn't in yet. Try another";
 		family.activity = "job";
+		family.state.works.extra = undefined;
 		this.on.families.publish(family);
 		task.spawn(() => this.begin(family, kind, setup));
 		return undefined;
@@ -438,6 +439,7 @@ export class JobService {
 			title,
 			progress: cases > 0 ? "paid" : "none",
 			job: "pickup",
+			attempt: true,
 			now: Workspace.GetServerTimeNow(),
 			lineup: { crew: waiting.crew, managers: waiting.managers },
 			minutes: cases > 0 ? minutes : 0,
@@ -494,6 +496,7 @@ export class JobService {
 			title: info.title,
 			progress: units > 0 ? "paid" : everyoneBack ? "saved" : "none",
 			job: job.kind,
+			attempt: true,
 			now: Workspace.GetServerTimeNow(),
 			lineup: job.lineup,
 			// Saving everyone counts as a success, but no case means no business income.
@@ -513,6 +516,8 @@ export class JobService {
 	public settle(family: Family, outcome: Outcome): void {
 		const { families, remotes } = this.on;
 		const report = applyOutcome(family.state, outcome, this.rng);
+		// Something may have been finished while they were out.
+		families.showDistrict(family);
 		families.syncCrew(family);
 		families.updateStats(family);
 		families.publish(family);

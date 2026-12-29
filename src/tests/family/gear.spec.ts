@@ -1,3 +1,4 @@
+import { settleWork, startProject } from "shared/family/projects";
 import { beforeEach, describe, expect, it } from "../framework";
 import { knownFamily } from "../people";
 import { cardFor, sheetOf } from "shared/defense/sheet";
@@ -57,6 +58,11 @@ describe("Nell's window", () => {
 		expect(hasToken(state)).toBe(false);
 		frankie.level = 4;
 		expect(hasToken(state)).toBe(true);
+		expect(meetNell(state)).toBe("Rosa still has to introduce you");
+		expect(startProject(state, "introduction", () => true)).toBeUndefined();
+		settleWork(state, true, false);
+		expect(meetNell(state)).toBe("Rosa still has to introduce you");
+		settleWork(state, true, false);
 		expect(meetNell(state)).toBeUndefined();
 		expect(state.metNell).toBe(true);
 		// Losing that Veteran later never shuts it.

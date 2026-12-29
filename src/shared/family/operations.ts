@@ -23,6 +23,7 @@ import { applicants, firstWanted, laterWanted } from "shared/family/people/gener
 import { GunId } from "shared/combat/weapons";
 import { roundPrice, spendRounds } from "shared/family/gear";
 import { rankAt, RANKS, Skill, SKILL_TITLES } from "shared/family/people/practice";
+import { releaseLead, settleWork, Work } from "shared/family/projects";
 import { Rng } from "shared/rng";
 
 function plural(count: number, one: string): string {
@@ -90,6 +91,8 @@ export interface Outcome {
 	readonly clean?: boolean;
 	/** Who really used a skill against somebody. */
 	readonly practiced?: ReadonlyArray<Practiced>;
+	/** A paid job or a first showdown, won or lost. A project lead gives it their turn. */
+	readonly attempt?: boolean;
 	/** Rounds the field crew fired. They stay spent, whatever the result. */
 	readonly fired?: Fired;
 	readonly now: number;
@@ -171,6 +174,11 @@ function train(state: FamilyState, outcome: Outcome, lines: Array<ReportLine>): 
 		good: true,
 	});
 	if (rose) promoted(rookie, lines, before);
+}
+
+function workText({ title, project, need, finishes, tools }: Work): string {
+	const helped = tools ? ", with tools from the garage" : "";
+	return finishes ? `${title} is finished${helped}` : `${title}: ${project.done} of ${need} done${helped}`;
 }
 
 /** Everyone who was already recovering gets one operation better. */
@@ -303,6 +311,11 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 		);
 		for (const name of ready) lines.push({ text: `${name} has something to show you at home`, good: true });
 	}
+	if (paid || progress === "takeover") {
+		// By now the old lineup has been paid. What is finished here helps from the next operation on.
+		const staffed = lineup.managers.some((each) => findRecruit(state, each.id)?.assignment === "garage");
+		for (const work of settleWork(state, paid, staffed)) lines.push({ text: workText(work), good: true });
+	} else if (outcome.attempt === true || progress === "saved") releaseLead(state);
 	if (counts) {
 		if (state.built.clinic) state.treatment = true;
 		bringCandidates(state, rng, lines);

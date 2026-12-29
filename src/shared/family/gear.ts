@@ -149,10 +149,17 @@ export function hasToken(state: FamilyState): boolean {
 	return state.metNell !== true && tokenNeeds(state).size() === 0;
 }
 
+/** Rosa has made the introduction, so somebody will open. */
+export function canMeetNell(state: FamilyState): boolean {
+	return state.metNell !== true && state.works.agreements.introduction === true;
+}
+
 /** Nothing to pay and nothing to lose. It happens once. */
 export function meetNell(state: FamilyState): string | undefined {
 	if (state.metNell === true) return undefined;
-	if (!hasToken(state)) return "Nobody answers. You'd need a token";
+	if (!canMeetNell(state)) {
+		return hasToken(state) ? "Rosa still has to introduce you" : "Nobody answers. You'd need a token";
+	}
 	state.metNell = true;
 	return undefined;
 }

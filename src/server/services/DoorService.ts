@@ -4,7 +4,7 @@ import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { distance } from "shared/carry/carryRules";
-import { hasToken } from "shared/family/gear";
+import { canMeetNell } from "shared/family/gear";
 import { RemoteName, ScreenName } from "shared/remotes";
 import { HOME_GATE, NIGHT_WINDOW } from "shared/world/districtLayout";
 import { homeSite, SITES, STRIP_SITE } from "shared/world/sites";
@@ -50,7 +50,7 @@ export class DoorService {
 	private nightWindow(family: Family): Chore | undefined {
 		const { state, player } = family;
 		if (state.metNell === true) return this.screen(family, "gear", "Knock for Nell");
-		if (!hasToken(state)) return undefined;
+		if (!canMeetNell(state)) return undefined;
 		return {
 			key: "meet nell",
 			label: "Show the brass token",

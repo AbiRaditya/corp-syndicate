@@ -178,6 +178,14 @@ export function finishStrike(stance: Stance, weapon: MeleeId, contact: boolean, 
 	stance.chainBy = stance.until + CHAIN_WINDOW_SECONDS;
 }
 
+/** Their hands filled up in the middle of it: nothing comes of the swing, and they are free again. */
+export function dropStrike(stance: Stance): void {
+	if (stance.phase !== "light" && stance.phase !== "heavy") return;
+	stance.phase = "ready";
+	stance.chain = 0;
+	stance.chainBy = 0;
+}
+
 export type Contact = "hit" | "blocked" | "parried" | "broken";
 
 /** Whether an attacker in this direction is in front. Both are flat unit directions. */

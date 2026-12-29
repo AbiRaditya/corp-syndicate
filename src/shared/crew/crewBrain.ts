@@ -21,6 +21,8 @@ export interface CrewView {
 	readonly van: Point;
 	/** How close to the van they can load from. */
 	readonly vanReach?: number;
+	/** What they hold does not fit any more. */
+	readonly vanFull?: boolean;
 	readonly loot?: { readonly position: Point; readonly state: LootState; readonly mine: boolean };
 	readonly ally?: {
 		readonly name: string;
@@ -81,7 +83,9 @@ function stepOut(view: CrewView, post: Point, leash = MELEE_LEASH): Point | unde
 
 function deliver(view: CrewView, status: string): CrewDecision {
 	if (distance(view.self, view.van) <= (view.vanReach ?? VAN_REACH) - 1) {
-		return { goal: view.self, status: "Loaded", hands: "deliver", finished: true };
+		if (view.vanFull === true) return { goal: view.self, status, problem: "No room in the car" };
+		// Loading takes a moment, so the order lasts until it is really in there.
+		return { goal: view.self, status: "Loading", hands: "deliver" };
 	}
 	if (view.routeBlocked) return { goal: view.self, status, problem: "Route blocked" };
 	return { goal: view.van, status };
@@ -93,7 +97,7 @@ function collect(view: CrewView): CrewDecision {
 		return { goal: view.self, status: "Hands full", problem: "Hands full", finished: true };
 	if (view.holding === "loot") return deliver(view, "Bringing it to the van");
 	if (loot === undefined || loot.state === "delivered")
-		return { goal: view.self, status: "Already gone", finished: true };
+		return { goal: view.self, status: "That one is taken care of", finished: true };
 	if (loot.state === "carried") {
 		return { goal: view.self, status: "Too late", problem: "Someone else has it", finished: true };
 	}

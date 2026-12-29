@@ -358,9 +358,7 @@ export class CrewService {
 			this.walk(member, this.footwork(member, decision, now), now, leader);
 			const status = leader !== undefined ? this.rallyLine(leader, member.body) : decision.status;
 			if (member.body.setup.owner !== 0) this.report(member, status, decision.problem ?? "");
-			// A rival is done when it is loaded, not when he starts. A recruit finishes loading by himself.
-			const loading = decision.hands === "deliver" && member.body.setup.owner === 0;
-			if (decision.finished === true && !loading) this.setOrder(member, member.standing);
+			if (decision.finished === true) this.setOrder(member, member.standing);
 		}
 	}
 
@@ -557,6 +555,7 @@ export class CrewService {
 			melee: weapon.type === "melee",
 			van,
 			vanReach: body.stats.vanReach,
+			vanFull: this.carry.isFull(body),
 			loot: item && { position: item.position, state: item.state, mine: item.carrier === body.setup.id },
 			ally,
 			allyLeftVan: member.allyLeftVan,

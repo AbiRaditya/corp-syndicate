@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "../framework";
 import {
 	blocksLeft,
 	chainStep,
+	dropStrike,
 	finishStrike,
 	isExposed,
 	isFront,
@@ -54,6 +55,21 @@ describe("Light strikes", () => {
 		expect(chainStep(me)).toBe(2);
 		startStrike(me, "fists", "light", me.until + 0.61);
 		expect(chainStep(me)).toBe(0);
+	});
+
+	it("end cleanly when the hands fill up halfway, so the next one still works", () => {
+		for (const strike of ["light", "heavy"] as const) {
+			const mine = newStance();
+			const lands = startStrike(mine, "bat", strike, 0)!;
+			dropStrike(mine);
+			settle(mine, lands + 5);
+			expect(mine.phase).toBe("ready");
+			expect(startStrike(mine, "bat", "light", lands + 5)).toBeDefined();
+		}
+		// Somebody who was knocked open stays open.
+		knockOpen(me, 0);
+		dropStrike(me);
+		expect(isExposed(me)).toBe(true);
 	});
 
 	it("leave an opening when they hit nothing", () => {

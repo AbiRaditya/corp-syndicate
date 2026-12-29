@@ -74,8 +74,16 @@ describe("Collect", () => {
 		const carrying = { order, holding: "loot" as const, loot: { ...loot, state: "carried" as const, mine: true } };
 		expect(decide(view(carrying)).goal).toEqual(VAN);
 		const home = decide(view({ ...carrying, self: { x: 3, z: 0 } }));
+		// Loading takes a second, and calling it done now would call them away from the van.
 		expect(home.hands).toBe("deliver");
-		expect(home.finished).toBe(true);
+		expect(home.finished).toBeUndefined();
+		const loaded = decide(view({ order, loot: { ...loot, state: "delivered" as const }, self: { x: 3, z: 0 } }));
+		expect(loaded.finished).toBe(true);
+	});
+	it("says so when there is no room, and keeps it", () => {
+		const full = { order, holding: "loot" as const, self: { x: 3, z: 0 }, vanFull: true };
+		expect(decide(view(full)).hands).toBeUndefined();
+		expect(decide(view(full)).problem).toBe("No room in the car");
 	});
 	it("cannot attack with full hands", () => {
 		expect(decide(view({ order, holding: "loot", loot, rivals: seen(45) })).attackId).toBeUndefined();

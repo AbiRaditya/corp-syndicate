@@ -22,6 +22,7 @@ import { FightEvent } from "shared/combat/events";
 import {
 	chainStep,
 	Contact,
+	dropStrike,
 	finishStrike,
 	isExposed,
 	isFront,
@@ -157,7 +158,12 @@ export class CombatService {
 		const { stance } = fighter;
 		// Knocked open, knocked down or replaced since it began.
 		if (stance.phase !== strike || stance.until !== lands || this.fighters.get(body.setup.id) !== body) return;
-		if (!isUp(fighter) || this.fighters.isHolding(body.setup.id)) return;
+		if (!isUp(fighter)) return;
+		if (this.fighters.isHolding(body.setup.id)) {
+			dropStrike(stance);
+			this.fighters.refresh(body.setup.id);
+			return;
+		}
 		const target = this.nearestInFront(body, MELEE[fighter.melee].reach);
 		const now = os.clock();
 		finishStrike(stance, fighter.melee, target !== undefined, now, stats);

@@ -179,6 +179,13 @@ export class CarryService {
 		};
 	}
 
+	/** Whether what they hold has no place left where it should go. */
+	public isFull(body: Body): boolean {
+		const held = this.board.carriedBy(body.setup.id);
+		if (held === undefined) return false;
+		return this.watches.get(held.district)?.hasRoom?.(held.fighterId !== undefined) === false;
+	}
+
 	/** Put what they hold into the van, or bring a teammate to safety. */
 	public loadChore(body: Body): Chore | undefined {
 		const held = this.board.carriedBy(body.setup.id);

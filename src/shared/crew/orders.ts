@@ -3,8 +3,21 @@
 import { distance, LootKind, LootState, Point } from "shared/carry/carryRules";
 import { ORDER_SNAP } from "shared/config/balance";
 
-/** The Boss gives the first five. Guards also patrol, when their plan says so. */
-export type OrderKind = "hold" | "cover" | "collect" | "rescue" | "regroup" | "patrol";
+/**
+ * The Boss gives the first five. Guards also patrol, when their plan says so.
+ * The last four are only ever what a free member picks for themselves.
+ */
+export type OrderKind =
+	| "hold"
+	| "cover"
+	| "collect"
+	| "rescue"
+	| "regroup"
+	| "patrol"
+	| "protect"
+	| "intercept"
+	| "watch"
+	| "repair";
 
 export interface CrewOrder {
 	readonly kind: OrderKind;
@@ -14,6 +27,16 @@ export interface CrewOrder {
 	/** Who to cover or rescue. */
 	readonly allyId?: string;
 	readonly lootId?: number;
+	/** Who to stop. */
+	readonly targetId?: string;
+}
+
+/** Whether two orders come down to the same thing, so whoever is on it can simply go on. */
+export function sameOrder(a: CrewOrder | undefined, b: CrewOrder | undefined): boolean {
+	if (a === undefined || b === undefined) return a === b;
+	if (a.kind !== b.kind || a.allyId !== b.allyId || a.lootId !== b.lootId || a.targetId !== b.targetId) return false;
+	const named = a.allyId !== undefined || a.lootId !== undefined || a.targetId !== undefined;
+	return named || a.kind === "regroup" || distance(a.point, b.point) < 1;
 }
 
 export interface LootOption {

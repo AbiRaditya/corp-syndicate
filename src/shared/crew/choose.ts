@@ -1,0 +1,244 @@
+/**
+ * Who does what. First what is possible, then what the Boss said, then people
+ * who are down, then whoever is in danger, then the objective, and whoever is
+ * left stays near the Boss. The same situation always gives the same answer.
+ */
+
+import { distance, Point } from "shared/carry/carryRules";
+import { CrewOrder, sameOrder } from "shared/crew/orders";
+import {
+	Cargo,
+	Helper,
+	lootClaim,
+	personClaim,
+	Reason,
+	shutterClaim,
+	Situation,
+	Task,
+	Threat,
+} from "shared/crew/tasks";
+
+/** A rival this close to somebody who cannot defend themselves is a threat to them. */
+export const THREAT_REACH = 16;
+/** A rival this close to the Boss or the crew is worth stopping. */
+export const NEAR_US = 20;
+/** Nobody runs farther than this to protect somebody. */
+const PROTECT_REACH = 45;
+/** Whoever fits the work best gets it, if they are at most this much later than the quickest. */
+const FIT_SECONDS = 3;
+/** Nobody hands over what they are doing for less than this. Steady people least of all. */
+const KEEP_SECONDS = 1.2;
+const STEADY_KEEPS_SECONDS = 4;
+/** Room for a hit or a detour on the way to somebody whose time is running out. */
+const SPARE_SECONDS = 1.5;
+
+/** Somebody with full hands, or on their way to fill them. */
+interface Ward {
+	readonly id: string;
+	readonly at: Point;
+	/** Where they are going. Whoever stands there is a danger too. */
+	readonly goal?: Point;
+}
+
+interface Fit {
+	readonly specialty?: Helper["specialty"];
+	readonly habit?: Helper["habit"];
+	readonly trait?: Helper["trait"];
+}
+
+const PROTECTS: Fit = { specialty: "enforcer", habit: "watch", trait: "cautious" };
+const FETCHES: Fit = { specialty: "driver", habit: "courier", trait: "quick" };
+const SAVES: Fit = { habit: "responder" };
+const REPAIRS: Fit = { specialty: "fixer" };
+const STOPS: Fit = { specialty: "enforcer", trait: "quick" };
+
+function suits(helper: Helper, fit: Fit): number {
+	// Being trained for it counts most, then what they have learned, then who they are.
+	const trained = fit.specialty !== undefined && helper.specialty === fit.specialty ? 4 : 0;
+	const learned = fit.habit !== undefined && helper.habit === fit.habit ? 2 : 0;
+	return trained + learned + (fit.trait !== undefined && helper.trait === fit.trait ? 1 : 0);
+}
+
+export function assign(situation: Situation): Map<string, Task> {
+	const { helpers, boss, threats, heldBy } = situation;
+	const tasks = new Map<string, Task>();
+	const taken = new Set<string>();
+	let free = new Array<Helper>();
+
+	const give = (helper: Helper, order: CrewOrder, reason: Reason, claim?: string) => {
+		const { current } = helper;
+		// The very same order stays the very same object, so a route is never thrown away for nothing.
+		const same = current !== undefined && current.reason === reason && sameOrder(current.order, order);
+		tasks.set(helper.id, same ? current : { order, reason, claim });
+		if (claim !== undefined) taken.add(claim);
+		free = free.filter((each) => each !== helper);
+	};
+	const isOpen = (claim: string, helper?: Helper) => {
+		if (taken.has(claim) || helper?.givenUp?.has(claim) === true) return false;
+		const holder = heldBy(claim);
+		return holder === undefined || helpers.some((each) => each.id === holder);
+	};
+	/** The best of those who are free, or nobody. `seconds` is undefined when they cannot do it at all. */
+	const pick = (fit: Fit, seconds: (helper: Helper) => number | undefined, claim?: string): Helper | undefined => {
+		let quickest = math.huge;
+		const able = new Array<{ readonly helper: Helper; readonly seconds: number }>();
+		for (const helper of free) {
+			if (claim !== undefined && !isOpen(claim, helper)) continue;
+			let needs = seconds(helper);
+			if (needs === undefined) continue;
+			if (claim !== undefined && helper.current?.claim === claim)
+				needs -= helper.trait === "steady" ? STEADY_KEEPS_SECONDS : KEEP_SECONDS;
+			quickest = math.min(quickest, needs);
+			able.push({ helper, seconds: needs });
+		}
+		const keeper = able.find((each) => claim !== undefined && each.helper.current?.claim === claim);
+		if (keeper !== undefined && keeper.seconds <= quickest) return keeper.helper;
+		const close = able.filter((each) => each.seconds <= quickest + FIT_SECONDS);
+		const rank = (each: { readonly helper: Helper }) => suits(each.helper, fit);
+		close.sort((a, b) => {
+			const [mine, theirs] = [rank(a), rank(b)];
+			if (mine !== theirs) return mine > theirs;
+			return a.seconds !== b.seconds ? a.seconds < b.seconds : a.helper.slot < b.helper.slot;
+		});
+		return close[0]?.helper;
+	};
+	const walk = (helper: Helper, to: Point) => distance(helper.at, to) / helper.pace;
+
+	// ── What is already settled ────────────────────────────────────────────
+	for (const helper of helpers) {
+		const { given, current, holding } = helper;
+		if (given !== undefined) {
+			const claim =
+				given.lootId !== undefined
+					? lootClaim(given.lootId)
+					: given.kind === "rescue" && given.allyId !== undefined
+						? personClaim(given.allyId)
+						: undefined;
+			give(helper, given, "order", claim);
+		} else if (holding !== "nothing") {
+			// Full hands: this trip comes first, whoever they are.
+			const carries = current?.order.kind === (holding === "loot" ? "collect" : "rescue");
+			const order: CrewOrder = carries
+				? current!.order
+				: { kind: holding === "loot" ? "collect" : "rescue", point: helper.at };
+			give(helper, order, "carry", carries ? current!.claim : undefined);
+		} else free.push(helper);
+	}
+
+	// ── People who are down ────────────────────────────────────────────────
+	const down = [...situation.casualties].filter((each) => !each.carried);
+	down.sort((a, b) => {
+		// Getting the Boss up gives everybody their orders back.
+		if ((a.id === boss.id) !== (b.id === boss.id)) return a.id === boss.id;
+		return (a.left ?? math.huge) < (b.left ?? math.huge);
+	});
+	for (const casualty of down) {
+		const claim = personClaim(casualty.id);
+		if (!isOpen(claim)) continue;
+		const { to } = casualty;
+		const rescuer = pick(
+			SAVES,
+			(helper) => {
+				const carrying = to !== undefined ? distance(casualty.at, to) / helper.allyPace : 0;
+				const needs = walk(helper, casualty.at) + helper.liftSeconds + carrying;
+				return casualty.left !== undefined && needs + SPARE_SECONDS >= casualty.left ? undefined : needs;
+			},
+			claim,
+		);
+		if (rescuer !== undefined)
+			give(rescuer, { kind: "rescue", point: casualty.at, allyId: casualty.id }, "emergency", claim);
+	}
+
+	// ── Whoever cannot defend themselves ───────────────────────────────────
+	const wards = new Array<Ward>();
+	if (boss.up && boss.holding) wards.push({ id: boss.id, at: boss.at });
+	for (const helper of helpers) {
+		const order = tasks.get(helper.id)?.order;
+		if (helper.holding !== "nothing") wards.push({ id: helper.id, at: helper.at });
+		else if (order?.kind === "rescue" || order?.kind === "collect")
+			wards.push({ id: helper.id, at: helper.at, goal: order.point });
+	}
+	const nearestTo = (at: Point, reach: number, skip?: Set<string>): Threat | undefined => {
+		let best: Threat | undefined;
+		for (const threat of threats) {
+			const gap = distance(threat.at, at);
+			if (gap > reach || skip?.has(threat.id) === true) continue;
+			if (best === undefined || gap < distance(best.at, at)) best = threat;
+		}
+		return best;
+	};
+	const handled = new Set<string>();
+	const protect = (ward: Ward) => {
+		const waiting = ward.goal !== undefined ? nearestTo(ward.goal, THREAT_REACH, handled) : undefined;
+		const threat = nearestTo(ward.at, THREAT_REACH, handled) ?? waiting;
+		if (threat === undefined) return;
+		const claim = `protect ${ward.id}`;
+		const guard = pick(
+			PROTECTS,
+			(helper) =>
+				helper.id !== ward.id && distance(helper.at, ward.at) <= PROTECT_REACH
+					? walk(helper, ward.at)
+					: undefined,
+			claim,
+		);
+		if (guard === undefined) return;
+		handled.add(threat.id);
+		give(guard, { kind: "protect", point: ward.at, allyId: ward.id, targetId: threat.id }, "protect", claim);
+	};
+	for (const ward of wards) protect(ward);
+
+	// ── Rivals on top of us ────────────────────────────────────────────────
+	// One each and no more: somebody always stays free for the rest of the work.
+	for (const threat of threats) {
+		if (handled.has(threat.id) || free.size() === 0) continue;
+		const close = [boss, ...helpers].some((each) => distance(each.at, threat.at) <= NEAR_US);
+		if (!close) continue;
+		const claim = `stop ${threat.id}`;
+		const fighter = pick(
+			STOPS,
+			(helper) => (distance(helper.at, threat.at) <= NEAR_US ? walk(helper, threat.at) : undefined),
+			claim,
+		);
+		if (fighter === undefined) continue;
+		handled.add(threat.id);
+		give(fighter, { kind: "intercept", point: threat.at, targetId: threat.id }, "protect", claim);
+	}
+
+	// ── The objective ──────────────────────────────────────────────────────
+	const fetches = (cargo: Cargo) => {
+		const claim = lootClaim(cargo.id);
+		if (!isOpen(claim)) return;
+		const runner = pick(FETCHES, (helper) => walk(helper, cargo.at) + helper.pickupSeconds, claim);
+		if (runner === undefined) return;
+		give(runner, { kind: "collect", point: cargo.at, lootId: cargo.id }, "objective", claim);
+		wards.push({ id: runner.id, at: runner.at, goal: cargo.at });
+	};
+	for (const cargo of situation.cargo) {
+		// With rivals about, the last one free looks after whoever is carrying.
+		const carrying = wards.size() > 0;
+		if (free.size() === 0 || (carrying && free.size() === 1 && threats.size() > 0)) break;
+		fetches(cargo);
+	}
+	for (const shutter of situation.shutters) {
+		const claim = shutterClaim(shutter.id);
+		if (!isOpen(claim)) continue;
+		const fixer = pick(REPAIRS, (helper) => walk(helper, shutter.at) + helper.shutterSeconds, claim);
+		if (fixer !== undefined) give(fixer, { kind: "repair", point: shutter.at }, "objective", claim);
+	}
+	if (situation.arriving !== undefined) {
+		const claim = "arriving";
+		const { arriving } = situation;
+		const catcher = pick({ trait: "quick" }, (h) => (h.trait === "quick" ? walk(h, arriving) : undefined), claim);
+		if (catcher !== undefined) give(catcher, { kind: "watch", point: arriving }, "objective", claim);
+	}
+
+	// ── Support ────────────────────────────────────────────────────────────
+	for (const ward of wards) {
+		if (ward.id === boss.id || free.size() === 0) continue;
+		const claim = `escort ${ward.id}`;
+		const escort = pick(PROTECTS, (helper) => (helper.id !== ward.id ? walk(helper, ward.at) : undefined), claim);
+		if (escort !== undefined) give(escort, { kind: "cover", point: ward.at, allyId: ward.id }, "support", claim);
+	}
+	for (const helper of [...free]) give(helper, { kind: "regroup", point: boss.at }, "support");
+	return tasks;
+}

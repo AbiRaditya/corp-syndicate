@@ -24,9 +24,27 @@ import {
 } from "shared/config/balance";
 import { GarmentId, Kit } from "shared/family/gear";
 import { PLAIN_SKILL } from "shared/combat/melee";
+import { Manner, PLAIN_MANNER } from "shared/crew/meleeBrain";
+import { HabitId } from "shared/crew/tasks";
 import { MIDDLE, rerouteAt, Scores, sightAt, stepsOf } from "shared/family/people/attributes";
 import { rankAt } from "shared/family/people/practice";
 import { Recruit, Specialty, TraitId } from "shared/family/familyTypes";
+
+export interface Nature {
+	readonly trait: TraitId;
+	readonly specialty: Specialty;
+	readonly habit?: HabitId;
+}
+
+/**
+ * How each kind of person fights. Only the choices differ: the damage, the speed
+ * and the reaction are the same, and none of the three should win more often.
+ */
+export const MANNERS: Record<TraitId, Manner> = {
+	cautious: { opens: 0.5, guards: 0.9, enough: 1, run: 1, rest: 0.62 },
+	quick: { opens: 0, guards: 0.4, enough: 3, run: 3, rest: 0.94 },
+	steady: { opens: 0.2, guards: 0.65, enough: 2, run: 2, rest: 0.88 },
+};
 
 /** How one person performs. */
 export interface CrewStats {
@@ -81,6 +99,9 @@ export interface CrewStats {
 	longRange: boolean;
 	/** Starts a defense with the garage shutter stalled. */
 	reinforces: boolean;
+	/** Who they are, for what they choose to do when nobody tells them. Missing for a Boss and for rivals. */
+	nature: Nature | undefined;
+	manner: Manner;
 }
 
 export const NORMAL_STATS: CrewStats = {
@@ -112,6 +133,8 @@ export const NORMAL_STATS: CrewStats = {
 	carCalls: 0,
 	longRange: false,
 	reinforces: false,
+	nature: undefined,
+	manner: PLAIN_MANNER,
 };
 
 /** However good they get, a heavy strike that misses costs at least this. */
@@ -352,6 +375,8 @@ export function statsOf(recruit: Recruit, gear: Gear = "gloves"): CrewStats {
 	applyPractice(stats, recruit);
 	SPECIALTIES[recruit.specialty].apply(stats);
 	TRAITS[recruit.trait].apply(stats);
+	stats.nature = { trait: recruit.trait, specialty: recruit.specialty };
+	stats.manner = MANNERS[recruit.trait];
 	for (const id of recruit.perks) findPerk(recruit.specialty, id)?.apply(stats);
 	if (gear === "gloves") stats.pickupSeconds -= GLOVES_SECONDS;
 	if (gear === "radio") {

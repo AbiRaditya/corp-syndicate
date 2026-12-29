@@ -46,6 +46,12 @@ export interface CrewView {
 	readonly thieves?: ReadonlyArray<Point>;
 	/** Loot of ours that someone dropped nearby. Only defenders are told about it. */
 	readonly loose?: Point;
+	/** They share the work with the others, so following means following. Somebody else has been sent. */
+	readonly teamwork?: boolean;
+	/** Between whoever they protect and the danger. */
+	readonly between?: Point;
+	/** Who the Boss, a teammate or their own task is about: that one first. */
+	readonly focus?: string;
 }
 
 export type Hands = "take" | "deliver" | "lift" | "drop" | "recover";
@@ -68,11 +74,14 @@ export interface CrewDecision {
 const COVER_DISTANCE = 7;
 const RECOVER_LEASH = 45;
 const GUARD_LEASH = 28;
+/** How far from the Boss somebody goes to stop a rival. */
+const INTERCEPT_LEASH = 26;
 const LIFT_REACH = PICKUP_REACH - 1.5;
 
 function targetInRange(view: CrewView): string | undefined {
 	if (view.holding !== "nothing") return undefined;
-	return view.rivals.find((rival) => distance(view.self, rival.position) <= view.weaponRange)?.id;
+	const near = view.rivals.filter((rival) => distance(view.self, rival.position) <= view.weaponRange);
+	return (near.find((rival) => rival.id === view.focus) ?? near[0])?.id;
 }
 
 /** Melee crew may step out to meet someone who comes close to their post. */
@@ -137,6 +146,22 @@ function cover(view: CrewView): CrewDecision {
 	return { goal, status: `Covering ${ally.name}`, attackId };
 }
 
+/** In front of somebody with full hands, and at whoever comes for them. Never after a rival who leaves. */
+function protect(view: CrewView): CrewDecision {
+	const { ally, between, order } = view;
+	const attackId = targetInRange(view);
+	const name = ally?.name ?? "the Boss";
+	return { goal: between ?? ally?.position ?? order.point, status: `Protecting ${name}`, attackId };
+}
+
+/** Meet one rival, as long as they are still near. */
+function intercept(view: CrewView): CrewDecision {
+	const attackId = targetInRange(view);
+	const target = view.rivals.find((rival) => rival.id === view.order.targetId);
+	const near = target !== undefined && distance(view.formation, target.position) <= INTERCEPT_LEASH;
+	return { goal: near ? target.position : view.formation, status: near ? "Stopping them" : "With you", attackId };
+}
+
 /** A guard told to rescue drops everything for a teammate, and carries them home. */
 function carryHome(view: CrewView): CrewDecision | undefined {
 	if (view.holding === "person") return deliver(view, "Carrying them home");
@@ -176,7 +201,13 @@ function tidyUp(view: CrewView, post: Point): CrewDecision | undefined {
 export function decide(view: CrewView): CrewDecision {
 	const decision = carryOut(view);
 	const { shield, order } = view;
-	const busy = order.kind === "collect" || order.kind === "rescue" || view.holding !== "nothing";
+	// Hold means hold, and whoever shares the work has been given a task that already thinks of this.
+	const busy =
+		view.teamwork === true ||
+		(order.kind === "hold" && view.guarding !== true) ||
+		order.kind === "collect" ||
+		order.kind === "rescue" ||
+		view.holding !== "nothing";
 	if (shield === undefined || busy || decision.hands !== undefined) return decision;
 	// Someone who protects others leaves their place for a teammate who cannot defend themselves.
 	return { goal: shield, status: "Keeping them off", attackId: decision.attackId };
@@ -187,6 +218,12 @@ function carryOut(view: CrewView): CrewDecision {
 	if (kind === "collect") return collect(view);
 	if (kind === "rescue") return rescue(view);
 	if (kind === "cover") return cover(view);
+	if (kind === "protect") return protect(view);
+	if (kind === "intercept") return intercept(view);
+	if (kind === "watch" || kind === "repair") {
+		const status = kind === "watch" ? "Waiting where it lands" : "Clearing the shutter";
+		return { goal: view.order.point, status, attackId: targetInRange(view) };
+	}
 	const saving = carryHome(view);
 	if (saving !== undefined) return saving;
 	const tidy = tidyUp(view, kind === "hold" ? view.order.point : kind === "patrol" ? view.self : view.formation);
@@ -206,5 +243,6 @@ function carryOut(view: CrewView): CrewDecision {
 		// Anyone else who holds never chases: the goal stays the post whatever is in sight.
 		return { goal: view.order.point, status: arrived ? "Holding" : "Moving up", attackId };
 	}
+	if (view.teamwork === true) return { goal: view.formation, status: "With you", attackId };
 	return { goal: stepOut(view, view.formation) ?? view.formation, status: "With you", attackId };
 }

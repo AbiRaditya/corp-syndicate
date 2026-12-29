@@ -135,7 +135,9 @@ describe("Guarding", () => {
 	const order = { kind: "hold" as const, point: POST };
 	it("steps in front of a teammate with full hands, unless their own are full", () => {
 		const shield = { x: 44, z: 6 };
-		expect(decide(view({ order, self: POST, shield })).goal).toEqual(shield);
+		expect(decide(view({ order, self: POST, shield, guarding: true })).goal).toEqual(shield);
+		// Told to hold, they hold.
+		expect(decide(view({ order, self: POST, shield })).goal).toEqual(POST);
 		expect(decide(view({ order, self: POST, shield, holding: "person" })).goal === shield).toBe(false);
 	});
 	it("puts dropped loot back once nobody is in sight, then returns", () => {
@@ -186,5 +188,25 @@ describe("Guards with a plan", () => {
 		const beside = decide(view({ order: post, wounded, self: { x: 69, z: 0 } }));
 		expect([beside.hands, beside.liftId]).toEqual(["lift", "lou"]);
 		expect(decide(view({ order: post, holding: "person" })).goal).toEqual(VAN);
+	});
+	it("stands between a carrier and the danger, and strikes at that one first", () => {
+		const between = { x: 54, z: 2 };
+		const ally = { name: "Lou", position: { x: 50, z: 0 }, down: false, sittingOut: false, carriedByOther: false };
+		const task = { kind: "protect" as const, point: POST, allyId: "lou", targetId: "other" };
+		const rivals = [...seen(44), { id: "other", position: { x: 45, z: 1 } }];
+		const decision = decide(view({ order: task, ally, between, rivals, weaponRange: 7, focus: "other" }));
+		expect(decision.goal).toEqual(between);
+		expect(decision.attackId).toBe("other");
+		expect(decision.status).toBe("Protecting Lou");
+	});
+	it("goes to meet a rival who is near, and lets go of one who leaves", () => {
+		const task = { kind: "intercept" as const, point: POST, targetId: "rival" };
+		expect(decide(view({ order: task, rivals: seen(55), melee: true })).goal).toEqual({ x: 55, z: 0 });
+		expect(decide(view({ order: task, rivals: seen(90), melee: true })).goal).toEqual({ x: 38, z: 0 });
+	});
+	it("only follows when the others have the rivals in hand", () => {
+		const near = { rivals: seen(45), melee: true, weaponRange: 3 };
+		expect(decide(view(near)).goal).toEqual({ x: 45, z: 0 });
+		expect(decide(view({ ...near, teamwork: true })).goal).toEqual({ x: 38, z: 0 });
 	});
 });

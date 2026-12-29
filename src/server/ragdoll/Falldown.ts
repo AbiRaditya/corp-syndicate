@@ -57,6 +57,18 @@ const LEAD = 0.9;
 /** Radians a second for every stud a second, and the most there can be. */
 const SPIN = 0.34;
 const MOST_SPIN = 10;
+/** Nobody can see these flop, and every loose piece costs the server. */
+const STIFF = new Set(["LeftHand", "RightHand", "LeftFoot", "RightFoot"]);
+/** While this many are already tumbling, anyone else only bends where it shows most. */
+const CROWD = 10;
+const CROWD_BENDS = new Set([
+	"LowerTorso",
+	"UpperTorso",
+	"LeftUpperArm",
+	"RightUpperArm",
+	"LeftUpperLeg",
+	"RightUpperLeg",
+]);
 /** Arms and legs each go their own way. */
 const FLAIL = 9;
 const LOOK_DOWN = new Vector3(0, -50, 0);
@@ -81,16 +93,21 @@ function partOf(character: Model, name: string): BasePart | undefined {
 }
 
 /** Every joint that has a ball socket to hold it together once it is switched off. */
-function jointsOf(character: Model): Array<AnimationConstraint> {
+function jointsOf(character: Model, crowded: boolean): Array<AnimationConstraint> {
 	const joints = new Array<AnimationConstraint>();
 	for (const each of character.GetDescendants()) {
 		if (!each.IsA("AnimationConstraint") || !each.Enabled) continue;
+		const { Name } = each.Parent!;
+		if (crowded ? !CROWD_BENDS.has(Name) : STIFF.has(Name)) continue;
 		if (each.Parent?.FindFirstChildWhichIsA("BallSocketConstraint") !== undefined) joints.push(each);
 	}
 	return joints;
 }
 
 class ActiveRagdoll {
+	/** How many are still moving. */
+	public static tumbling = 0;
+	private moving = true;
 	private readonly parts = new Array<LoosePart>();
 	private readonly sockets = new Array<Socket>();
 	private readonly settling: thread;
@@ -104,6 +121,7 @@ class ActiveRagdoll {
 		private readonly root: BasePart,
 		private readonly joints: ReadonlyArray<AnimationConstraint>,
 	) {
+		ActiveRagdoll.tumbling += 1;
 		this.from = root.Position;
 		humanoid.PlatformStand = true;
 		humanoid.ChangeState(Enum.HumanoidStateType.PlatformStanding);
@@ -144,6 +162,14 @@ class ActiveRagdoll {
 			if (now - began > LEAST_SECONDS && now - since > RESTS_SECONDS) break;
 		}
 		for (const { part } of this.parts) part.Anchored = true;
+		this.rest();
+	}
+
+	/** No longer one of those who move. */
+	public rest(): void {
+		if (!this.moving) return;
+		this.moving = false;
+		ActiveRagdoll.tumbling -= 1;
 	}
 
 	private brake(): void {
@@ -203,6 +229,7 @@ class ActiveRagdoll {
 
 	/** On their feet, on the ground below where they lay. */
 	public Destroy(): void {
+		this.rest();
 		// Either may have finished by itself.
 		for (const each of [this.settling, this.softening]) if (coroutine.status(each) !== "dead") task.cancel(each);
 		this.lift?.Destroy();
@@ -265,10 +292,13 @@ export class Falldown {
 		if (this.active.has(character)) return true;
 		const humanoid = character.FindFirstChildOfClass("Humanoid");
 		const root = partOf(character, "HumanoidRootPart");
-		const joints = jointsOf(character);
+		const joints = jointsOf(character, ActiveRagdoll.tumbling >= CROWD);
 		if (humanoid === undefined || root === undefined || joints.size() === 0) return false;
 		this.active.set(character, new ActiveRagdoll(character, humanoid, root, joints));
-		character.Destroying.Once(() => this.active.delete(character));
+		character.Destroying.Once(() => {
+			this.active.get(character)?.rest();
+			this.active.delete(character);
+		});
 		return true;
 	}
 

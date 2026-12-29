@@ -26,6 +26,10 @@ const JUMP_HEIGHT = 7.2;
 /** About how long somebody who is thrown keeps going, and how high they go when a low wall should stop them. */
 const THROWN_SECONDS = 0.7;
 const LOW_LIFT = 10;
+/** With a low wall nearer than this there is no room to fly. */
+const WALL_CLOSE = 9;
+const SWEPT = 7;
+const SWEPT_LIFT = 4;
 /** A drop deeper than this below the hips is an edge. */
 const DEEP = 9;
 /** How far they may roll after landing, and how fast they fall inwards when there is no room for that. */
@@ -135,7 +139,16 @@ export class FighterService {
 	/** Set by FamilyService, which knows who was issued what. */
 	public loadoutOf: (body: Body) => Loadout | undefined = () => undefined;
 
+	/** Goes up whenever somebody comes or goes, for whoever keeps a list of them. */
+	public changes = 0;
+	/** What somebody who is thrown can land on or bump into. */
+	private readonly ground = new RaycastParams();
+	private groundAt = -1;
+
 	constructor() {
+		this.ground.FilterType = Enum.RaycastFilterType.Exclude;
+		this.ground.CollisionGroup = FALLEN_GROUP;
+		this.ground.RespectCanCollide = true;
 		this.folder = new Instance("Folder");
 		this.folder.Name = FIGHTERS_FOLDER;
 		this.folder.Parent = ReplicatedStorage;
@@ -147,6 +160,7 @@ export class FighterService {
 		if (root === undefined || humanoid === undefined) return undefined;
 		const existing = this.bodies.get(setup.id);
 		if (existing !== undefined) {
+			this.changes += 1;
 			existing.model = model;
 			existing.root = root;
 			existing.humanoid = humanoid;
@@ -189,6 +203,7 @@ export class FighterService {
 			returns: true,
 		};
 		this.bodies.set(setup.id, body);
+		this.changes += 1;
 		this.dress(body);
 		record.Parent = this.folder;
 		return body;
@@ -198,6 +213,7 @@ export class FighterService {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		this.bodies.delete(id);
+		this.changes += 1;
 		this.wantsSprint.delete(id);
 		this.rooted.delete(id);
 		this.drawn.delete(id);
@@ -218,17 +234,22 @@ export class FighterService {
 	/** Everyone in the same fight, both sides. */
 	public inFightWith(body: Body): Array<Body> {
 		if (body.fighter.encounter === 0) return [];
-		return this.all().filter((other) => other.fighter.encounter === body.fighter.encounter);
+		const { encounter } = body.fighter;
+		const out = new Array<Body>();
+		// Asked many times a step, so nothing is copied first.
+		for (const [, other] of this.bodies) if (other.fighter.encounter === encounter) out.push(other);
+		return out;
 	}
 
 	/** Teammates in the same place and the same situation. */
 	public alongside(body: Body): Array<Body> {
-		return this.all().filter(
-			(other) =>
-				other.setup.team === body.setup.team &&
-				other.site === body.site &&
-				other.fighter.encounter === body.fighter.encounter,
-		);
+		const { fighter, setup, site } = body;
+		const out = new Array<Body>();
+		for (const [, other] of this.bodies) {
+			if (other.setup.team !== setup.team || other.site !== site) continue;
+			if (other.fighter.encounter === fighter.encounter) out.push(other);
+		}
+		return out;
 	}
 
 	public newEncounter(): number {
@@ -408,11 +429,11 @@ export class FighterService {
 	private tamed({ root }: Body, velocity: Vector3): Vector3 {
 		const flat = new Vector3(velocity.X, 0, velocity.Z);
 		if (flat.Magnitude < 1) return velocity;
-		const params = new RaycastParams();
-		params.FilterDescendantsInstances = this.models();
-		params.FilterType = Enum.RaycastFilterType.Exclude;
-		params.CollisionGroup = FALLEN_GROUP;
-		params.RespectCanCollide = true;
+		if (this.groundAt !== this.changes) {
+			this.groundAt = this.changes;
+			this.ground.FilterDescendantsInstances = this.models();
+		}
+		const params = this.ground;
 		const [from, way] = [root.Position, flat.Unit];
 		const far = flat.Magnitude * THROWN_SECONDS + 3;
 		const knees = from.sub(new Vector3(0, 1.8, 0));
@@ -420,6 +441,11 @@ export class FighterService {
 		const over = Workspace.Raycast(from.add(new Vector3(0, 2, 0)), way.mul(far), params);
 		const lift = low !== undefined && over === undefined ? math.min(velocity.Y, LOW_LIFT) : velocity.Y;
 		const room = low !== undefined ? low.Distance : far;
+		if (low !== undefined && over === undefined && room < WALL_CLOSE) {
+			// Their hips are already as high as the wall, so they are swept off their feet instead.
+			const speed = math.min(flat.Magnitude, math.max(SWEPT, room / THROWN_SECONDS));
+			return way.mul(speed).add(new Vector3(0, SWEPT_LIFT, 0));
+		}
 		for (let gone = 2; gone <= room; gone += 2) {
 			const under = Workspace.Raycast(from.add(way.mul(gone)), new Vector3(0, -DEEP, 0), params);
 			if (under !== undefined) continue;

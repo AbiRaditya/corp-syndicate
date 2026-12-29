@@ -71,6 +71,10 @@ export class CombatService {
 	/** Told when someone who can be carried to safety goes down. */
 	public onDown: (body: Body) => void = () => {};
 
+	/** Everything but people and loot. */
+	private readonly scenery = new RaycastParams();
+	private sceneryAt = -1;
+
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
@@ -449,10 +453,13 @@ export class CombatService {
 	}
 
 	public sceneryOnly(): RaycastParams {
-		const params = new RaycastParams();
-		params.FilterType = Enum.RaycastFilterType.Exclude;
-		params.FilterDescendantsInstances = [...this.fighters.models(), this.carry.folder];
-		return params;
+		// The same list for every look, made again only when somebody comes or goes.
+		if (this.sceneryAt !== this.fighters.changes) {
+			this.sceneryAt = this.fighters.changes;
+			this.scenery.FilterType = Enum.RaycastFilterType.Exclude;
+			this.scenery.FilterDescendantsInstances = [...this.fighters.models(), this.carry.folder];
+		}
+		return this.scenery;
 	}
 
 	/** Everything a bullet can hit: scenery, and rivals who are still up. Bystanders cannot block it. */

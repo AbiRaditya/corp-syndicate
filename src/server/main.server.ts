@@ -355,11 +355,11 @@ for (const player of Players.GetPlayers()) task.spawn(onJoin, player);
 
 let elapsed = 0;
 RunService.Heartbeat.Connect((dt) => {
+	crew.step();
 	elapsed += dt;
 	if (elapsed < STEP_SECONDS) return;
 	elapsed = 0;
 	combat.step(fighters.all());
-	crew.step();
 	raids.step();
 	jobs.step();
 	coop.step();

@@ -49,6 +49,12 @@ const HELPED_HEALTH = 50;
 const LOOSE_SIGHT = 45;
 /** A bell is worth looking into for this long, or until someone gets there. */
 const ALARM_SECONDS = 14;
+/** How often somebody decides what to do, and somebody with no rival near. */
+const THINK_SECONDS = 0.15;
+const ALONE_SECONDS = 0.4;
+const NEARBY = 90;
+/** At most this share of everyone in one frame. */
+const TURN_SHARE = 0.2;
 const ALARM_REACH = 8;
 
 interface Member {
@@ -91,6 +97,8 @@ interface Member {
 	/** Where and when they last made progress, to notice being stuck. */
 	movedFrom: Point;
 	movedAt: number;
+	/** When they next look around and decide. */
+	thinkAt: number;
 }
 
 export interface CrewSetup {
@@ -210,6 +218,7 @@ export class CrewService {
 			alarmUntil: 0,
 			movedFrom: setup.at,
 			movedAt: os.clock(),
+			thinkAt: 0,
 		});
 	}
 
@@ -297,14 +306,22 @@ export class CrewService {
 			const member = this.members.get(id);
 			if (member === undefined) continue;
 			member.alarm = at;
+			member.thinkAt = 0;
 			member.alarmUntil = os.clock() + ALARM_SECONDS;
 		}
 	}
 
+	/** Call it every frame: everyone has a turn of their own, so they never all think at once. */
 	public step(): void {
 		const now = os.clock();
+		const most = this.members.size() * TURN_SHARE + 2;
+		let turns = 0;
 		for (const [, member] of this.members) {
-			if (!isUp(member.body.fighter)) continue;
+			if (!isUp(member.body.fighter) || now < member.thinkAt) continue;
+			// Whoever falls in step with too many others waits a frame or two, and keeps that turn from then on.
+			turns += 1;
+			if (turns > most) break;
+			member.thinkAt = now + (this.isAlone(member) ? ALONE_SECONDS : THINK_SECONDS);
 			const { heard } = member;
 			if (heard !== undefined && now >= heard.at) this.setOrder(member, heard.order);
 			if (this.helpBoss(member, now)) continue;
@@ -320,8 +337,26 @@ export class CrewService {
 			this.walk(member, this.footwork(member, decision, now), now, leader);
 			const status = leader !== undefined ? this.rallyLine(leader, member.body) : decision.status;
 			if (member.body.setup.owner !== 0) this.report(member, status, decision.problem ?? "");
-			if (decision.finished === true) this.setOrder(member, member.standing);
+			// A rival is done when it is loaded, not when he starts. A recruit finishes loading by himself.
+			const loading = decision.hands === "deliver" && member.body.setup.owner === 0;
+			if (decision.finished === true && !loading) this.setOrder(member, member.standing);
 		}
+	}
+
+	/** A watchman who stands there with nobody anywhere near has little to think about. */
+	private isAlone({ alarm, body, order, standing }: Member): boolean {
+		// Only while there is nothing to do: work with the hands has to be kept up, or it starts over.
+		if (body.setup.owner !== 0 || alarm !== undefined || order !== standing) return false;
+		if (this.fighters.isHolding(body.setup.id)) return false;
+		// On the move, a late turn shows at every corner.
+		if (body.root.AssemblyLinearVelocity.Magnitude > 1) return false;
+		const here = this.fighters.pointOf(body);
+		return !this.fighters
+			.inFightWith(body)
+			.some(
+				(other) =>
+					other.setup.team !== body.setup.team && distance(here, this.fighters.pointOf(other)) < NEARBY,
+			);
 	}
 
 	/** On the way to someone who is down, with empty hands. */
@@ -408,6 +443,7 @@ export class CrewService {
 
 	private setOrder(member: Member, order: CrewOrder): void {
 		member.heard = undefined;
+		member.thinkAt = 0;
 		member.order = order;
 		member.misses = 0;
 		member.allyLeftVan = false;

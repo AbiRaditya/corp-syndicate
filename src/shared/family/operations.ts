@@ -3,6 +3,8 @@
  * and new faces. Each result carries an id and is applied once.
  */
 
+import { returnFavor, Target } from "shared/campaign/chapters";
+import { NextStep } from "shared/campaign/next";
 import { JobId } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
@@ -75,6 +77,8 @@ export interface Outcome {
 	readonly progress: Progress;
 	/** Which contract, when it was one. */
 	readonly job?: JobId;
+	/** A neighborhood favor, by the area it belongs to. It pays once and never again. */
+	readonly favor?: Target;
 	readonly lineup: Lineup;
 	/** Listed minutes of a paid contract, or 0. */
 	readonly minutes: number;
@@ -110,6 +114,8 @@ export interface Report {
 	readonly income: number;
 	readonly wallet: number;
 	readonly lines: Array<ReportLine>;
+	/** What to go on with straight away. */
+	readonly next?: NextStep;
 }
 
 /** Remember that a result has been paid. Returns false when it already was. */
@@ -229,6 +235,10 @@ function bringCandidates(state: FamilyState, rng: Rng, lines: Array<ReportLine>)
 
 export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Report | undefined {
 	if (!claimReceipt(state, outcome.id)) return undefined;
+	const { favor } = outcome;
+	if (favor !== undefined && outcome.progress === "paid" && !returnFavor(state, favor, outcome.lineup.crew[0])) {
+		return undefined;
+	}
 	const lines = new Array<ReportLine>();
 	const { lineup, progress } = outcome;
 	const paid = progress === "paid";
@@ -271,7 +281,8 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 	state.wallet += wallet;
 	if (paid) {
 		state.raid.paidJobs += 1;
-		state.reputation += 1;
+		// One for the job and one for the first time. A favor only has a first time.
+		state.reputation += favor !== undefined ? 2 : 1;
 		if (outcome.job !== undefined && state.cleared[outcome.job] !== true) {
 			state.cleared[outcome.job] = true;
 			state.reputation += 1;

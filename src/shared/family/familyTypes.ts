@@ -23,6 +23,20 @@ export type TraitId = "cautious" | "quick" | "steady";
 /** The five parts of a district. The pool hall is owned from the start. */
 export type Area = "pool hall" | "garage row" | "market square" | "freight yard" | "viaduct crossing";
 
+export type ChapterStep = "scout" | "favor" | "disrupt" | "prepare";
+
+/** How far a family has come in one area's story. The rules are in campaign/chapters.ts. */
+export interface ChapterRecord {
+	/** What comes next. */
+	step: ChapterStep;
+	/** The trick they mean to use in the fight. */
+	tactic?: string;
+	/** The gap they marked in their own defense. */
+	gap?: string;
+	/** Who came along on the favor. */
+	helper?: number;
+}
+
 /** What the pool hall can agree on with others. */
 export type Agreement = "introduction" | "tool library" | "ringside" | "dock watch";
 export type ProjectId = Building | Agreement;
@@ -255,6 +269,8 @@ export interface FamilyState {
 	calls: Record<string, CallRecord>;
 	/** Areas won. They are never lost again. */
 	areas: Record<string, boolean>;
+	/** Stories under way, by area. Areas already won need none. */
+	chapters: Partial<Record<Area, ChapterRecord>>;
 	/** Standing in the neighborhood. Never needed for anything that works. */
 	reputation: number;
 	/** The clinic has a treatment ready. */

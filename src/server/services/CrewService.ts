@@ -306,6 +306,18 @@ export class CrewService {
 		this.setOrder(member, { kind: "hold", point: at });
 	}
 
+	/** Another post from now on. They walk there, and still go for anyone they see. */
+	public repost(id: string, post: GuardPost, patrolTo?: Point): void {
+		const member = this.members.get(id);
+		if (member === undefined) return;
+		const { point, to } = member.standing;
+		const same = distance(to ?? point, post) < 1 || distance(point, post) < 1;
+		if (same && (to === undefined) === (patrolTo === undefined)) return;
+		member.standing = usualOrder(post, post, patrolTo);
+		member.floor = post.floor;
+		this.setOrder(member, member.standing);
+	}
+
 	/** A bell rang here. Guards on patrol go and look. */
 	public alert(ids: ReadonlyArray<string>, at: Point): void {
 		for (const id of ids) {

@@ -12,7 +12,8 @@ import { Fate } from "shared/raid/casualties";
 import { CRATE_VALUE, CrewSize, Haul, JEWELRY_VALUE, Quote, quoteFor, valueOf } from "shared/raid/raidEconomy";
 import { RaidOutcome, RaidReport } from "shared/raid/settlement";
 import { firedText } from "shared/family/operations";
-import { AREA_INFO, Target } from "shared/world/campaign";
+import { Target } from "shared/campaign/chapters";
+import { AREA_INFO } from "shared/world/campaign";
 
 const REVIVE_HOURS = REVIVE_SECONDS / 3600;
 export const NPC_LABEL = "NPC block: free, small, nobody can die";

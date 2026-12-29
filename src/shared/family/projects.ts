@@ -261,7 +261,8 @@ export function connect(state: FamilyState, line: Agreement | undefined): string
 
 /** Bring an older save up to date. Nothing that was already earned has to be earned again. */
 export function bringUpToDate(state: FamilyState): void {
-	const old = state as Partial<Pick<FamilyState, "works">> & FamilyState;
+	const old = state as Partial<Pick<FamilyState, "works" | "chapters">> & FamilyState;
+	if (old.chapters === undefined) state.chapters = {};
 	if (old.works !== undefined) return;
 	state.version = SAVE_VERSION;
 	state.works = newWorks();

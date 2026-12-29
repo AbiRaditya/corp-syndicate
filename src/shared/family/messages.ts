@@ -16,7 +16,7 @@ import { StyleKind } from "shared/family/style";
 import { Shortcut } from "shared/family/testRound";
 import { JobId } from "shared/jobs/catalog";
 import { Goods } from "shared/raid/raidRules";
-import { Target } from "shared/world/campaign";
+import { Target } from "shared/campaign/chapters";
 
 /** Sent to the Boss whenever anything about their family changes. */
 export interface FamilyView {
@@ -102,6 +102,10 @@ export type ManageRequest =
 	/** Attack this plan with copies of everything. */
 	| { readonly kind: "practice"; readonly plan: DefensePlan }
 	| { readonly kind: "takeover"; readonly area: Target }
+	/** Go on with an area's story, or see one of its scenes again for fun. */
+	| { readonly kind: "chapter"; readonly area: Target; readonly again?: "scout" | "favor" | "disrupt" }
+	/** Change the trick for the fight. */
+	| { readonly kind: "tactic"; readonly area: Target; readonly tactic: string }
 	/** The free suit, paint and pose, and who stands beside the car. */
 	| {
 			readonly kind: "first look";

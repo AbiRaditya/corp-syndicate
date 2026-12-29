@@ -196,6 +196,7 @@ function copyOf(state: FamilyState): FamilyState {
 		founders: [...state.founders],
 		built: { ...state.built },
 		areas: { ...state.areas },
+		chapters: { ...state.chapters },
 		works: {
 			...state.works,
 			construction: state.works.construction && { ...state.works.construction },

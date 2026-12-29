@@ -187,6 +187,7 @@ export function newFamily(name: string, now: number, rng: Rng): FamilyState {
 		cleared: {},
 		calls: {},
 		areas: { "pool hall": true },
+		chapters: {},
 		reputation: 0,
 		treatment: false,
 		jewelry: [],

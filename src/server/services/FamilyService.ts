@@ -58,6 +58,7 @@ import { togglePath } from "shared/family/home/farewell";
 import { setHouse, signsOf } from "shared/family/house";
 import { Fired, Practiced } from "shared/family/operations";
 import { LOOK_COLORS } from "shared/family/looks";
+import { chooseTactic, isTarget } from "shared/campaign/chapters";
 import { connect, isAgreement, isProject, leadTo, pinProject, startProject } from "shared/family/projects";
 import { Shortcut, SHORTCUTS, TEST_ROUND, useShortcut } from "shared/family/testRound";
 import { buyStyle, feature, pickFirstLook, wear } from "shared/family/style";
@@ -128,7 +129,17 @@ export interface Family {
 	/** Where the Boss spends the time between operations. */
 	where: "strip" | "home";
 	/** What they are in the middle of, if anything. */
-	activity: "raid" | "job" | "takeover" | "practice" | "rescue" | "settling" | "moving" | "visiting" | undefined;
+	activity:
+		| "raid"
+		| "job"
+		| "chapter"
+		| "takeover"
+		| "practice"
+		| "rescue"
+		| "settling"
+		| "moving"
+		| "visiting"
+		| undefined;
 	/** The home guards are out defending the block, so nobody stands at home. */
 	guardsAway: boolean;
 	/** The Boss is defending their own block, with whatever is kept for that. */
@@ -584,6 +595,8 @@ export class FamilyService {
 		} else if ((kind === "build" || kind === "pin") && isProject(ask.what)) {
 			refusal = kind === "pin" ? pinProject(state, ask.what) : startProject(state, ask.what, pay);
 			if (refusal === undefined) this.showDistrict(family);
+		} else if (kind === "tactic" && isTarget(ask.area) && typeIs(ask.tactic, "string")) {
+			refusal = chooseTactic(state, ask.area, ask.tactic);
 		} else if (kind === "lead" && (ask.queue === "construction" || ask.queue === "contacts")) {
 			refusal = leadTo(state, ask.queue);
 		} else if (kind === "line" && (ask.line === undefined || isAgreement(ask.line))) {

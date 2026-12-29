@@ -30,7 +30,8 @@ import { parsePlan } from "shared/defense/plan";
 import { startDriving } from "shared/sim/driving";
 import { giveControls, startSidestep } from "shared/sim/sidestep";
 import { createRemotes, RaidRequest, RemoteName } from "shared/remotes";
-import { AREA_INFO, Target } from "shared/world/campaign";
+import { ChapterService } from "server/campaign/ChapterService";
+import { isTarget } from "shared/campaign/chapters";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
@@ -55,8 +56,9 @@ const stages = new StageService(fighters, carry, crew, families);
 const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
 const services = { fighters, carry, crew, families, stages, remotes };
 const jobs = new JobService(services, hands);
+const chapters = new ChapterService(services, hands);
+const campaign = new CampaignService(services, hands);
 const coop = new CoopService(services, jobs, hands);
-const campaign = new CampaignService(fighters, carry, crew, families, stages, remotes, hands);
 const guard = new RemoteGuard();
 const community = new CommunityService(families, remotes);
 const shop = new ShopService(families, remotes);
@@ -176,6 +178,7 @@ function onLeave(player: Player): void {
 	hands.forget(bossId(player.UserId));
 	const waiting = jobs.bossLeft(family) || coop.bossLeft(family);
 	campaign.bossLeft(family);
+	chapters.bossLeft(family);
 	task.spawn(() => raids.list(family));
 	// Guards fight on for a Boss who quits, so leaving never saves the money.
 	if (!raids.bossLeft(family) && !waiting) families.disband(family);
@@ -240,8 +243,11 @@ function undertake(family: Family, request: unknown): string | undefined {
 		if (plan === undefined) return undefined;
 		return planProblem(plan) ?? raids.practice(family, plan);
 	}
-	if (ask.kind === "takeover" && typeIs(ask.area, "string") && AREA_INFO[ask.area as Target] !== undefined) {
-		return campaign.start(family, ask.area as Target);
+	if (ask.kind === "takeover" && isTarget(ask.area)) return campaign.start(family, ask.area);
+	if (ask.kind === "chapter" && isTarget(ask.area)) {
+		const { again } = ask;
+		if (again !== undefined && again !== "scout" && again !== "favor" && again !== "disrupt") return undefined;
+		return chapters.start(family, ask.area, again);
 	}
 	if (serve(family, ask)) return undefined;
 	if (ask.kind === "talk" && typeIs(ask.id, "number")) {
@@ -365,6 +371,7 @@ RunService.Heartbeat.Connect((dt) => {
 	coop.step();
 	community.step();
 	campaign.step();
+	chapters.step();
 	challenges.step();
 	hands.step();
 	families.step();

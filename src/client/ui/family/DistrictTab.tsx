@@ -19,7 +19,8 @@ import {
 import { startProject } from "shared/family/projects";
 import { plural, whyNot } from "shared/family/familyText";
 import { Building } from "shared/family/familyTypes";
-import { AREA_INFO, LAST_STAND_SECONDS, Target } from "shared/world/campaign";
+import { Target } from "shared/campaign/chapters";
+import { AREA_INFO, LAST_STAND_SECONDS } from "shared/world/campaign";
 
 const ORDER: ReadonlyArray<Exclude<Building, "pool hall">> = ["garage", "lookout", "clinic", "warehouse", "gym"];
 

@@ -291,22 +291,22 @@ function dressNeck(d: Dresser, outfit: Outfit): void {
 /** Healed marks: fine, pale lines on whole skin, where a hat or a jacket never hides them. */
 const SCARS: ReadonlyArray<readonly [V3, V3, V3]> = [
 	[
-		[0.04, 0.3, 0.02],
-		[0.36, 0.3, -0.61],
+		[0.03, 0.26, 0.02],
+		[0.36, 0.2, -0.6],
 		[0, 0, 18],
 	],
 	[
-		[0.04, 0.24, 0.02],
-		[-0.4, -0.12, -0.58],
+		[0.03, 0.2, 0.02],
+		[-0.4, -0.12, -0.57],
 		[0, 0, -52],
 	],
 ];
 
 function dressScars(d: Dresser, skin: Color3, marks: number): void {
-	const pale = skin.Lerp(new Color3(1, 0.92, 0.88), 0.45);
+	const pale = skin.Lerp(new Color3(1, 0.92, 0.88), 0.5);
 	for (let i = 0; i < math.min(marks, SCARS.size()); i++) {
 		const [size, at, turn] = SCARS[i];
-		d.block("Head", size, at, pale, turn, false);
+		d.block("Head", size, at, pale, turn);
 	}
 }
 

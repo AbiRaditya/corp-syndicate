@@ -16,6 +16,7 @@ import { FamilyState, Recruit } from "shared/family/familyTypes";
 import { bondLine } from "shared/family/home/bonds";
 import { isReady, needsOf } from "shared/family/home/goals";
 import { feelingOf } from "shared/family/home/trust";
+import { ManageRequest } from "shared/family/messages";
 import { DISCOVERY_LEVELS } from "shared/family/people/attributes";
 import { HABIT_INFO, HABITS, historyOf, LIMIT_INFO } from "shared/family/people/history";
 import { describePractice, nextBenefit, rankAt, RANKS } from "shared/family/people/practice";
@@ -26,70 +27,53 @@ function hiddenTalent({ discovered }: Recruit): string {
 	return level !== undefined ? `Level ${level}` : "Both known";
 }
 
-/** What the work has left them with: habits to choose from, healed marks, and what stays. */
-function Learned({ recruit }: { readonly recruit: Recruit }) {
-	const { send } = useDesk();
-	const { active, first, hidden, learned, limit, scars } = historyOf(recruit);
-	const known = HABITS.filter((habit) => learned[habit] !== undefined);
-	return (
-		<>
-			<Kicker text="Habit" />
-			<Text
-				size="small"
-				text={
-					active !== undefined
-						? `${HABIT_INFO[active].title}. ${HABIT_INFO[active].text}.`
-						: known.size() > 0
-							? "None in use"
-							: "None yet"
-				}
-			/>
-			{HABITS.map((habit) => {
-				const { title, how } = HABIT_INFO[habit];
-				const done = learned[habit];
-				const began = first[habit];
-				if (done !== undefined) {
-					const on = active === habit;
-					return (
-						<Button
-							key={habit}
-							kind={on ? "picked" : "plain"}
-							sends={true}
-							text={on ? `${title}: in use` : `Use ${title}`}
-							onPress={() => send({ kind: "habit", id: recruit.id, habit: on ? undefined : habit })}
-						/>
-					);
-				}
-				return (
-					<Note
-						key={habit}
-						text={began !== undefined ? `${title}, 1 of 2: ${began.text}` : `${title}: ${how}`}
-					/>
-				);
-			})}
-			{(scars.size() > 0 || limit !== undefined) && <Kicker text="Healed marks" />}
-			{limit !== undefined && (
-				<Text
-					size="small"
-					tone="bad"
-					text={`${LIMIT_INFO[limit.kind].title}: ${LIMIT_INFO[limit.kind].text}`}
-				/>
-			)}
-			{scars.map((scar) => (
-				<Note key={scar.from} text={`${scar.text}. ${localDate(scar.at)}`} />
-			))}
-			{scars.size() > 0 && (
-				<Button
-					text={hidden === true ? "Show the marks" : "Hide the marks"}
-					sends={true}
-					onPress={() => send({ kind: "scars", id: recruit.id, hidden: hidden !== true })}
-				/>
-			)}
-		</>
+/** What the work has left them with: habits to choose from, healed marks, and what stays. In order, like the rest. */
+function learned(recruit: Recruit, send: (request: ManageRequest) => void): Array<React.Element> {
+	const { active, first, hidden, learned: known, limit, scars } = historyOf(recruit);
+	const { id } = recruit;
+	const rows = [<Kicker key="Habit" text="Habit" />];
+	const leads = HABITS.some((habit) => known[habit] !== undefined) ? "None in use" : "None yet";
+	const now = active !== undefined ? `${HABIT_INFO[active].title}. ${HABIT_INFO[active].text}.` : leads;
+	rows.push(<Text key="Active" size="small" text={now} />);
+	for (const habit of HABITS) {
+		const { title, how } = HABIT_INFO[habit];
+		const began = first[habit];
+		if (known[habit] === undefined) {
+			const note = began !== undefined ? `${title}, 1 of 2: ${began.text}` : `${title}: ${how}`;
+			rows.push(<Note key={habit} text={note} />);
+			continue;
+		}
+		const on = active === habit;
+		rows.push(
+			<Button
+				key={habit}
+				kind={on ? "picked" : "plain"}
+				sends={true}
+				text={on ? `${title}: in use` : `Use ${title}`}
+				onPress={() => send({ kind: "habit", id, habit: on ? undefined : habit })}
+			/>,
+		);
+	}
+	if (scars.size() === 0) return rows;
+	rows.push(<Kicker key="Marks" text="Healed marks" />);
+	if (limit !== undefined) {
+		const { title, text } = LIMIT_INFO[limit.kind];
+		rows.push(<Text key="Limit" size="small" tone="bad" text={`${title}: ${text}`} />);
+	}
+	for (const scar of scars) rows.push(<Note key={scar.from} text={`${scar.text}. ${localDate(scar.at)}`} />);
+	rows.push(
+		<Button
+			key="Hide"
+			text={hidden === true ? "Show the marks" : "Hide the marks"}
+			sends={true}
+			onPress={() => send({ kind: "scars", id, hidden: hidden !== true })}
+		/>,
 	);
+	return rows;
 }
 
 function Facts({ recruit }: { readonly recruit: Recruit }) {
+	const { send } = useDesk();
 	const { compact } = useSizes();
 	const [good, bad] = traitEffects(recruit.trait) as readonly [string, string | undefined];
 	const hurt = recruit.injury > 0;
@@ -112,7 +96,7 @@ function Facts({ recruit }: { readonly recruit: Recruit }) {
 			<Kicker text={TRAITS[trait].title} />
 			<Text size="small" tone="good" text={`+  ${good}`} />
 			{bad !== undefined && <Text size="small" tone="bad" text={`-  ${bad}`} />}
-			<Learned recruit={recruit} />
+			{learned(recruit, send)}
 			<Kicker text="Perks" />
 			<Text
 				size="small"

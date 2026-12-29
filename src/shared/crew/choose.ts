@@ -149,11 +149,26 @@ export function assign(situation: Situation): Map<string, Task> {
 			give(rescuer, { kind: "rescue", point: casualty.at, allyId: casualty.id }, "emergency", claim);
 	}
 
-	// ── Whoever cannot defend themselves ───────────────────────────────────
 	const wards = new Array<Ward>();
+	const fetches = (cargo: Cargo) => {
+		const claim = lootClaim(cargo.id);
+		if (!isOpen(claim)) return;
+		const runner = pick(FETCHES, (helper) => walk(helper, cargo.at) + helper.pickupSeconds, claim);
+		if (runner === undefined) return;
+		give(runner, { kind: "collect", point: cargo.at, lootId: cargo.id }, "objective", claim);
+		wards.push({ id: runner.id, at: runner.at, goal: cargo.at });
+	};
+	// Whoever is on their way stays on it. A rival beside the route is for their partner,
+	// or the two would trade places at every step.
+	for (const cargo of situation.cargo) {
+		if (free.some((helper) => helper.current?.claim === lootClaim(cargo.id))) fetches(cargo);
+	}
+
+	// ── Whoever cannot defend themselves ───────────────────────────────────
 	if (boss.up && boss.holding) wards.push({ id: boss.id, at: boss.at });
 	for (const helper of helpers) {
 		const order = tasks.get(helper.id)?.order;
+		if (wards.some((ward) => ward.id === helper.id)) continue;
 		if (helper.holding !== "nothing") wards.push({ id: helper.id, at: helper.at });
 		else if (order?.kind === "rescue" || order?.kind === "collect")
 			wards.push({ id: helper.id, at: helper.at, goal: order.point });
@@ -205,14 +220,6 @@ export function assign(situation: Situation): Map<string, Task> {
 	}
 
 	// ── The objective ──────────────────────────────────────────────────────
-	const fetches = (cargo: Cargo) => {
-		const claim = lootClaim(cargo.id);
-		if (!isOpen(claim)) return;
-		const runner = pick(FETCHES, (helper) => walk(helper, cargo.at) + helper.pickupSeconds, claim);
-		if (runner === undefined) return;
-		give(runner, { kind: "collect", point: cargo.at, lootId: cargo.id }, "objective", claim);
-		wards.push({ id: runner.id, at: runner.at, goal: cargo.at });
-	};
 	for (const cargo of situation.cargo) {
 		// With rivals about, the last one free looks after whoever is carrying.
 		const carrying = wards.size() > 0;

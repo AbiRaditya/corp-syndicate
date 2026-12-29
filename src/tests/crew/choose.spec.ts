@@ -348,3 +348,70 @@ describe("Where they stand", () => {
 		}
 	});
 });
+
+/** Two recruits, one case behind a watchman, and a Boss who only looks on. Everybody walks in a straight line. */
+function payday(traits: readonly [TraitId, TraitId]) {
+	const [van, landing, guard] = [
+		{ x: 38, z: -29 },
+		{ x: -30, z: -69 },
+		{ x: -8, z: -70 },
+	];
+	const people = traits.map((trait, index) => ({
+		helper: helper(index === 0 ? "lou" : "inez", { trait, at: { x: 24 + index * 4, z: -34 } }),
+		at: { x: 24 + index * 4, z: -34 } as Point,
+		task: undefined as Helper["current"],
+		holding: "nothing" as Helper["holding"],
+		since: 0,
+	}));
+	let [swaps, runner] = [0, ""];
+	for (let now = 0; now < 40; now += 0.25) {
+		const sees = people.some((each) => distance(each.at, guard) < 46);
+		const taken = people.some((each) => each.holding === "loot");
+		const tasks = assign(
+			scene({
+				helpers: people.map((each) => ({
+					...each.helper,
+					at: each.at,
+					holding: each.holding,
+					current: each.task,
+				})),
+				boss: { id: "boss", at: { x: 20, z: -36 }, up: true, holding: false },
+				threats: sees ? [{ id: "guard", at: guard }] : [],
+				cargo: taken ? [] : [{ id: 7, at: landing, to: van }],
+			}),
+		);
+		for (const each of people) {
+			each.task = tasks.get(each.helper.id);
+			const { kind, point, allyId } = each.task!.order;
+			if (kind === "collect" && runner !== each.helper.id) {
+				if (runner !== "") swaps += 1;
+				runner = each.helper.id;
+			}
+			const friend = people.find((other) => other.helper.id === allyId);
+			const goal = each.holding === "loot" ? van : (friend?.at ?? point);
+			const gap = distance(each.at, goal);
+			const step = (each.holding === "loot" ? each.helper.carryPace : each.helper.pace) * 0.25;
+			if (gap > step) {
+				each.since = now;
+				each.at = {
+					x: each.at.x + ((goal.x - each.at.x) / gap) * step,
+					z: each.at.z + ((goal.z - each.at.z) / gap) * step,
+				};
+			} else if (each.holding === "loot") return { seconds: now, swaps };
+			else if (kind === "collect" && now - each.since >= each.helper.pickupSeconds) each.holding = "loot";
+		}
+	}
+	return { seconds: math.huge, swaps };
+}
+
+describe("A whole trip past a watchman", () => {
+	it("gets the case home without ever trading places, whoever the two are", () => {
+		for (const first of TRAITS) {
+			for (const second of TRAITS) {
+				const { seconds, swaps } = payday([first, second]);
+				expect(swaps).toBe(0);
+				expect(seconds).toBeLessThan(20);
+			}
+		}
+	});
+});

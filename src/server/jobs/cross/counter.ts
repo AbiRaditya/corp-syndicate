@@ -93,9 +93,20 @@ export class CounterJob extends CrossJob {
 			this.wave(1);
 			scene.say(NICO, "This isn't mine! Where's the one with my name on it?");
 		}
+		this.holdBack();
 		this.watchNico();
 		this.watchMark(now);
 		this.watchChute(boss);
+	}
+
+	/** Recruits keep their hands to themselves while there is a deal. Only the Boss can start something. */
+	private holdBack(): void {
+		const { scene, deal } = this;
+		const encounter = deal.phase === "off" ? scene.stage.encounter : 0;
+		if (!scene.stage.live) return;
+		for (const { fighter, setup } of scene.crew()) {
+			if (fighter.encounter !== encounter) scene.on.fighters.setEncounter(setup.id, encounter);
+		}
 	}
 
 	/** Anyone who hits him has called it off. */

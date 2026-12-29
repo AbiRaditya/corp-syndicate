@@ -5,6 +5,8 @@ import { drawCar } from "server/world/Dressing";
 import { Pose, PosedPart, Rgb } from "shared/family/style";
 import { BAYS, CAR_SIZE } from "shared/world/stripLayout";
 
+const Workspace = game.GetService("Workspace");
+
 /** The top of the lot the cars stand on. */
 const GROUND = 0.1;
 const CAR_HEIGHT = 5.6;
@@ -50,6 +52,41 @@ const JOINTS: ReadonlyArray<readonly [string, string, string]> = [
 	["LeftFoot", "LeftLowerLeg", "LeftAnkleRigAttachment"],
 ];
 
+interface Piece {
+	readonly part: BasePart;
+	readonly holder: BasePart;
+	readonly offset: CFrame;
+}
+
+/** Hair and clothes, and where they belong on the body. Noted before anybody moves. */
+const worn = new WeakMap<Model, ReadonlyArray<Piece>>();
+
+function piecesOn(model: Model): ReadonlyArray<Piece> {
+	const known = worn.get(model);
+	if (known !== undefined) return known;
+	const pieces = new Array<Piece>();
+	for (const weld of model.GetDescendants()) {
+		if (!weld.IsA("WeldConstraint")) continue;
+		const [holder, part] = [weld.Part0, weld.Part1];
+		if (holder !== undefined && part !== undefined)
+			pieces.push({ part, holder, offset: holder.CFrame.ToObjectSpace(part.CFrame) });
+	}
+	worn.set(model, pieces);
+	return pieces;
+}
+
+/** Hold a body still. What it wears hangs from it, and so moves along without being told. */
+export function freeze(model: Model): ReadonlyArray<BasePart> {
+	const parts = model.GetDescendants().filter((each): each is BasePart => each.IsA("BasePart"));
+	const loose = new Set(piecesOn(model).map(({ part }) => part));
+	for (const part of parts) {
+		part.Anchored = !loose.has(part);
+		part.CanCollide = false;
+		part.CanTouch = false;
+	}
+	return parts;
+}
+
 /**
  * Put every part where the pose wants it. An anchored body is not moved by its
  * joints, so this works it out from the attachments the joints are made of.
@@ -66,22 +103,16 @@ export function strike(model: Model, pose: Pose): void {
 		const turn = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z));
 		part.CFrame = holder.CFrame.mul(outer.CFrame).mul(turn).mul(inner.CFrame.Inverse());
 	}
-}
-
-function bodyParts(model: Model): Array<BasePart> {
-	return model.GetDescendants().filter((each): each is BasePart => each.IsA("BasePart"));
+	// Outside the world nothing hangs from anything yet.
+	if (model.IsDescendantOf(Workspace)) return;
+	for (const { part, holder, offset } of piecesOn(model)) part.CFrame = holder.CFrame.mul(offset);
 }
 
 /** Yields while the body loads. Anchored, without a weapon, and known to nothing that fights. */
 export function standBeside(home: number, name: string, dress: Dress, pose: Pose): Model {
 	const model = createCrewModel(name, undefined, dress);
 	const { friend, nose } = BAYS[home];
-	const parts = bodyParts(model);
-	for (const part of parts) {
-		part.Anchored = true;
-		part.CanCollide = false;
-		part.CanTouch = false;
-	}
+	const parts = freeze(model);
 	const root = model.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
 	if (root !== undefined) {
 		const spot = new Vector3(friend.x, GROUND + 3, friend.z);
@@ -90,7 +121,8 @@ export function standBeside(home: number, name: string, dress: Dress, pose: Pose
 		// Nothing pulls them down, so set their feet on the ground.
 		let lowest = math.huge;
 		for (const part of parts) lowest = math.min(lowest, part.Position.Y - part.Size.Y / 2);
-		for (const part of parts) part.CFrame = part.CFrame.add(new Vector3(0, GROUND - lowest, 0));
+		root.CFrame = root.CFrame.add(new Vector3(0, GROUND - lowest, 0));
+		strike(model, pose);
 	}
 	const humanoid = model.FindFirstChildOfClass("Humanoid");
 	if (humanoid !== undefined) {

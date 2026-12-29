@@ -36,6 +36,16 @@ const TURN_MOST = 12;
 const below = new RaycastParams();
 below.FilterType = Enum.RaycastFilterType.Exclude;
 
+/** How far the stick is pushed. The humanoid only knows which way, so ask Roblox's own move action. */
+function pushed(player: Player): number {
+	const contexts = player.FindFirstChild("InputContexts");
+	const action = contexts?.FindFirstChild("CharacterContext")?.FindFirstChild("MoveAction");
+	if (action === undefined || !action.IsA("InputAction")) return 1;
+	const state = action.GetState();
+	const share = typeIs(state, "Vector2") ? state.Magnitude : 0;
+	return share > 0.05 ? math.clamp(share, 0.2, 1) : 1;
+}
+
 function simulate(player: Player): void {
 	const character = player.Character;
 	const root = character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
@@ -52,7 +62,7 @@ function simulate(player: Player): void {
 	const really = velocity.mul(FLAT).Dot(headingOf(before.yaw));
 	let { speed } = before;
 	if (math.abs(speed) > 5 && really / speed < BLOCKED) speed = math.max(really / speed, 0) * speed;
-	const after = drive({ yaw: before.yaw, speed }, humanoid.MoveDirection.mul(FLAT), top, STEP);
+	const after = drive({ yaw: before.yaw, speed }, humanoid.MoveDirection.mul(FLAT).mul(pushed(player)), top, STEP);
 	root.SetAttribute(DRIVE_YAW, after.yaw);
 	root.SetAttribute(DRIVE_SPEED, after.speed);
 	const heading = headingOf(after.yaw);

@@ -8,7 +8,7 @@ import { Scene } from "server/jobs/scene";
 import { between, BodyPose, SEATED, stride, UPRIGHT } from "server/jobs/tuesday/poses";
 import { createCrewModel, plainStranger } from "server/world/CrewModels";
 import { box } from "server/world/JobProps";
-import { strike } from "server/world/StripDisplay";
+import { freeze, strike } from "server/world/StripDisplay";
 import { clearTrack } from "shared/jobs/moving";
 import { Pocket } from "shared/jobs/sting";
 import { Spot } from "shared/world/districtLayout";
@@ -89,13 +89,8 @@ export class Actor {
 			model.Destroy();
 			return;
 		}
-		const parts = model.GetDescendants().filter((each): each is BasePart => each.IsA("BasePart"));
-		for (const part of parts) {
-			part.Anchored = true;
-			part.CanCollide = false;
-			part.CanTouch = false;
-			part.CanQuery = false;
-		}
+		const parts = freeze(model);
+		for (const part of parts) part.CanQuery = false;
 		// Nothing pulls them down, so measure how far their feet are below the middle.
 		const heightIn = (pose: BodyPose) => {
 			root.CFrame = new CFrame();

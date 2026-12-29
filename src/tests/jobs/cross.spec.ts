@@ -55,6 +55,7 @@ import {
 	VINCE_START,
 	WALK_THROUGH,
 	wayTo,
+	headFor,
 	WELL,
 } from "shared/jobs/crossLayout";
 import {
@@ -213,6 +214,24 @@ describe("Parking garage", () => {
 			for (const to of early) {
 				const hit = bumps([from, ...wayTo(from, to)], EARLY);
 				if (hit !== undefined) throw `(${from.x}, ${from.z}) to (${to.x}, ${to.z}): ${hit}`;
+			}
+		}
+		// Walked for real, a step at a time, from one errand to the next: nobody may pace up and down.
+		for (const start of early) {
+			let at: Spot = start;
+			let turned: Spot | undefined;
+			for (const to of early) {
+				let steps = 0;
+				while (distance(at, to) > 2.2) {
+					steps += 1;
+					if (steps > 150)
+						throw `never got from (${start.x}, ${start.z}) to (${to.x}, ${to.z}), at (${at.x}, ${at.z})`;
+					const head = headFor(at, to, turned);
+					turned = head.turned;
+					const far = distance(at, head.at);
+					const share = math.min(1, 3.2 / math.max(far, 0.01));
+					at = { x: at.x + (head.at.x - at.x) * share, z: at.z + (head.at.z - at.z) * share };
+				}
 			}
 		}
 		for (const from of [deskA, deskB, TOLL_STAND]) {
@@ -563,6 +582,6 @@ describe("Counteroffer", () => {
 				}
 			}
 		}
-		expect(JOBS["double cross"].versions[2].released).toBe(false);
+		expect(JOBS["double cross"].versions[2].released).toBe(true);
 	});
 });

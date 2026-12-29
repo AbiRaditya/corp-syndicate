@@ -25,8 +25,7 @@ The whole loop can be played alone or with others:
 
 Raids are fought on a private copy of the district, so an absent family's raid runs exactly like a live one.
 
-Built but switched off: Last Pickup and one version of The Double Cross (`released` in the job catalog, until they
-have been played in Studio), the Robux shelf (`SHOP_OPEN` in `src/shared/shop/offers.ts`, which needs its pass numbers)
+Built but switched off: the Robux shelf (`SHOP_OPEN` in `src/shared/shop/offers.ts`, which needs its pass numbers)
 and the Ironvale Cup (`CUP_OPEN` in `src/shared/family/community/cup.ts`, for when enough people play).
 Not built yet: final models, sounds and animations.
 

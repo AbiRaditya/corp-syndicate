@@ -315,6 +315,22 @@ export function wayTo(from: Spot, to: Spot): ReadonlyArray<Spot> {
 	return out;
 }
 
+/** This near a corner counts as having turned it. */
+const CORNER_REACH = 5;
+/** And this far past it nobody goes back for it. */
+const CORNER_LEFT = 14;
+
+/** Where to head now. `turned` is the last corner somebody took, so nobody walks back to one that is behind them. */
+export function headFor(here: Spot, to: Spot, turned: Spot | undefined): { readonly at: Spot; readonly turned?: Spot } {
+	let last = turned;
+	for (const corner of wayTo(here, to)) {
+		if (corner === to) break;
+		if (distance(here, corner) <= CORNER_REACH) last = corner;
+		else if (corner !== last || distance(here, corner) > CORNER_LEFT) return { at: corner, turned: last };
+	}
+	return { at: to, turned: last };
+}
+
 // ── The passenger lift ─────────────────────────────────────────────────────
 export const LIFT_SPEED = 8;
 /** Where the lift lets go of you upstairs, a step away from its gate. */

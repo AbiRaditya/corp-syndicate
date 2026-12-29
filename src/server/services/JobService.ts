@@ -213,7 +213,8 @@ export class JobService {
 		const here = scene.spotOf(boss);
 		const chore = scenario.choreFor?.(boss, here);
 		if (chore !== undefined) return chore;
-		if (!scene.near(here, scenario.exit(), boss.stats.vanReach)) return undefined;
+		const reach = math.max(boss.stats.vanReach, scenario.exitReach?.() ?? 0);
+		if (!scene.near(here, scenario.exit(), reach)) return undefined;
 		const [left] = this.leftInside(job);
 		// Bringing people out of danger counts, with or without a case.
 		const rescued = JOBS[job.kind].highRisk === true && scene.saved.size() > 0;

@@ -43,6 +43,8 @@ export interface Scenario {
 	begin(): void;
 	/** Where the Boss leaves from. The wounded are brought here too. */
 	exit(): Spot;
+	/** How near that is near enough, when it takes more room than usual. */
+	exitReach?(): number | undefined;
 	/** What to do now, in a few words. */
 	task(): string;
 	/** How many times over it pays if they leave now. 0 until the goal is met. */

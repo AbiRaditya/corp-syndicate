@@ -243,6 +243,8 @@ export class ConvoyJob implements PairScenario {
 			if (math.abs(mine.speed()) > STANDING) return undefined;
 			return { key: "get out", label: "Get out", seconds: 0, done: () => mine.leave() };
 		}
+		// Everything is in, so at the cars the only thing left is to go home together.
+		if (this.isSecured() && distance(here, EXIT) <= EXIT_REACH) return undefined;
 		if (scene.on.carry.board.carriedBy(boss.setup.id) !== undefined) return undefined;
 		const bed = this.beds();
 		const back = this.backOf(bed);

@@ -27,6 +27,8 @@ export interface Course {
 const TOP_SPEED = 38;
 /** Slow enough to open the door. */
 const STANDING = 3;
+/** Anywhere in the painted box counts as parked, corners too. */
+const PARKED_REACH = 11;
 
 export abstract class DriveJob implements Scenario {
 	public readonly start: Spot;
@@ -135,6 +137,10 @@ export abstract class DriveJob implements Scenario {
 
 	public exit(): Spot {
 		return this.done ? this.course.meet : this.course.giveUp;
+	}
+
+	public exitReach(): number | undefined {
+		return this.done ? PARKED_REACH : undefined;
 	}
 
 	public units(): number {

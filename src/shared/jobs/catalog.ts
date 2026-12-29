@@ -138,11 +138,11 @@ export const JOBS: Record<JobId, JobInfo> = {
 				"Both cases are upstairs tonight. Put each on its own car lift, ride one down and turn the other round so they land together. Otherwise it comes out on Nico's side of the wall.",
 				true,
 			),
-			// Off until the swap has been played in Studio.
 			version(
 				"counter",
 				"Counteroffer",
 				"You have Nico's case and he has yours. Swap them at the ramp, grab both while he counts, or lose his down the return chute and let him go looking.",
+				true,
 			),
 		],
 	},
@@ -423,21 +423,23 @@ export const JOBS: Record<JobId, JobInfo> = {
 		helps: "driver",
 		highRisk: true,
 		versions: [
-			// Built. They stay off until a run in Studio has shown the fights and a rescue, because people can be lost here.
 			version(
 				"case",
 				"One more case",
 				"Two cases in the vault, and a car with two spaces. The first is easy. The second has a guard. Anyone who gets hurt needs a space too.",
+				true,
 			),
 			version(
 				"floor",
 				"Split floor",
 				"A cold store with one case up and one down, and a single lift between them. Bring one floor level with your car. The other one's stairs.",
+				true,
 			),
 			version(
 				"way",
 				"The long way home",
 				"You're in the vault already, and your car isn't. Open the near bay and they'll hear it. The far one's quiet, but it's a long way to carry anyone.",
+				true,
 			),
 		],
 	},

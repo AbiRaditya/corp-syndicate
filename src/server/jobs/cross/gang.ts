@@ -12,12 +12,12 @@ import { isUp } from "shared/combat/combatRules";
 import {
 	BELOW_LIFT,
 	besideCase,
+	headFor,
 	NICO_START,
 	OFF_THE_GROUND,
 	RAMP_FOOT,
 	sideOf,
 	VINCE_START,
-	wayTo,
 } from "shared/jobs/crossLayout";
 import {
 	GRAB_SECONDS,
@@ -32,7 +32,6 @@ import { Spot } from "shared/world/districtLayout";
 
 const THEIR_JACKET = Color3.fromRGB(40, 112, 112);
 const HANDS_REACH = 4.4;
-const CORNER_REACH = 5;
 /** Someone on the run doesn't change their mind every frame. */
 const THINK_SECONDS = 0.35;
 /** From further away than this they don't know who has it. */
@@ -48,6 +47,8 @@ export interface Man {
 	stunnedUntil: number;
 	thinkAt: number;
 	heading: Spot | undefined;
+	/** The corner he took last. */
+	turned: Spot | undefined;
 	/** On his way to a case, or with one. */
 	busy: boolean;
 	/** He has been told that he isn't here to guard a post. */
@@ -86,6 +87,7 @@ export class Gang {
 			stunnedUntil: 0,
 			thinkAt: 0,
 			heading: undefined,
+			turned: undefined,
 			busy: false,
 			settled: false,
 		}));
@@ -191,9 +193,9 @@ export class Gang {
 		if (man.heading === to && now < man.thinkAt) return false;
 		man.heading = to;
 		man.thinkAt = now + THINK_SECONDS;
-		const way = wayTo(here, to);
-		const corner = way.find((each, i) => i === way.size() - 1 || distance(here, each) > CORNER_REACH) ?? to;
-		this.scene.on.crew.goHold(man.id, this.scene.world(corner));
+		const { at, turned } = headFor(here, to, man.turned);
+		man.turned = turned;
+		this.scene.on.crew.goHold(man.id, this.scene.world(at));
 		return false;
 	}
 

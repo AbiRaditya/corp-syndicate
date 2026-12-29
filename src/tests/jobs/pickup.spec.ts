@@ -117,7 +117,7 @@ describe("Last Pickup: the car", () => {
 
 	it("says what is at stake before anyone goes", () => {
 		for (const each of JOBS.pickup.versions) {
-			expect(each.released).toBe(false);
+			expect(each.released).toBe(true);
 			expect(each.pitch !== "").toBe(true);
 		}
 	});

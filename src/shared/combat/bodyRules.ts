@@ -47,7 +47,7 @@ const STRONG: Reaction = {
 	state: "powered",
 	joints: ["Waist", "Neck", "RightShoulder", "LeftShoulder", "RightElbow", "LeftElbow"],
 	torque: 150,
-	seconds: 0.44,
+	seconds: 0.41,
 	on: "chest",
 	push: 34,
 };

@@ -100,7 +100,5 @@ export const CREW_FLINCH_SECONDS = 2;
 export const AIM_CUE_SECONDS = 0.7;
 /** Rivals and recruits draw back this much longer than a player, so you can see it coming. */
 export const CREW_WARNING_SECONDS = 0.28;
-/** How close to a pointed-at person or item an order has to land. */
-export const ORDER_SNAP = 6;
 /** Crew with melee weapons step this far out of place to reach a rival, and no further. */
 export const MELEE_LEASH = 14;

@@ -4,6 +4,7 @@ import { LootKind, LootState, Point } from "shared/carry/carryRules";
 import { SeenPhase } from "shared/combat/events";
 import { GunId, WeaponId } from "shared/combat/weapons";
 import { MAX_HEALTH } from "shared/config/balance";
+import { PlanState } from "shared/crew/commands";
 import { AllyOption, LootOption } from "shared/crew/orders";
 import { PlayerAttribute, FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER, LootAttribute, LOOT_TAG } from "shared/tags";
 
@@ -52,6 +53,11 @@ export interface FighterView {
 	readonly status: string;
 	readonly problem: string;
 	readonly order: Point | undefined;
+	/** What they will do on the signal, and how far they are with getting into place. */
+	readonly plan: string | undefined;
+	readonly planState: PlanState | undefined;
+	/** Seconds they need to pick something up. */
+	readonly pickup: number | undefined;
 	/** Missing when they are too far away to be loaded. */
 	readonly root: BasePart | undefined;
 	readonly model: Model | undefined;
@@ -109,6 +115,9 @@ export function allFighters(): Array<FighterView> {
 			van: pointFrom(get(FighterAttribute.VanX), get(FighterAttribute.VanZ)),
 			status: (get(FighterAttribute.Status) as string | undefined) ?? "",
 			problem: (get(FighterAttribute.Problem) as string | undefined) ?? "",
+			plan: get(FighterAttribute.Plan) as string | undefined,
+			planState: get(FighterAttribute.PlanState) as PlanState | undefined,
+			pickup: get(FighterAttribute.Pickup) as number | undefined,
 			order: pointFrom(get(FighterAttribute.OrderX), get(FighterAttribute.OrderZ)),
 			root: model?.FindFirstChild("HumanoidRootPart") as BasePart | undefined,
 			model,

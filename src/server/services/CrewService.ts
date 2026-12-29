@@ -19,10 +19,19 @@ import {
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
 import { DuelMind, newMind, sizeUp, think } from "shared/crew/meleeBrain";
 import { Mate, TeamMind } from "server/services/crew/TeamMind";
+import {
+	canStage,
+	CommandRequest,
+	needsHands,
+	orderFrom,
+	PlanState,
+	signalFor,
+	stagingSpot,
+} from "shared/crew/commands";
 import { sheltered } from "shared/crew/routes";
 import { aroundTarget, keepApart } from "shared/crew/spots";
 import { Task, Threat } from "shared/crew/tasks";
-import { AllyOption, CrewOrder, describeOrder, LootOption, orderFromPoint } from "shared/crew/orders";
+import { AllyOption, CrewOrder, describeOrder, LootOption, sameOrder } from "shared/crew/orders";
 import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
 import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attributes";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
@@ -47,6 +56,8 @@ const FIGHTING_REACH = 9;
 /** They close in this long before their next strike. */
 const STEP_IN_SECONDS = 0.45;
 const CIRCLING_SPEED = 9;
+/** This near to where they wait, they are ready. */
+const IN_PLACE = 3;
 /** After this long without anybody to fight, the next one is a surprise again. */
 const STILL_FIGHTING = 2;
 /** Friends this near to a place are in the way there. */
@@ -88,6 +99,8 @@ interface Member extends Mate {
 	seen: ReadonlyArray<Threat>;
 	readonly givenUp: Map<string, number>;
 	spot: Point | undefined;
+	/** An order that waits for the signal, and how far they are with getting into place. */
+	plan: { readonly order: CrewOrder; readonly spot: CrewOrder; state: PlanState } | undefined;
 	/** When they last had somebody to fight. Switching to another does not start them over. */
 	foughtAt: number;
 	/** Times in a row that they got stuck on their way. */
@@ -183,6 +196,8 @@ export class CrewService {
 	private readonly mind: TeamMind;
 	/** Lets a place give its own meaning to a spot. Returns what the recruit answers, or nothing. */
 	public onPointed: (body: Body, point: Point) => string | undefined = () => undefined;
+	/** The Boss has told somebody something. */
+	public onOrdered: (body: Body) => void = () => {};
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
@@ -230,6 +245,7 @@ export class CrewService {
 			seen: [],
 			givenUp: new Map<string, number>(),
 			spot: undefined,
+			plan: undefined,
 			foughtAt: -math.huge,
 			stuck: 0,
 			allyLeftVan: false,
@@ -267,29 +283,102 @@ export class CrewService {
 		this.fighters.remove(id);
 	}
 
-	/** The Boss points somewhere; work out what that means for this recruit. */
-	public order(id: string, point: Point): void {
+	/** The Boss used the wheel. Everything is looked up and checked again here. */
+	public command(id: string, request: CommandRequest): void {
 		const member = this.members.get(id);
 		if (member === undefined) return;
 		if (!isUp(member.body.fighter)) {
 			this.report(member, "", "Can't take orders right now");
 			return;
 		}
-		const special = this.onPointed(member.body, point);
-		if (special !== undefined) {
-			this.report(member, special, "");
+		if (request.kind === "regroup") {
+			this.recall(id);
 			return;
 		}
-		const loot = this.lootOptions(member);
-		const allies = this.allyOptions(member.body);
-		const order = orderFromPoint(member.body.setup.id, point, loot, allies);
-		const holdingLoot = this.holding(member) === "loot";
-		// They nod at once, and get going a moment later. Sooner beside a good leader.
+		if (request.kind === "hold" && request.at !== undefined) {
+			const special = this.onPointed(member.body, { x: request.at.X, z: request.at.Z });
+			if (special !== undefined) {
+				this.report(member, special, "");
+				return;
+			}
+		}
+		const choices = {
+			recruitId: id,
+			hands: this.holding(member),
+			loot: this.lootOptions(member),
+			allies: this.allyOptions(member.body),
+		};
+		const order = orderFrom(request, choices);
+		if (typeIs(order, "string")) {
+			// Whatever they were doing goes on.
+			this.report(member, "", order);
+			return;
+		}
+		// The same thing twice changes nothing: no fresh start, no second trip.
+		if (request.signal !== true && member.plan === undefined && sameOrder(member.given, order)) return;
+		this.onOrdered(member.body);
+		if (needsHands(request.kind, choices.hands)) this.carry.forceDrop(member.body);
 		const leader = this.leaderNear(member.body, false);
-		const delay = orderDelayBeside(leader?.stats.leadership ?? MIDDLE);
-		member.heard = { order, at: os.clock() + delay };
-		this.markOrder(member, order);
-		this.report(member, `On it: ${describeOrder(order, loot, allies, holdingLoot)}`, "");
+		const at = os.clock() + orderDelayBeside(leader?.stats.leadership ?? MIDDLE);
+		const text = describeOrder(order, choices.loot, choices.allies, false);
+		if (request.signal === true && canStage(request.kind)) {
+			const from = this.fighters.pointOf(member.body);
+			const spot: CrewOrder = { kind: "hold", point: stagingSpot(from, order.point, member.seen) };
+			member.heard = { order: spot, at };
+			member.plan = { order, spot, state: "staging" };
+			this.markOrder(member, order);
+			this.report(member, `Getting ready: ${text}`, "");
+		} else {
+			member.plan = undefined;
+			member.heard = { order, at };
+			this.markOrder(member, order);
+			this.report(member, `On it: ${text}`, "");
+		}
+		this.showPlan(member);
+	}
+
+	/**
+	 * Go. Everyone who is ready starts in the same moment. If somebody is not, nobody
+	 * moves, unless the Boss says that the others may go alone.
+	 */
+	public signal(ids: ReadonlyArray<string>, alone: boolean): void {
+		const planned = new Array<Member>();
+		for (const id of ids) {
+			const member = this.members.get(id);
+			if (member?.plan !== undefined && isUp(member.body.fighter)) planned.push(member);
+		}
+		for (const member of planned) this.checkPlan(member);
+		const who = signalFor(planned.map((member) => member.plan!.state));
+		if (who === "none" || (who === "some" && !alone)) return;
+		for (const member of planned) {
+			const plan = member.plan!;
+			if (plan.state !== "ready") continue;
+			member.plan = undefined;
+			this.setOrder(member, plan.order);
+			this.showPlan(member);
+		}
+	}
+
+	/** Ready, still on the way, or something has changed. */
+	private checkPlan(member: Member): void {
+		const { plan, body } = member;
+		if (plan === undefined) return;
+		const { lootId, allyId } = plan.order;
+		const item = lootId !== undefined ? this.carry.board.get(lootId) : undefined;
+		const gone =
+			lootId !== undefined && (item === undefined || (item.state !== "home" && item.state !== "dropped"));
+		const ally = allyId !== undefined ? this.fighters.get(allyId) : undefined;
+		const lost = allyId !== undefined && (ally === undefined || !isUp(ally.fighter));
+		const there = distance(this.fighters.pointOf(body), plan.spot.point) <= IN_PLACE;
+		const state = gone || lost || member.blocked ? "blocked" : there ? "ready" : "staging";
+		if (state === plan.state) return;
+		plan.state = state;
+		this.showPlan(member);
+	}
+
+	private showPlan({ plan, body }: Member): void {
+		body.record.SetAttribute(FighterAttribute.Plan, plan?.order.kind);
+		body.record.SetAttribute(FighterAttribute.PlanState, plan?.state);
 	}
 
 	/** The best leader among the family's recruits who are standing nearby. */
@@ -308,6 +397,8 @@ export class CrewService {
 	public recall(id: string): void {
 		const member = this.members.get(id);
 		if (member === undefined) return;
+		member.plan = undefined;
+		this.showPlan(member);
 		// First back to the Boss, whatever else there is to do.
 		const back: CrewOrder = { kind: "regroup", point: this.fighters.pointOf(member.body) };
 		this.setOrder(member, this.isMate(member) ? back : member.standing);
@@ -371,13 +462,19 @@ export class CrewService {
 		const most = this.members.size() * TURN_SHARE + 2;
 		let turns = 0;
 		for (const [, member] of this.members) {
-			if (!isUp(member.body.fighter) || now < member.thinkAt) continue;
+			if (!isUp(member.body.fighter)) {
+				// Nothing they were about to do survives a fall.
+				if (member.plan !== undefined || member.given !== undefined) this.setOrder(member, member.standing);
+				continue;
+			}
+			if (now < member.thinkAt) continue;
 			// Whoever falls in step with too many others waits a frame or two, and keeps that turn from then on.
 			turns += 1;
 			if (turns > most) break;
 			member.thinkAt = now + (this.isAlone(member) ? ALONE_SECONDS : THINK_SECONDS);
 			const { heard } = member;
 			if (heard !== undefined && now >= heard.at) this.setOrder(member, heard.order);
+			this.checkPlan(member);
 			if (this.helpBoss(member, now)) continue;
 			this.chooseWeapon(member);
 			const view = this.look(member);
@@ -391,7 +488,8 @@ export class CrewService {
 			this.walk(member, this.footwork(member, decision, now), now, leader);
 			const own = member.given !== undefined && member.given === member.order && member.given.kind !== "regroup";
 			const plain = own ? `${decision.status} · your order` : decision.status;
-			const status = leader !== undefined ? this.rallyLine(leader, member.body) : plain;
+			const waits = member.plan !== undefined ? this.planLine(member.plan) : plain;
+			const status = leader !== undefined ? this.rallyLine(leader, member.body) : waits;
 			if (member.body.setup.owner !== 0) this.report(member, status, decision.problem ?? "");
 			if (decision.finished === true) {
 				this.setOrder(member, member.standing);
@@ -403,6 +501,12 @@ export class CrewService {
 				member.misses = 0;
 			}
 		}
+	}
+
+	private planLine({ order, state }: NonNullable<Member["plan"]>): string {
+		const what = order.kind === "hold" ? "Hold" : order.kind === "cover" ? "Cover" : "Collect";
+		if (state === "blocked") return `Blocked · ${what}`;
+		return state === "ready" ? `Ready · ${what}` : `Getting ready · ${what}`;
 	}
 
 	/** Came along with a Boss, and is in a fight or on a job with them. */
@@ -546,6 +650,10 @@ export class CrewService {
 	}
 
 	private begin(member: Member, order: CrewOrder): void {
+		if (member.plan !== undefined && order !== member.plan.spot) {
+			member.plan = undefined;
+			this.showPlan(member);
+		}
 		member.thinkAt = 0;
 		member.order = order;
 		member.misses = 0;

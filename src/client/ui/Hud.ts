@@ -35,12 +35,12 @@ const MOST_PIPS = 3;
 const STRUCK_SECONDS = 0.7;
 
 const FIGHT_KEYS =
-	"Click strike, hold for a heavy one   Right click guard\nF sidestep   Shift run\n1 / 2 pick a recruit, then click   G regroup";
+	"Click strike, hold for a heavy one   Right click guard\nF sidestep   Shift run\n1 / 2 orders for a recruit   G regroup";
 const GUN_KEYS =
-	"Click fire   Right click aim   Q swap side\nR reload   V put away   F sidestep   Shift run\n1 / 2 pick a recruit, then click   G regroup";
-const CREW_KEYS = "1 / 2 pick a recruit, then click   G regroup";
+	"Click fire   Right click aim   Q swap side\nR reload   V put away   F sidestep   Shift run\n1 / 2 orders for a recruit   G regroup";
+const CREW_KEYS = "1 / 2 orders for a recruit   G regroup";
 /** Fighting waits while an order is being aimed, so its keys are not shown either. */
-const ORDER_KEYS = "Click to confirm the order\nRight click to cancel";
+const ORDER_KEYS = "Click to choose\nRight click to cancel";
 
 /** Where the Boss is, as far as the controls go. A quiet job is one without fighting. */
 export type Setting = "fight" | "quiet job" | "home" | "strip" | "wheel" | "rolling";
@@ -124,6 +124,10 @@ export class Hud {
 	public readonly regroup = plate(this.gui, "Regroup", "REGROUP", 16).button;
 	/** Stops aiming an order, and leaves the recruit to what they were doing. */
 	public readonly cancel = plate(this.gui, "CancelOrder", "CANCEL", 17).button;
+	/** Sends everyone who is ready. */
+	private readonly goPlate = plate(this.gui, "Go", "GO", 18);
+	public readonly go = this.goPlate.button;
+	private wheelOpen = false;
 	/** What is asked of the Boss, and under it the way into the back room. */
 	private readonly task = panel(this.gui, "Task");
 	private readonly progress = words(this.task, "Headline", 14, FIGURES, BRASS);
@@ -161,7 +165,7 @@ export class Hud {
 		this.gui.Name = "StreetHud";
 		this.gui.ResetOnSpawn = false;
 		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
-		for (const button of [this.context, this.regroup, this.cancel, this.room, this.raid, this.weapon]) {
+		for (const button of [this.context, this.regroup, this.cancel, this.go, this.room, this.raid, this.weapon]) {
 			round(button, 4);
 		}
 		this.fire.AnchorPoint = new Vector2(1, 1);
@@ -418,6 +422,21 @@ export class Hud {
 		this.hint.Visible = text !== undefined;
 	}
 
+	/** While the wheel is open the right side belongs to it. */
+	public setWheel(open: boolean): void {
+		if (open === this.wheelOpen) return;
+		this.wheelOpen = open;
+		this.layout();
+	}
+
+	/** Missing when nobody waits for a signal. */
+	public setGo(text: string | undefined, everyone: boolean): void {
+		this.go.Visible = text !== undefined;
+		if (text === undefined) return;
+		this.go.Text = capitals(this.isTouch() ? text : `C  ${text}`);
+		this.goPlate.setMain(everyone);
+	}
+
 	/** One big line in the middle, only while learning something. */
 	public setLesson(text: string | undefined): void {
 		this.lesson.Text = capitals(text ?? "");
@@ -486,13 +505,13 @@ export class Hud {
 
 	private showButtons(): void {
 		const touch = this.isTouch();
-		const { ordering } = this;
+		const { ordering, wheelOpen } = this;
 		const calm = this.setting === "home" || this.setting === "strip";
 		const driving = this.setting === "wheel" || this.setting === "rolling";
 		this.status.Visible = !driving && !(calm && this.isSmall());
 		const attack = touch && this.setting === "fight" && !this.carrying && !ordering;
-		this.fire.Visible = attack || (touch && ordering);
-		this.cancel.Visible = touch && ordering;
+		this.fire.Visible = !wheelOpen && (attack || (touch && ordering));
+		this.cancel.Visible = touch && ordering && !wheelOpen;
 		this.step.Visible = attack;
 		this.draw.Visible = attack && this.gun !== undefined;
 		this.draw.Text = capitals(this.gunOut ? "Put away" : WEAPONS[this.gun ?? "pistol"].label);
@@ -500,10 +519,11 @@ export class Hud {
 		this.shoulder.Visible = attack && this.gunOut;
 		this.reload.Visible = attack && this.gunOut;
 		this.run.Visible = touch && !ordering && !driving;
-		this.keys.Visible = !touch;
+		this.keys.Visible = !touch && !wheelOpen;
 		const gunKeys = this.setting === "fight" && this.gunOut;
 		this.keys.Text = ordering ? ORDER_KEYS : gunKeys ? GUN_KEYS : KEYS[this.setting];
-		this.regroup.Visible = this.setting !== "strip" && this.portraits.some((each) => each.button.Visible);
+		this.regroup.Visible =
+			!wheelOpen && this.setting !== "strip" && this.portraits.some((each) => each.button.Visible);
 		this.showContext();
 	}
 
@@ -602,7 +622,12 @@ export class Hud {
 			: new UDim2(0.5, 0, 1, -14);
 		this.crew.Size = UDim2.fromOffset(CARD.width * 2 + CARD.gap, CARD.height);
 		this.crew.AnchorPoint = touch ? new Vector2(1, 0) : new Vector2(0, 1);
-		this.crew.Position = touch ? new UDim2(1, -10, 0, 8) : new UDim2(0, 12, 1, -14);
+		// Both portraits stay in sight beside an open wheel.
+		const aside = this.wheelOpen ? (small ? 320 : 480) : 10;
+		this.crew.Position = touch ? new UDim2(1, -aside, 0, 8) : new UDim2(0, 12, 1, -14);
+		this.go.Size = UDim2.fromOffset(small ? 184 : 240, small ? 44 : 50);
+		this.go.AnchorPoint = touch ? new Vector2(1, 0) : new Vector2(0.5, 1);
+		this.go.Position = touch ? new UDim2(1, -122, 0, CARD.height + 14) : new UDim2(0.5, 0, 1, -132);
 		this.regroup.Size = UDim2.fromOffset(104, 44);
 		this.regroup.AnchorPoint = this.crew.AnchorPoint;
 		this.regroup.Position = touch ? new UDim2(1, -10, 0, CARD.height + 14) : new UDim2(0, 12, 1, -CARD.height - 22);

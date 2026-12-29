@@ -69,6 +69,11 @@ export class JobService {
 	) {
 		hands.offer((body) => this.choreFor(body));
 		on.crew.onPointed = (body, point) => this.pointed(body, point);
+		// Any order ends the quiet start of the first lesson.
+		on.crew.onOrdered = (body) => {
+			const job = this.jobs.get(body.setup.owner);
+			if (job?.scene.tutorial === true) job.scene.wakeUp();
+		};
 	}
 
 	// ── Requests ───────────────────────────────────────────────────────────

@@ -28,6 +28,8 @@ export const enum RemoteName {
 	Order = "Order",
 	/** Client → server: slot to call back, or 0 for everyone. */
 	Regroup = "Regroup",
+	/** Everyone who is ready goes. */
+	Signal = "Signal",
 	/** Client → server: slot 0 (Boss) or 1 to 4. Steps to the next weapon. */
 	Loadout = "Loadout",
 	/** Client → server, no payload: who can I raid? Server → client: RaidBoard. */
@@ -94,6 +96,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Reload,
 	RemoteName.Order,
 	RemoteName.Regroup,
+	RemoteName.Signal,
 	RemoteName.Loadout,
 	RemoteName.RaidList,
 	RemoteName.RaidStart,

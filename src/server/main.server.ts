@@ -22,6 +22,7 @@ import { ShopService } from "server/services/ShopService";
 import { StageService } from "server/services/StageService";
 import { VisitService } from "server/services/VisitService";
 import { endRivalry, startRivalry } from "shared/family/community/ties";
+import { CommandRequest, isCommand } from "shared/crew/commands";
 import { StripService } from "server/services/StripService";
 import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewModels";
 import { buildWorld } from "server/world/WorldBuilder";
@@ -277,11 +278,27 @@ handle(RemoteName.Shoot, (_, boss, aim) => {
 });
 handle(RemoteName.Draw, (_, boss) => combat.draw(boss.setup.id));
 handle(RemoteName.Reload, (_, boss) => combat.reload(boss.setup.id));
-handle(RemoteName.Order, (family, _, slot, at) => {
-	const point = readPoint(at);
-	if ((slot === 1 || slot === 2) && point !== undefined) {
-		crew.order(raids.commanded(family, slot), { x: point.X, z: point.Z });
-	}
+/** Only what an order can be made of. Whether it makes sense is looked up later. */
+function readCommand(value: unknown): CommandRequest | undefined {
+	if (!typeIs(value, "table")) return undefined;
+	const { kind, at, ally, loot, signal, drop } = value as Record<string, unknown>;
+	if (!isCommand(kind)) return undefined;
+	return {
+		kind,
+		at: at !== undefined ? readPoint(at) : undefined,
+		ally: typeIs(ally, "string") ? ally : undefined,
+		loot: typeIs(loot, "number") && loot === loot ? loot : undefined,
+		signal: signal === true,
+		drop: drop === true,
+	};
+}
+handle(RemoteName.Order, (family, _, slot, value) => {
+	const request = readCommand(value);
+	if ((slot === 1 || slot === 2) && request !== undefined) crew.command(raids.commanded(family, slot), request);
+});
+handle(RemoteName.Signal, (family, _, alone) => {
+	const ids = ([1, 2] as const).map((portrait) => raids.commanded(family, portrait));
+	crew.signal(ids, alone === true);
 });
 handle(RemoteName.Regroup, (family, _, slot) => {
 	for (const portrait of [1, 2] as const) {

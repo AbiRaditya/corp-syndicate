@@ -108,4 +108,9 @@ export const enum FighterAttribute {
 	/** Where the current order points. Missing when just following. */
 	OrderX = "OrderX",
 	OrderZ = "OrderZ",
+	/** What they will do on the signal, and whether they are in place: "staging", "ready" or "blocked". */
+	Plan = "Plan",
+	PlanState = "PlanState",
+	/** Seconds they need to pick something up, for whoever thinks about sending them. */
+	Pickup = "Pickup",
 }

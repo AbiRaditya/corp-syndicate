@@ -1,11 +1,10 @@
 import { describe, expect, it } from "../framework";
 import { CrewView, decide } from "shared/crew/crewBrain";
-import { AllyOption, describeOrder, LootOption, orderFromPoint } from "shared/crew/orders";
+import { AllyOption, describeOrder, LootOption } from "shared/crew/orders";
 
 const VAN = { x: 0, z: 0 };
 const POST = { x: 50, z: 0 };
 const cash: LootOption = { id: 1, kind: "cash", position: { x: 100, z: 0 }, state: "home" };
-const boss: AllyOption = { id: "boss", name: "Boss", position: { x: 20, z: 0 }, down: false, sittingOut: false };
 const lou: AllyOption = { id: "lou", name: "Lou", position: { x: 60, z: 0 }, down: false, sittingOut: false };
 
 function view(changes: Partial<CrewView>): CrewView {
@@ -25,26 +24,7 @@ function view(changes: Partial<CrewView>): CrewView {
 }
 const seen = (x: number) => [{ id: "rival", position: { x, z: 0 } }];
 
-describe("Pointing at something gives the right order", () => {
-	it("collects loot, covers a friend, and holds open ground", () => {
-		expect(orderFromPoint("frankie", { x: 101, z: 1 }, [cash], [boss, lou]).kind).toBe("collect");
-		expect(orderFromPoint("frankie", { x: 61, z: 0 }, [cash], [boss, lou]).allyId).toBe("lou");
-		expect(orderFromPoint("frankie", { x: 0, z: 80 }, [cash], [boss, lou]).kind).toBe("hold");
-	});
-
-	it("puts a downed teammate ahead of the loot beside them", () => {
-		const downed = { ...lou, down: true, position: cash.position };
-		expect(orderFromPoint("frankie", cash.position, [cash], [boss, downed]).kind).toBe("rescue");
-	});
-
-	it("never tells someone to cover or rescue themselves", () => {
-		expect(orderFromPoint("lou", lou.position, [], [boss, lou]).kind).toBe("hold");
-	});
-
-	it("ignores loot that is already in someone's hands", () => {
-		expect(orderFromPoint("frankie", cash.position, [{ ...cash, state: "carried" }], [boss]).kind).toBe("hold");
-	});
-
+describe("What an order is called", () => {
 	it("warns before a rescue makes them drop loot", () => {
 		const order = { kind: "rescue" as const, point: VAN, allyId: "lou" };
 		expect(describeOrder(order, [], [lou], true)).toContain("drops loot");

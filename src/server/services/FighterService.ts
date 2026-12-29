@@ -382,6 +382,7 @@ export class FighterService {
 		record.SetAttribute(FighterAttribute.Phase, up ? seenPhase(stance.phase) : "");
 		record.SetAttribute(FighterAttribute.Blocks, blocksLeft(stance, os.clock(), stats));
 		record.SetAttribute(FighterAttribute.MaxBlocks, stats.blocks);
+		record.SetAttribute(FighterAttribute.Pickup, stats.pickupSeconds);
 		record.SetAttribute(FighterAttribute.Gun, fighter.gun ?? "");
 		record.SetAttribute(FighterAttribute.Ammo, fighter.ammo);
 		record.SetAttribute(FighterAttribute.Reserve, fighter.reserve);

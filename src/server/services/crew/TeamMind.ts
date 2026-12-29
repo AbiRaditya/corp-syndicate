@@ -9,13 +9,13 @@ import { Body, FighterService } from "server/services/FighterService";
 import { HandsService } from "server/services/HandsService";
 import { distance, Point } from "shared/carry/carryRules";
 import { isUp } from "shared/combat/combatRules";
-import { WALK_SPEED } from "shared/config/balance";
+import { PICKUP_REACH, WALK_SPEED } from "shared/config/balance";
 import { assign } from "shared/crew/choose";
 import { ClaimBoard } from "shared/crew/claims";
 import { CrewOrder } from "shared/crew/orders";
 import { Permits } from "shared/crew/permits";
 import { followSpots, shareSpots } from "shared/crew/spots";
-import { Cargo, Casualty, Helper, lootClaim, Situation, Task, Threat } from "shared/crew/tasks";
+import { Cargo, Casualty, Helper, lootClaim, personClaim, Situation, Task, Threat } from "shared/crew/tasks";
 import { FighterAttribute } from "shared/tags";
 
 const Workspace = game.GetService("Workspace");
@@ -24,6 +24,8 @@ const Workspace = game.GetService("Workspace");
 const SHARE_SECONDS = 0.25;
 /** Going up to something counts as starting on it. */
 const BEGINS_WITHIN = 24;
+/** What the Boss stands beside is theirs to take. After this long without touching it, anybody may. */
+const LEFT_TO_BOSS_SECONDS = 3;
 /** Told to come back, they are back once they are this near. */
 const BACK_WITHIN = 9;
 /** What they could not reach is worth another try after this long. */
@@ -53,6 +55,8 @@ interface Team {
 	wayAt: Point;
 	turnedSince: number | undefined;
 	nextAt: number;
+	/** Since when the Boss has stood beside each thing without touching it. */
+	readonly beside: Map<number, number>;
 }
 
 export class TeamMind {
@@ -99,6 +103,7 @@ export class TeamMind {
 				wayAt: this.fighters.pointOf(boss),
 				turnedSince: undefined,
 				nextAt: 0,
+				beside: new Map<number, number>(),
 			};
 			this.teams.set(owner, team);
 		}
@@ -166,8 +171,12 @@ export class TeamMind {
 			claims.release(id);
 			return;
 		}
-		claims.release(id, lootClaim(item));
-		claims.claim(lootClaim(item), id, true);
+		const lying = this.carry.board.get(item)?.fighterId;
+		const claim = lying !== undefined ? personClaim(lying) : lootClaim(item);
+		claims.release(id, claim);
+		claims.claim(claim, id, true);
+		team.beside.delete(item);
+		if (lying !== undefined) return;
 		const source = this.carry.placeOf(item);
 		if (source !== undefined) team.permits.touch(source, `take ${item}`);
 		team.permits.begin();
@@ -239,7 +248,8 @@ export class TeamMind {
 	}
 
 	/** What is free to take, and what the Boss has opened the way to. */
-	private cargo({ permits }: Team, boss: Body, at: Point, fetches: "source" | "item" | undefined): Array<Cargo> {
+	private cargo(team: Team, boss: Body, at: Point, fetches: "source" | "item" | undefined): Array<Cargo> {
+		const { permits } = team;
 		const out = new Array<Cargo>();
 		if (fetches === undefined) return out;
 		const once = new Set<string>();
@@ -255,10 +265,25 @@ export class TeamMind {
 				if (source === undefined || once.has(source) || !permits.mayFetchFrom(source)) continue;
 				once.add(source);
 			}
+			if (this.leftToBoss(team, boss, at, item.id, item.position)) continue;
 			out.push({ id: item.id, at: item.position, to: item.van });
 		}
 		out.sort((a, b) => distance(at, a.at) < distance(at, b.at));
 		return out;
+	}
+
+	/** Nobody takes something from under the Boss's hands, unless they had already started on it. */
+	private leftToBoss({ beside }: Team, boss: Body, at: Point, item: number, position: Point): boolean {
+		const free = isUp(boss.fighter) && !this.fighters.isHolding(boss.setup.id);
+		if (!free || distance(at, position) > PICKUP_REACH) {
+			beside.delete(item);
+			return false;
+		}
+		const now = os.clock();
+		const since = beside.get(item) ?? now;
+		beside.set(item, since);
+		if (now - since > LEFT_TO_BOSS_SECONDS) return false;
+		return !this.fighters.alongside(boss).some((mate) => this.hands.doing(mate.setup.id) === `take:${item}`);
 	}
 
 	private casualties(boss: Body, mates: ReadonlyArray<Mate>): Array<Casualty> {

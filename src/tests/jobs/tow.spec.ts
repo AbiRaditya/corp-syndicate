@@ -3,7 +3,7 @@ import { contains, reachable } from "../floorplan";
 import {
 	BANK,
 	BANK_GAP,
-	BANK_LAUNCH,
+	BANK_SLOPES,
 	CAR_AT,
 	EXTRA,
 	GATE,
@@ -31,16 +31,22 @@ import {
 	TOW_LENGTH,
 } from "shared/jobs/towRules";
 import {
+	AIR_GRAVITY,
+	bump,
 	drive,
+	flightPitch,
 	headingOf,
+	landing,
 	LAUNCH_SPEED,
 	Motion,
 	Pedals,
 	SLIDE_SPEED,
+	springs,
 	STANDING_CAR,
 	Tune,
 	turnRate,
 } from "shared/sim/carMotion";
+import { crossesBox } from "shared/sim/sight";
 import { Block, Spot } from "shared/world/districtLayout";
 
 const TOP = 38;
@@ -115,6 +121,56 @@ describe("Driving", () => {
 		expect(held.speed).toBe(0);
 	});
 
+	it("keeps most of its speed through a short slide", () => {
+		const slid = hold(at(34), { ...HANDS_OFF, steer: 1, hand: true }, 0.45);
+		const out = hold(slid, GAS, 0.4);
+		expect(out.speed).toBeGreaterThan(34 * 0.65);
+		expect(math.abs(out.slide)).toBeLessThan(math.abs(slid.slide) * 0.15);
+		// Straight ahead the handbrake still stops it.
+		expect(hold(at(34), { ...HANDS_OFF, hand: true }, 1).speed).toBeLessThan(16);
+	});
+
+	it("scrapes along a wall at an angle, and only stops head-on", () => {
+		const { motion, impact } = bump(at(30), 22, 0.7);
+		expect(motion.speed).toBeGreaterThan(20);
+		expect(motion.yaw).toBeGreaterThan(0.03);
+		expect(motion.yaw).toBeLessThan(0.06);
+		expect(impact).toBeCloseTo(8, 5);
+		const head = bump(at(30), 0, 0);
+		expect(head.motion.speed).toBeLessThan(0);
+		expect(head.motion.speed).toBeGreaterThan(-6);
+		// Nothing in the way, nothing changes. Leaning on a wall it creeps, without a bump every step.
+		expect(bump(at(30), 30, 0).impact).toBe(0);
+		const leans = bump(at(6.4), 0, 0);
+		expect(leans.motion.speed).toBe(6);
+		expect(leans.impact).toBe(0);
+	});
+
+	it("knows what stands between the camera and the car", () => {
+		const half = new Vector3(2, 1, 1);
+		const [eye, car] = [new Vector3(0, 0, 9), new Vector3(0, 0, -9)];
+		expect(crossesBox(half, eye, car)).toBe(true);
+		expect(crossesBox(half, eye.add(new Vector3(3, 0, 0)), car.add(new Vector3(3, 0, 0)))).toBe(false);
+		// Behind the camera, or past the car, it hides nothing.
+		expect(crossesBox(half, eye, new Vector3(0, 0, 4))).toBe(false);
+		expect(crossesBox(half, new Vector3(6, 0, 0), new Vector3(0, 6, 0))).toBe(false);
+	});
+
+	it("sinks in when it lands, comes back up once and is still", () => {
+		expect(landing(4)).toBe(0);
+		let body = springs({ sag: 0, pace: 0 }, landing(45), 1 / 60);
+		let [deepest, highest] = [0, 0];
+		for (let i = 0; i < 60; i++) {
+			body = springs(body, 0, 1 / 60);
+			deepest = math.max(deepest, body.sag);
+			highest = math.min(highest, body.sag);
+		}
+		expect(deepest).toBeGreaterThan(0.4);
+		expect(highest).toBeLessThan(0);
+		expect(highest).toBeGreaterThan(-0.3);
+		expect(math.abs(body.sag)).toBeLessThan(0.02);
+	});
+
 	it("reaches the speed for the jump well before the bank ends", () => {
 		let motion = at(0);
 		let far = 0;
@@ -139,17 +195,42 @@ describe("The tow yard", () => {
 		expect(carRoom([...closed, EXTRA.bankShut, EXTRA.shutterShut], { x: 0, z: -150 })).toBe(false);
 	});
 
-	it("throws a quick car right over the scrap, and lets a slow one roll across", () => {
-		const tail = 5.7;
-		// Above the roofs with the last wheel, at the slowest speed that is thrown at all.
-		let [x, y, vy] = [BANK.lip as number, BANK.height as number, BANK_LAUNCH as number];
-		while (y > EXTRA.scrapLine.y1 - 2.3 && vy > -200) {
-			x -= LAUNCH_SPEED / 240;
-			vy -= 196.2 / 240;
-			y += vy / 240;
+	it("curves the bank up to the lip, a little steeper every time", () => {
+		let [run, rise, steep] = [0, 0, 0];
+		for (const each of BANK_SLOPES) {
+			expect(each.rise / each.run).toBeGreaterThan(steep);
+			steep = each.rise / each.run;
+			run += each.run;
+			rise += each.rise;
 		}
-		expect(x + tail).toBeLessThan(EXTRA.scrapLine.z1);
-		expect(EXTRA.scrapLine.y1).toBeLessThan(BANK.height);
+		expect(run).toBeCloseTo(BANK.from - BANK.lip, 5);
+		expect(rise).toBeCloseTo(BANK.height, 5);
+	});
+
+	it("lets a quick car fly over the scrap and through the fence, in an arc", () => {
+		const last = BANK_SLOPES[BANK_SLOPES.size() - 1];
+		for (const speed of [LAUNCH_SPEED, TOP]) {
+			let rising = (speed * last.rise) / last.run;
+			let [z, y, seconds, top] = [BANK.lip as number, BANK.height as number, 0, 0];
+			const first = flightPitch(rising, speed);
+			while (y > 0) {
+				z -= speed / 240;
+				rising -= AIR_GRAVITY / 240;
+				y += rising / 240;
+				seconds += 1 / 240;
+				top = math.max(top, y);
+				if (z > EXTRA.scrapLine.z0) expect(y).toBeGreaterThan(EXTRA.scrapLine.y1);
+			}
+			// Past the fence, not into the far wall, and long enough to be seen.
+			expect(z).toBeLessThan(BANK_GAP.z0);
+			expect(z).toBeGreaterThan(-150);
+			expect(seconds).toBeGreaterThan(0.7);
+			expect(seconds).toBeLessThan(1);
+			expect(top).toBeGreaterThan(BANK.height + 1.5);
+			// Nose up as it leaves, and down as it lands.
+			expect(first).toBeGreaterThan(0.3);
+			expect(flightPitch(rising, speed)).toBeLessThan(-0.2);
+		}
 		expect(inRect(BANK_GAP, { x: (BANK.x[0] + BANK.x[1]) / 2, z: -131 })).toBe(true);
 	});
 

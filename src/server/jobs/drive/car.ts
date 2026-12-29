@@ -8,7 +8,7 @@ import { Scene } from "server/jobs/scene";
 import { Body } from "server/services/FighterService";
 import { drawCar } from "server/world/Dressing";
 import { box } from "server/world/JobProps";
-import { yawTowards } from "shared/sim/carMotion";
+import { wrapAngle, yawTowards } from "shared/sim/carMotion";
 import {
 	DRIVE_FLAGS,
 	DRIVE_MARKS,
@@ -41,8 +41,8 @@ const KEPT_NOTES = 12;
 const BACK_FAR = 9;
 const STUCK_SECONDS = 1.3;
 const RECOVER_SECONDS = 0.9;
-/** Standing against something, it does not even reach this speed. */
-const HARDLY = 1.5;
+/** Pushing against something it shivers, but it does not get this far. */
+const HARDLY = 2;
 /** Leaning further than this it is not coming back by itself. */
 const TIPPED = 0.45;
 /** Falls no deeper than a loading dock below where it was. */
@@ -75,6 +75,7 @@ export class DriveCar {
 	private notes = new Array<Note>();
 	private notedAt = 0;
 	private stuckSince: number | undefined;
+	private stuckAt: Spot = { x: 0, z: 0 };
 	private recoverSince: number | undefined;
 	private readonly down = new Set<Pedal>();
 	private lamps: SpotLight | undefined;
@@ -102,8 +103,13 @@ export class DriveCar {
 		return { x: LookVector.X, z: LookVector.Z };
 	}
 
+	/** How fast it really goes. Leaning on a wall the wheels turn, and it stands still. */
 	public speed(): number {
-		return (this.driver?.root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0;
+		if (this.driver === undefined) return 0;
+		const { root } = this.driver;
+		const wheels = (root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0;
+		const real = root.AssemblyLinearVelocity.mul(new Vector3(1, 0, 1)).Magnitude;
+		return math.sign(wheels) * math.min(math.abs(wheels), real);
 	}
 
 	public driverIs(boss: Body): boolean {
@@ -163,12 +169,14 @@ export class DriveCar {
 
 	/** Pushing without moving, or lying on its side. It stays offered until the car moves again. */
 	private isStuck({ root }: Body, player: Player, now: number): boolean {
-		const moving = root.AssemblyLinearVelocity.mul(new Vector3(1, 0, 1)).Magnitude;
+		const here = this.where();
+		const gone = distance(here, this.stuckAt) > HARDLY;
+		if (gone) this.stuckAt = here;
 		const pushing = isHeld(player, "Gas") || isHeld(player, "Brake") || root.GetAttribute(DRIVE_STUCK) === true;
 		const slope = root.GetAttribute(DRIVE_SLOPE) !== undefined;
 		const lost = root.CFrame.UpVector.Y < TIPPED || root.Position.Y < this.scene.place(this.at).Y - DROP;
 		const resting = isHeld(player, "Brake") && math.abs(this.speed()) < 0.1;
-		if (!lost && (moving > HARDLY || root.Anchored || (!pushing && !slope) || resting || this.isParked())) {
+		if (!lost && (gone || root.Anchored || (!pushing && !slope) || resting || this.isParked())) {
 			this.stuckSince = undefined;
 			return false;
 		}
@@ -240,6 +248,31 @@ export class DriveCar {
 		root.SetAttribute(DRIVE_SPEED, 0);
 		root.SetAttribute(DRIVE_SLIDE, 0);
 		root.SetAttribute(DRIVE_FLAGS, STALE_GAS + (parked ? PARKED : 0));
+	}
+
+	/** Turned on the spot by whatever it stands on, driver and all. `each` hears the angle on the way. */
+	public spin(way: Spot, seconds: number, each: (yaw: number) => void, turned: () => void): void {
+		const { driver } = this;
+		if (driver === undefined) return;
+		const { root, model } = driver;
+		const at = root.Position;
+		const [, from] = root.CFrame.ToOrientation();
+		const by = wrapAngle(yawTowards(new Vector3(way.x, 0, way.z)) - from);
+		root.Anchored = true;
+		task.spawn(() => {
+			const began = os.clock();
+			let share = 0;
+			while (share < 1) {
+				task.wait();
+				if (this.driver !== driver || !this.isDriven()) return;
+				share = math.min(1, (os.clock() - began) / seconds);
+				const yaw = from + by * share * share * (3 - 2 * share);
+				model.PivotTo(new CFrame(at).mul(CFrame.Angles(0, yaw, 0)));
+				each(yaw);
+			}
+			root.Anchored = false;
+			turned();
+		});
 	}
 
 	/** Drawn along by a cable, driver and all. */

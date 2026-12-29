@@ -119,6 +119,7 @@ export class DriveHud {
 		}
 		this.speed.Text = tostring(math.floor(math.abs(speed) + 0.5));
 		this.gear.Text = parked ? "BRAKE ON" : backing || speed < -0.5 ? "REVERSE" : rolls ? "ROLLING" : "FORWARD";
-		this.recover.button.Visible = stuck;
+		// Without an engine there is a winch for that.
+		this.recover.button.Visible = stuck && !rolls;
 	}
 }

@@ -4,6 +4,7 @@ import { buildBlock } from "server/world/WorldBuilder";
 import { Block } from "shared/world/districtLayout";
 import { Paint, Piece, Side } from "shared/world/dressingLayout";
 import { Placement } from "shared/world/worldMap";
+import { DECOR, HIDES } from "shared/sim/sight";
 
 const Workspace = game.GetService("Workspace");
 const M = Enum.Material;
@@ -161,6 +162,7 @@ function buildPiece(piece: Piece, { originX, originZ }: Placement, parent: Insta
 	if (lettering !== undefined) {
 		letter(part, lettering.side, lettering.text, colorOf(lettering.color ?? "ivory"));
 	}
+	if (math.max(size.X, size.Y, size.Z) > HIDES) part.AddTag(DECOR);
 	part.Parent = parent;
 }
 

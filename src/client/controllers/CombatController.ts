@@ -22,7 +22,7 @@ import {
 import { isGun, MELEE, MeleeId, Strike } from "shared/combat/weapons";
 import { RemoteName, waitForRemote } from "shared/remotes";
 import { FIGHT_CONTEXT, STEP_ACTION } from "shared/sim/sidestep";
-import { DRIVE_TOP } from "shared/sim/driving";
+import { DRIVE_SLOPE, DRIVE_TOP } from "shared/sim/driving";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
@@ -132,7 +132,9 @@ export class CombatController {
 		if (this.guarding && (me.holding !== "" || me.down || gunOut)) this.setGuard(false);
 		this.hud.setBoss(me);
 		const raid = myRaid();
-		if (me.model?.PrimaryPart?.GetAttribute(DRIVE_TOP) !== undefined) this.hud.setSetting("wheel");
+		const seat = me.model?.PrimaryPart;
+		if (seat?.GetAttribute(DRIVE_TOP) !== undefined)
+			this.hud.setSetting(seat.GetAttribute(DRIVE_SLOPE) !== undefined ? "rolling" : "wheel");
 		else if (raid !== undefined) this.hud.setSetting(raid.peaceful ? "quiet job" : "fight");
 		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;

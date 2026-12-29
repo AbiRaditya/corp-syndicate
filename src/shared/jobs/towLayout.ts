@@ -56,7 +56,7 @@ export const EXTRA = {
 	sideShut: solid("Fence", "metal", [SIDE_GATE.x0, SIDE_GATE.x1], [SIDE_GATE.z0, SIDE_GATE.z1], FENCE),
 	shutterShut: solid("Fence", "metal", [SHUTTER.x0, SHUTTER.x1], [SHUTTER.z0, SHUTTER.z1], FENCE),
 	/** A line of flat old cars at the end of the bank. Low enough to roll over. */
-	scrapLine: solid("ScrapLine", "metal", [BANK_GAP.x0, BANK_GAP.x1], [-119, -109], [0, 5]),
+	scrapLine: solid("ScrapLine", "metal", [BANK_GAP.x0, BANK_GAP.x1], [-119, -109], [0, 4]),
 	/** All the way to the fence, so nobody drives round the bank instead of over it. */
 	bankSide: [
 		solid("BankSide", "concrete", [BANK_GAP.x0 - 1, BANK_GAP.x0], [-130, -92], [0, 5]),
@@ -72,9 +72,13 @@ export const EXTRA = {
 };
 
 /** The dirt bank: where it starts, where it ends, and how high. */
-export const BANK = { x: [BANK_GAP.x0, BANK_GAP.x1] as Span, from: -84, lip: -109, height: 6.4 };
-/** Thrown up at the lip, over the scrap and through the gap in the fence. */
-export const BANK_LAUNCH = 48;
+export const BANK = { x: [BANK_GAP.x0, BANK_GAP.x1] as Span, from: -84, lip: -109, height: 7 };
+/** It gets steeper on the way up, so a quick car flies on along the last of it, over the scrap and through the fence. */
+export const BANK_SLOPES: ReadonlyArray<{ readonly run: number; readonly rise: number }> = [
+	{ run: 9, rise: 1.1 },
+	{ run: 8.5, rise: 2.3 },
+	{ run: 7.5, rise: 3.6 },
+];
 
 export const START: Spot = { x: 0, z: -24 };
 export const CAR_AT: Spot = { x: 0, z: -34 };
@@ -172,8 +176,8 @@ const bank = new Sketch();
 for (let i = 0; i < 4; i++) {
 	const x = BANK_GAP.x0 + 0.6 + i * 5.4;
 	const paint = SHELLS[(i * 2 + 1) % SHELLS.size()];
-	bank.put("Flat", paint, [x, x + 4.8], [-118.6, -109.4], [0.6, 3.2]);
-	bank.put("FlatRoof", "rust", [x + 0.4, x + 4.4], [-116.6, -111.6], [3.2, 5]);
+	bank.put("Flat", paint, [x, x + 4.8], [-118.6, -109.4], [0.6, 2.6]);
+	bank.put("FlatRoof", "rust", [x + 0.4, x + 4.4], [-116.6, -111.6], [2.6, 4]);
 }
 for (const x of [BANK_GAP.x0, BANK_GAP.x1]) {
 	bank.put("BankFlag", "neonAmber", [x - 0.3, x + 0.3], [-109.6, -109], [5, 10]);

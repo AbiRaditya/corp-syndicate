@@ -43,13 +43,15 @@ const CREW_KEYS = "1 / 2 pick a recruit, then click   G regroup";
 const ORDER_KEYS = "Click to confirm the order\nRight click to cancel";
 
 /** Where the Boss is, as far as the controls go. A quiet job is one without fighting. */
-export type Setting = "fight" | "quiet job" | "home" | "strip" | "wheel";
+export type Setting = "fight" | "quiet job" | "home" | "strip" | "wheel" | "rolling";
 const KEYS: Record<Setting, string> = {
 	fight: FIGHT_KEYS,
 	"quiet job": `Shift run\n${CREW_KEYS}`,
 	home: `B back room   T raids   Shift run\n${CREW_KEYS}`,
 	strip: "B back room   T raids   Shift run",
 	wheel: "W gas   A D steer   S brake, press again to reverse\nSpace handbrake   H horn   L lights",
+	/** A car without an engine has no gas, and nothing to back up with. */
+	rolling: "A D steer   S brake\nSpace handbrake   H horn   L lights",
 };
 
 export interface CrewCard {
@@ -486,7 +488,8 @@ export class Hud {
 		const touch = this.isTouch();
 		const { ordering } = this;
 		const calm = this.setting === "home" || this.setting === "strip";
-		this.status.Visible = this.setting !== "wheel" && !(calm && this.isSmall());
+		const driving = this.setting === "wheel" || this.setting === "rolling";
+		this.status.Visible = !driving && !(calm && this.isSmall());
 		const attack = touch && this.setting === "fight" && !this.carrying && !ordering;
 		this.fire.Visible = attack || (touch && ordering);
 		this.cancel.Visible = touch && ordering;
@@ -496,7 +499,7 @@ export class Hud {
 		this.aim.Visible = attack;
 		this.shoulder.Visible = attack && this.gunOut;
 		this.reload.Visible = attack && this.gunOut;
-		this.run.Visible = touch && !ordering && this.setting !== "wheel";
+		this.run.Visible = touch && !ordering && !driving;
 		this.keys.Visible = !touch;
 		const gunKeys = this.setting === "fight" && this.gunOut;
 		this.keys.Text = ordering ? ORDER_KEYS : gunKeys ? GUN_KEYS : KEYS[this.setting];

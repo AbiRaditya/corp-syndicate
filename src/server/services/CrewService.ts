@@ -22,6 +22,7 @@ import { AllyOption, CrewOrder, describeOrder, LootOption, orderFromPoint } from
 import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
 import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attributes";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
+import { DRIVE_TOP } from "shared/sim/driving";
 
 const PathfindingService = game.GetService("PathfindingService");
 const Workspace = game.GetService("Workspace");
@@ -44,6 +45,8 @@ const STEP_IN_SECONDS = 0.45;
 const CIRCLING_SPEED = 9;
 const FOLLOW_ASIDE = 5.5;
 const FOLLOW_BEHIND = 2;
+const CAR_BEHIND = 12;
+const CAR_SIDE = 1.2;
 /** Helped up, but not healed. */
 const HELPED_HEALTH = 50;
 /** How far a guard notices dropped loot. */
@@ -610,7 +613,10 @@ export class CrewService {
 		const { body } = member;
 		const boss = body.setup.owner !== 0 ? this.fighters.get(bossId(body.setup.owner)) : undefined;
 		if (boss === undefined) return this.fighters.pointOf(body);
-		const spot = boss.root.CFrame.mul(new CFrame(member.side, 0, FOLLOW_BEHIND)).Position;
+		// Behind a car, and never in it.
+		const drives = boss.root.GetAttribute(DRIVE_TOP) !== undefined;
+		const [side, behind] = drives ? [member.side * CAR_SIDE, CAR_BEHIND] : [member.side, FOLLOW_BEHIND];
+		const spot = boss.root.CFrame.mul(new CFrame(side, 0, behind)).Position;
 		const target = this.combat.clearLine(boss.root.Position, spot) ? spot : boss.root.Position;
 		return { x: target.X, z: target.Z };
 	}

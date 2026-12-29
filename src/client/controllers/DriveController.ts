@@ -3,10 +3,13 @@
 import { TOWED_BY, TOWED_TAG } from "shared/jobs/towing";
 import { follow, hookOf } from "shared/jobs/towRules";
 import { isCalm } from "client/combat/comfort";
+import { playAt } from "client/combat/sounds";
 import { DriveHud } from "client/ui/DriveHud";
 import { headingOf } from "shared/sim/carMotion";
 import {
 	DRIVE_FLAGS,
+	DRIVE_PACE,
+	DRIVE_SAG,
 	DRIVE_SLIDE,
 	DRIVE_SLOPE,
 	DRIVE_SPEED,
@@ -16,6 +19,7 @@ import {
 	PARKED,
 	startDriving,
 } from "shared/sim/driving";
+import { crossesBox, DECOR } from "shared/sim/sight";
 import { Spot } from "shared/world/districtLayout";
 
 const CollectionService = game.GetService("CollectionService");
@@ -30,6 +34,9 @@ const BACK = 21;
 const BACK_FAST = 4;
 const LOOKS_DOWN = math.rad(17);
 const SWINGS = 2.6;
+/** How much of whatever is in the way is taken away, and how quickly. */
+const SEE_THROUGH = 0.85;
+const FADES = 9;
 /** After looking round by hand it stays there for a while. */
 const HANDS_OFF = 1.6;
 
@@ -88,6 +95,7 @@ function soundCars(): void {
 		const top = root?.GetAttribute(DRIVE_TOP) as number | undefined;
 		if (root === undefined || top === undefined) continue;
 		const voice = voiceOf(root);
+		lightBrakes(player, root);
 		const share = math.clamp(math.abs((root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0) / top, 0, 1);
 		const slide = math.abs((root.GetAttribute(DRIVE_SLIDE) as number | undefined) ?? 0);
 		const stopping = share > 0.35 && (isHeld(player, "Brake") || isHeld(player, "Hand"));
@@ -123,14 +131,146 @@ function drawTowed(): void {
 	}
 }
 
+/** Whatever stands between the camera and the car, and how much of it has been taken away. */
+const faded = new Map<BasePart, number>();
+
+/** Lamps, hoods and signs, which Roblox leaves out when it looks for something in the way. */
+let hiding: ReadonlyArray<BasePart> = [];
+let lookedFor = 0;
+const LOOKS_EVERY = 0.1;
+const NEARBY = 60;
+
+function decorBetween(eye: Vector3, ends: ReadonlyArray<Vector3>): ReadonlyArray<BasePart> {
+	if (os.clock() - lookedFor < LOOKS_EVERY) return hiding;
+	lookedFor = os.clock();
+	hiding = CollectionService.GetTagged(DECOR).filter((part): part is BasePart => {
+		if (!part.IsA("BasePart") || part.Position.sub(eye).Magnitude > NEARBY) return false;
+		const half = part.Size.div(2).add(Vector3.one.mul(0.6));
+		const from = part.CFrame.PointToObjectSpace(eye);
+		return ends.some((spot) => crossesBox(half, from, part.CFrame.PointToObjectSpace(spot)));
+	});
+	return hiding;
+}
+
+/** Posts, gates and crew in the way turn see-through, and come back when they are not. */
+function clearView(camera: Camera, eye: Vector3, root: BasePart | undefined, dt: number): void {
+	const wanted = new Set<BasePart>();
+	if (root !== undefined) {
+		const { Position, CFrame: at } = root;
+		const ends = [
+			Position,
+			at.mul(new Vector3(2.4, 1, 5)),
+			at.mul(new Vector3(-2.4, 1, 5)),
+			at.mul(new Vector3(0, 2, -4)),
+		];
+		const ignore = root.Parent !== undefined ? [root.Parent] : [];
+		const near = Workspace.GetPartBoundsInRadius(eye, 2.5);
+		for (const part of [...camera.GetPartsObscuringTarget(ends, ignore), ...near, ...decorBetween(eye, ends)]) {
+			// Never the ground it stands on.
+			if (!part.IsA("BasePart") || part.Transparency >= 0.9) continue;
+			if (root.Parent !== undefined && part.IsDescendantOf(root.Parent)) continue;
+			if (part.Position.Y + part.Size.Y / 2 > Position.Y - 2) wanted.add(part);
+		}
+	}
+	for (const part of wanted) if (!faded.has(part)) faded.set(part, 0);
+	for (const [part, share] of faded) {
+		const shown = math.clamp(share + (wanted.has(part) ? dt : -dt) * FADES, 0, SEE_THROUGH);
+		if (part.Parent === undefined || (shown <= 0 && !wanted.has(part))) {
+			part.LocalTransparencyModifier = 0;
+			faded.delete(part);
+			continue;
+		}
+		part.LocalTransparencyModifier = shown;
+		faded.set(part, shown);
+	}
+}
+
+const dust = new Instance("Attachment");
+
+/** Dust from under the wheels, and a thump that can be heard. */
+function puff(root: BasePart, hard: number): void {
+	playAt(hard > 8 ? "thump" : "block metal", root.Position, math.clamp(hard / 12, 0.3, 1), 0.7);
+	if (dust.FindFirstChildOfClass("ParticleEmitter") === undefined) {
+		const cloud = new Instance("ParticleEmitter");
+		cloud.Enabled = false;
+		cloud.Color = new ColorSequence(Color3.fromRGB(150, 140, 126));
+		cloud.Lifetime = new NumberRange(0.35, 0.7);
+		cloud.Speed = new NumberRange(6, 14);
+		cloud.SpreadAngle = new Vector2(180, 20);
+		cloud.Size = new NumberSequence(1.2, 4);
+		cloud.Transparency = new NumberSequence(0.45, 1);
+		cloud.Parent = dust;
+		dust.Parent = Workspace.Terrain;
+	}
+	dust.WorldPosition = root.Position.sub(new Vector3(0, 2.6, 0));
+	dust.FindFirstChildOfClass("ParticleEmitter")?.Emit(math.floor(8 + hard * 1.5));
+}
+
+const LIT = Color3.fromRGB(255, 46, 34);
+const UNLIT = Color3.fromRGB(104, 26, 24);
+
+/** Brake lights answer the pedal, on every car. */
+function lightBrakes(player: Player, root: BasePart): void {
+	const on = isHeld(player, "Brake") || isHeld(player, "Hand");
+	for (const model of root.Parent?.GetChildren() ?? []) {
+		if (!model.IsA("Model")) continue;
+		for (const part of model.GetChildren()) {
+			if (part.Name !== "CarBrakes" || !part.IsA("BasePart")) continue;
+			part.Color = on ? LIT : UNLIT;
+			part.Material = on ? Enum.Material.Neon : Enum.Material.SmoothPlastic;
+		}
+	}
+}
+
+/** Looks from behind and above, wherever the driver turns the camera, and never comes closer because of a wall. */
+class ChaseView {
+	private back = BACK;
+	private height: number | undefined;
+	private pace = 0;
+
+	public stop(camera: Camera | undefined, dt: number): void {
+		this.height = undefined;
+		this.back = BACK;
+		if (camera !== undefined && faded.size() > 0) clearView(camera, camera.CFrame.Position, undefined, dt);
+	}
+
+	public step(camera: Camera, root: BasePart, dt: number): void {
+		const number = (name: string) => (root.GetAttribute(name) as number | undefined) ?? 0;
+		const share = math.clamp(number(DRIVE_SPEED) / math.max(1, number(DRIVE_TOP)), 0, 1);
+		const calm = isCalm();
+		const ease = (speed: number) => 1 - math.exp(-speed * dt);
+		this.back += (BACK + (calm ? 0 : BACK_FAST * share) - this.back) * ease(3);
+		// It follows a jump a little late, so the car is seen to rise and to land.
+		this.height =
+			this.height === undefined ? root.Position.Y : this.height + (root.Position.Y - this.height) * ease(9);
+		const pace = number(DRIVE_PACE);
+		if (pace - this.pace > 3) puff(root, pace - this.pace);
+		this.pace = pace;
+		const shake = calm ? 0 : number(DRIVE_SAG) * 0.6;
+		const focus = new Vector3(root.Position.X, this.height + 2.4 - shake, root.Position.Z);
+		const look = camera.CFrame.LookVector;
+		const eye = focus.sub(look.mul(this.back));
+		const clear = new Vector3(eye.X, math.max(eye.Y, root.Position.Y - 1), eye.Z);
+		camera.CFrame = CFrame.lookAt(clear, focus);
+		camera.Focus = new CFrame(focus);
+		clearView(camera, clear, root, dt);
+	}
+}
+
 export function startDriveCamera(): void {
 	startDriving();
 	const hud = new DriveHud();
+	const player = Players.LocalPlayer;
+	const view = new ChaseView();
 	RunService.RenderStepped.Connect(() => {
 		drawTowed();
 		soundCars();
 	});
-	const player = Players.LocalPlayer;
+	/** Missing while nobody sits in a car here. */
+	const seat = () => {
+		const root = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+		return root?.GetAttribute(DRIVE_TOP) !== undefined ? root : undefined;
+	};
 	let near: number | undefined;
 	let lookedAt = 0;
 	let backs = 0;
@@ -140,51 +280,47 @@ export function startDriveCamera(): void {
 		if (input.UserInputType === Enum.UserInputType.Touch && !taken) lookedAt = os.clock();
 	});
 	RunService.BindToRenderStep("DriveCamera", Enum.RenderPriority.Camera.Value - 1, (dt) => {
-		const root = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-		const driving = root?.GetAttribute(DRIVE_TOP) !== undefined;
-		if (!driving || root === undefined) {
-			if (near !== undefined) {
-				player.CameraMinZoomDistance = near;
-				player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom;
-			}
-			near = undefined;
+		const root = seat();
+		if (root === undefined) {
 			hud.show(undefined);
+			if (near !== undefined) player.CameraMinZoomDistance = near;
+			near = undefined;
 			return;
 		}
 		if (near === undefined) {
 			near = player.CameraMinZoomDistance;
-			// This close to walls and shutters the camera cannot come nearer, so they turn see-through.
-			player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam;
 			player.CameraMinZoomDistance = BACK;
 		}
 		const speed = (root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0;
 		const flags = (root.GetAttribute(DRIVE_FLAGS) as number | undefined) ?? 0;
+		const rolls = root.GetAttribute(DRIVE_SLOPE) !== undefined;
+		// What the road says, not the wheels: leaning on a wall is standing still.
+		const real = root.AssemblyLinearVelocity.mul(new Vector3(1, 0, 1)).Magnitude;
 		hud.show({
-			speed,
+			speed: math.sign(speed) * math.min(math.abs(speed), real),
 			backing: speed < -0.5,
 			parked: bit32.btest(flags, PARKED),
-			rolls: root.GetAttribute(DRIVE_SLOPE) !== undefined,
+			rolls,
 			stuck: root.GetAttribute(DRIVE_STUCK) === true,
 		});
-		const top = (root.GetAttribute(DRIVE_TOP) as number | undefined) ?? 1;
-		player.CameraMinZoomDistance = BACK + (isCalm() ? 0 : BACK_FAST * math.clamp(speed / top, 0, 1));
 		// Look where it goes once it is really backing up, not at every tap of the brake.
 		backs = speed < -3 ? backs + dt : 0;
 		const camera = Workspace.CurrentCamera;
-		if (
-			camera === undefined ||
-			math.abs(speed) < 3 ||
-			(speed < 0 && backs < 0.6) ||
-			os.clock() - lookedAt < HANDS_OFF
-		)
-			return;
+		if (camera === undefined || os.clock() - lookedAt < HANDS_OFF) return;
+		// The turntable turns a car that stands still, and the view comes along.
+		if ((!rolls && math.abs(speed) < 3) || (speed < 0 && backs < 0.6)) return;
 		const [, yaw] = root.CFrame.ToOrientation();
 		const flat = headingOf(yaw)
-			.mul(speed < 0 ? -1 : 1)
+			.mul(speed < -3 ? -1 : 1)
 			.mul(math.cos(LOOKS_DOWN));
 		const wanted = flat.sub(new Vector3(0, math.sin(LOOKS_DOWN), 0));
 		const look = camera.CFrame.LookVector.Lerp(wanted, 1 - math.exp(-SWINGS * dt));
 		if (look.Magnitude < 0.1) return;
 		camera.CFrame = CFrame.lookAt(camera.CFrame.Position, camera.CFrame.Position.add(look));
+	});
+	RunService.BindToRenderStep("DriveView", Enum.RenderPriority.Camera.Value + 1, (dt) => {
+		const [root, camera] = [seat(), Workspace.CurrentCamera];
+		if (root === undefined || camera === undefined) view.stop(camera, dt);
+		else view.step(camera, root, dt);
 	});
 }

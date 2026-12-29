@@ -2,7 +2,7 @@
 
 import {
 	BANK,
-	BANK_LAUNCH,
+	BANK_SLOPES,
 	BANK_TRIM,
 	EXTRA,
 	GATE,
@@ -22,7 +22,6 @@ import { box } from "server/world/JobProps";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { FIXER_SECONDS, SALOON_HEIGHT, shutterHeight } from "shared/jobs/towRules";
-import { LAUNCH } from "shared/sim/driving";
 import { Spot } from "shared/world/districtLayout";
 
 const DIRT = Color3.fromRGB(116, 86, 60);
@@ -54,27 +53,42 @@ export class SideJob extends TowJob {
 	protected furnish(): void {
 		const { scene, level } = this;
 		const width = BANK.x[1] - BANK.x[0];
-		const run = BANK.from - BANK.lip;
-		const middle = scene.place({ x: (BANK.x[0] + BANK.x[1]) / 2, z: (BANK.from + BANK.lip) / 2 }, BANK.height / 2);
-		const dirt = new Instance("WedgePart");
-		dirt.Name = "Bank";
-		dirt.Anchored = true;
-		dirt.Size = new Vector3(width, BANK.height, run);
-		// A wedge is tall at its back, and the lip is at the far end.
-		dirt.CFrame = new CFrame(middle).mul(CFrame.Angles(0, math.pi, 0));
-		dirt.Color = DIRT;
-		dirt.Material = Enum.Material.Ground;
-		dirt.Parent = level;
+		const x = (BANK.x[0] + BANK.x[1]) / 2;
+		let [z, y] = [BANK.from as number, 0];
+		for (const { run, rise } of BANK_SLOPES) {
+			const dirt = new Instance("WedgePart");
+			dirt.Size = new Vector3(width, rise, run);
+			// A wedge is tall at its back, and the lip is at the far end.
+			dirt.CFrame = new CFrame(scene.place({ x, z: z - run / 2 }, y + rise / 2)).mul(
+				CFrame.Angles(0, math.pi, 0),
+			);
+			const under = new Instance("Part");
+			under.Size = new Vector3(width, math.max(y, 0.05), run);
+			under.CFrame = new CFrame(scene.place({ x, z: z - run / 2 }, y / 2));
+			for (const part of [dirt, under]) {
+				part.Name = "Bank";
+				part.Anchored = true;
+				part.Color = DIRT;
+				part.Material = Enum.Material.Ground;
+				part.Parent = level;
+			}
+			z -= run;
+			y += rise;
+		}
+		// A painted edge that lies along the last slope.
+		const last = BANK_SLOPES[BANK_SLOPES.size() - 1];
+		const steep = math.atan(last.rise / last.run);
+		const edge = scene.place({ x, z: BANK.lip + math.cos(steep) }, BANK.height - math.sin(steep) + 0.05);
 		const lip = box(
 			"BankLip",
-			new Vector3(width, 0.3, 3),
-			scene.place({ x: (BANK.x[0] + BANK.x[1]) / 2, z: BANK.lip + 1.5 }, BANK.height - 0.1),
+			new Vector3(width, 0.15, 2),
+			new Vector3(),
 			{ color: Color3.fromRGB(244, 190, 40) },
 			level,
 		);
-		lip.CanCollide = true;
-		lip.CanQuery = true;
-		lip.SetAttribute(LAUNCH, BANK_LAUNCH);
+		lip.CFrame = new CFrame(edge).mul(CFrame.Angles(steep, 0, 0));
+		lip.CanCollide = false;
+		lip.CanQuery = false;
 		const size = new Vector3(1.2, SHUTTER_TOP, SHUTTER.z1 - SHUTTER.z0);
 		this.shutter = box(
 			"Shutter",

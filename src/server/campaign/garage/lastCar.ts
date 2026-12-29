@@ -12,7 +12,6 @@ import {
 	BAYS,
 	CAR_START,
 	closesSoon,
-	Heading,
 	isUnder,
 	LANES,
 	LastCar,
@@ -32,7 +31,8 @@ import { Spot } from "shared/world/districtLayout";
 const M = Enum.Material;
 const STEEL = Color3.fromRGB(112, 118, 126);
 const YELLOW = Color3.fromRGB(236, 182, 44);
-const TURNS: Record<Heading, number> = { left: 90, ahead: 180, right: -90 };
+/** How long the plate takes for one turn, car and all. */
+const TURN_SECONDS = 0.8;
 const LAMP_OFF = Color3.fromRGB(70, 68, 70);
 /** Slower than this it has stopped, wherever that is. */
 const STOPPED = 1;
@@ -48,6 +48,7 @@ export class LastCarScene extends ChapterScene {
 	private table: Model | undefined;
 	private startedAt = 0;
 	private winding = false;
+	private turning = false;
 
 	public build(): Instance {
 		const { scene } = this;
@@ -87,7 +88,7 @@ export class LastCarScene extends ChapterScene {
 		for (const x of LANES) this.prop("Lane", new Vector3(0.5, 0.06, 44), { x, z: -22 }, 0.14, { color: YELLOW });
 		this.car = new DriveCar(scene, level, ROLL_TOP, saloon(Color3.fromRGB(62, 104, 158)));
 		this.car.park(CAR_START, this.rules.way());
-		this.pointTable();
+		this.pointTable(math.pi);
 		return level;
 	}
 
@@ -103,10 +104,18 @@ export class LastCarScene extends ChapterScene {
 		this.car.setSlope(new Vector3(x, 0, z).mul(PULLS));
 	}
 
-	private onPlate(): void {
-		this.car.standAt(TABLE, this.rules.way(), true);
-		this.slope();
-		this.pointTable();
+	/** Standing on the plate, which then swings round to where it should point. */
+	private onPlate(from: Spot): void {
+		const { car, rules } = this;
+		car.standAt(TABLE, from, true);
+		car.setSlope(new Vector3());
+		this.turning = true;
+		const done = () => {
+			this.turning = false;
+			car.standAt(TABLE, rules.way(), true);
+			this.slope();
+		};
+		car.spin(rules.way(), TURN_SECONDS, (yaw) => this.pointTable(yaw), done);
 	}
 
 	private roll(): void {
@@ -114,7 +123,7 @@ export class LastCarScene extends ChapterScene {
 		if (rules.where === "plate" && !car.isParked()) rules.leaves();
 		const reached = rules.passes(car.where());
 		if (reached === "plate") {
-			this.onPlate();
+			this.onPlate({ x: 0, z: 1 });
 			scene.say("Rosa", "Whoa, the plate swings when there's weight on it! Have me turn it towards the ramp.");
 		} else if (reached === "bay" && !car.isParked()) {
 			car.standAt(BAYS[rules.heading as "left" | "right"], rules.way(), true);
@@ -132,7 +141,7 @@ export class LastCarScene extends ChapterScene {
 		this.winding = true;
 		car.pull(TABLE, WINCH_SPEED, () => {
 			this.winding = false;
-			this.onPlate();
+			this.onPlate(rules.way());
 		});
 	}
 
@@ -141,7 +150,7 @@ export class LastCarScene extends ChapterScene {
 	public step(): void {
 		const seconds = this.scene.now() - this.startedAt;
 		this.car.check(this.scene.boss());
-		if (!this.isDone() && !this.winding && this.car.isDriven()) this.roll();
+		if (!this.isDone() && !this.winding && !this.turning && this.car.isDriven()) this.roll();
 		const at = this.car.where();
 		this.shutters.forEach((row, index) => {
 			const open = openLane(index, seconds, this.firstOpen);
@@ -159,28 +168,31 @@ export class LastCarScene extends ChapterScene {
 		});
 	}
 
-	private pointTable(): void {
+	private pointTable(yaw: number): void {
 		const at = this.scene.place(TABLE, 0.36);
-		this.table?.PivotTo(new CFrame(at).mul(CFrame.Angles(0, math.rad(TURNS[this.rules.heading]), 0)));
+		this.table?.PivotTo(new CFrame(at).mul(CFrame.Angles(0, yaw, 0)));
 	}
 
 	// ── The Boss ───────────────────────────────────────────────────────────
 
 	public choreFor(boss: Body, here: Spot): Chore | undefined {
 		const { car, rules } = this;
-		if (this.isDone() || this.winding) return undefined;
+		if (this.isDone() || this.winding || this.turning) return undefined;
 		if (!car.isDriven()) {
 			if (!this.near(here, car.where(), CAR_REACH)) return undefined;
 			const enter = () => {
 				car.enter(boss, true);
+				this.turning = false;
+				this.winding = false;
 				this.slope();
 			};
 			return { key: "get in", label: "Get in", seconds: 0, done: enter };
 		}
 		if (rules.where === "plate" && car.isParked()) {
 			const turn = () => {
+				const from = rules.way();
 				rules.turn();
-				this.onPlate();
+				this.onPlate(from);
 			};
 			return { key: `turn ${rules.heading}`, label: "Turn the plate", seconds: 0.3, done: turn };
 		}

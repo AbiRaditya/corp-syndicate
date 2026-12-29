@@ -1,6 +1,7 @@
 /** Belts, switches, carts and other things only jobs need, built from parts. */
 
 import { buildSign } from "server/world/WorldBuilder";
+import { DECOR, HIDES } from "shared/sim/sight";
 
 const M = Enum.Material;
 const IRON = Color3.fromRGB(58, 60, 66);
@@ -29,6 +30,7 @@ export function box(name: string, size: Vector3, at: CFrame | Vector3, look: Loo
 	part.Material = look.material ?? M.SmoothPlastic;
 	part.Size = size;
 	part.CFrame = typeIs(at, "Vector3") ? new CFrame(at) : at;
+	if (look.solid !== true && math.max(size.X, size.Y, size.Z) > HIDES) part.AddTag(DECOR);
 	part.Parent = parent;
 	return part;
 }

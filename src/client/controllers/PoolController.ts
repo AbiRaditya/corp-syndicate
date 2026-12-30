@@ -41,12 +41,17 @@ const FARTHEST = 130;
 /** Seen from the aisle between the tables, so the long side fills a wide screen. */
 const FROM_AISLE = new Vector3(6.4, 7.4, 0);
 const TABLE_VIEW = 48;
+/** Lower and wider while somebody else is on, because then it is them you want to see. */
+const WATCHES = new Vector3(8.6, 4.9, 0);
+const WATCHES_AT = new Vector3(-1.2, 0.7, 0);
+const WATCH_VIEW = 58;
 /** Or right behind the white ball, the way whoever plays sees it. */
 const BEHIND = 4.4;
 const OVER = 1.9;
 const CUE_VIEW = 52;
 const USUAL_VIEW = 70;
 const SWINGS = 7;
+const DRIFTS = 3;
 /** The first half of the pull is for touch, the rest for force. */
 const POWER_CURVE = 1.7;
 /** Pulled back less than this, it was only a twitch. */
@@ -84,6 +89,10 @@ function lying([w, x, y, z]: Turned): CFrame {
 	return new CFrame(0, 0, 0, x, y, z, w);
 }
 
+function whiteOf({ balls }: Frame): Flat {
+	return balls.find(({ id }) => id === WHITE) ?? { x: 0, z: HEAD_LINE };
+}
+
 function turned({ x, z }: Flat, angle: number): Flat {
 	const [sin, cos] = [math.sin(angle), math.cos(angle)];
 	return { x: x * cos - z * sin, z: x * sin + z * cos };
@@ -111,6 +120,7 @@ export class PoolController {
 	private top = 0;
 	private power = 0;
 	private behind = false;
+	private theirShot = false;
 	private called: number | undefined;
 	/** What the finger or the mouse button that is down is doing. */
 	private grip: { readonly kind: Grip; readonly input: InputObject; from: Vector3; moved: number } | undefined;
@@ -221,8 +231,12 @@ export class PoolController {
 		const first = this.view === undefined;
 		const mine = view.phase === "yours" && this.view?.phase !== "yours";
 		this.view = view;
+		if (view.phase === "yours") this.theirShot = false;
+		if (view.phase === "theirs") this.theirShot = true;
 		this.screen.show(view, this.hint(view));
 		if (mine) this.takeTurn(view.frame);
+		// Only a ball in hand is where the player has put it.
+		else if (view.phase === "yours" && view.frame.inHand === "no") this.white = whiteOf(view.frame);
 		if (!first) return;
 		this.behind = false;
 		this.hud.setShown(false, "pool");
@@ -238,7 +252,7 @@ export class PoolController {
 		this.top = 0;
 		this.called = undefined;
 		this.screen.setTip(0, 0);
-		this.white = frame.balls.find(({ id }) => id === WHITE) ?? { x: 0, z: HEAD_LINE };
+		this.white = whiteOf(frame);
 		// Straight at something, to begin with.
 		let near: Ball | undefined;
 		for (const each of targetsOf(frame))
@@ -277,11 +291,14 @@ export class PoolController {
 		if (mine) this.aim(view);
 	}
 
-	private turnTo(camera: Camera, { middle }: PoolView, mine: boolean, dt: number): void {
+	private turnTo(camera: Camera, { frame, middle, phase }: PoolView, mine: boolean, dt: number): void {
 		// A cinematic has the camera to itself.
 		if (isDrawn()) return;
 		const at = ({ x, z }: Flat, y: number) => middle.add(new Vector3(x, y, z));
 		const aisle = middle.X < this.aisleX(middle) ? 1 : -1;
+		// Whoever has just played, or is going to, is worth a look. Not in the middle of the player's own run.
+		const reacts = phase === "after" && (this.theirShot || frame.turn === 1);
+		const watches = phase === "theirs" || phase === "over" || reacts;
 		let to = CFrame.lookAt(
 			middle.add(new Vector3(FROM_AISLE.X * aisle, FROM_AISLE.Y, 0)),
 			middle.add(new Vector3(0.35 * aisle, 0, 0)),
@@ -292,8 +309,12 @@ export class PoolController {
 			const eye = at({ x: white.x - way.x * BEHIND, z: white.z - way.z * BEHIND }, OVER);
 			to = CFrame.lookAt(eye, at({ x: white.x + way.x * 2.4, z: white.z + way.z * 2.4 }, 0));
 			wide = CUE_VIEW;
+		} else if (watches) {
+			const over = (by: Vector3) => middle.add(new Vector3(by.X * aisle, by.Y, 0));
+			to = CFrame.lookAt(over(WATCHES), over(WATCHES_AT));
+			wide = WATCH_VIEW;
 		}
-		const share = 1 - math.exp(-SWINGS * dt);
+		const share = 1 - math.exp(-(mine ? SWINGS : DRIFTS) * dt);
 		camera.CameraType = Enum.CameraType.Scriptable;
 		camera.CFrame = camera.CFrame.Lerp(to, share);
 		camera.FieldOfView += (wide - camera.FieldOfView) * share;
@@ -324,6 +345,7 @@ export class PoolController {
 	private hold(kind: Grip, input: InputObject): void {
 		if (this.view?.phase !== "yours" || this.grip !== undefined || !this.isPress(input)) return;
 		this.grip = { kind, input, from: input.Position, moved: 0 };
+		if (kind !== "tip") this.screen.pad.Visible = false;
 	}
 
 	private pressed(input: InputObject, taken: boolean): void {

@@ -14,7 +14,7 @@ const IVORY = Color3.fromRGB(232, 226, 210);
 /** By number, and again for the striped ones. */
 const PAINT: ReadonlyArray<Color3> = [
 	...[IVORY, Color3.fromRGB(230, 180, 52), Color3.fromRGB(52, 88, 180), Color3.fromRGB(198, 54, 48)],
-	...[Color3.fromRGB(104, 68, 150), Color3.fromRGB(226, 112, 46), Color3.fromRGB(44, 124, 80)],
+	...[Color3.fromRGB(104, 68, 150), Color3.fromRGB(226, 112, 46), Color3.fromRGB(58, 168, 78)],
 	...[Color3.fromRGB(132, 44, 44), Color3.fromRGB(92, 90, 98)],
 ];
 const SEVEN = [0, 1, 2, 3, 4, 5, 6];

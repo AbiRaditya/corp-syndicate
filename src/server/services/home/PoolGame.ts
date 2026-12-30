@@ -35,6 +35,12 @@ export interface Floor {
 
 type Phase = "plans" | "walks" | "asleep" | "thinks" | "strikes" | "rolls" | "takes it in" | "boss" | "over";
 
+/** What the player's screen makes of it. */
+const SHOWN: Record<Phase, PoolView["phase"]> = {
+	...{ plans: "theirs", walks: "theirs", asleep: "theirs", thinks: "theirs", strikes: "theirs" },
+	...{ rolls: "rolling", "takes it in": "after", boss: "yours", over: "over" },
+};
+
 /** The cue touches the ball this long after somebody begins to strike. */
 const STRIKES_AFTER = 0.45;
 const LINES_UP = 0.9;
@@ -383,9 +389,12 @@ export class PoolGame {
 		if (own > 0) theirs.seenIn += 1;
 	}
 
-	private describe({ name, recruit }: Seat, { chosen, foul, gift, own, rerack }: Verdict): string {
-		const you = recruit === undefined;
-		const [who, on] = you ? ["You", `${this.other().name} has`] : [name, "You have"];
+	private describe(player: Seat, { chosen, foul, gift, own, rerack }: Verdict): string {
+		const { name } = player;
+		const you = player.recruit === undefined;
+		// Whoever is on may have changed by now, so not other().
+		const opponent = this.seats.find((each) => each !== player)!.name;
+		const [who, on] = you ? ["You", `${opponent} has`] : [name, "You have"];
 		if (rerack === true) return `${who} broke too softly. Four balls have to reach a cushion. Racked again.`;
 		const hand = `${on} the white ball in hand.`;
 		if (foul === "table") return `${who} put the white ball on the floor. ${hand}`;
@@ -398,7 +407,7 @@ export class PoolGame {
 		if (this.result!.potted.includes(EIGHT)) return "The 8 on the break! It comes back, and nobody minds.";
 		if (own > 1) return you ? `${own} at once!` : `${name} pots ${own} at once.`;
 		if (own > 0) return you ? "In. Go on." : `${name} pots one, and goes on.`;
-		if (gift > 0) return you ? `That one was ${name}'s. They say thank you.` : "They potted one of yours.";
+		if (gift > 0) return you ? `That one was ${opponent}'s. They say thank you.` : "They potted one of yours.";
 		return you ? "" : `${name} misses. You're on.`;
 	}
 
@@ -480,7 +489,7 @@ export class PoolGame {
 		if (this.floor.tell === undefined || them?.recruit === undefined) return;
 		this.floor.tell({
 			kind: "view",
-			phase: phase === "boss" ? "yours" : phase === "over" ? "over" : phase === "rolls" ? "rolling" : "theirs",
+			phase: SHOWN[phase],
 			middle: this.slate.middle,
 			aisle: this.aisle,
 			frame,

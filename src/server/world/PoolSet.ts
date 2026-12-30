@@ -195,7 +195,7 @@ export function placeTable(at: CFrame, parent: Instance): void {
 const YELLOW = rgb(224, 172, 44);
 const COLORS: ReadonlyArray<Color3> = [
 	...[rgb(232, 226, 210), YELLOW, rgb(32, 62, 142), rgb(178, 40, 36), rgb(76, 44, 116)],
-	...[rgb(212, 98, 34), rgb(28, 98, 62), rgb(108, 30, 32), rgb(22, 20, 22)],
+	...[rgb(212, 98, 34), rgb(58, 168, 78), rgb(108, 30, 32), rgb(22, 20, 22)],
 ];
 /** Made large and then shrunk, because nothing can be cut this small. */
 const LARGE = 4;

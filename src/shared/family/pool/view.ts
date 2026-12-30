@@ -15,7 +15,8 @@ export interface PoolRoll {
 /** Only for whoever is playing. The Boss is always 0 in the frame. */
 export interface PoolView {
 	readonly kind: "view";
-	readonly phase: "yours" | "theirs" | "rolling" | "over";
+	/** "after" is the moment in which everybody takes in what has just happened. */
+	readonly phase: "yours" | "theirs" | "rolling" | "after" | "over";
 	readonly middle: Vector3;
 	/** Halfway between the two tables, along x. The camera hangs there. */
 	readonly aisle: number;

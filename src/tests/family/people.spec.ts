@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "../framework";
 import { evenScores, knownFamily, plainFace } from "../people";
 import { MELEE, strikeDamage } from "shared/combat/weapons";
-import { statsOf } from "shared/family/crewTraits";
+import { statsOf, TRAITS } from "shared/family/crewTraits";
 import { giveMark, newFamily, rateOf, talentsOf, train } from "shared/family/familyRules";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import { applyOutcome, lineupOf, Outcome } from "shared/family/operations";
@@ -14,7 +14,7 @@ import {
 	rallyOf,
 	STARTING_SCORES,
 } from "shared/family/people/attributes";
-import { applicants, firstWanted, laterWanted, newPerson } from "shared/family/people/generate";
+import { applicants, firstWanted, laterWanted, newPerson, TRAIT_LIST } from "shared/family/people/generate";
 import { describePractice, nextBenefit, rankAt } from "shared/family/people/practice";
 import { previewOf } from "shared/family/people/preview";
 import { SHARED_MEMORIES, STORIES, storyOf } from "shared/family/people/stories";
@@ -102,6 +102,23 @@ describe("Drawing a family", () => {
 			expect(scores[second]).toBeLessThan(61);
 			expect(first === second).toBe(false);
 		}
+	});
+
+	it("draws every trait there is, and none of them more than the others", () => {
+		const drawn = new Map<string, number>();
+		const rng = new Rng(11);
+		const each = 200;
+		for (let n = 0; n < TRAIT_LIST.size() * each; n++) {
+			const { trait } = newPerson([], "driver", rng);
+			drawn.set(trait, (drawn.get(trait) ?? 0) + 1);
+		}
+		let known = 0;
+		for (const [trait] of pairs(TRAITS)) {
+			known += 1;
+			expect((drawn.get(trait) ?? 0) > each * 0.7).toBe(true);
+			expect((drawn.get(trait) ?? 0) < each * 1.3).toBe(true);
+		}
+		expect([known, TRAIT_LIST.size()]).toEqual([14, 14]);
 	});
 
 	it("keeps going when every story has been told", () => {

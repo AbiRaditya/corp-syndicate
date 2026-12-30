@@ -88,7 +88,23 @@ const LAST_NAMES: ReadonlyArray<string> = [
 	"Lindqvist",
 ];
 export const SPECIALTY_LIST: ReadonlyArray<Specialty> = ["driver", "enforcer", "lookout", "fixer"];
-const TRAIT_LIST: ReadonlyArray<TraitId> = ["cautious", "quick", "steady"];
+/** All of them are equally likely. */
+export const TRAIT_LIST: ReadonlyArray<TraitId> = [
+	"cautious",
+	"quick",
+	"steady",
+	"hothead",
+	"loyal",
+	"copycat",
+	"loner",
+	"grudge",
+	"greedy",
+	"showoff",
+	"scaredy",
+	"prankster",
+	"chatterbox",
+	"sleepyhead",
+];
 export const LOOKS = 8;
 export const COMPLEXIONS = 8;
 const YOUNGEST = 21;

@@ -77,7 +77,11 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/server/jobs/`: one file per playable version. `JobService` does what all jobs share.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions. `crew/choose.ts` says who
   does what, `crew/traits.ts` holds what each trait likes, and `src/server/services/crew/TeamMind.ts` feeds both.
-- `src/shared/family/home/freeTime.ts`: who does what with a free afternoon. `HomeLifeService.ts` acts it out.
+- `src/shared/family/home/`: life at the pool hall. `signature.ts` is how each person stands, walks and says hello,
+  `solo.ts` what every trait does alone, `scenes.ts` what a few of them do together, `games.ts` where the Boss joins in,
+  and `freeTime.ts` who goes where. `people/pasts.ts` holds everybody's object and old habit.
+  `src/server/services/home/Hall.ts` acts it all out. None of it is saved, and none of it pays.
+- The tone: people may be silly, the world is not. Jokes belong in what they do and say. Places and things look real and worn.
 - `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.
 - `src/shared/sim/`: driving and the sidestep, worked out on the player's screen and the server alike.
 - `src/shared/defense/`, `raid/`, `family/`: defense plans, raids and what they change, and the family.

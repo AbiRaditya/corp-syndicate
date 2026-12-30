@@ -49,26 +49,27 @@ rojo build -o mafia-districts.rbxlx
 
 Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 
-| Action | PC | Phone |
-|---|---|---|
-| Light strike, heavy strike | Click, hold click | Tap Strike, hold Strike |
-| Guard, or parry just in time | Hold right click | Hold Guard |
-| Sidestep | `F` and a direction | Step |
-| Draw or holster a gun, reload | `V`, `R` | Tap the gun |
-| Steer, gas | `A` `D`, `W` | The stick, Gas |
-| Brake, then press again to reverse | `S` | Brake |
-| Handbrake, horn, lights | `Space`, `H`, `L` | Their buttons |
-| Put a stuck car back | Hold `R` | Hold Recover |
-| Manage the family | `B` | Back room |
-| Choose a raid | `T` | Raids |
-| Take, load, lift, recover, open or drive off | Hold `E` | Hold the red button |
-| Put down | `E` | Red button |
-| Run | Hold `Shift` | Run |
-| Order a recruit | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel |
-| Send everyone who is ready | `C` | Go |
-| Call everyone back | `G` | Regroup |
-| Change weapon | Click its name | Tap its name |
-| Skip a cinematic | `X` | Skip |
+| Action                                       | PC                                                                    | Phone                                         |
+| -------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| Light strike, heavy strike                   | Click, hold click                                                     | Tap Strike, hold Strike                       |
+| Guard, or parry just in time                 | Hold right click                                                      | Hold Guard                                    |
+| Sidestep                                     | `F` and a direction                                                   | Step                                          |
+| Draw or holster a gun, reload                | `V`, `R`                                                              | Tap the gun                                   |
+| Steer, gas                                   | `A` `D`, `W`                                                          | The stick, Gas                                |
+| Brake, then press again to reverse           | `S`                                                                   | Brake                                         |
+| Handbrake, horn, lights                      | `Space`, `H`, `L`                                                     | Their buttons                                 |
+| Put a stuck car back                         | Hold `R`                                                              | Hold Recover                                  |
+| Manage the family                            | `B`                                                                   | Back room                                     |
+| Choose a raid                                | `T`                                                                   | Raids                                         |
+| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                           |
+| Put down                                     | `E`                                                                   | Red button                                    |
+| Run                                          | Hold `Shift`                                                          | Run                                           |
+| Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel      |
+| Send everyone who is ready                   | `C`                                                                   | Go                                            |
+| Call everyone back                           | `G`                                                                   | Regroup                                       |
+| Change weapon                                | Click its name                                                        | Tap its name                                  |
+| Skip a cinematic                             | `X`                                                                   | Skip                                          |
+| Play pool                                    | Point to aim, hold and let go to shoot                                | Drag to aim, hold and let go of Hold to shoot |
 
 ## Where things are
 
@@ -79,9 +80,12 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions. `crew/choose.ts` says who
   does what, `crew/traits.ts` holds what each trait likes, and `src/server/services/crew/TeamMind.ts` feeds both.
 - `src/shared/family/home/`: life at the pool hall. `signature.ts` is how each person stands, walks and says hello,
-  `solo.ts` what every trait does alone, `scenes.ts` what a few of them do together, `games.ts` where the Boss joins in,
-  and `freeTime.ts` who goes where. `people/pasts.ts` holds everybody's object and old habit.
+  `solo.ts` what every trait does alone, `scenes.ts` what a few of them do together, `games.ts` darts and "Which hand?"
+  with the Boss, and `freeTime.ts` who goes where. What hands and bodies do is in `gestures.ts`, `antics.ts` and `tells.ts`. `people/pasts.ts` holds everybody's object and old habit.
   `src/server/services/home/Hall.ts` acts it all out. None of it is saved, and none of it pays.
+- `src/shared/family/pool/`: a real game of pool, for the Boss and for people among themselves. `physics.ts` rolls the
+  balls the same way on the server and on every screen, `rules.ts` says who is on, and `minds.ts` is how each trait plays.
+  `src/server/services/home/PoolGame.ts` runs it and `src/client/controllers/PoolController.ts` aims and hits.
 - The tone: people may be silly, the world is not. Jokes belong in what they do and say. Places and things look real and worn.
 - `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.
 - `src/shared/cinematic/`: short scenes as plain data. How to write and play one is in [docs/cinematics.md](docs/cinematics.md).

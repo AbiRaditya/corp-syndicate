@@ -1,5 +1,7 @@
 /** Opens the family's back room, and shows whatever the server says about it. */
 
+import { ClearView } from "client/clearView";
+import { CloseUp } from "client/closeUp";
 import React from "@rbxts/react";
 import { createPortal, createRoot } from "@rbxts/react-roblox";
 import { bind } from "client/input";
@@ -24,6 +26,7 @@ import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "s
 
 const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
+const RunService = game.GetService("RunService");
 const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
 
@@ -32,6 +35,10 @@ const ANSWER_SECONDS = 4;
 const DOUBLE_TAP_SECONDS = 0.35;
 const SCOUT_SECONDS = 2;
 
+/** Nobody else belongs in a picture of two hands. */
+const CLOSE_BY = 4.5;
+/** Open hands, and what they think of it. */
+const SEES_THE_HANDS = 3.4;
 /** A little past the Boss's own shoulder, so nobody stands in front of what it is about. */
 const PAST_SHOULDER = math.rad(24);
 
@@ -63,6 +70,8 @@ export class FamilyController {
 	private talk: Conversation | undefined;
 	/** Whether what they are asked is part of a game. */
 	private plays = false;
+	private readonly sight = new ClearView();
+	private readonly closeUp = new CloseUp();
 	private invitation: Invitation | undefined;
 	/** The free suit, paint and pose come up by themselves once. */
 	private offeredLook = false;
@@ -132,6 +141,18 @@ export class FamilyController {
 			this.card = card as CardView;
 			this.render();
 		});
+		RunService.RenderStepped.Connect((dt) => {
+			const close = this.closeUp.target() !== undefined;
+			const eye = this.closeUp.step(dt);
+			if (close && eye === undefined && this.closeUp.target() === undefined) {
+				this.sight.reset();
+				this.render();
+			}
+			const look = this.closeUp.target() ?? (this.plays ? this.talk?.look : undefined);
+			const from = eye ?? Workspace.CurrentCamera?.CFrame.Position;
+			if (look !== undefined && from !== undefined)
+				this.sight.look(from, look, eye !== undefined ? CLOSE_BY : undefined);
+		});
 		waitForRemote(RemoteName.Talk).OnClientEvent.Connect((talk?: Conversation) => {
 			if (talk === undefined) {
 				this.dropGame();
@@ -139,7 +160,10 @@ export class FamilyController {
 			}
 			this.open = false;
 			this.talk = talk;
-			if (talk.look !== undefined) turnCamera(talk.look);
+			if (talk.look !== undefined) {
+				if (talk.about === "hand") this.closeUp.begin(talk.look);
+				else turnCamera(talk.look);
+			}
 			this.render();
 		});
 		this.challengeRemote.OnClientEvent.Connect((invitation) => {
@@ -162,6 +186,7 @@ export class FamilyController {
 	/** The Boss walked away from a game. Anything else they were asked stays. */
 	private dropGame(): void {
 		if (this.talk === undefined || !isGame(this.talk)) return;
+		this.closeUp.endIn(0);
 		this.talk = undefined;
 		this.render();
 	}
@@ -230,8 +255,9 @@ export class FamilyController {
 		const plays = this.talk !== undefined && isGame(this.talk);
 		if (plays !== this.plays) {
 			this.plays = plays;
-			this.hud.setShown(!plays);
+			if (!plays) this.sight.reset();
 		}
+		this.hud.setShown(!plays && this.closeUp.target() === undefined);
 		this.clearTheWay(this.open || (this.isReading() && !plays));
 		const app = React.createElement(App, {
 			screen: this.gui.AbsoluteSize,
@@ -278,6 +304,7 @@ export class FamilyController {
 				this.talk = undefined;
 				this.render();
 				// In a game somebody is waiting, so "not now" is an answer, too.
+				this.closeUp.endIn(choice !== undefined ? SEES_THE_HANDS : 0);
 				const said = choice ?? (talk !== undefined && isGame(talk) ? -1 : undefined);
 				if (talk !== undefined && said !== undefined) {
 					this.manage.FireServer({ kind: "answer", id: talk.id, about: talk.about, choice: said });

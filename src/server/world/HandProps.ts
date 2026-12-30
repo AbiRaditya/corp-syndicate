@@ -18,15 +18,48 @@ const PROPS: Record<Exclude<Prop, "none">, Look> = {
 	can: [new Vector3(0.5, 0.62, 0.74), new Vector3(0, -0.36, -0.5), Color3.fromRGB(74, 94, 88), Metal],
 	brush: [new Vector3(0.12, 0.12, 1.1), new Vector3(0, -0.12, -0.7), Color3.fromRGB(150, 116, 72), Wood],
 	card: [new Vector3(1.1, 1.4, 0.06), new Vector3(0, -0.9, -0.2), Color3.fromRGB(222, 214, 192), SmoothPlastic],
-	domino: [new Vector3(0.34, 0.12, 0.62), new Vector3(0, -0.34, -0.2), Color3.fromRGB(212, 204, 184), SmoothPlastic],
+	domino: [new Vector3(0.56, 0.18, 1), new Vector3(0, -0.1, -0.85), Color3.fromRGB(212, 204, 184), SmoothPlastic],
 	"domino left": [
-		new Vector3(0.34, 0.12, 0.62),
-		new Vector3(0, -0.34, -0.2),
+		new Vector3(0.56, 0.18, 1),
+		new Vector3(0, -0.1, -0.85),
 		Color3.fromRGB(212, 204, 184),
 		SmoothPlastic,
 	],
 	rag: [new Vector3(0.7, 0.12, 0.6), new Vector3(0, -0.24, -0.4), Color3.fromRGB(172, 164, 148), Fabric],
 };
+
+/** A line and a few dots on both sides of a domino. */
+function pips(piece: BasePart): void {
+	for (const face of [Enum.NormalId.Top, Enum.NormalId.Bottom]) {
+		const gui = new Instance("SurfaceGui");
+		gui.Face = face;
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud;
+		gui.PixelsPerStud = 60;
+		gui.LightInfluence = 1;
+		const mark = (x: number, y: number, wide: number, tall: number, soft: boolean) => {
+			const frame = new Instance("Frame");
+			frame.AnchorPoint = new Vector2(0.5, 0.5);
+			frame.Position = UDim2.fromScale(x, y);
+			frame.Size = UDim2.fromScale(wide, tall);
+			frame.BackgroundColor3 = Color3.fromRGB(34, 30, 32);
+			frame.BorderSizePixel = 0;
+			const corner = new Instance("UICorner");
+			corner.CornerRadius = new UDim(soft ? 0.5 : 0, 0);
+			corner.Parent = frame;
+			frame.Parent = gui;
+		};
+		mark(0.5, 0.5, 0.8, 0.03, false);
+		for (const [x, y] of [
+			[0.27, 0.14],
+			[0.5, 0.25],
+			[0.73, 0.36],
+			[0.27, 0.64],
+			[0.73, 0.86],
+		] as const)
+			mark(x, y, 0.19, 0.106, true);
+		gui.Parent = piece;
+	}
+}
 
 /** Written on both sides, for the whole room to see. */
 function number(card: BasePart, text: string): void {
@@ -69,6 +102,7 @@ export function giveProp(model: Model, prop: Prop): void {
 	part.Massless = true;
 	part.CFrame = hand.CFrame.mul(new CFrame(offset));
 	if (prop === "card") number(part, "7");
+	if (prop === "domino" || prop === "domino left") pips(part);
 	const weld = new Instance("WeldConstraint");
 	weld.Part0 = hand;
 	weld.Part1 = part;

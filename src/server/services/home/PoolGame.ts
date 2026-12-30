@@ -74,6 +74,9 @@ export class PoolGame {
 	) {
 		this.frame = this.fresh();
 		slate.show(this.frame.balls);
+		if (!this.withBoss()) return;
+		this.note = `${seats.find((each) => each.recruit !== undefined)?.name} is coming over.`;
+		this.tell();
 	}
 
 	public middle(): Vector3 {

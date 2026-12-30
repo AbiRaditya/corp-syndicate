@@ -4,6 +4,7 @@
  * here in exactly the same way, so nothing has to be sent while it rolls.
  */
 
+import { ClearView } from "client/clearView";
 import { pauseInput } from "client/input";
 import { isDrawn, showRobloxScreens } from "client/ui/curtain";
 import { Hud } from "client/ui/Hud";
@@ -11,9 +12,7 @@ import { PoolHud } from "client/ui/PoolHud";
 import { FASTEST, Flat, POCKETS, RADIUS, Roll, sightAlong, unit, WHITE } from "shared/family/pool/physics";
 import { PoolAsk, PoolNews, PoolRoll, PoolView, SOFTEST } from "shared/family/pool/view";
 import { RemoteName, waitForRemote } from "shared/remotes";
-import { RESIDENT_TAG } from "shared/tags";
 
-const CollectionService = game.GetService("CollectionService");
 const RunService = game.GetService("RunService");
 const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
@@ -33,6 +32,8 @@ const PUT_AWAY = -0.8;
 const LEAVES_LINE = 1.3;
 /** Whoever stands this close to the camera would fill the whole picture. */
 const IN_THE_WAY = 5.5;
+/** From the middle of the table to the end the camera looks over. */
+const NEAR_END = 4;
 const LINE = Color3.fromRGB(236, 228, 208);
 const WOOD = Color3.fromRGB(150, 116, 72);
 
@@ -57,7 +58,7 @@ export class PoolController {
 	/** Since when the button is down. */
 	private heldSince: number | undefined;
 	private aiming: InputObject | undefined;
-	private readonly faded = new Set<BasePart>();
+	private readonly sight = new ClearView();
 
 	constructor(private readonly hud: Hud) {
 		this.drawn.Name = "PoolAim";
@@ -169,8 +170,7 @@ export class PoolController {
 		pauseInput(false);
 		showRobloxScreens(true);
 		this.drawn.Parent = undefined;
-		for (const part of this.faded) part.LocalTransparencyModifier = 0;
-		this.faded.clear();
+		this.sight.reset();
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
 		camera.CameraType = Enum.CameraType.Custom;
@@ -187,29 +187,12 @@ export class PoolController {
 		const share = 1 - math.exp((-3 / SWINGS_IN) * dt);
 		camera.CFrame = camera.CFrame.Lerp(to, share);
 		camera.FieldOfView += (VIEW - camera.FieldOfView) * share;
-		this.clearView(camera.CFrame.Position);
+		this.sight.look(camera.CFrame.Position, view.middle.sub(new Vector3(0, 0, NEAR_END)), IN_THE_WAY);
 		const mine = view.phase === "yours";
 		for (const part of [this.line, this.after, this.cue, this.ghost]) part.Transparency = 1;
 		const power = this.power();
 		this.screen.setPower(power);
 		if (mine) this.aim(view, power);
-	}
-
-	/** Whoever happens to stand right in front of the camera is glass for a moment. */
-	private clearView(eye: Vector3): void {
-		const near = new Set<BasePart>();
-		for (const model of CollectionService.GetTagged(RESIDENT_TAG)) {
-			const root = model.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
-			const flat = root?.Position.sub(eye).mul(new Vector3(1, 0, 1)).Magnitude ?? math.huge;
-			if (flat > IN_THE_WAY) continue;
-			for (const part of model.GetDescendants()) if (part.IsA("BasePart")) near.add(part);
-		}
-		for (const part of this.faded) if (!near.has(part)) part.LocalTransparencyModifier = 0;
-		this.faded.clear();
-		for (const part of near) {
-			part.LocalTransparencyModifier = 0.9;
-			this.faded.add(part);
-		}
 	}
 
 	/** The white ball goes where they point. */

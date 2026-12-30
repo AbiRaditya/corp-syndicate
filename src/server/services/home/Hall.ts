@@ -788,7 +788,9 @@ export class Hall {
 					const at = inHall(to);
 					const { guests } = this.room();
 					// The other one is standing somewhere, too.
-					return isClear(at) && hasRoom(at, recruit?.id ?? 0, { guests });
+					const near = recruit !== undefined ? this.bossSpot() : undefined;
+					const boss = near !== undefined ? { at: near } : undefined;
+					return isClear(at) && hasRoom(at, recruit?.id ?? 0, { guests, boss });
 				},
 				tell,
 				won: (one) => this.fittings.scored(one.name),

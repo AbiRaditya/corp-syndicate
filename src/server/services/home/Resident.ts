@@ -26,6 +26,8 @@ const SEATED_HEIGHT = 2.75;
 const STROLLS = 8;
 const SNEAKS = 4.5;
 const NEAR_ENOUGH = 1.6;
+/** This close to where they want to be, there is nothing to walk. */
+const ALREADY_THERE = 1;
 /** Somebody who makes no headway for this long is simply put where they were going. */
 const STUCK_SECONDS = 2.5;
 const FRIGHT_SECONDS = 1.4;
@@ -159,14 +161,21 @@ export class Resident {
 	/** Off to do something else. Whoever has no body yet is simply there when it arrives. */
 	public go(pastime: Pastime, arrived: () => void): void {
 		const { figure } = this;
+		const before = this.pastime;
 		const from = this.where();
+		const to = this.place(pastime.at);
 		this.pastime = pastime;
 		if (figure === undefined) {
 			arrived();
 			return;
 		}
+		// Nobody can face the way to where they already are.
+		if (math.abs(to.x - from.x) + math.abs(to.z - from.z) < ALREADY_THERE) {
+			if (before.seated !== true || before.mood !== pastime.mood) this.settle(figure);
+			arrived();
+			return;
+		}
 		this.arrive = arrived;
-		const to = this.place(pastime.at);
 		task.spawn(() => {
 			const goal = new Vector3(to.x, 1, to.z);
 			const way = findWay(new Vector3(from.x, 1, from.z), goal) ?? [goal];

@@ -6,6 +6,7 @@
  */
 
 import { ClearView } from "client/clearView";
+import { Cueing } from "client/combat/Cueing";
 import { CueStick } from "client/cueStick";
 import { pauseInput } from "client/input";
 import { playPool } from "client/poolSounds";
@@ -54,6 +55,10 @@ const CUE_VIEW = 52;
 const USUAL_VIEW = 70;
 const SWINGS = 7;
 const DRIFTS = 3;
+/** The Boss follows the aim this often, and not for less than a few degrees. */
+const AIM_EVERY = 0.3;
+const AIM_TURNED = math.cos(math.rad(6));
+const AIM_MOVED = 0.4;
 /** The first half of the pull is for touch, the rest for force. */
 const POWER_CURVE = 1.7;
 /** Pulled back less than this, it was only a twitch. */
@@ -83,6 +88,9 @@ interface Rolling {
 	readonly middle: Vector3;
 	readonly things: Map<number, PVInstance>;
 	readonly dropped: Map<number, number>;
+	/** Until the cue gets there. */
+	waits: number;
+	readonly loud: number;
 }
 type Grip = "aim" | "pull" | "slide" | "white" | "tip";
 
@@ -120,11 +128,16 @@ export class PoolController {
 	private power = 0;
 	private behind = false;
 	private theirShot = false;
+	private told: { readonly way: Flat; readonly white: Flat } | undefined;
+	private sinceAim = 0;
 	private called: number | undefined;
 	/** What the finger or the mouse button that is down is doing. */
 	private grip: { readonly kind: Grip; readonly input: InputObject; from: Vector3; moved: number } | undefined;
 
-	constructor(private readonly hud: Hud) {
+	constructor(
+		private readonly hud: Hud,
+		private readonly cues: Cueing,
+	) {
 		this.drawn.Name = "PoolAim";
 		this.remote.OnClientEvent.Connect((news: PoolNews) => {
 			if (news.kind === "roll") this.begin(news);
@@ -165,7 +178,7 @@ export class PoolController {
 
 	// ── Balls ──────────────────────────────────────────────────────────────
 
-	private begin({ balls, middle, stroke, things }: PoolRoll): void {
+	private begin({ after, balls, by, middle, stroke, things }: PoolRoll): void {
 		const eye = Workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero;
 		if (middle.sub(eye).Magnitude > FARTHEST) return;
 		const known = new Map<number, PVInstance>();
@@ -174,14 +187,21 @@ export class PoolController {
 			if (here !== undefined) known.set(id, here);
 		}
 		this.rolling = this.rolling.filter((each) => each.middle !== middle);
-		this.rolling.push({ roll: new Roll(balls, stroke), middle, things: known, dropped: new Map() });
-		const white = balls.find(({ id }) => id === WHITE);
-		if (white !== undefined) playPool("cue", middle.add(new Vector3(white.x, 0, white.z)), long(stroke) / 14);
+		// The arm and the ball count down together.
+		if ((by as Model | undefined) !== undefined) this.cues.strike(by!);
+		const roll = new Roll(balls, stroke);
+		this.rolling.push({ roll, middle, things: known, dropped: new Map(), waits: after, loud: long(stroke) / 14 });
 	}
 
 	private draw(dt: number): void {
 		if (this.rolling.size() === 0) return;
-		this.rolling = this.rolling.filter(({ dropped, middle, roll, things }) => {
+		this.rolling = this.rolling.filter((each) => {
+			const { dropped, loud: hit, middle, roll, things } = each;
+			if (each.waits > 0) {
+				each.waits -= dt;
+				if (each.waits <= 0) playPool("cue", middle, hit);
+				return true;
+			}
 			for (const { kind, loud } of roll.advance(dt)) playPool(kind, middle, loud);
 			let sinking = false;
 			for (const { gone, id, turn, vx, vz, x, z } of roll.balls) {
@@ -257,6 +277,7 @@ export class PoolController {
 		this.side = 0;
 		this.top = 0;
 		this.called = undefined;
+		this.told = undefined;
 		this.screen.setTip(0, 0);
 		this.white = whiteOf(frame);
 		// Straight at something, to begin with.
@@ -295,8 +316,24 @@ export class PoolController {
 		this.turnTo(camera, view, mine, dt);
 		for (const part of this.drawn.GetChildren()) if (part.IsA("BasePart")) part.Transparency = 1;
 		this.screen.setPower(this.power);
-		if (mine) this.aim(view);
-		else this.cue.hide();
+		if (mine) {
+			this.aim(view);
+			this.sendAim(view, dt);
+		} else this.cue.hide();
+	}
+
+	/** Now and then, so the Boss is already standing there when the cue is let go. */
+	private sendAim({ frame }: PoolView, dt: number): void {
+		const { way, white } = this;
+		this.sinceAim += dt;
+		const { told } = this;
+		const moved =
+			told === undefined || dot(told.way, way) < AIM_TURNED || long(minus(told.white, white)) > AIM_MOVED;
+		if (!moved || this.sinceAim < AIM_EVERY) return;
+		this.sinceAim = 0;
+		this.told = { way, white: { x: white.x, z: white.z } };
+		const from = frame.inHand !== "no" ? this.told.white : undefined;
+		this.send({ kind: "aim", stroke: { x: way.x, z: way.z, side: 0, top: 0 }, from });
 	}
 
 	private turnTo(camera: Camera, { frame, middle, phase }: PoolView, mine: boolean, dt: number): void {
@@ -306,7 +343,7 @@ export class PoolController {
 		const aisle = middle.X < this.aisleX(middle) ? 1 : -1;
 		// Whoever has just played, or is going to, is worth a look. Not in the middle of the player's own run.
 		const reacts = phase === "after" && (this.theirShot || frame.turn === 1);
-		const watches = phase === "theirs" || phase === "over" || reacts;
+		const watches = phase === "theirs" || phase === "over" || (phase === "rolling" && this.theirShot) || reacts;
 		let to = CFrame.lookAt(
 			middle.add(new Vector3(FROM_AISLE.X * aisle, FROM_AISLE.Y, 0)),
 			middle.add(new Vector3(0.35 * aisle, 0, 0)),
@@ -331,7 +368,7 @@ export class PoolController {
 		const seen = along
 			? { x: this.white.x + this.way.x * ALONG, z: this.white.z + this.way.z * ALONG }
 			: { x: SIDE * aisle, z: 0 };
-		this.sight.look(camera.CFrame.Position, at(seen, 0), IN_THE_WAY, along);
+		this.sight.look(camera.CFrame.Position, at(seen, 0), IN_THE_WAY, along ? "hidden" : mine ? "aside" : "seen");
 	}
 
 	/** The two tables stand side by side, and the camera hangs between them. */

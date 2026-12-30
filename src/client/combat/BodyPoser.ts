@@ -125,7 +125,7 @@ function toTurn(degrees: Vector3): CFrame {
 
 export class BodyPoser {
 	private readonly dolls = new Map<string, Doll>();
-	private readonly cues = new Cueing();
+	public readonly cues = new Cueing();
 	/** Whether the player is aiming down the sights. */
 	public aiming = false;
 	/** What a cinematic has somebody do, by their body. It comes before their own mood. */
@@ -398,9 +398,8 @@ export class BodyPoser {
 			doll.low += ((wanted?.low ?? 0) - doll.low) * (1 - math.exp(-EASY * dt));
 			doll.side += ((wanted?.side ?? 0) - doll.side) * (1 - math.exp(-EASY * dt));
 			const up = hopAt(doll.gesture, now - doll.gestureSince) - doll.low;
-			const strikes = typeIs(doll.gesture, "string") && doll.gesture.sub(1, 5) === "shoot";
-			this.shift(doll, up, this.cues.lean(doll, strikes, now, dt));
-			this.cues.reach(doll, now);
+			this.shift(doll, up, this.cues.lean(doll, dt));
+			this.cues.reach(doll);
 		}
 	}
 

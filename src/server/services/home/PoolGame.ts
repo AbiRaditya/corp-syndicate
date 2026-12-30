@@ -27,6 +27,7 @@ export interface Floor {
 	readonly walk: (who: Seat, to: Flat, looks: Flat) => void;
 	/** Bent over the table for this shot, or upright again. */
 	readonly aims: (who: Seat, shot: { readonly white: Flat; readonly way: Flat } | undefined) => void;
+	readonly bodyOf: (who: Seat) => Model | undefined;
 	readonly isThere: (who: Seat) => boolean;
 	/** Whether somebody could stand there without getting in anybody else's way. */
 	readonly isFree: (who: Seat, at: Flat) => boolean;
@@ -271,8 +272,7 @@ export class PoolGame {
 		const player = this.player();
 		this.floor.act(player, { seconds: LINES_UP, gesture: "line up", prop: "cue" });
 		this.floor.aims(player, { white: this.white(), way: unit(this.plan!.stroke) });
-		this.go("strikes", now + LINES_UP + STRIKES_AFTER);
-		this.after(now + LINES_UP, () => this.floor.act(player, { seconds: 1, gesture: "shoot" }));
+		this.go("strikes", now + LINES_UP);
 		this.after(now + LINES_UP + STRIKES_AFTER + STAYS_DOWN, () => this.floor.aims(player, undefined));
 	}
 
@@ -280,10 +280,11 @@ export class PoolGame {
 		const { banks, flies, pocket, stroke } = this.plan!;
 		this.launched = flies;
 		this.called = pocket;
-		this.result = flies ? this.slate.launch(stroke) : this.slate.roll(stroke);
+		this.floor.act(this.player(), { seconds: 1, gesture: "shoot" });
+		this.result = flies ? this.slate.launch(stroke) : this.slate.roll(stroke, this.floor.bodyOf(this.player()));
 		this.note = banks && this.withBoss() ? "Off the cushion..." : "";
 		this.shots += 1;
-		this.go("rolls", now + this.result.seconds + 0.2);
+		this.go("rolls", now + STRIKES_AFTER + this.result.seconds + 0.2);
 	}
 
 	// ── The Boss ───────────────────────────────────────────────────────────
@@ -312,14 +313,13 @@ export class PoolGame {
 		this.shots += 1;
 		const temper = this.tempers[1 - this.frame.turn];
 		temper.lastForce = math.min(1, long(push) / HARDEST);
-		this.go("rolls", now + 60);
+		this.result = this.slate.roll(push, this.floor.bodyOf(this.player()));
+		this.go("rolls", now + STRIKES_AFTER + this.result.seconds + 0.2);
+		const other = this.other();
+		if (other.recruit?.trait !== "scaredy" || !isLoud(push)) return;
 		this.after(now + STRIKES_AFTER, () => {
-			this.result = this.slate.roll(push);
-			this.until = os.clock() + this.result.seconds + 0.2;
-			const { recruit } = this.other();
-			if (recruit?.trait !== "scaredy" || !isLoud(push)) return;
 			temper.startled = true;
-			this.floor.act(this.other(), { seconds: 1.4, gesture: "startled", hops: true, line: "AAH! ...Sorry." });
+			this.floor.act(other, { seconds: 1.4, gesture: "startled", hops: true, line: "AAH! ...Sorry." });
 		});
 	}
 

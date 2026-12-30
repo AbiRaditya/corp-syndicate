@@ -3,6 +3,7 @@
 import { makeBall } from "server/world/PoolSet";
 import { Glide } from "shared/glide";
 import { Ball, EIGHT, Flat, Result, Roll, SIDE, Stroke, unit, WHITE } from "shared/family/pool/physics";
+import { STRIKES_AFTER } from "shared/family/pool/stance";
 import { PoolRoll } from "shared/family/pool/view";
 
 /** Somebody left in the middle of a game. */
@@ -67,8 +68,8 @@ export class PoolTable {
 		return this.layout;
 	}
 
-	/** Plays a shot for everybody to see, and says what will have become of it. */
-	public roll(stroke: Stroke): Result {
+	/** Plays a shot for everybody to see, cue and all, and says what will have become of it. */
+	public roll(stroke: Stroke, by?: Model): Result {
 		const start = this.layout;
 		const result = new Roll(start, stroke).finish();
 		const things = new Array<PoolRoll["things"][number]>();
@@ -76,9 +77,17 @@ export class PoolTable {
 			const thing = this.balls.get(id);
 			if (thing !== undefined) things.push({ id, thing });
 		}
-		const news: PoolRoll = { kind: "roll", middle: this.middle, things, balls: start, stroke };
+		const news: PoolRoll = {
+			kind: "roll",
+			middle: this.middle,
+			things,
+			balls: start,
+			stroke,
+			by,
+			after: STRIKES_AFTER,
+		};
 		this.screens.FireAllClients(news);
-		this.settleAfter(result.seconds, result.left);
+		this.settleAfter(STRIKES_AFTER + result.seconds, result.left);
 		return result;
 	}
 
@@ -98,11 +107,11 @@ export class PoolTable {
 			const over = [new CFrame(this.at(white)), spot(0, 0.35), spot(1, 1.4), spot(2, 0.6), spot(2.6, -3)];
 			const floor = [spot(2.6, -3), spot(3, -2.4), spot(3.4, -3), spot(4.4, -3)];
 			this.glides([
-				{ thing, after: 0, seconds: 0.6, way: over, slows: false },
-				{ thing, after: 0.6, seconds: 0.9, way: floor, slows: true },
+				{ thing, after: STRIKES_AFTER, seconds: 0.6, way: over, slows: false },
+				{ thing, after: STRIKES_AFTER + 0.6, seconds: 0.9, way: floor, slows: true },
 			]);
 		}
-		this.settleAfter(seconds + 0.6, left);
+		this.settleAfter(STRIKES_AFTER + seconds + 0.6, left);
 		return { left, potted: [], pockets: [], first: undefined, reached: false, spread: 0, seconds };
 	}
 

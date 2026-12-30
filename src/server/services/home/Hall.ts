@@ -8,6 +8,7 @@ import { Family, FIELD_SLOTS } from "server/services/FamilyService";
 import { FighterService } from "server/services/FighterService";
 import { Resident } from "server/services/home/Resident";
 import { HallFittings } from "server/world/HallFittings";
+import { bossId } from "server/services/CrewService";
 import { aimCue, giveProp } from "server/world/HandProps";
 import { PoolGame, Seat } from "server/services/home/PoolGame";
 import { AT_REST, PoolTable } from "server/world/PoolTable";
@@ -28,7 +29,7 @@ import { Act, Effect, TICS } from "shared/family/home/solo";
 import { Activity, ENTRANCE, whoIsAbout } from "shared/family/home/spots";
 import { Shown, tellId } from "shared/family/home/tells";
 import { Flat, WHITE } from "shared/family/pool/physics";
-import { practiceWay, STRIKES_AFTER } from "shared/family/pool/stance";
+import { practiceShot } from "shared/family/pool/stance";
 import { PoolEnd, PoolView } from "shared/family/pool/view";
 import { PARTS } from "shared/family/wardrobe/outfit";
 import { RemoteName } from "shared/remotes";
@@ -446,7 +447,7 @@ export class Hall {
 		const side = SIDES[person.pastime.spot as keyof typeof SIDES] as (typeof SIDES)[keyof typeof SIDES] | undefined;
 		if (effect === "next song") this.fittings.playSong();
 		else if (effect === "stop song") this.fittings.stopSong();
-		else if (effect === "shoot") task.delay(STRIKES_AFTER, () => this.practice(person));
+		else if (effect === "shoot") this.practice(person);
 		else if (effect === "dart" || effect === "dart good" || effect === "dart bad") {
 			const good = effect === "dart" ? this.rng.nextNumber() < 0.6 : effect === "dart good";
 			task.delay(DART_AFTER, () => games.throwDart(this.handOf(person), anyHit(good, this.rng)));
@@ -501,25 +502,28 @@ export class Hall {
 	private addressBall(person: Person): void {
 		const slate = this.ownTable(person);
 		if (slate === undefined) return;
-		if (slate.lying().size() < 2 || !slate.lying().some(({ id }) => id === WHITE)) slate.show(AT_REST);
-		const white = slate.lying().find(({ id }) => id === WHITE)!;
+		if (slate.lying().size() < 3) slate.show(AT_REST);
 		const { x, z } = this.toWorld(person.pastime.at);
-		const way = practiceWay(white, { x: x - slate.middle.X, z: z - slate.middle.Z });
+		const from = { x: x - slate.middle.X, z: z - slate.middle.Z };
+		const shot = practiceShot(slate.lying(), from) ?? practiceShot(AT_REST, from);
+		if (shot === undefined) return;
+		const { way, white } = shot;
+		slate.show([{ id: WHITE, ...white }, ...slate.lying().filter(({ id }) => id !== WHITE)]);
 		person.practises = way;
-		this.bend(person, slate, { white, way });
+		this.bend(person, slate, shot);
 	}
 
 	private practice(person: Person): void {
 		const { practises } = person;
 		const slate = this.ownTable(person);
-		task.delay(CUE_DOWN - STRIKES_AFTER, () => {
+		task.delay(CUE_DOWN, () => {
 			if (person.practises !== practises) return;
 			person.practises = undefined;
 			if (slate !== undefined) this.bend(person, slate, undefined);
 		});
 		if (slate === undefined || practises === undefined) return;
 		const speed = PRACTICE_SPEED + this.rng.nextNumber() * 5;
-		slate.roll({ x: practises.x * speed, z: practises.z * speed, side: 0, top: 0 });
+		slate.roll({ x: practises.x * speed, z: practises.z * speed, side: 0, top: 0 }, this.bodyOf(person));
 		this.tidyAt = os.clock() + TIDIES_AFTER;
 	}
 
@@ -836,6 +840,11 @@ export class Hall {
 				aims: (one, shot) => {
 					const person = personOf(one);
 					if (person !== undefined) this.bend(person, slate, shot);
+				},
+				bodyOf: (one) => {
+					const person = personOf(one);
+					if (person !== undefined) return this.bodyOf(person);
+					return this.fighters.get(bossId(this.family.id))?.model;
 				},
 				isThere: (one) => personOf(one)?.stopsAt !== undefined,
 				isFree: ({ recruit }, to) => {

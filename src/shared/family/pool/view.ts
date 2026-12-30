@@ -11,6 +11,9 @@ export interface PoolRoll {
 	readonly things: ReadonlyArray<{ readonly id: number; readonly thing: PVInstance }>;
 	readonly balls: ReadonlyArray<Ball>;
 	readonly stroke: Stroke;
+	/** Whose cue it is, and how long that takes to get to the ball. Both are drawn from this one message. */
+	readonly by?: Model;
+	readonly after: number;
 }
 /** Only for whoever is playing. The Boss is always 0 in the frame. */
 export interface PoolView {
@@ -42,6 +45,8 @@ export interface PoolShot {
 }
 export type PoolAsk =
 	| ({ readonly kind: "shoot" } & PoolShot)
+	/** Only so the Boss can walk to where they will need to stand. */
+	| ({ readonly kind: "aim" } & PoolShot)
 	| { readonly kind: "leave" }
 	| { readonly kind: "wake" }
 	| { readonly kind: "again" };
@@ -79,6 +84,6 @@ export function readAsk(value: unknown): PoolAsk | undefined {
 	if (!typeIs(value, "table")) return undefined;
 	const { kind } = value as { kind?: unknown };
 	if (kind === "leave" || kind === "wake" || kind === "again") return { kind };
-	const shot = kind === "shoot" ? readShot(value) : undefined;
-	return shot !== undefined ? { kind: "shoot", ...shot } : undefined;
+	const shot = kind === "shoot" || kind === "aim" ? readShot(value) : undefined;
+	return shot !== undefined ? { kind: kind === "aim" ? "aim" : "shoot", ...shot } : undefined;
 }

@@ -34,7 +34,7 @@ const raids = new RaidController();
 new FamilyController(hud);
 startMovers();
 startGlides();
-new PoolController(hud);
+new PoolController(hud, poser.cues);
 startDriveCamera();
 startCinematics(poser);
 

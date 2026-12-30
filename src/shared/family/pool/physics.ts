@@ -68,12 +68,14 @@ export interface Pocket extends Flat {
 	readonly drop: number;
 	readonly middle: boolean;
 }
+/** Just inside the hole everybody can see, which is 0.34 wide. */
+const DROP = 0.32;
 const corner = (x: number, z: number): Pocket => ({
-	...{ x: x * (SIDE + 0.17), z: z * (END + 0.17), drop: 0.27, middle: false },
+	...{ x: x * (SIDE + 0.17), z: z * (END + 0.17), drop: DROP, middle: false },
 	mouth: { x: x * (SIDE - 0.05), z: z * (END - 0.05) },
 });
 const halfway = (x: number): Pocket => ({
-	...{ x: x * (SIDE + 0.33), z: 0, drop: 0.27, middle: true },
+	...{ x: x * (SIDE + 0.33), z: 0, drop: DROP, middle: true },
 	mouth: { x: x * SIDE, z: 0 },
 });
 export const POCKETS: ReadonlyArray<Pocket> = [

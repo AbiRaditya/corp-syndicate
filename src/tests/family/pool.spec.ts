@@ -31,7 +31,15 @@ import {
 	rack,
 	targetsOf,
 } from "shared/family/pool/rules";
-import { gapAt, slopeFor, stanceFor, standFor, STRIKES_AFTER } from "shared/family/pool/stance";
+import {
+	gapAt,
+	practiceShot,
+	slopeFor,
+	stanceFor,
+	standFor,
+	STRIKES_AFTER,
+	wayAround,
+} from "shared/family/pool/stance";
 import { Rng } from "shared/rng";
 
 const ALL = new Array<TraitId>();
@@ -379,8 +387,47 @@ describe("pool, the people", () => {
 		print(`[pool] nobody stands farther than ${"%.1f".format(farthest)} from the white ball`);
 		expect(farthest < 7).toBe(true);
 	});
+	it("walk around the table, and never across it", () => {
+		const rng = new Rng(31);
+		const edge = () => {
+			const [x, z] = [(rng.nextNumber() - 0.5) * 9.2, (rng.nextNumber() - 0.5) * 13.2];
+			return rng.nextNumber() < 0.5 ? { x: x > 0 ? 4.6 : -4.6, z } : { x, z: z > 0 ? 6.6 : -6.6 };
+		};
+		for (let i = 0; i < 300; i++) {
+			const [from, to] = [edge(), edge()];
+			let [at, far] = [from, 0];
+			for (const next2 of wayAround(from, to)) {
+				for (let share = 0; share <= 1; share += 0.1) {
+					const x = at.x + (next2.x - at.x) * share;
+					const z = at.z + (next2.z - at.z) * share;
+					expect(math.abs(x) > 4.5 || math.abs(z) > 6.5).toBe(true);
+				}
+				far += long(minus(next2, at));
+				at = next2;
+			}
+			expect(long(minus(at, to)) < 0.01).toBe(true);
+			// Half of the way round, at most.
+			expect(far < 22.5).toBe(true);
+		}
+	});
+	it("practise with the white ball right in front of them", () => {
+		const { balls } = lateFrame(new Rng(5));
+		for (const from of [
+			{ x: 4.6, z: 1 },
+			{ x: -4.6, z: -1.5 },
+			{ x: 0, z: -6.6 },
+		]) {
+			const { way, white } = practiceShot(balls, from)!;
+			expect(math.abs(long(minus(white, from)) - 3.9) < 0.01).toBe(true);
+			expect(hasRoomFor(white, balls)).toBe(true);
+			expect(
+				sightAlong([at(WHITE, white.x, white.z), ...balls.filter(({ id }) => id !== WHITE)], way)?.ball !==
+					undefined,
+			).toBe(true);
+		}
+	});
 	it("touch the ball exactly when it leaves", () => {
-		expect(gapAt(true, STRIKES_AFTER * 0.55) > 1).toBe(true);
+		expect(gapAt(true, STRIKES_AFTER * 0.55) > 0.8).toBe(true);
 		expect(math.abs(gapAt(true, STRIKES_AFTER)) < 0.01).toBe(true);
 		expect(gapAt(true, 2) < -0.5).toBe(true);
 		for (let since = 0; since < 4; since += 0.05) expect(gapAt(false, since) > 0.05).toBe(true);

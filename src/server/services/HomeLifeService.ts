@@ -17,6 +17,8 @@ import { farewellFor, finishFarewell, waitingFarewell } from "shared/family/home
 import { attempt, HANDS, Hidden, hide, WAYS } from "shared/family/home/games";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
 import { HALL_SPOTS, Prop } from "shared/family/home/spots";
+import { Flat, OUTER } from "shared/family/pool/physics";
+import { wayAround } from "shared/family/pool/stance";
 import { PoolAsk, PoolEnd, PoolView } from "shared/family/pool/view";
 import { answerTo, Conversation, talkTo } from "shared/family/home/talk";
 import { RemoteName } from "shared/remotes";
@@ -38,7 +40,9 @@ const LOOKS_ON_WITHIN = 24;
 /** This far from where they were asked, the Boss has walked away. */
 const WALKED_OFF = 6;
 /** A table is long, and whoever plays walks around it. */
-const LEFT_TABLE = 15;
+const WALKS_AT_MOST = 3;
+const NEAR_ENOUGH = 0.9;
+const LEFT_TABLE = 18;
 const MOST_NAMES = 4;
 /** What the Boss holds is put away again after this. */
 const PUT_AWAY_AFTER = 1.6;
@@ -64,6 +68,11 @@ export class HomeLifeService {
 	private readonly asked = new Map<Family, Asked>();
 	/** Where the Boss is playing pool. */
 	private readonly tables = new Map<Family, Point>();
+	/** The Boss on the way around the table. */
+	private readonly walks = new Map<
+		Family,
+		{ route: Array<Vector3>; readonly faces: Vector3; readonly giveUpAt: number }
+	>();
 	private gestures = 0;
 
 	constructor(
@@ -100,6 +109,7 @@ export class HomeLifeService {
 		for (const [family, hall] of this.halls) {
 			if (!this.isAbout(family)) continue;
 			this.noticeLeaving(family, hall);
+			this.keepWalking(family);
 			hall.step();
 		}
 	}
@@ -151,6 +161,7 @@ export class HomeLifeService {
 		this.riddles.delete(family);
 		this.asked.delete(family);
 		this.tables.delete(family);
+		this.walks.delete(family);
 	}
 
 	// ── What the Boss can do here ──────────────────────────────────────────
@@ -324,12 +335,39 @@ export class HomeLifeService {
 		const away = match.away();
 		const boss = this.fighters.get(bossId(family.id));
 		if (boss !== undefined) aimCue(boss.model, undefined);
-		this.fighters.place(
-			bossId(family.id),
-			{ x: middle.X + away * 4.8, z: middle.Z + 3.4 },
-			0,
-			new Vector3(-away, 0, -0.5).Unit,
-		);
+		this.walkTo(family, middle, { x: away * (OUTER.x + 1.6), z: 3.4 });
+	}
+
+	/** Around the table, on their own two feet. */
+	private walkTo(family: Family, middle: Vector3, to: Flat): void {
+		const boss = this.fighters.get(bossId(family.id));
+		if (boss === undefined) return;
+		const { x, z } = this.fighters.pointOf(boss);
+		const from = { x: x - middle.X, z: z - middle.Z };
+		const inWorld = (at: Flat) => new Vector3(middle.X + at.x, boss.root.Position.Y, middle.Z + at.z);
+		this.walks.set(family, {
+			route: wayAround(from, to).map(inWorld),
+			faces: middle,
+			giveUpAt: os.clock() + WALKS_AT_MOST,
+		});
+	}
+
+	private keepWalking(family: Family): void {
+		const walk = this.walks.get(family);
+		const boss = this.fighters.get(bossId(family.id));
+		if (walk === undefined || boss === undefined) return;
+		const { faces, giveUpAt, route } = walk;
+		const flat = new Vector3(1, 0, 1);
+		while (route.size() > 0 && route[0].sub(boss.root.Position).mul(flat).Magnitude < NEAR_ENOUGH) route.remove(0);
+		if (route.size() > 0 && os.clock() < giveUpAt) {
+			boss.humanoid.MoveTo(route[0]);
+			return;
+		}
+		// There, or something is in the way. Either way they turn to the table.
+		this.walks.delete(family);
+		const at = this.fighters.pointOf(boss);
+		boss.humanoid.MoveTo(boss.root.Position);
+		this.fighters.place(boss.setup.id, at, 0, faces.sub(boss.root.Position).mul(flat).Unit);
 	}
 
 	/** Everything the player does at the table. Whether it counts is up to the game. */
@@ -341,9 +379,13 @@ export class HomeLifeService {
 		if (ask.kind === "leave") hall.cut();
 		else if (ask.kind === "wake") match.wakeUp();
 		else if (ask.kind === "again") match.again(os.clock());
-		else {
+		else if (ask.kind === "aim") {
+			const stand = match.standsFor(ask);
+			if (stand !== undefined) this.walkTo(family, match.middle(), stand);
+		} else {
 			const stand = match.standsFor(ask);
 			if (stand === undefined) return;
+			this.walks.delete(family);
 			const middle = match.middle();
 			const { x, z } = ask.stroke;
 			const ahead = new Vector3(x, 0, z).Unit;

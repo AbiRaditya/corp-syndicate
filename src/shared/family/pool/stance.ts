@@ -4,7 +4,8 @@
  * from where the white ball lies and which way it goes.
  */
 
-import { along, dot, Flat, long, minus, OUTER, RADIUS, unit } from "shared/family/pool/physics";
+import { along, Ball, dot, Flat, long, minus, OUTER, RADIUS, unit, WHITE } from "shared/family/pool/physics";
+import { hasRoomFor } from "shared/family/pool/rules";
 
 /** From the edge of the table to the middle of somebody who is about to lean over it. */
 const STANDS_OFF = 1.6;
@@ -13,7 +14,7 @@ const REACHES = 5.2;
 const LEANS_ACROSS = 1.9;
 /** A body leaning over the table comes this near to it. */
 const HIP_ROOM = 0.6;
-const BESIDE = 0.7;
+const BESIDE = 0.95;
 
 export const rightOf = ({ x, z }: Flat): Flat => ({ x: -z, z: x });
 
@@ -61,7 +62,42 @@ export function stanceFor(white: Flat, way: Flat, from: Flat): Stance {
 	for (let share = 0; share <= 1 && inTable(at); share += 0.05)
 		at = { x: wanted.x + (from.x - wanted.x) * share, z: wanted.z + (from.z - wanted.z) * share };
 	const beside = -dot(minus(at, white), right);
-	return { at, turned: 24 + math.clamp((beside - BESIDE) * 16, -78, 40) };
+	return { at, turned: 26 + math.clamp((beside - BESIDE) * 16, -78, 40) };
+}
+
+/**
+ * Around the table from one side to another, and never across it. Both ends
+ * are where somebody stands, and the way is the shorter one of the two.
+ */
+export function wayAround(from: Flat, to: Flat): Array<Flat> {
+	const wide = OUTER.x + STANDS_OFF;
+	const deep = OUTER.z + STANDS_OFF;
+	const round = (wide + deep) * 4;
+	// Every place on the edge as one number, clockwise from the far left corner.
+	const placeOf = ({ x, z }: Flat): number => {
+		const gaps = [math.abs(z + deep), math.abs(x - wide), math.abs(z - deep), math.abs(x + wide)];
+		const side = gaps.indexOf(math.min(...gaps));
+		const [across, down] = [math.clamp(x, -wide, wide), math.clamp(z, -deep, deep)];
+		if (side === 0) return across + wide;
+		if (side === 1) return wide * 2 + down + deep;
+		if (side === 2) return wide * 2 + deep * 2 + (wide - across);
+		return wide * 4 + deep * 2 + (deep - down);
+	};
+	const corners = [
+		{ far: 0, at: { x: -wide, z: -deep } },
+		{ far: wide * 2, at: { x: wide, z: -deep } },
+		{ far: wide * 2 + deep * 2, at: { x: wide, z: deep } },
+		{ far: wide * 4 + deep * 2, at: { x: -wide, z: deep } },
+	];
+	const start = placeOf(from);
+	const ahead = (placeOf(to) - start + round) % round;
+	const clockwise = ahead <= round / 2;
+	const goes = clockwise ? ahead : round - ahead;
+	const past = corners
+		.map(({ at, far }) => ({ at, far: (clockwise ? far - start + round : start - far + round) % round }))
+		.filter(({ far }) => far > 0.05 && far < goes - 0.05);
+	past.sort((a, b) => a.far < b.far);
+	return [...past.map(({ at }) => at), to];
 }
 
 // ── The cue ────────────────────────────────────────────────────────────────
@@ -71,12 +107,12 @@ export const CUE_LONG = 5.6;
 /** The tip meets the ball this long after somebody begins to strike. */
 export const STRIKES_AFTER = 0.45;
 const PRACTICE = 0.85;
-const DRAWN = 1.1;
-const THROUGH = 0.62;
+const DRAWN = 0.85;
+const THROUGH = 0.6;
 
 /** How far the tip is from the white ball. Below nothing it has gone through where the ball was. */
 export function gapAt(strikes: boolean, since: number): number {
-	if (!strikes) return 0.1 + 0.3 * (1 - math.cos((since / PRACTICE) * math.pi * 2));
+	if (!strikes) return 0.1 + 0.24 * (1 - math.cos((since / PRACTICE) * math.pi * 2));
 	const back = STRIKES_AFTER * 0.55;
 	if (since < back) return 0.1 + (DRAWN - 0.1) * math.sin((since / back) * (math.pi / 2));
 	if (since < STRIKES_AFTER) {
@@ -93,8 +129,23 @@ export function slopeFor(white: Flat, way: Flat): number {
 	return math.clamp((RADIUS + 0.05) / math.max(0.3, math.min(toSide, toEnd)), 0.08, 0.42);
 }
 
-/** Straight at the white ball from where somebody happens to stand. */
-export function practiceWay(white: Flat, from: Flat): Flat {
-	const way = minus(white, from);
-	return long(way) > 0.1 ? unit(way) : { x: 0, z: -1 };
+/** A comfortable distance for somebody who may put the white ball where they like. */
+const COMFORTABLE = 3.9;
+
+/** All by themselves: the white ball right in front of them, and something behind it to play at. */
+export function practiceShot(
+	balls: ReadonlyArray<Ball>,
+	from: Flat,
+): { readonly white: Flat; readonly way: Flat } | undefined {
+	const others = balls.filter(({ id }) => id !== WHITE);
+	let best: { readonly white: Flat; readonly way: Flat } | undefined;
+	let least = math.huge;
+	for (const target of others) {
+		const way = unit(minus(target, from));
+		const white = along(from, way, COMFORTABLE);
+		const far = long(minus(target, white));
+		if (long(minus(target, from)) < COMFORTABLE + 0.6 || !hasRoomFor(white, others) || far > least) continue;
+		[best, least] = [{ white, way }, far];
+	}
+	return best;
 }

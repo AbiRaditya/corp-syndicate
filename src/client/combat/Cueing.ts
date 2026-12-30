@@ -7,13 +7,25 @@
 
 import { CueStick } from "client/cueStick";
 import { RADIUS } from "shared/family/pool/physics";
-import { CUE_LONG, gapAt, rightOf, slopeFor, stanceFor } from "shared/family/pool/stance";
+import { CUE_LONG, gapAt, rightOf, slopeFor, stanceFor, STRIKES_AFTER } from "shared/family/pool/stance";
 import { CUE_KIND, CueAttribute, PROP } from "shared/tags";
 
 const RunService = game.GetService("RunService");
 const UP = Vector3.yAxis;
-/** Per second, down to the table and up again. */
-const BENDS = 11;
+/** Per second: down to the table, in a hurry when the ball is about to go, and up again. */
+const BENDS = 9;
+const HURRIES = 18;
+const RISES = 4.5;
+/** On the way up the cue comes back from the ball first, this far and this fast. */
+const DRAWS_BACK = 1.3;
+const DRAWS_BACK_IN = 0.3;
+/** One foot in front of the other, in degrees at the hip and the knee. */
+const FRONT_LEG = [20, -26] as const;
+const BACK_LEG = [-18, -8] as const;
+const FAR_BACK_LEG = [-34, -4] as const;
+const FAR = 4.9;
+/** The hand that lies flat is this much under the cue. */
+const UNDER = 0.19;
 /** How far apart the two hands are on it at least, and how little may stick out behind. */
 const HANDS_APART = 1.7;
 const BEHIND_HAND = 0.75;
@@ -45,11 +57,14 @@ interface Hold {
 	/** 1 is all the way down at the table. */
 	down: number;
 	shot: Shot | undefined;
-	/** Since when they have been striking, or lining up. */
-	since: number;
-	strikes: boolean;
-	tip: Vector3;
-	butt: Vector3;
+	/** For how long they have been lining up, and since the final stroke began. */
+	practised: number;
+	struck: number | undefined;
+	/** For how long they have been on their way up. */
+	risen: number;
+	/** How far behind the ball the back hand is, and how much the cue climbs. */
+	grip: number;
+	slope: number;
 	/** Frames since a body last asked for it. The clock is not the same while bodies are worked out. */
 	unseen: number;
 }
@@ -72,7 +87,7 @@ export class Cueing {
 	private readonly holds = new Map<Model, Hold>();
 
 	constructor() {
-		RunService.PreRender.Connect(() => this.draw());
+		RunService.PreRender.Connect((dt) => this.draw(dt));
 	}
 
 	/** Whether they have a cue in their hands. */
@@ -80,22 +95,30 @@ export class Cueing {
 		return model.FindFirstChild(PROP)?.GetAttribute("Kind") === CUE_KIND;
 	}
 
+	/** The final stroke. The ball is told by the same message, so both of them count from here. */
+	public strike(model: Model): void {
+		const hold = this.holds.get(model);
+		if (hold !== undefined) hold.struck = 0;
+	}
+
 	/** Where the hips go for a shot, on top of how they stand. Nothing when they are not at the table. */
-	public lean(body: CueBody, strikes: boolean, now: number, dt: number): CFrame | undefined {
+	public lean(body: CueBody, dt: number): CFrame | undefined {
 		const { model, root } = body;
 		const prop = model.FindFirstChild(PROP);
 		if (prop?.GetAttribute("Kind") !== CUE_KIND) return undefined;
 		let hold = this.holds.get(model);
 		if (hold === undefined) {
-			const idle = {
+			hold = {
+				body,
 				down: 0,
 				shot: undefined,
-				since: now,
-				strikes: false,
-				tip: Vector3.zero,
-				butt: Vector3.zero,
+				practised: 0,
+				struck: undefined,
+				risen: 0,
+				grip: 4,
+				slope: 0.1,
+				unseen: 0,
 			};
-			hold = { body, unseen: 0, ...idle };
 			this.holds.set(model, hold);
 		}
 		hold.unseen = 0;
@@ -103,22 +126,29 @@ export class Cueing {
 		const middle = prop.GetAttribute(CueAttribute.Table);
 		const aims = typeIs(line, "CFrame") && typeIs(middle, "Vector3");
 		if (aims) {
-			if (hold.shot === undefined || (strikes && !hold.strikes)) {
-				hold.since = now;
-				hold.strikes = strikes;
+			if (hold.shot === undefined || hold.risen > 0) {
+				hold.practised = 0;
+				// A stroke of long ago belongs to another shot.
+				if (hold.struck !== undefined && hold.struck > STRIKES_AFTER) hold.struck = undefined;
 			}
+			hold.risen = 0;
 			hold.shot = { white: line.Position, way: line.LookVector, middle };
-		}
-		hold.down += ((aims ? 1 : 0) - hold.down) * (1 - math.exp(-BENDS * dt));
+		} else if (hold.shot !== undefined && hold.risen === 0) hold.risen = 0.001;
+		const speed = !aims ? RISES : hold.struck !== undefined ? HURRIES : BENDS;
+		// The cue comes back first, and only then does the back.
+		if (aims || hold.risen > DRAWS_BACK_IN * 0.6)
+			hold.down += ((aims ? 1 : 0) - hold.down) * (1 - math.exp(-speed * dt));
 		if (!aims && hold.down < 0.02) {
 			hold.down = 0;
 			hold.shot = undefined;
+			hold.struck = undefined;
 		}
 		if (hold.shot === undefined) return undefined;
 		const { middle: at, way, white } = hold.shot;
 		const inTable = (v: Vector3) => flat(v.sub(at));
 		const stance = stanceFor(inTable(white), flat(way), inTable(root.Position));
-		const to = new Vector3(at.X + stance.at.x, root.Position.Y, at.Z + stance.at.z);
+		// Feet apart, so a little lower.
+		const to = new Vector3(at.X + stance.at.x, root.Position.Y - 0.1, at.Z + stance.at.z);
 		const right = rightOf(flat(way));
 		const angle = math.rad(stance.turned);
 		const faces = way.mul(math.cos(angle)).add(new Vector3(right.x, 0, right.z).mul(math.sin(angle)));
@@ -126,50 +156,69 @@ export class Cueing {
 		return new CFrame().Lerp(root.CFrame.Orthonormalize().ToObjectSpace(wanted), hold.down);
 	}
 
-	/** Back, head and both arms, once the hips are where they belong. */
-	public reach(body: CueBody, now: number): void {
+	/** Back, head, legs and both arms, once the hips are where they belong. */
+	public reach(body: CueBody): void {
 		const hold = this.holds.get(body.model);
 		if (hold?.shot === undefined || hold.down <= 0) return;
 		const { hips, jointOf, root } = body;
 		const [waist, neck] = [jointOf("Waist"), jointOf("Neck")];
 		if (hips === undefined || waist === undefined || neck === undefined) return;
-		const { down, shot, since, strikes } = hold;
+		const { down, shot } = hold;
 		const { middle, way, white } = shot;
 		const lower = hang(root.CFrame, hips);
 		// Farther down when the ball is farther away.
 		const behind = white.sub(lower.Position).Dot(way);
-		const bend = -math.clamp(46 + (behind - 3) * 13, 46, 72);
+		const bend = -math.clamp(38 + (behind - 3.4) * 15, 38, 70);
 		waist.Transform = waist.Transform.Lerp(CFrame.Angles(math.rad(bend), 0, 0), down);
 		const chest = hang(lower, waist);
+		this.leg(body, "Left", FRONT_LEG, down);
+		this.leg(body, "Right", behind > FAR ? FAR_BACK_LEG : BACK_LEG, down);
 
 		const slope = slopeFor(flat(white.sub(middle)), flat(way));
 		const on = (back: number) => white.sub(way.mul(back)).add(UP.mul(slope * back));
-		const gap = RADIUS + gapAt(strikes, now - since);
 		const shoulder = (side: Limb) =>
 			chest.mul(jointOf(`${side}Shoulder`)?.Attachment0?.CFrame ?? new CFrame()).Position;
 		const [left, right] = [shoulder("Left"), shoulder("Right")];
-		const grip = math.clamp(white.sub(right).Dot(way) + 0.25, 3, LONGEST - BEHIND_HAND - 0.4);
-		const bridge = math.clamp(white.sub(left).Dot(way) - 1.5, 0.85, grip - HANDS_APART);
-		hold.tip = on(gap);
-		hold.butt = on(math.max(gap + CUE_LONG, grip + gap + BEHIND_HAND));
+		// The upper arm goes back, and the forearm hangs from it.
+		const grip = math.clamp(white.sub(right).Dot(way) + 0.8, 3, LONGEST - BEHIND_HAND - 0.4);
+		const bridge = math.clamp(white.sub(left).Dot(way) - 1.65, 0.95, grip - HANDS_APART);
+		hold.grip = grip;
+		hold.slope = slope;
 
 		// Eyes along the cue.
 		const head = chest.mul(neck.Attachment0!.CFrame).Position;
 		const looks = CFrame.lookAt(head, white.add(way.mul(1.5)));
 		neck.Transform = neck.Transform.Lerp(turnFor(chest, neck, looks), down);
-		// The bridge lies on the cloth or on the wood, just under the cue. The other elbow is up in the air.
-		this.arm(body, "Left", chest, on(bridge).sub(UP.mul(0.1)), UP.mul(0.5).sub(way), way, down);
-		this.arm(body, "Right", chest, on(grip + gap), UP.sub(way.mul(0.5)), way, down);
+		// The bridge lies flat, and the cue on top of it. The other hand is around the cue, under its elbow.
+		const flatHand = CFrame.lookAt(Vector3.zero, way);
+		this.arm(body, "Left", chest, on(bridge).sub(UP.mul(UNDER)), flatHand, UP.mul(0.6).sub(way), down);
+		this.arm(body, "Right", chest, on(grip + this.gapOf(hold)), flatHand, UP.mul(0.5).sub(way), down);
 	}
 
-	/** Bends one arm so that its hand gets there. `elbow` is the side the elbow points to. */
+	/** How far the tip is from the ball right now. */
+	private gapOf({ practised, risen, struck }: Hold): number {
+		const gap = struck !== undefined ? gapAt(true, struck) : gapAt(false, practised);
+		return RADIUS + gap + DRAWS_BACK * math.min(1, risen / DRAWS_BACK_IN);
+	}
+
+	private leg({ jointOf }: CueBody, side: Limb, [hip, knee]: readonly [number, number], down: number): void {
+		const turns = [
+			[jointOf(`${side}Hip`), hip],
+			[jointOf(`${side}Knee`), knee],
+			[jointOf(`${side}Ankle`), -(hip + knee)],
+		] as const;
+		for (const [joint, angle] of turns)
+			if (joint !== undefined) joint.Transform = joint.Transform.Lerp(CFrame.Angles(math.rad(angle), 0, 0), down);
+	}
+
+	/** Bends one arm so that its hand gets there, turned like this. `elbow` is the side the elbow points to. */
 	private arm(
 		{ jointOf }: CueBody,
 		side: Limb,
 		chest: CFrame,
 		target: Vector3,
+		hand: CFrame,
 		elbow: Vector3,
-		way: Vector3,
 		down: number,
 	): void {
 		const [first, second, third] = [jointOf(`${side}Shoulder`), jointOf(`${side}Elbow`), jointOf(`${side}Wrist`)];
@@ -177,11 +226,10 @@ export class Cueing {
 		const from = chest.mul(first.Attachment0!.CFrame).Position;
 		const upper = second.Attachment0!.Position.sub(first.Attachment1!.Position).Magnitude;
 		const lower = third.Attachment0!.Position.sub(second.Attachment1!.Position).Magnitude;
-		// The hand itself is on the cue, and the wrist a little before it.
-		const wrist = target.sub(target.sub(from).Unit.mul(third.Attachment1!.Position.Magnitude * 0.7));
-		const way2 = wrist.sub(from);
-		const far = math.clamp(way2.Magnitude, math.abs(upper - lower) + 0.05, (upper + lower) * STRETCH);
-		const ahead = way2.Unit;
+		const wrist = target.add(hand.VectorToWorldSpace(third.Attachment1!.Position));
+		const reaching = wrist.sub(from);
+		const far = math.clamp(reaching.Magnitude, math.abs(upper - lower) + 0.05, (upper + lower) * STRETCH);
+		const ahead = reaching.Unit;
 		const cos = math.clamp((upper * upper + far * far - lower * lower) / (2 * upper * far), -1, 1);
 		const aside = elbow.sub(ahead.mul(elbow.Dot(ahead)));
 		const out = aside.Magnitude > 0.01 ? aside.Unit : chest.UpVector;
@@ -200,19 +248,17 @@ export class Cueing {
 		};
 		const arm = turns(first, chest, limb(u));
 		const forearm = turns(second, arm, limb(f));
-		// Fingers towards the ball for the bridge, around the cue for the other.
-		const fingers = side === "Left" ? way : UP.mul(-1);
-		const palm = side === "Left" ? UP : way;
-		const y = fingers.mul(-1);
-		const z = palm.sub(y.mul(palm.Dot(y))).Unit;
-		turns(third, forearm, CFrame.fromMatrix(Vector3.zero, y.Cross(z), y, z));
+		turns(third, forearm, hand);
 	}
 
 	/** The cues themselves, drawn from where the hands have ended up. */
-	private draw(): void {
+	private draw(dt: number): void {
 		for (const [model, hold] of this.holds) {
 			hold.unseen += 1;
-			const { body, butt, down, tip } = hold;
+			const { body, down, grip, shot, slope } = hold;
+			hold.practised += dt;
+			if (hold.struck !== undefined) hold.struck += dt;
+			if (hold.risen > 0) hold.risen += dt;
 			const hand = model.FindFirstChild("RightHand");
 			if (hold.unseen > FORGOTTEN || model.Parent === undefined || hand === undefined || !hand.IsA("BasePart")) {
 				hold.stick?.destroy();
@@ -227,7 +273,19 @@ export class Cueing {
 			const restTip = held.add(straight.mul(CUE_LONG - reach));
 			const restButt = held.sub(straight.mul(reach));
 			hold.stick ??= new CueStick();
-			hold.stick.lay(restTip.Lerp(tip, down), restButt.Lerp(butt, down), hand.LocalTransparencyModifier);
+			const glass = hand.LocalTransparencyModifier;
+			if (shot === undefined) {
+				hold.stick.lay(restTip, restButt, glass);
+				continue;
+			}
+			const { way, white } = shot;
+			const on = (back: number) => white.sub(way.mul(back)).add(UP.mul(slope * back));
+			const gap = this.gapOf(hold);
+			const [tip, butt] = [on(gap), on(math.max(gap + CUE_LONG, grip + gap + BEHIND_HAND))];
+			// It stays in line for as long as they are down, and swings up only at the end.
+			const share = math.clamp((down - 0.15) / 0.6, 0, 1);
+			const inLine = share * share * (3 - 2 * share);
+			hold.stick.lay(restTip.Lerp(tip, inLine), restButt.Lerp(butt, inLine), glass);
 		}
 	}
 }

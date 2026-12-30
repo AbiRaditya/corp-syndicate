@@ -236,12 +236,19 @@ export class PoolController {
 		if (mine) this.takeTurn(view.frame);
 		// Only a ball in hand is where the player has put it.
 		else if (view.phase === "yours" && view.frame.inHand === "no") this.white = whiteOf(view.frame);
+		if (view.phase === "yours" && view.frame.inHand === "no") this.putBack(view);
 		if (!first) return;
 		this.behind = false;
 		this.hud.setShown(false, "pool");
 		pauseInput(true);
 		showRobloxScreens(false);
 		this.drawn.Parent = Workspace;
+	}
+
+	/** It may still be drawn where the player last carried it. */
+	private putBack({ frame, middle }: PoolView): void {
+		const { x, z } = whiteOf(frame);
+		this.things.get(WHITE)?.PivotTo(new CFrame(middle.X + x, middle.Y, middle.Z + z));
 	}
 
 	private takeTurn(frame: Frame): void {

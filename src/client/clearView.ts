@@ -24,7 +24,8 @@ export class ClearView {
 			const along = far > 0 ? from.Dot(way.Unit) : 0;
 			const aside = from.sub(way.Unit.mul(along)).Magnitude;
 			const between = along > 0 && along < far - PART_OF_IT && aside < WIDE;
-			if (!between && from.Magnitude > room) continue;
+			// Whoever looks along their own cue does not see themselves.
+			if (!between && from.Magnitude > room && !isBoss) continue;
 			for (const part of model.GetDescendants()) if (part.IsA("BasePart")) near.add(part);
 		}
 		for (const part of this.faded) if (!near.has(part)) part.LocalTransparencyModifier = 0;

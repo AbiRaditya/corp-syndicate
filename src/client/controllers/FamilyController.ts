@@ -114,9 +114,13 @@ export class FamilyController {
 			this.card = card as CardView;
 			this.render();
 		});
-		waitForRemote(RemoteName.Talk).OnClientEvent.Connect((talk) => {
+		waitForRemote(RemoteName.Talk).OnClientEvent.Connect((talk?: Conversation) => {
+			if (talk === undefined) {
+				this.dropGame();
+				return;
+			}
 			this.open = false;
-			this.talk = talk as Conversation;
+			this.talk = talk;
 			this.render();
 		});
 		this.challengeRemote.OnClientEvent.Connect((invitation) => {
@@ -133,6 +137,14 @@ export class FamilyController {
 			this.waiting = undefined;
 			this.render();
 		});
+		this.render();
+	}
+
+	/** The Boss walked away from a game. Anything else they were asked stays. */
+	private dropGame(): void {
+		const about = this.talk?.about;
+		if (about !== "shot" && about !== "throw" && about !== "hand") return;
+		this.talk = undefined;
 		this.render();
 	}
 

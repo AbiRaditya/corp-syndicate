@@ -31,6 +31,13 @@ const FAREWELL_AFTER = 3;
 const TALKS_FOR = 9;
 /** Somebody this near has an opinion about it. */
 const LOOKS_ON_WITHIN = 24;
+/** This far from where they were asked, the Boss has walked away. */
+const WALKED_OFF = 6;
+
+interface Asked {
+	readonly about: Conversation["about"];
+	readonly at: Point;
+}
 
 interface Riddle {
 	readonly id: number;
@@ -42,6 +49,8 @@ export class HomeLifeService {
 	private readonly rng = new Rng(os.time() + 5);
 	private readonly mourning = new Set<Family>();
 	private readonly riddles = new Map<Family, Riddle>();
+	/** What the Boss was asked to join in with, and where they stood. */
+	private readonly asked = new Map<Family, Asked>();
 	private gestures = 0;
 
 	constructor(
@@ -75,7 +84,22 @@ export class HomeLifeService {
 
 	/** Call it often. Nobody does much, and only while the Boss is at home. */
 	public step(): void {
-		for (const [family, hall] of this.halls) if (this.isAbout(family)) hall.step();
+		for (const [family, hall] of this.halls) {
+			if (!this.isAbout(family)) continue;
+			this.noticeLeaving(family, hall);
+			hall.step();
+		}
+	}
+
+	/** Walking away is an answer too. The question goes, and so does whoever was waiting for it. */
+	private noticeLeaving(family: Family, hall: Hall): void {
+		const asked = this.asked.get(family);
+		if (asked === undefined) return;
+		const now = hall.bossSpot();
+		if (now !== undefined && distance(now, asked.at) < WALKED_OFF) return;
+		this.asked.delete(family);
+		if (this.riddles.delete(family)) hall.cut();
+		this.remotes.get(RemoteName.Talk)!.FireClient(family.player, undefined);
 	}
 
 	/** On the first visit after someone is gone for good. */
@@ -98,6 +122,7 @@ export class HomeLifeService {
 		this.halls.get(family)?.close();
 		this.halls.delete(family);
 		this.riddles.delete(family);
+		this.asked.delete(family);
 	}
 
 	// ── What the Boss can do here ──────────────────────────────────────────
@@ -154,12 +179,23 @@ export class HomeLifeService {
 		});
 	}
 
+	/** Ask the Boss to join in. It holds for as long as they stay. */
+	private ask(family: Family, hall: Hall, talk: Conversation): void {
+		const at = hall.bossSpot();
+		if (at === undefined) return;
+		this.asked.set(family, { about: talk.about, at });
+		this.tell(family, talk);
+	}
+
 	private offerTry(family: Family, hall: Hall, about: TryId): void {
 		const witness = hall.nearest(LOOKS_ON_WITHIN);
 		const place = about === "shot" ? "Pool table" : "Dartboard";
 		const line = witness !== undefined ? "Go on, Boss. Show us." : "Nobody's looking. Perfect.";
 		this.gesture(family, about === "shot" ? "line up" : "aim dart", 6);
-		this.tell(family, { id: witness?.id ?? 0, name: witness?.name ?? place, line, answers: WAYS[about], about });
+		this.ask(family, hall, {
+			...{ id: witness?.id ?? 0, name: witness?.name ?? place, line },
+			...{ answers: WAYS[about], about },
+		});
 	}
 
 	private nextSong(family: Family, hall: Hall): void {
@@ -172,7 +208,7 @@ export class HomeLifeService {
 		hall.invite(partner.id, () => {
 			if (this.halls.get(family) !== hall) return;
 			this.riddles.set(family, { id: partner.id, hidden: riddle.hidden });
-			this.tell(family, {
+			this.ask(family, hall, {
 				...{ id: partner.id, name: partner.name, line: riddle.text },
 				...{ answers: HANDS, about: "hand" as const },
 			});
@@ -186,13 +222,14 @@ export class HomeLifeService {
 	/** What came of a shot, a throw or a guess. */
 	public playAlong(family: Family, about: TryId | "hand", choice: number): void {
 		const hall = this.halls.get(family);
-		if (hall === undefined || !this.isAbout(family)) return;
+		if (hall === undefined || !this.isAbout(family) || this.asked.get(family)?.about !== about) return;
 		if (about === "hand") {
 			this.guess(family, hall, choice);
 			return;
 		}
 		const result = attempt(about, choice, this.rng);
 		if (result === undefined) return;
+		this.asked.delete(family);
 		const witness = hall.nearest(LOOKS_ON_WITHIN);
 		this.gesture(family, about === "shot" ? "shoot" : "throw", 0.8);
 		task.delay(0.8, () => {
@@ -206,6 +243,7 @@ export class HomeLifeService {
 		const riddle = this.riddles.get(family);
 		if (riddle === undefined || HANDS[choice] === undefined) return;
 		this.riddles.delete(family);
+		this.asked.delete(family);
 		const right = choice === riddle.hidden;
 		if (!hall.reveal(riddle.id, right)) return;
 		const where = HANDS[riddle.hidden].lower();

@@ -1,22 +1,35 @@
 import { describe, expect, it } from "../framework";
 import { CHARACTERS } from "shared/crew/traits";
 import { TraitId } from "shared/family/familyTypes";
-import { linesFor } from "shared/family/pool/aim";
+import { linesFor, placeFor } from "shared/family/pool/aim";
 import { calm, errorOf, MINDS, planOf, standFor, Temper } from "shared/family/pool/minds";
 import {
 	Ball,
-	BLACK,
+	EIGHT,
 	END,
 	FASTEST,
 	long,
 	minus,
+	POCKETS,
 	RADIUS,
+	Result,
 	Roll,
 	SIDE,
 	sightAlong,
+	Stroke,
 	WHITE,
 } from "shared/family/pool/physics";
-import { Frame, judge, newFrame, ownBalls, targetsOf } from "shared/family/pool/rules";
+import {
+	Foul,
+	Frame,
+	groupOf,
+	hasRoomFor,
+	HEAD_LINE,
+	judge,
+	lateFrame,
+	rack,
+	targetsOf,
+} from "shared/family/pool/rules";
 import { Rng } from "shared/rng";
 
 const ALL = new Array<TraitId>();
@@ -28,47 +41,60 @@ interface Tally {
 	banks: number;
 	force: number;
 	won: number;
+	fouls: number;
+	games: number;
 }
 
 /** A whole game between two kinds of people, exactly as in the hall. */
-function playOut(a: TraitId, b: TraitId, rng: Rng, tallies?: Map<TraitId, Tally>): { shots: number; winner?: number } {
-	let frame = newFrame(rng, 3, true);
+function playOut(a: TraitId, b: TraitId, rng: Rng, start: Frame, tallies?: Map<TraitId, Tally>) {
+	let frame = start;
 	const tempers: ReadonlyArray<Temper> = [calm(), calm()];
 	const who = [a, b];
 	let shots = 0;
-	while (frame.winner === undefined && shots < 150) {
+	while (frame.winner === undefined && shots < 160) {
 		const { turn } = frame;
-		const plan = planOf(who[turn], frame, tempers[turn], rng);
-		const { x, z } = plan.way;
-		const result = new Roll(frame.balls, { x: x * plan.speed, z: z * plan.speed }).finish();
-		const verdict = judge(frame, result, plan.flies);
+		const { banks, flies, from, pocket, stroke } = planOf(who[turn], frame, tempers[turn], rng);
+		if (from !== undefined) {
+			expect(hasRoomFor(from, frame.balls, frame.inHand)).toBe(true);
+			frame = { ...frame, balls: frame.balls.map((each) => (each.id === WHITE ? { id: WHITE, ...from } : each)) };
+		}
+		const verdict = judge(frame, new Roll(frame.balls, stroke).finish(), pocket, flies);
 		shots += 1;
 		const tally = tallies?.get(who[turn]);
-		if (tally !== undefined) {
+		if (tally !== undefined && !frame.breaks) {
 			tally.shots += 1;
-			tally.pots += verdict.own;
-			tally.banks += plan.banks ? 1 : 0;
-			tally.force += plan.speed;
-			if (verdict.frame.winner === turn) tally.won += 1;
+			tally.pots += verdict.own > 0 || verdict.frame.winner === turn ? 1 : 0;
+			tally.banks += banks ? 1 : 0;
+			tally.fouls += verdict.foul !== undefined ? 1 : 0;
+			tally.force += math.sqrt(stroke.x * stroke.x + stroke.z * stroke.z);
 		}
 		tempers[turn].misses = verdict.own > 0 ? 0 : tempers[turn].misses + 1;
 		tempers[1 - turn].suffered += verdict.own;
-		frame = verdict.frame;
+		frame = verdict.rerack === true ? rack(rng, verdict.frame.turn) : verdict.frame;
 	}
-	return { shots, winner: frame.winner };
+	if (tallies !== undefined)
+		who.forEach((id, index) => {
+			const tally = tallies.get(id)!;
+			tally.games += 1;
+			if (frame.winner === index) tally.won += 1;
+		});
+	return { shots, winner: frame.winner, ends: frame.ends };
 }
 
-const TABLE: ReadonlyArray<Ball> = [
-	{ id: WHITE, x: 0, z: 2.7 },
-	{ id: 1, x: 0, z: 0 },
-	{ id: 4, x: 1.4, z: -3 },
-];
+const hit = (x: number, z: number, side = 0, top = 0): Stroke => ({ x, z, side, top });
+const roll = (balls: ReadonlyArray<Ball>, stroke: Stroke): Result => new Roll(balls, stroke).finish();
+const at = (id: number, x: number, z: number): Ball => ({ id, x, z });
+const whiteOf = ({ left }: Result) => left.find(({ id }) => id === WHITE)!;
+const result = (changes: Partial<Result>): Result => ({
+	...{ left: [at(WHITE, 0, 0)], potted: [], pockets: [], first: 1, reached: true, spread: 5, seconds: 1 },
+	...changes,
+});
 
-describe("pool, the table", () => {
-	it("rolls to the same end every time", () => {
-		const one = new Roll(TABLE, { x: 0.4, z: -9 }).finish();
-		const frames = new Roll(TABLE, { x: 0.4, z: -9 });
-		// A screen draws in uneven frames, and still sees the same shot.
+describe("pool, the balls", () => {
+	it("roll to the same end every time, however a screen draws them", () => {
+		const { balls } = rack(new Rng(4));
+		const one = roll(balls, hit(0.7, -24));
+		const frames = new Roll(balls, hit(0.7, -24));
 		const rng = new Rng(3);
 		while (!frames.isOver()) frames.advance(0.004 + rng.nextNumber() * 0.05);
 		const other = frames.finish();
@@ -78,135 +104,246 @@ describe("pool, the table", () => {
 			expect(each.z).toBe(other.left[index].z);
 		});
 	});
-	it("keeps every ball on the slate, and none inside another", () => {
+	it("stay on the table, and out of each other", () => {
 		const rng = new Rng(11);
-		for (let i = 0; i < 60; i++) {
-			const { balls } = newFrame(rng, 3, true);
+		let slowest = 0;
+		for (let i = 0; i < 24; i++) {
 			const angle = rng.nextNumber() * math.pi * 2;
-			const push = { x: math.cos(angle) * FASTEST, z: math.sin(angle) * FASTEST };
-			const { left, potted, seconds } = new Roll(balls, push).finish();
-			expect(left.size() + potted.size()).toBe(8);
-			expect(seconds < 12).toBe(true);
+			const stroke = hit(
+				math.cos(angle) * FASTEST,
+				math.sin(angle) * FASTEST,
+				rng.nextNumber() * 2 - 1,
+				rng.nextNumber() * 2 - 1,
+			);
+			const { left, potted, seconds } = roll(rack(rng).balls, stroke);
+			expect(left.size() + potted.size()).toBe(16);
+			slowest = math.max(slowest, seconds);
 			for (const each of left) {
-				expect(math.abs(each.x) <= SIDE + 0.01 && math.abs(each.z) <= END + 0.01).toBe(true);
+				expect(math.abs(each.x) <= SIDE + 0.3 && math.abs(each.z) <= END + 0.3).toBe(true);
 				for (const other of left)
-					if (other !== each) expect(long(minus(each, other)) > RADIUS * 2 - 0.06).toBe(true);
+					if (other !== each) expect(long(minus(each, other)) > RADIUS * 2 - 0.03).toBe(true);
 			}
 		}
+		expect(slowest < 16.1).toBe(true);
 	});
-	it("shows what the white ball is going to meet", () => {
-		const sight = sightAlong(TABLE, { x: 0, z: -1 })!;
+	it("stop, follow and come back the way they do on a real table", () => {
+		// Straight on, a yard apart.
+		const balls = [at(WHITE, 0, 1.5), at(1, 0, 0.6)];
+		const contact = 0.6 + RADIUS * 2;
+		const stop = whiteOf(roll(balls, hit(0, -8, 0, -0.12))).z;
+		const follow = whiteOf(roll(balls, hit(0, -8, 0, 0.9))).z;
+		const draw = whiteOf(roll(balls, hit(0, -8, 0, -0.95))).z;
+		expect(math.abs(stop - contact) < 0.35).toBe(true);
+		expect(follow < contact - 0.6).toBe(true);
+		expect(draw > contact + 0.6).toBe(true);
+	});
+	it("leave each other at a right angle when the white one slides", () => {
+		const one = new Roll([at(WHITE, -0.2, 1.2), at(1, 0, 0.6)], hit(0, -9, 0, -0.3));
+		while (one.balls[1].vx === 0 && one.balls[1].vz === 0) one.advance(1 / 240);
+		const [white, red] = one.balls;
+		const square =
+			(white.vx * red.vx + white.vz * red.vz) /
+			math.sqrt((white.vx ** 2 + white.vz ** 2) * (red.vx ** 2 + red.vz ** 2));
+		expect(math.abs(square) < 0.12).toBe(true);
+	});
+	it("take side spin off a cushion", () => {
+		const off = (side: number) => whiteOf(roll([at(WHITE, 0, 1)], hit(5, 0, side))).z;
+		expect(math.abs(off(0) - 1) < 0.05).toBe(true);
+		expect(math.abs(off(1) - off(-1)) > 0.5).toBe(true);
+	});
+	it("fall into a pocket they are sent to, and stay out of one they only just miss", () => {
+		POCKETS.forEach(({ mouth }, index) => {
+			const from = { x: mouth.x * 0.3, z: mouth.z * 0.5 };
+			const way = minus(mouth, from);
+			const size = long(way);
+			const { pockets } = roll([at(WHITE, from.x, from.z)], hit((way.x / size) * 5, (way.z / size) * 5));
+			expect(pockets[0]).toBe(index);
+		});
+		// Into a corner at an angle, a little farther to the side every time.
+		const drops = (speed: number) => {
+			const near = POCKETS.findIndex(({ x, z }) => x > 0 && z > 0);
+			let times = 0;
+			for (let off = -0.6; off <= 0.6; off += 0.02) {
+				const [share, away] = [speed * 0.7071, off * 0.7071];
+				const { pockets } = roll([at(WHITE, SIDE - 1.5 + away, END - 1.5 - away)], hit(share, share));
+				if (pockets[0] === near) times += 1;
+			}
+			return times;
+		};
+		const [soft, hard] = [drops(4), drops(16)];
+		print(`[pool] a little beside a corner: ${soft} of 61 drop when soft, ${hard} when hard`);
+		expect(soft > 5 && soft < 50).toBe(true);
+		expect(hard <= soft).toBe(true);
+	});
+	it("show what the white one is going to meet", () => {
+		const sight = sightAlong([at(WHITE, 0, 2), at(1, 0, 0)], { x: 0, z: -1 })!;
 		expect(sight.ball?.id).toBe(1);
 		expect(math.abs(sight.at.z - RADIUS * 2) < 0.001).toBe(true);
-		expect(sightAlong(TABLE, { x: 1, z: 0 })!.ball).toBeUndefined();
 	});
 });
 
 describe("pool, the rules", () => {
-	const frame: Frame = { balls: TABLE, turn: 0, black: true };
-	it("lets whoever pots one of their own go on", () => {
-		const left = TABLE.filter(({ id }) => id !== 1);
-		const verdict = judge(
-			{ ...frame, balls: [...TABLE, { id: 2, x: 1, z: 1 }] },
-			{
-				...{ left: [...left, { id: 2, x: 1, z: 1 }], potted: [1], first: 1, seconds: 1 },
-			},
-		);
-		expect(verdict.again).toBe(true);
-		expect(verdict.frame.turn).toBe(0);
+	const frame: Frame = {
+		balls: [at(WHITE, 0, 2), at(1, 1, 1), at(2, -1, 1), at(9, 0, -1), at(EIGHT, 0, -2)],
+		...{ turn: 0, breaks: false, inHand: "no", groups: ["solids", "stripes"] },
+	};
+	const without = (...ids: Array<number>) => frame.balls.filter(({ id }) => !ids.includes(id));
+	it("rack the eight in the middle, and one of each in the corners", () => {
+		for (let seed = 1; seed < 20; seed++) {
+			const { balls } = rack(new Rng(seed));
+			expect(balls.size()).toBe(16);
+			const back = balls.filter(({ id }) => id !== WHITE).map(({ z }) => z);
+			const last = math.min(...back);
+			const row = balls.filter(({ id, z }) => id !== WHITE && z < last + 0.1);
+			expect(row.size()).toBe(5);
+			row.sort((a, b) => a.x < b.x);
+			expect(groupOf(row[0].id) !== groupOf(row[4].id)).toBe(true);
+			const third = balls.filter(({ id, z }) => id !== WHITE && math.abs(z - (-HEAD_LINE - 2 * 0.2459)) < 0.05);
+			third.sort((a, b) => a.x < b.x);
+			expect(third[1].id).toBe(EIGHT);
+			for (const a of balls)
+				for (const b of balls) if (a !== b) expect(long(minus(a, b)) >= RADIUS * 2 - 0.004).toBe(true);
+		}
 	});
-	it("gives the table away after a foul, and brings the white ball back", () => {
-		const left = TABLE.filter(({ id }) => id !== WHITE);
-		const verdict = judge(frame, { left, potted: [WHITE], first: 1, seconds: 1 });
-		expect(verdict.foul).toBe(true);
-		expect(verdict.frame.turn).toBe(1);
-		expect(verdict.frame.balls.some(({ id }) => id === WHITE)).toBe(true);
+	it("ask four balls to a cushion of a break, or one in a pocket", () => {
+		const start = rack(new Rng(2));
+		expect(judge(start, result({ spread: 3 })).rerack).toBe(true);
+		expect(judge(start, result({ spread: 4 })).rerack).toBe(false);
+		const lucky = judge(start, result({ potted: [3], pockets: [0], spread: 1 }));
+		expect(lucky.again).toBe(true);
+		// The table is still open after a break.
+		expect(lucky.frame.groups).toBeUndefined();
 	});
-	it("puts a black ball back that went in too early, and ends the game when it is time", () => {
-		const balls = [...TABLE, { id: BLACK, x: 1, z: 1 }];
-		const early = judge({ ...frame, balls }, { left: TABLE, potted: [BLACK], first: BLACK, seconds: 1 });
-		expect(early.frame.winner).toBeUndefined();
-		expect(early.frame.balls.some(({ id }) => id === BLACK)).toBe(true);
-		const last = balls.filter(({ id }) => id !== 1);
-		expect(targetsOf({ ...frame, balls: last })[0].id).toBe(BLACK);
-		const won = judge(
-			{ ...frame, balls: last },
-			{ left: last.filter(({ id }) => id !== BLACK), potted: [BLACK], first: BLACK, seconds: 1 },
-		);
-		expect(won.frame.winner).toBe(0);
+	it("put the eight back when it drops on the break, and the white one behind the head string after a foul", () => {
+		const start = rack(new Rng(2));
+		const eight = judge(start, result({ potted: [EIGHT], pockets: [1] }));
+		expect(eight.frame.winner).toBeUndefined();
+		expect(eight.frame.balls.some(({ id }) => id === EIGHT)).toBe(true);
+		const foul = judge(start, result({ left: [], potted: [WHITE], pockets: [1] }));
+		expect(foul.frame.inHand).toBe("head");
+		expect(hasRoomFor({ x: 0, z: HEAD_LINE - 0.5 }, [], "head")).toBe(false);
 	});
-	it("starts with everything in its place", () => {
-		const { balls } = newFrame(new Rng(5), 3, true);
-		expect(balls.size()).toBe(8);
-		expect(ownBalls(0, balls).size()).toBe(3);
-		for (const a of balls) for (const b of balls) if (a !== b) expect(long(minus(a, b)) > RADIUS * 2).toBe(true);
+	it("give whoever pots first their group, and the other one the rest", () => {
+		const open = { ...frame, groups: undefined, turn: 1 as const };
+		const {
+			again,
+			chosen,
+			frame: after,
+		} = judge(open, result({ left: without(9), potted: [9], pockets: [0], first: 9 }));
+		expect(chosen).toBe("stripes");
+		expect(again).toBe(true);
+		expect(after.groups?.[1]).toBe("stripes");
+		expect(after.groups?.[0]).toBe("solids");
+		expect(judge(open, result({ first: EIGHT })).foul).toBe("wrong");
+	});
+	it("call every foul, and put the white ball in the other one's hand", () => {
+		const fouls: ReadonlyArray<readonly [Partial<Result>, Foul]> = [
+			[{ potted: [WHITE], pockets: [0], left: without(WHITE) }, "white"],
+			[{ first: 9 }, "wrong"],
+			[{ first: 1, reached: false }, "cushion"],
+		];
+		for (const [changes, foul] of fouls) {
+			const verdict = judge(frame, result({ left: frame.balls, ...changes }));
+			expect(verdict.foul).toBe(foul);
+			expect(verdict.frame.turn).toBe(1);
+			expect(verdict.frame.inHand).toBe("anywhere");
+			expect(verdict.frame.balls.some(({ id }) => id === WHITE)).toBe(true);
+		}
+		expect(judge(frame, roll(frame.balls, hit(0, 1))).foul).toBe("nothing");
+		expect(judge(frame, result({ left: frame.balls }), undefined, true).foul).toBe("table");
+	});
+	it("end with the eight: too early, on a foul, in the wrong pocket, or as it should", () => {
+		const eight = { potted: [EIGHT], pockets: [2], first: EIGHT };
+		expect(judge(frame, result({ ...eight, first: 1, left: without(EIGHT) })).frame.ends).toBe("early");
+		const last = { ...frame, balls: without(1, 2) };
+		const after = last.balls.filter(({ id }) => id !== EIGHT);
+		expect(targetsOf(last)[0].id).toBe(EIGHT);
+		const good = judge(last, result({ ...eight, left: after }), 2).frame;
+		expect(good.winner).toBe(0);
+		expect(good.ends).toBe("eight");
+		const wrong = judge(last, result({ ...eight, left: after }), 3).frame;
+		expect(wrong.winner).toBe(1);
+		expect(wrong.ends).toBe("wrong pocket");
+		const both = result({ potted: [EIGHT, WHITE], pockets: [2, 1], first: EIGHT, left: [at(9, 0, -1)] });
+		expect(judge(last, both, 2).frame.ends).toBe("foul");
 	});
 });
 
 describe("pool, the people", () => {
-	it("finds shots that really go in", () => {
+	it("find shots that really go in", () => {
 		const rng = new Rng(21);
 		let [tried, dropped] = [0, 0];
-		for (let i = 0; i < 80; i++) {
-			const balls: Array<Ball> = [WHITE, 1, 4].map((id) => ({
-				id,
-				x: (rng.nextNumber() - 0.5) * 3.6,
-				z: (rng.nextNumber() - 0.5) * 7,
-			}));
-			if (balls.some((a) => balls.some((b) => a !== b && long(minus(a, b)) < 0.7))) continue;
-			const line = linesFor(balls, [balls[1]]).filter(({ banks, full }) => !banks && full > 0.6)[0];
+		for (let i = 0; i < 140; i++) {
+			const balls = [WHITE, 1, 9].map((id) =>
+				at(id, (rng.nextNumber() - 0.5) * 3.8, (rng.nextNumber() - 0.5) * 8),
+			);
+			if (balls.some((a) => balls.some((b) => a !== b && long(minus(a, b)) < 0.5))) continue;
+			const line = linesFor(balls, [balls[1]]).filter(({ full, toPocket }) => full > 0.55 && toPocket < 3.5)[0];
 			if (line === undefined) continue;
 			tried += 1;
-			const { way, speed } = line;
-			const { potted } = new Roll(balls, { x: way.x * speed, z: way.z * speed }).finish();
-			if (potted.includes(1)) dropped += 1;
+			const { pocket, speed, way } = line;
+			const { pockets, potted } = roll(balls, hit(way.x * speed, way.z * speed));
+			if (pockets[potted.indexOf(1)] === pocket) dropped += 1;
 		}
-		expect(tried > 25).toBe(true);
-		expect(dropped / tried > 0.9).toBe(true);
+		print(`[pool] a perfect aim pots ${dropped} of ${tried}`);
+		expect(tried > 30).toBe(true);
+		expect(dropped / tried > 0.88).toBe(true);
 	});
-	it("finishes every game, whoever plays", () => {
+	it("put a white ball in hand behind something easy", () => {
+		const frame: Frame = { ...lateFrame(new Rng(8)), inHand: "anywhere" };
+		const place = placeFor(frame, targetsOf(frame))!;
+		expect(hasRoomFor(place, frame.balls)).toBe(true);
+	});
+	it("finish what they start, whoever plays", () => {
 		const rng = new Rng(77);
 		let [most, sum, games] = [0, 0, 0];
-		for (const a of ALL)
-			for (const b of ALL) {
-				const { shots, winner } = playOut(a, b, rng);
-				expect(`${a} ${b} ${winner !== undefined}`).toBe(`${a} ${b} true`);
-				most = math.max(most, shots);
-				sum += shots;
-				games += 1;
-			}
-		print(`[pool] ${games} games, ${"%.1f".format(sum / games)} shots each, at most ${most}`);
-		expect(sum / games < 32).toBe(true);
+		const ends = new Map<string, number>();
+		for (let i = 0; i < ALL.size(); i++) {
+			const [a, b] = [ALL[i], ALL[(i + 5) % ALL.size()]];
+			const { shots, winner, ends: how } = playOut(a, b, rng, rack(rng));
+			expect(`${a} ${b} ${winner !== undefined}`).toBe(`${a} ${b} true`);
+			most = math.max(most, shots);
+			sum += shots;
+			games += 1;
+			ends.set(how!, (ends.get(how!) ?? 0) + 1);
+		}
+		const list = new Array<string>();
+		for (const [how, times] of ends) list.push(`${how} ${times}`);
+		print(
+			`[pool] ${games} full games, ${"%.0f".format(sum / games)} shots each, at most ${most}: ${list.join(", ")}`,
+		);
+		expect(sum / games < 70).toBe(true);
 	});
-	it("lets everybody play in their own way", () => {
+	it("play in their own way", () => {
 		const rng = new Rng(9);
 		const tallies = new Map<TraitId, Tally>();
-		for (const id of ALL) tallies.set(id, { shots: 0, pots: 0, banks: 0, force: 0, won: 0 });
-		for (let round = 0; round < 4; round++)
-			for (const a of ALL) for (const b of ALL) if (a !== b) playOut(a, b, rng, tallies);
-		for (const [id, { shots, pots, banks, force, won }] of tallies)
+		for (const id of ALL) tallies.set(id, { shots: 0, pots: 0, banks: 0, force: 0, won: 0, fouls: 0, games: 0 });
+		for (const a of ALL) for (const b of ALL) if (a !== b) playOut(a, b, rng, lateFrame(rng), tallies);
+		for (const [id, { shots, pots, banks, force, won, fouls, games }] of tallies)
 			print(
-				"[pool] %-11s pots %2.0f%%  banks %2.0f%%  force %4.1f  wins %2.0f%%".format(
+				"[pool] %-11s pots %2.0f%%  fouls %2.0f%%  banks %2.0f%%  force %4.1f  wins %2.0f%%".format(
 					id,
 					(pots / shots) * 100,
+					(fouls / shots) * 100,
 					(banks / shots) * 100,
 					force / shots,
-					(won / 104) * 100,
+					(won / games) * 100,
 				),
 			);
 		const of = (id: TraitId) => tallies.get(id)!;
 		const rate = (id: TraitId) => of(id).pots / of(id).shots;
-		for (const id of ALL) if (id !== "loner") expect(rate("loner") >= rate(id) - 0.03).toBe(true);
-		expect(of("showoff").banks / of("showoff").shots > 0.35).toBe(true);
+		for (const id of ALL) if (id !== "loner") expect(rate("loner") >= rate(id) - 0.05).toBe(true);
+		expect(of("showoff").banks / of("showoff").shots > 0.2).toBe(true);
 		for (const id of ALL)
 			if (id !== "hothead")
 				expect(of("hothead").force / of("hothead").shots > of(id).force / of(id).shots).toBe(true);
 	});
-	it("lets a game change them", () => {
+	it("are changed by a game", () => {
 		const temper = calm();
 		const before = errorOf("hothead", temper, false);
 		temper.misses = 3;
 		expect(errorOf("hothead", temper, false) > before).toBe(true);
+		temper.misses = 0;
 		temper.suffered = 3;
 		expect(errorOf("grudge", temper, false) < MINDS.grudge.slip).toBe(true);
 		expect(errorOf("loyal", temper, true) > errorOf("loyal", temper, false)).toBe(true);
@@ -217,9 +354,10 @@ describe("pool, the people", () => {
 		temper.seenIn = 0;
 		expect(errorOf("copycat", temper, false) > good).toBe(true);
 	});
-	it("puts them behind the white ball, outside the table", () => {
-		const at = standFor({ x: 0, z: 2 }, { x: 0, z: -1 });
-		expect(at.z > 4).toBe(true);
-		expect(math.abs(at.x) > 3 || math.abs(at.z) > 5).toBe(true);
+	it("stand right behind the white ball, outside the table", () => {
+		const place = standFor({ x: 0, z: 2 }, { x: 0, z: -1 });
+		expect(math.abs(place.x) < 0.01 && place.z > 6).toBe(true);
+		const other = standFor({ x: 0, z: 2 }, { x: 0, z: -1 }, ({ z }) => z < 6);
+		expect(math.abs(other.x) > 4 || math.abs(other.z) > 6).toBe(true);
 	});
 });

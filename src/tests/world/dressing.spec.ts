@@ -1,3 +1,4 @@
+import { OUTER } from "shared/family/pool/physics";
 import { describe, expect, it } from "../framework";
 import { contains, grow, overlaps } from "../floorplan";
 import {
@@ -27,6 +28,7 @@ import {
 	LOOKOUT_DRESSING,
 	Piece,
 	ROOF_SIGN,
+	POOL_TABLES,
 } from "shared/world/dressingLayout";
 
 const MAX_DISTRICT_PARTS = 350;
@@ -93,7 +95,18 @@ describe("Dressing and cover", () => {
 	});
 
 	it("draws every hidden block again within a stud of where it is solid", () => {
+		for (const { x, z } of POOL_TABLES) {
+			// Cut out of shapes instead of put together from pieces, and just as large as they are solid.
+			const slate = DISTRICT_BLOCKS.find(
+				(each) => each.name.sub(1, 9) === "PoolTable" && each.x0 < x && each.x1 > x,
+			)!;
+			expect(slate.x0).toBe(x - OUTER.x);
+			expect(slate.x1).toBe(x + OUTER.x);
+			expect(slate.z0).toBe(z - OUTER.z);
+			expect(slate.z1).toBe(z + OUTER.z);
+		}
 		for (const name of HIDDEN) {
+			if (name.sub(1, 9) === "PoolTable") continue;
 			const block = DISTRICT_BLOCKS.find((each) => each.name === name)!;
 			const drawn = DISTRICT_DRESSING.filter((piece) => piece.y1 > FLAT && contains(grow(block, 1), piece));
 			const reach = (pick: (piece: Piece) => number) => drawn.map(pick);

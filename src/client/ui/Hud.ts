@@ -284,9 +284,13 @@ export class Hud {
 	}
 
 	/** Out of the way for as long as something else is going on. */
-	public setShown(on: boolean): void {
-		openScreen(this.gui, on);
+	/** Away for as long as anybody wants it to be. `who` is whoever asks. */
+	public setShown(on: boolean, who: string): void {
+		if (on) this.unwanted.delete(who);
+		else this.unwanted.add(who);
+		openScreen(this.gui, this.unwanted.size() === 0);
 	}
+	private readonly unwanted = new Set<string>();
 
 	public isTouch(): boolean {
 		return UserInputService.PreferredInput === Enum.PreferredInput.Touch;

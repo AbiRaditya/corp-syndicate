@@ -28,8 +28,8 @@ import { Act, Effect, TICS } from "shared/family/home/solo";
 import { Activity, ENTRANCE, whoIsAbout } from "shared/family/home/spots";
 import { Shown, tellId } from "shared/family/home/tells";
 import { calm, planOf } from "shared/family/pool/minds";
-import { Flat, WHITE } from "shared/family/pool/physics";
-import { ownBalls, Turn } from "shared/family/pool/rules";
+import { EIGHT, Flat, WHITE } from "shared/family/pool/physics";
+import { Frame, Turn } from "shared/family/pool/rules";
 import { PoolEnd, PoolView } from "shared/family/pool/view";
 import { PARTS } from "shared/family/wardrobe/outfit";
 import { RemoteName } from "shared/remotes";
@@ -467,9 +467,9 @@ export class Hall {
 		if (person.stopsAt === undefined || slate === this.poolTable) return;
 		if (slate.lying().size() < 2 || !slate.lying().some(({ id }) => id === WHITE)) slate.show(AT_REST);
 		const balls = slate.lying();
-		const turn: Turn = ownBalls(0, balls).size() > 0 ? 0 : 1;
-		const { speed, way } = planOf(person.recruit.trait, { balls, turn, black: false }, calm(), this.rng);
-		slate.roll({ x: way.x * speed, z: way.z * speed });
+		const turn: Turn = balls.some(({ id }) => id > WHITE && id < EIGHT) ? 0 : 1;
+		const frame: Frame = { balls, turn, breaks: false, inHand: "no", groups: ["solids", "stripes"] };
+		slate.roll(planOf(person.recruit.trait, frame, calm(), this.rng).stroke);
 		this.tidyAt = os.clock() + TIDIES_AFTER;
 	}
 
@@ -800,7 +800,14 @@ export class Hall {
 				},
 			},
 			this.rng,
+			0,
+			this.aisle(),
 		);
+	}
+
+	private aisle(): number {
+		const [a, b] = this.fittings.games.tables;
+		return (a.middle.X + b.middle.X) / 2;
 	}
 
 	private tellBoss: ((view: PoolView | PoolEnd) => void) | undefined;

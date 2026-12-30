@@ -69,7 +69,7 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Call everyone back                           | `G`                                                                   | Regroup                                       |
 | Change weapon                                | Click its name                                                        | Tap its name                                  |
 | Skip a cinematic                             | `X`                                                                   | Skip                                          |
-| Play pool                                    | Point to aim, hold and let go to shoot                                | Drag to aim, hold and let go of Hold to shoot |
+| Play pool                                    | Point to aim, hold, pull back and let go. `V` looks along the cue     | Drag to aim, pull the cue down and let go     |
 
 ## Where things are
 
@@ -83,8 +83,9 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
   `solo.ts` what every trait does alone, `scenes.ts` what a few of them do together, `games.ts` darts and "Which hand?"
   with the Boss, and `freeTime.ts` who goes where. What hands and bodies do is in `gestures.ts`, `antics.ts` and `tells.ts`. `people/pasts.ts` holds everybody's object and old habit.
   `src/server/services/home/Hall.ts` acts it all out. None of it is saved, and none of it pays.
-- `src/shared/family/pool/`: a real game of pool, for the Boss and for people among themselves. `physics.ts` rolls the
-  balls the same way on the server and on every screen, `rules.ts` says who is on, and `minds.ts` is how each trait plays.
+- `src/shared/family/pool/`: eight-ball, for the Boss and for people among themselves. `physics.ts` slides, rolls and
+  spins the balls the same way on the server and on every screen, `rules.ts` follows the World Pool-Billiard Association,
+  `aim.ts` finds shots, and `minds.ts` is how each trait plays. `src/server/world/PoolSet.ts` cuts the table and the balls.
   `src/server/services/home/PoolGame.ts` runs it and `src/client/controllers/PoolController.ts` aims and hits.
 - The tone: people may be silly, the world is not. Jokes belong in what they do and say. Places and things look real and worn.
 - `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.

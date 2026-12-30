@@ -1,16 +1,36 @@
 /**
  * Playing pool. The server says who is on and what lies where; this draws the
- * balls rolling, and lets the player aim and hit. The whole shot is worked out
- * here in exactly the same way, so nothing has to be sent while it rolls.
+ * balls rolling, and lets the player aim, pull the cue back and let go. The
+ * whole shot is worked out here in exactly the same way, so nothing has to be
+ * sent while it rolls.
  */
 
 import { ClearView } from "client/clearView";
 import { pauseInput } from "client/input";
+import { playPool } from "client/poolSounds";
 import { isDrawn, showRobloxScreens } from "client/ui/curtain";
 import { Hud } from "client/ui/Hud";
 import { PoolHud } from "client/ui/PoolHud";
-import { FASTEST, Flat, POCKETS, RADIUS, Roll, sightAlong, unit, WHITE } from "shared/family/pool/physics";
-import { PoolAsk, PoolNews, PoolRoll, PoolView, SOFTEST } from "shared/family/pool/view";
+import {
+	Ball,
+	dot,
+	EIGHT,
+	END,
+	FASTEST,
+	Flat,
+	long,
+	minus,
+	POCKETS,
+	RADIUS,
+	Roll,
+	SIDE,
+	sightAlong,
+	Turned,
+	unit,
+	WHITE,
+} from "shared/family/pool/physics";
+import { Frame, hasRoomFor, HEAD_LINE, ownBalls, targetsOf } from "shared/family/pool/rules";
+import { HARDEST, PoolAsk, PoolNews, PoolRoll, PoolView, SOFTEST } from "shared/family/pool/view";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
 const RunService = game.GetService("RunService");
@@ -18,47 +38,82 @@ const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
 
 const FARTHEST = 130;
-/** Over the near end of the table, under the lamp. */
-const EYE = new Vector3(0, 5.6, -9.4);
-const LOOKS_AT = new Vector3(0, -0.6, 0.4);
-const VIEW = 52;
-const SWINGS_IN = 0.5;
-/** From nothing to all of it, and back down again. */
-const POWER_SECONDS = 1.25;
-/** Small differences matter most when it is soft. */
-const POWER_CURVE = 1.5;
-const SINKS = 0.18;
-const PUT_AWAY = -0.8;
-const LEAVES_LINE = 1.3;
-/** Whoever stands this close to the camera would fill the whole picture. */
-const IN_THE_WAY = 5.5;
-/** From the middle of the table to the end the camera looks over. */
-const NEAR_END = 4;
+/** Seen from the aisle between the tables, so the long side fills a wide screen. */
+const FROM_AISLE = new Vector3(6.4, 7.4, 0);
+const TABLE_VIEW = 48;
+/** Or right behind the white ball, the way whoever plays sees it. */
+const BEHIND = 4.4;
+const OVER = 1.9;
+const CUE_VIEW = 52;
+const USUAL_VIEW = 70;
+const SWINGS = 7;
+/** The first half of the pull is for touch, the rest for force. */
+const POWER_CURVE = 1.7;
+/** Pulled back less than this, it was only a twitch. */
+const TWITCH = 0.04;
+/** This much of the height of the screen is all of it. */
+const PULL = 0.3;
+/** A finger covers what it points at, so it only turns the cue a little. */
+const TOUCH_TURN = 0.35;
+const FINE_TURN = 0.12;
+const KEY_TURN = math.rad(9);
+const SINKS = 0.16;
+const PUT_AWAY = -0.42;
+/** Just over the wood, measured from the middle of a ball. */
+const OVER_RAIL = 0.09;
+const LEAVES_LINE = 1.5;
+const GLANCE_LINE = 0.9;
+const GRABS = 0.45;
+const IN_THE_WAY = 4.5;
+const CUE_LONG = 5;
 const LINE = Color3.fromRGB(236, 228, 208);
-const WOOD = Color3.fromRGB(150, 116, 72);
+const MAPLE = Color3.fromRGB(198, 158, 104);
+const EBONY = Color3.fromRGB(48, 28, 24);
+const CALLED = Color3.fromRGB(226, 176, 84);
+const BAD = Color3.fromRGB(210, 84, 70);
 
 interface Rolling {
 	readonly roll: Roll;
 	readonly middle: Vector3;
-	readonly things: Map<number, BasePart>;
+	readonly things: Map<number, PVInstance>;
 	readonly dropped: Map<number, number>;
+}
+type Grip = "aim" | "pull" | "slide" | "white" | "tip";
+
+function lying([w, x, y, z]: Turned): CFrame {
+	return new CFrame(0, 0, 0, x, y, z, w);
+}
+
+function turned({ x, z }: Flat, angle: number): Flat {
+	const [sin, cos] = [math.sin(angle), math.cos(angle)];
+	return { x: x * cos - z * sin, z: x * sin + z * cos };
 }
 
 export class PoolController {
 	private readonly remote = waitForRemote(RemoteName.Pool);
 	private readonly screen = new PoolHud();
+	private readonly sight = new ClearView();
 	private readonly drawn = new Instance("Folder");
-	private readonly line = this.stick(0.05, LINE, 0.25);
-	private readonly after = this.stick(0.05, LINE, 0.45);
-	private readonly cue = this.stick(0.13, WOOD, 0);
-	private readonly ghost = this.ball();
+	private readonly line = this.stick(0.03, LINE, 0.2);
+	private readonly after = this.stick(0.03, LINE, 0.35);
+	private readonly glance = this.stick(0.02, LINE, 0.55);
+	private readonly shaft = this.stick(0.07, MAPLE, 0);
+	private readonly butt = this.stick(0.1, EBONY, 0);
+	private readonly tipEnd = this.stick(0.072, Color3.fromRGB(70, 96, 120), 0);
+	private readonly ghost = this.round(RADIUS * 2, LINE, 0.6);
+	private readonly ring = this.round(0.78, CALLED, 0.3);
 	private rolling = new Array<Rolling>();
 	private view: PoolView | undefined;
+	private things = new Map<number, PVInstance>();
 	private way: Flat = { x: 0, z: -1 };
-	/** Since when the button is down. */
-	private heldSince: number | undefined;
-	private aiming: InputObject | undefined;
-	private readonly sight = new ClearView();
+	private white: Flat = { x: 0, z: 0 };
+	private side = 0;
+	private top = 0;
+	private power = 0;
+	private behind = false;
+	private called: number | undefined;
+	/** What the finger or the mouse button that is down is doing. */
+	private grip: { readonly kind: Grip; readonly input: InputObject; from: Vector3; moved: number } | undefined;
 
 	constructor(private readonly hud: Hud) {
 		this.drawn.Name = "PoolAim";
@@ -67,35 +122,32 @@ export class PoolController {
 			else if (news.kind === "view") this.look(news);
 			else this.leave();
 		});
-		this.screen.leave.Activated.Connect(() => this.send({ kind: "leave" }));
-		this.screen.other.Activated.Connect(() => this.send({ kind: this.view?.asleep === true ? "wake" : "again" }));
-		this.screen.shoot.InputBegan.Connect((input) => {
-			if (this.isPress(input)) this.press();
+		const { leave, other, pad, tip, track, turnCamera } = this.screen;
+		leave.Activated.Connect(() => this.send({ kind: "leave" }));
+		other.Activated.Connect(() => this.send({ kind: this.view?.asleep === true ? "wake" : "again" }));
+		turnCamera.Activated.Connect(() => {
+			this.behind = !this.behind;
 		});
-		UserInputService.InputBegan.Connect((input, taken) => {
-			if (this.view === undefined || taken) return;
-			if (input.UserInputType === Enum.UserInputType.Touch) this.aiming = input;
-			else if (input.UserInputType === Enum.UserInputType.MouseButton1 || input.KeyCode === Enum.KeyCode.Space)
-				this.press();
-			if (this.aiming === input) this.point(input.Position);
+		track.InputBegan.Connect((input) => this.hold("slide", input));
+		tip.Activated.Connect(() => {
+			pad.Visible = !pad.Visible;
 		});
-		UserInputService.InputChanged.Connect((input) => {
-			if (this.view === undefined || this.heldSince !== undefined) return;
-			const mouse = input.UserInputType === Enum.UserInputType.MouseMovement;
-			if (mouse || input === this.aiming) this.point(input.Position);
+		pad.InputBegan.Connect((input) => {
+			this.hold("tip", input);
+			if (this.grip?.input === input) this.setTip(input.Position);
 		});
+		UserInputService.InputBegan.Connect((input, taken) => this.pressed(input, taken));
+		UserInputService.InputChanged.Connect((input) => this.moved(input));
 		UserInputService.InputEnded.Connect((input) => {
-			if (input === this.aiming) this.aiming = undefined;
-			else if (this.isPress(input) || input.KeyCode === Enum.KeyCode.Space) this.release();
+			const mouse = input.UserInputType === Enum.UserInputType.MouseButton1;
+			const held = this.grip?.input;
+			if (held !== undefined && (input === held || (mouse && held.UserInputType === input.UserInputType)))
+				this.letGo();
 		});
 		RunService.RenderStepped.Connect((dt) => {
 			this.draw(dt);
 			if (this.view !== undefined) this.frame(this.view, dt);
 		});
-	}
-
-	private isPress({ UserInputType }: InputObject): boolean {
-		return UserInputType === Enum.UserInputType.MouseButton1 || UserInputType === Enum.UserInputType.Touch;
 	}
 
 	private send(ask: PoolAsk): void {
@@ -104,28 +156,32 @@ export class PoolController {
 
 	// ── Balls ──────────────────────────────────────────────────────────────
 
-	private begin({ balls, middle, push, things }: PoolRoll): void {
+	private begin({ balls, middle, stroke, things }: PoolRoll): void {
 		const eye = Workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero;
 		if (middle.sub(eye).Magnitude > FARTHEST) return;
-		const known = new Map<number, BasePart>();
+		const known = new Map<number, PVInstance>();
 		for (const { id, thing } of things) {
-			const here = thing as BasePart | undefined;
+			const here = thing as PVInstance | undefined;
 			if (here !== undefined) known.set(id, here);
 		}
 		this.rolling = this.rolling.filter((each) => each.middle !== middle);
-		this.rolling.push({ roll: new Roll(balls, push), middle, things: known, dropped: new Map() });
+		this.rolling.push({ roll: new Roll(balls, stroke), middle, things: known, dropped: new Map() });
+		const white = balls.find(({ id }) => id === WHITE);
+		if (white !== undefined) playPool("cue", middle.add(new Vector3(white.x, 0, white.z)), long(stroke) / 14);
 	}
 
 	private draw(dt: number): void {
 		if (this.rolling.size() === 0) return;
 		this.rolling = this.rolling.filter(({ dropped, middle, roll, things }) => {
-			roll.advance(dt);
+			for (const { kind, loud } of roll.advance(dt)) playPool(kind, middle, loud);
 			let sinking = false;
-			for (const { gone, id, x, z } of roll.balls) {
+			for (const { gone, id, turn, vx, vz, x, z } of roll.balls) {
 				const thing = things.get(id);
 				if (thing === undefined) continue;
 				if (gone === undefined) {
-					thing.CFrame = new CFrame(middle.X + x, middle.Y, middle.Z + z);
+					// Whatever lies still is already where it belongs.
+					if (vx !== 0 || vz !== 0 || roll.isOver())
+						thing.PivotTo(new CFrame(middle.X + x, middle.Y, middle.Z + z).mul(lying(turn)));
 					continue;
 				}
 				const into = POCKETS[gone];
@@ -133,8 +189,11 @@ export class PoolController {
 				dropped.set(id, since);
 				const share = math.min(1, since / SINKS);
 				if (share < 1) sinking = true;
-				const at = new Vector3(x, 0, z).Lerp(new Vector3(into.x, PUT_AWAY, into.z), share);
-				thing.CFrame = new CFrame(middle.add(at));
+				// Over the edge first, and then down.
+				const flat = new Vector3(x, 0, z).Lerp(new Vector3(into.x, 0, into.z), math.min(1, share * 1.6));
+				thing.PivotTo(
+					new CFrame(middle.add(flat).add(new Vector3(0, PUT_AWAY * share * share, 0))).mul(lying(turn)),
+				);
 			}
 			return !roll.isOver() || sinking;
 		});
@@ -142,31 +201,57 @@ export class PoolController {
 
 	// ── At the table ───────────────────────────────────────────────────────
 
+	private hint({ frame }: PoolView): string {
+		const touch = this.screen.isTouch();
+		if (frame.inHand !== "no")
+			return frame.inHand === "head"
+				? "Drag the white ball anywhere behind the line, then aim."
+				: "Ball in hand. Drag the white ball anywhere, then aim.";
+		if (this.onEight(frame)) return "The 8. Tap the pocket it goes in, or it's the one that lights up.";
+		return touch
+			? "Drag to aim. Pull the cue down and let go."
+			: "Point to aim. Hold, pull the mouse back and let go.";
+	}
+
+	private onEight(frame: Frame): boolean {
+		return frame.groups !== undefined && ownBalls(frame, 0).size() === 0;
+	}
+
 	private look(view: PoolView): void {
 		const first = this.view === undefined;
 		const mine = view.phase === "yours" && this.view?.phase !== "yours";
 		this.view = view;
-		this.screen.show(view);
-		if (mine) {
-			this.heldSince = undefined;
-			// Straight at something, to begin with.
-			const white = view.balls.find(({ id }) => id === WHITE);
-			const red = view.balls.find(({ id }) => id > WHITE && id < 4) ?? view.balls.find(({ id }) => id !== WHITE);
-			if (white !== undefined && red !== undefined) this.way = unit({ x: red.x - white.x, z: red.z - white.z });
-		}
+		this.screen.show(view, this.hint(view));
+		if (mine) this.takeTurn(view.frame);
 		if (!first) return;
-		this.hud.setShown(false);
+		this.behind = false;
+		this.hud.setShown(false, "pool");
 		pauseInput(true);
 		showRobloxScreens(false);
 		this.drawn.Parent = Workspace;
 	}
 
+	private takeTurn(frame: Frame): void {
+		this.grip = undefined;
+		this.power = 0;
+		this.side = 0;
+		this.top = 0;
+		this.called = undefined;
+		this.screen.setTip(0, 0);
+		this.white = frame.balls.find(({ id }) => id === WHITE) ?? { x: 0, z: HEAD_LINE };
+		// Straight at something, to begin with.
+		let near: Ball | undefined;
+		for (const each of targetsOf(frame))
+			if (near === undefined || long(minus(each, this.white)) < long(minus(near, this.white))) near = each;
+		if (near !== undefined) this.way = unit(minus(near, this.white));
+	}
+
 	private leave(): void {
 		if (this.view === undefined) return;
 		this.view = undefined;
-		this.heldSince = undefined;
+		this.grip = undefined;
 		this.screen.hide();
-		this.hud.setShown(true);
+		this.hud.setShown(true, "pool");
 		pauseInput(false);
 		showRobloxScreens(true);
 		this.drawn.Parent = undefined;
@@ -174,61 +259,250 @@ export class PoolController {
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
 		camera.CameraType = Enum.CameraType.Custom;
-		camera.FieldOfView = 70;
+		camera.FieldOfView = USUAL_VIEW;
+	}
+
+	private balls(frame: Frame): ReadonlyArray<Ball> {
+		return frame.balls.map((each) => (each.id === WHITE ? { ...each, ...this.white } : each));
 	}
 
 	private frame(view: PoolView, dt: number): void {
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
+		const mine = view.phase === "yours";
+		this.useKeys(dt);
+		this.turnTo(camera, view, mine, dt);
+		for (const part of this.drawn.GetChildren()) if (part.IsA("BasePart")) part.Transparency = 1;
+		this.screen.setPower(this.power);
+		if (mine) this.aim(view);
+	}
+
+	private turnTo(camera: Camera, { middle }: PoolView, mine: boolean, dt: number): void {
 		// A cinematic has the camera to itself.
 		if (isDrawn()) return;
+		const at = ({ x, z }: Flat, y: number) => middle.add(new Vector3(x, y, z));
+		const aisle = middle.X < this.aisleX(middle) ? 1 : -1;
+		let to = CFrame.lookAt(
+			middle.add(new Vector3(FROM_AISLE.X * aisle, FROM_AISLE.Y, 0)),
+			middle.add(new Vector3(0.35 * aisle, 0, 0)),
+		);
+		let wide = TABLE_VIEW;
+		if (this.behind && mine) {
+			const { white, way } = this;
+			const eye = at({ x: white.x - way.x * BEHIND, z: white.z - way.z * BEHIND }, OVER);
+			to = CFrame.lookAt(eye, at({ x: white.x + way.x * 2.4, z: white.z + way.z * 2.4 }, 0));
+			wide = CUE_VIEW;
+		}
+		const share = 1 - math.exp(-SWINGS * dt);
 		camera.CameraType = Enum.CameraType.Scriptable;
-		const to = CFrame.lookAt(view.middle.add(EYE), view.middle.add(LOOKS_AT));
-		const share = 1 - math.exp((-3 / SWINGS_IN) * dt);
 		camera.CFrame = camera.CFrame.Lerp(to, share);
-		camera.FieldOfView += (VIEW - camera.FieldOfView) * share;
-		this.sight.look(camera.CFrame.Position, view.middle.sub(new Vector3(0, 0, NEAR_END)), IN_THE_WAY);
-		const mine = view.phase === "yours";
-		for (const part of [this.line, this.after, this.cue, this.ghost]) part.Transparency = 1;
-		const power = this.power();
-		this.screen.setPower(power);
-		if (mine) this.aim(view, power);
+		camera.FieldOfView += (wide - camera.FieldOfView) * share;
+		this.sight.look(camera.CFrame.Position, middle.add(new Vector3(SIDE * aisle, 0, 0)), IN_THE_WAY);
 	}
 
-	/** The white ball goes where they point. */
-	private point(at: Vector3): void {
-		const { view } = this;
+	/** The two tables stand side by side, and the camera hangs between them. */
+	private aisleX(middle: Vector3): number {
+		return this.view?.aisle ?? middle.X + 1;
+	}
+
+	private useKeys(dt: number): void {
+		const down = (key: Enum.KeyCode) => UserInputService.IsKeyDown(key);
+		const turn =
+			(down(Enum.KeyCode.Right) || down(Enum.KeyCode.D) ? 1 : 0) -
+			(down(Enum.KeyCode.Left) || down(Enum.KeyCode.A) ? 1 : 0);
+		if (turn === 0 || this.view?.phase !== "yours") return;
+		const slow = down(Enum.KeyCode.LeftShift) ? 0.2 : 1;
+		this.way = turned(this.way, turn * KEY_TURN * slow * dt);
+	}
+
+	// ── Hands ──────────────────────────────────────────────────────────────
+
+	private isPress({ UserInputType }: InputObject): boolean {
+		return UserInputType === Enum.UserInputType.MouseButton1 || UserInputType === Enum.UserInputType.Touch;
+	}
+
+	private hold(kind: Grip, input: InputObject): void {
+		if (this.view?.phase !== "yours" || this.grip !== undefined || !this.isPress(input)) return;
+		this.grip = { kind, input, from: input.Position, moved: 0 };
+	}
+
+	private pressed(input: InputObject, taken: boolean): void {
+		if (this.view === undefined) return;
+		if (input.KeyCode === Enum.KeyCode.V && !taken) this.behind = !this.behind;
+		if (input.UserInputType === Enum.UserInputType.MouseButton2 && this.grip?.kind === "pull") {
+			// Thought better of it.
+			this.grip = undefined;
+			this.power = 0;
+		}
+		if (taken || !this.isPress(input) || this.view.phase !== "yours") return;
+		this.screen.pad.Visible = false;
+		const { frame } = this.view;
+		const spot = this.onCloth(input.Position);
+		if (spot !== undefined && frame.inHand !== "no" && long(minus(spot, this.white)) < GRABS) {
+			this.hold("white", input);
+			return;
+		}
+		if (spot !== undefined && this.onEight(frame)) {
+			const pocket = POCKETS.findIndex((each) => long(minus(each, spot)) < 0.6);
+			if (pocket >= 0) {
+				this.called = pocket;
+				return;
+			}
+		}
+		this.hold(input.UserInputType === Enum.UserInputType.Touch ? "aim" : "pull", input);
+	}
+
+	private moved(input: InputObject): void {
+		if (this.view?.phase !== "yours") return;
+		const { grip } = this;
+		const mouse = input.UserInputType === Enum.UserInputType.MouseMovement;
+		if (grip === undefined) {
+			if (mouse && !this.behind) this.point(input.Position);
+			return;
+		}
+		if (input !== grip.input && !(mouse && grip.input.UserInputType === Enum.UserInputType.MouseButton1)) return;
+		const at = input.Position;
+		const delta = at.sub(grip.from);
+		if (grip.kind === "white") this.carry(at);
+		else if (grip.kind === "tip") this.setTip(at);
+		else if (grip.kind === "slide") {
+			const { AbsolutePosition, AbsoluteSize } = this.screen.track;
+			this.power = math.clamp((at.Y - math.max(grip.from.Y, AbsolutePosition.Y)) / (AbsoluteSize.Y * 0.8), 0, 1);
+		} else if (grip.kind === "pull") this.drawBack(delta);
+		else {
+			// Around the white ball, a little at a time.
+			grip.moved += delta.Magnitude;
+			this.swing(grip.from, at);
+			grip.from = at;
+		}
+	}
+
+	/** Away from where the shot goes, as seen on the screen. */
+	private drawBack(delta: Vector3): void {
 		const camera = Workspace.CurrentCamera;
-		const white = view?.balls.find(({ id }) => id === WHITE);
-		if (view === undefined || view.phase !== "yours" || camera === undefined || white === undefined) return;
-		const ray = camera.ScreenPointToRay(at.X, at.Y);
-		if (ray.Direction.Y > -0.01) return;
-		const far = (view.middle.Y - ray.Origin.Y) / ray.Direction.Y;
-		const spot = ray.Origin.add(ray.Direction.mul(far)).sub(view.middle);
-		const [x, z] = [spot.X - white.x, spot.Z - white.z];
-		if (math.abs(x) + math.abs(z) > RADIUS) this.way = unit({ x, z });
+		if (camera === undefined || this.view === undefined) return;
+		const [a, b] = [
+			this.onScreen(this.white),
+			this.onScreen({ x: this.white.x + this.way.x, z: this.white.z + this.way.z }),
+		];
+		const ahead = b.sub(a);
+		if (ahead.Magnitude < 1) return;
+		const back = -delta.X * ahead.Unit.X - delta.Y * ahead.Unit.Y;
+		this.power = math.clamp(back / (camera.ViewportSize.Y * PULL), 0, 1);
 	}
 
-	private press(): void {
-		if (this.view?.phase === "yours" && this.heldSince === undefined) this.heldSince = os.clock();
+	private swing(from: Vector3, to: Vector3): void {
+		const middle = this.onScreen(this.white);
+		const [a, b] = [new Vector2(from.X, from.Y).sub(middle), new Vector2(to.X, to.Y).sub(middle)];
+		if (this.behind) {
+			this.way = turned(this.way, (to.X - from.X) * 0.0022);
+			return;
+		}
+		if (a.Magnitude < 12 || b.Magnitude < 12) return;
+		const angle = math.atan2(a.X * b.Y - a.Y * b.X, a.X * b.X + a.Y * b.Y);
+		// Far from the ball is for the last hair's breadth.
+		const reach = math.clamp(120 / b.Magnitude, FINE_TURN / TOUCH_TURN, 1);
+		this.way = turned(this.way, angle * TOUCH_TURN * reach * this.facing());
 	}
 
-	private power(): number {
-		if (this.heldSince === undefined) return 0;
-		const turns = ((os.clock() - this.heldSince) / POWER_SECONDS) % 2;
-		return turns <= 1 ? turns : 2 - turns;
+	/** The table is seen from either side, and turns the other way round on the screen. */
+	private facing(): number {
+		const at = this.onScreen(this.white);
+		const right = this.onScreen({ x: this.white.x + 0.5, z: this.white.z }).sub(at);
+		const near = this.onScreen({ x: this.white.x, z: this.white.z + 0.5 }).sub(at);
+		return right.X * near.Y - right.Y * near.X >= 0 ? 1 : -1;
 	}
 
-	private release(): void {
-		const { view, way } = this;
-		if (this.heldSince === undefined) return;
-		const speed = SOFTEST + (FASTEST - SOFTEST) * math.pow(this.power(), POWER_CURVE);
-		this.heldSince = undefined;
-		if (view?.phase !== "yours") return;
+	private letGo(): void {
+		const { grip, view } = this;
+		this.grip = undefined;
+		if (grip === undefined || view?.phase !== "yours") return;
+		if (grip.kind === "aim" && grip.moved < 8) this.point(grip.from);
+		if (grip.kind !== "pull" && grip.kind !== "slide") return;
+		const { power } = this;
+		this.power = 0;
+		if (power < TWITCH) return;
+		this.shoot(view, power);
+	}
+
+	private shoot(view: PoolView, power: number): void {
+		const { called, side, top, way, white } = this;
+		const { frame } = view;
+		const most = frame.breaks ? FASTEST : HARDEST;
+		const speed = SOFTEST + (most - SOFTEST) * math.pow(power, POWER_CURVE);
+		const pocket = this.onEight(frame) ? (called ?? this.likely(view)) : undefined;
 		// Once is enough, whatever the server makes of it.
-		this.view = { ...view, phase: "rolling" };
-		this.screen.show(this.view);
-		this.send({ kind: "shoot", x: way.x * speed, z: way.z * speed });
+		this.view = { ...view, phase: "rolling", note: "" };
+		this.screen.show(this.view, "");
+		this.send({
+			kind: "shoot",
+			stroke: { x: way.x * speed, z: way.z * speed, side, top },
+			from: frame.inHand !== "no" ? { x: white.x, z: white.z } : undefined,
+			pocket,
+		});
+	}
+
+	private onScreen({ x, z }: Flat): Vector2 {
+		const camera = Workspace.CurrentCamera!;
+		const middle = this.view?.middle ?? Vector3.zero;
+		const [at] = camera.WorldToScreenPoint(middle.add(new Vector3(x, 0, z)));
+		return new Vector2(at.X, at.Y);
+	}
+
+	/** What they point at, on the cloth. */
+	private onCloth(at: Vector3): Flat | undefined {
+		const camera = Workspace.CurrentCamera;
+		if (camera === undefined || this.view === undefined) return undefined;
+		const ray = camera.ScreenPointToRay(at.X, at.Y);
+		if (ray.Direction.Y > -0.01) return undefined;
+		const { middle } = this.view;
+		const far = (middle.Y - ray.Origin.Y) / ray.Direction.Y;
+		const spot = ray.Origin.add(ray.Direction.mul(far)).sub(middle);
+		return { x: spot.X, z: spot.Z };
+	}
+
+	private point(at: Vector3): void {
+		const spot = this.onCloth(at);
+		if (spot === undefined) return;
+		const way = minus(spot, this.white);
+		if (long(way) > RADIUS) this.way = unit(way);
+	}
+
+	private carry(at: Vector3): void {
+		const spot = this.onCloth(at);
+		const frame = this.view?.frame;
+		if (spot === undefined || frame === undefined) return;
+		const behind = frame.inHand === "head" ? HEAD_LINE : -END + RADIUS;
+		const kept = {
+			x: math.clamp(spot.x, -SIDE + RADIUS, SIDE - RADIUS),
+			z: math.clamp(spot.z, behind, END - RADIUS),
+		};
+		if (hasRoomFor(kept, frame.balls, frame.inHand)) this.white = kept;
+	}
+
+	private setTip(at: Vector3): void {
+		const { AbsolutePosition, AbsoluteSize } = this.screen.pad;
+		const middle = AbsolutePosition.add(AbsoluteSize.div(2));
+		const [x, y] = [(at.X - middle.X) / (AbsoluteSize.X * 0.32), (middle.Y - at.Y) / (AbsoluteSize.Y * 0.32)];
+		const off = math.max(1, math.sqrt(x * x + y * y));
+		[this.side, this.top] = [x / off, y / off];
+		this.screen.setTip(this.side, this.top);
+	}
+
+	/** The pocket the eight is heading for, if they do not say another. */
+	private likely({ frame }: PoolView): number {
+		const balls = this.balls(frame);
+		const { ball, leaves } = sightAlong(balls, this.way) ?? {};
+		const eight = balls.find(({ id }) => id === EIGHT);
+		if (eight === undefined) return 0;
+		const way = ball?.id === EIGHT && leaves !== undefined ? leaves : this.way;
+		let best = 0;
+		let most = -math.huge;
+		POCKETS.forEach(({ mouth }, index) => {
+			const straight = dot(unit(minus(mouth, eight)), way);
+			if (straight > most) [best, most] = [index, straight];
+		});
+		return best;
 	}
 
 	// ── What is drawn ──────────────────────────────────────────────────────
@@ -249,36 +523,77 @@ export class PoolController {
 		return part;
 	}
 
-	private ball(): Part {
-		const part = this.stick(RADIUS * 2, LINE, 0.65);
+	private round(wide: number, color: Color3, transparency: number): Part {
+		const part = this.stick(wide, color, transparency);
 		part.Shape = Enum.PartType.Ball;
-		part.Size = Vector3.one.mul(RADIUS * 2);
+		part.Size = Vector3.one.mul(wide);
+		if (color !== CALLED) return part;
+		part.Shape = Enum.PartType.Cylinder;
+		part.Size = new Vector3(0.02, wide, wide);
 		return part;
+	}
+
+	private show(part: BasePart): void {
+		part.Transparency = part.GetAttribute("Shown") as number;
 	}
 
 	private lay(part: BasePart, from: Vector3, to: Vector3): void {
 		const far = to.sub(from).Magnitude;
-		if (far < 0.05) return;
+		if (far < 0.03) return;
 		part.Size = new Vector3(part.Size.X, part.Size.Y, far);
 		part.CFrame = CFrame.lookAt(from.Lerp(to, 0.5), to);
-		part.Transparency = part.GetAttribute("Shown") as number;
+		this.show(part);
 	}
 
-	private aim({ balls, middle }: PoolView, power: number): void {
-		const white = balls.find(({ id }) => id === WHITE);
-		const sight = sightAlong(balls, this.way);
-		if (white === undefined || sight === undefined) return;
+	private aim(view: PoolView): void {
+		const { frame, middle } = view;
+		const { behind, power, side, top, way, white } = this;
+		const balls = this.balls(frame);
+		const sight = sightAlong(balls, way);
+		if (sight === undefined) return;
 		const at = ({ x, z }: Flat, y = 0) => middle.add(new Vector3(x, y, z));
-		const ahead = new Vector3(this.way.x, 0, this.way.z);
+		const ahead = new Vector3(way.x, 0, way.z);
+		if (frame.inHand !== "no") this.showWhite(view, at(white));
 		this.lay(this.line, at(white), at(sight.at));
 		this.ghost.CFrame = new CFrame(at(sight.at));
-		this.ghost.Transparency = this.ghost.GetAttribute("Shown") as number;
-		if (sight.ball !== undefined && sight.leaves !== undefined) {
-			const { x, z } = sight.leaves;
-			this.lay(this.after, at(sight.ball), at(sight.ball).add(new Vector3(x, 0, z).mul(LEAVES_LINE)));
+		this.show(this.ghost);
+		const { ball, glances, leaves } = sight;
+		const allowed = frame.breaks || ball === undefined || targetsOf(frame).some(({ id }) => id === ball.id);
+		for (const each of [this.line, this.after, this.ghost]) each.Color = allowed ? LINE : BAD;
+		if (ball !== undefined && leaves !== undefined && glances !== undefined) {
+			this.lay(this.after, at(ball), at(ball).add(new Vector3(leaves.x, 0, leaves.z).mul(LEAVES_LINE)));
+			this.lay(
+				this.glance,
+				at(sight.at),
+				at(sight.at).add(new Vector3(glances.x, 0, glances.z).mul(GLANCE_LINE)),
+			);
 		}
-		// Farther back the harder it is going to be.
-		const tip = at(white, 0.12).sub(ahead.mul(0.4 + power * 1.4));
-		this.lay(this.cue, tip, tip.sub(ahead.mul(5)).add(new Vector3(0, 0.7, 0)));
+		if (this.onEight(frame)) {
+			const pocket = POCKETS[this.called ?? this.likely(view)];
+			this.ring.CFrame = new CFrame(at(pocket, OVER_RAIL)).mul(CFrame.Angles(0, 0, math.rad(90)));
+			this.show(this.ring);
+		}
+		// The cue: where the tip is going to be, farther back the harder it gets, and a little up to clear the rail.
+		const right = ahead.Cross(Vector3.yAxis);
+		const touch = right.mul(side * RADIUS * 0.5).add(new Vector3(0, top * RADIUS * 0.5, 0));
+		const tip = at(white)
+			.add(touch)
+			.sub(ahead.mul(RADIUS + 0.06 + power * 1.5));
+		const back = tip.sub(ahead.mul(CUE_LONG)).add(new Vector3(0, behind ? 0.5 : 0.62, 0));
+		this.lay(this.tipEnd, tip, tip.Lerp(back, 0.012));
+		this.lay(this.shaft, tip.Lerp(back, 0.012), tip.Lerp(back, 0.56));
+		this.lay(this.butt, tip.Lerp(back, 0.56), back);
+	}
+
+	/** The ball itself goes along while it is carried. The server puts it there for good. */
+	private showWhite({ middle }: PoolView, at: Vector3): void {
+		const near = this.things.get(WHITE);
+		if (near?.Parent !== undefined && near.GetPivot().Position.sub(middle).Magnitude < 12) {
+			near.PivotTo(new CFrame(at));
+			return;
+		}
+		for (const each of Workspace.GetDescendants())
+			if (each.Name === "PoolBall0" && each.IsA("Model") && each.GetPivot().Position.sub(middle).Magnitude < 7)
+				this.things.set(WHITE, each);
 	}
 }

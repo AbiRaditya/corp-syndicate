@@ -248,7 +248,7 @@ export class HomeLifeService {
 		}
 		const answers = people.map(({ name }) => name.split(" ")[0]);
 		const names = people.map(({ id }) => id);
-		const line = "Red against gold, and the black one last. Who's playing?";
+		const line = "Solids, stripes, and the 8 last. Who's playing?";
 		this.ask(family, hall, { id: 0, name: "Pool table", line, answers, about: "pool" }, names);
 	}
 
@@ -318,13 +318,15 @@ export class HomeLifeService {
 
 	/** The Boss waits beside the table, where the player can see them and they can see the game. */
 	private stepBack(family: Family, hall: Hall): void {
-		const middle = hall.match()?.middle();
-		if (middle === undefined) return;
+		const match = hall.match();
+		const middle = match?.middle();
+		if (match === undefined || middle === undefined) return;
+		const away = match.away();
 		this.fighters.place(
 			bossId(family.id),
-			{ x: middle.X - 5.4, z: middle.Z + 1.4 },
+			{ x: middle.X + away * 4.8, z: middle.Z + 3.4 },
 			0,
-			new Vector3(1, 0, -0.35).Unit,
+			new Vector3(-away, 0, -0.5).Unit,
 		);
 	}
 
@@ -338,19 +340,15 @@ export class HomeLifeService {
 		else if (ask.kind === "wake") match.wakeUp();
 		else if (ask.kind === "again") match.again(os.clock());
 		else {
-			const { x, z } = ask;
-			const stand = match.standsFor({ x, z });
+			const stand = match.standsFor(ask);
 			if (stand === undefined) return;
 			const middle = match.middle();
-			this.fighters.place(
-				boss.setup.id,
-				{ x: middle.X + stand.x, z: middle.Z + stand.z },
-				0,
-				new Vector3(x, 0, z).Unit,
-			);
+			const { x, z } = ask.stroke;
+			const ahead = new Vector3(x, 0, z).Unit;
+			this.fighters.place(boss.setup.id, { x: middle.X + stand.x, z: middle.Z + stand.z }, 0, ahead);
 			this.hold(family, "cue");
 			this.gesture(family, "shoot", PUT_AWAY_AFTER);
-			match.shoot({ x, z });
+			match.shoot(ask);
 			// Upright again once the ball is on its way, and with their eyes on the table.
 			task.delay(PUT_AWAY_AFTER, () => this.stepBack(family, hall));
 		}

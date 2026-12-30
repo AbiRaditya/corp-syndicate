@@ -1,6 +1,8 @@
 /** Turns the plain-data layout into parts. What it looks like is added by Dressing. */
 
 import { hangPicture } from "server/world/Pictures";
+import { POOL_TABLES } from "shared/world/dressingLayout";
+import { CLOTH_HEIGHT, placeTable } from "server/world/PoolSet";
 import { dressCity, dressDistrict } from "server/world/Dressing";
 import { planBlocks, ROOF_PERCH } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
@@ -200,6 +202,13 @@ export function buildDistrict(placement: Placement, name: string, family: number
 	const nameAt = toWorld(placement, { x: -85, z: -13.8 });
 	const nameSign = buildSign("Empty block", new Vector3(nameAt.x, 10, nameAt.z), towardsEntrance, 26, folder);
 	const roofSign = dressDistrict(placement, family, folder, { lookout, shutters, floors });
+	// Cutting the first one takes a moment. Nobody is anywhere near it yet.
+	task.spawn(() => {
+		for (const spot of POOL_TABLES) {
+			const { x, z } = toWorld(placement, spot);
+			placeTable(new CFrame(x, CLOTH_HEIGHT, z), folder);
+		}
+	});
 	return { placement, nameSign, folder, lookout, shutters, floors, roofSign, lamps: [near, far] as const };
 }
 

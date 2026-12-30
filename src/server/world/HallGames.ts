@@ -4,22 +4,19 @@
  * decides how it goes, and every screen shows it happen.
  */
 
+import { POOL_TABLES } from "shared/world/dressingLayout";
+import { CLOTH_HEIGHT } from "server/world/PoolSet";
 import { AT_REST, PoolTable } from "server/world/PoolTable";
 import { DartHit } from "shared/family/home/games";
 import { Glide } from "shared/glide";
+import { RADIUS } from "shared/family/pool/physics";
 import { Rng } from "shared/rng";
 import { Spot } from "shared/world/districtLayout";
 
-const Workspace = game.GetService("Workspace");
 const { Metal, SmoothPlastic } = Enum.Material;
 type Place = (spot: Spot) => Spot;
 
-/** Both tables, and how high a ball lies on them. */
-export const TABLES: ReadonlyArray<Spot> = [
-	{ x: 47, z: -89 },
-	{ x: 61, z: -89 },
-];
-const FELT = 3.26;
+const FELT = CLOTH_HEIGHT + RADIUS;
 
 function part(size: Vector3, color: Color3, material: Enum.Material, parent: Instance): Part {
 	const out = new Instance("Part");
@@ -281,12 +278,9 @@ export class HallGames {
 		private readonly rng: Rng,
 	) {
 		this.mover = new Mover(glides);
-		const balls = new Array<BasePart>();
-		for (const each of Workspace.GetDescendants())
-			if (each.Name === "Ball" && each.IsA("BasePart")) balls.push(each);
-		this.tables = TABLES.map((spot) => {
+		this.tables = POOL_TABLES.map((spot) => {
 			const { x, z } = place(spot);
-			return new PoolTable(new Vector3(x, FELT, z), parent, balls, rolls, (list) => this.mover.send(list));
+			return new PoolTable(new Vector3(x, FELT, z), parent, rolls, (list) => this.mover.send(list));
 		});
 		this.dominoes = new Dominoes(place, this.mover, parent);
 		this.darts = new Darts(place, this.mover, parent, rng);

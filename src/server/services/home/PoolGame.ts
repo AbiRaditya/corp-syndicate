@@ -9,9 +9,9 @@ import { TraitId } from "shared/family/familyTypes";
 import { REACTIONS } from "shared/family/home/reactions";
 import { Act } from "shared/family/home/solo";
 import { calm, cheatOf, MINDS, Moment, Plan, planOf, standFor, Temper } from "shared/family/pool/minds";
-import { Ball, BLACK, FASTEST, Flat, long, Result, WHITE } from "shared/family/pool/physics";
-import { Frame, judge, newFrame, ownBalls, Turn, Verdict } from "shared/family/pool/rules";
-import { PoolView } from "shared/family/pool/view";
+import { Ball, EIGHT, FASTEST, Flat, long, Result, Stroke, WHITE } from "shared/family/pool/physics";
+import { Frame, hasRoomFor, judge, lateFrame, ownBalls, rack, Turn, Verdict } from "shared/family/pool/rules";
+import { HARDEST, PoolShot, PoolView } from "shared/family/pool/view";
 import { Rng } from "shared/rng";
 
 export interface Seat {
@@ -33,7 +33,7 @@ export interface Floor {
 	readonly remark: (good: boolean) => void;
 }
 
-type Phase = "walks" | "asleep" | "thinks" | "strikes" | "rolls" | "takes it in" | "boss" | "over";
+type Phase = "plans" | "walks" | "asleep" | "thinks" | "strikes" | "rolls" | "takes it in" | "boss" | "over";
 
 /** The cue touches the ball this long after somebody begins to strike. */
 const STRIKES_AFTER = 0.45;
@@ -45,7 +45,10 @@ const SLEEPS = 7;
 const WALKS_AT_MOST = 7;
 /** The Boss hears about it when it takes this long. */
 const PATIENCE = 14;
-const MOST_SHOTS_AMONG_THEMSELVES = 12;
+const MOST_SHOTS_AMONG_THEMSELVES = 14;
+/** Nobody pictures a shot for longer than this. */
+const PLANS_AT_MOST = 4;
+const POCKET_NAMES = ["far left", "far right", "near left", "near right", "left middle", "right middle"];
 const AFTERWARDS = 14;
 
 export class PoolGame {
@@ -55,6 +58,7 @@ export class PoolGame {
 	private until = 0;
 	private plan: Plan | undefined;
 	private result: Result | undefined;
+	private called: number | undefined;
 	private launched = false;
 	private shots = 0;
 	private note = "";
@@ -71,6 +75,8 @@ export class PoolGame {
 		private readonly floor: Floor,
 		private readonly rng: Rng,
 		private begins: Turn = 0,
+		/** Halfway between the two tables. */
+		private readonly aisle = slate.middle.X + 7,
 	) {
 		this.frame = this.fresh();
 		slate.show(this.frame.balls);
@@ -83,17 +89,22 @@ export class PoolGame {
 		return this.slate.middle;
 	}
 
+	/** The side of the table the camera does not hang over: 1 or -1, along x. */
+	public away(): number {
+		return this.slate.middle.X < this.aisle ? -1 : 1;
+	}
+
 	private withBoss(): boolean {
 		return this.seats.some((each) => each.recruit === undefined);
 	}
 
 	private fresh(): Frame {
-		return this.withBoss() ? newFrame(this.rng, 3, true, this.begins) : newFrame(this.rng, 2, false, this.begins);
+		return this.withBoss() ? rack(this.rng, this.begins) : lateFrame(this.rng, this.begins);
 	}
 
 	/** Everybody has a cue, and the first one may begin. */
 	public start(now: number): void {
-		this.note = this.withBoss() ? "You're red. Clear your three, then the black one." : "";
+		this.note = this.withBoss() ? "Your break." : "";
 		this.next(now);
 	}
 
@@ -128,13 +139,34 @@ export class PoolGame {
 			this.go("asleep", now + (this.withBoss() ? SLEEPS : 2.6));
 			return;
 		}
-		this.plan = planOf(recruit.trait, frame, temper, rng);
 		if (recruit.trait === "prankster" && !temper.cheated && this.shots > 2 && this.cheat(now)) return;
-		this.walkUp(now, this.plan.way);
+		this.think(recruit.trait);
+	}
+
+	/** Some of them picture a few shots first. That takes real work, so it is spread out. */
+	private think(trait: TraitId): void {
+		const { frame } = this;
+		this.go("plans", os.clock() + PLANS_AT_MOST);
+		task.spawn(() => {
+			const plan = planOf(trait, frame, this.tempers[frame.turn], this.rng, () => task.wait());
+			if (this.over || this.frame !== frame || this.phase !== "plans") return;
+			this.plan = plan;
+			// In hand: they put it where they want it, and everybody can see that.
+			if (plan.from !== undefined) this.putWhite(plan.from);
+			this.walkUp(os.clock(), plan.stroke);
+		});
+	}
+
+	private putWhite({ x, z }: Flat): void {
+		const balls = this.frame.balls.map((each) => (each.id === WHITE ? { ...each, x, z } : each));
+		this.frame = { ...this.frame, balls };
+		this.slate.show(balls);
 	}
 
 	/** To where they can play it from. */
-	private walkUp(now: number, way: Flat): void {
+	private walkUp(now: number, { x, z }: Flat): void {
+		const size = math.sqrt(x * x + z * z);
+		const way = { x: x / size, z: z / size };
 		const white = this.white();
 		const player = this.player();
 		const at = standFor(white, way, (spot) => this.floor.isFree(player, spot));
@@ -160,10 +192,7 @@ export class PoolGame {
 			this.note = this.withBoss() ? "Wait. Wasn't that ball somewhere else?" : "";
 			this.tell();
 		});
-		this.after(now + 2.3, () => {
-			this.plan = planOf("prankster", this.frame, temper, this.rng);
-			this.walkUp(os.clock(), this.plan.way);
-		});
+		this.after(now + 2.3, () => this.think("prankster"));
 		this.go("takes it in", now + 60);
 		return true;
 	}
@@ -190,9 +219,10 @@ export class PoolGame {
 		}
 		const { phase } = this;
 		const player = this.player();
-		if (phase === "walks" && (this.floor.isThere(player) || now >= this.until)) this.think(now);
+		if (phase === "walks" && (this.floor.isThere(player) || now >= this.until)) this.getReady(now);
 		else if (now < this.until) return;
 		else if (phase === "asleep") this.wake(now);
+		else if (phase === "plans") this.think("quick");
 		else if (phase === "thinks") this.lineUp(now);
 		else if (phase === "strikes") this.strike(now);
 		else if (phase === "rolls") this.takeIn(now);
@@ -203,13 +233,14 @@ export class PoolGame {
 		} else if (phase === "over") this.stop();
 	}
 
-	private think(now: number): void {
+	private getReady(now: number): void {
 		const { trait } = this.player().recruit!;
 		const { ritual, says, thinks } = MINDS[trait];
 		if (trait === "cautious" && !this.lookedTwice && this.rng.nextNumber() < 0.6) {
 			// Once around the table, to be sure.
 			this.lookedTwice = true;
-			const { way } = this.plan!;
+			const { stroke } = this.plan!;
+			const way = { x: stroke.x / math.max(0.1, long(stroke)), z: stroke.z / math.max(0.1, long(stroke)) };
 			this.floor.act(this.player(), { ...ritual, line: this.fresher(says.before) });
 			this.after(now + ritual.seconds, () => {
 				const far = standFor(this.white(), { x: -way.x, z: -way.z }, (spot) =>
@@ -217,7 +248,7 @@ export class PoolGame {
 				);
 				this.floor.walk(this.player(), far, this.white());
 			});
-			this.after(now + ritual.seconds + 3.2, () => this.walkUp(os.clock(), way));
+			this.after(now + ritual.seconds + 3.2, () => this.walkUp(os.clock(), stroke));
 			this.go("takes it in", now + 60);
 			return;
 		}
@@ -235,10 +266,10 @@ export class PoolGame {
 	}
 
 	private strike(now: number): void {
-		const { banks, flies, speed, way } = this.plan!;
+		const { banks, flies, pocket, stroke } = this.plan!;
 		this.launched = flies;
-		if (flies) this.result = this.slate.launch(way);
-		else this.result = this.slate.roll({ x: way.x * speed, z: way.z * speed });
+		this.called = pocket;
+		this.result = flies ? this.slate.launch(stroke) : this.slate.roll(stroke);
 		this.note = banks && this.withBoss() ? "Off the cushion..." : "";
 		this.shots += 1;
 		this.go("rolls", now + this.result.seconds + 0.2);
@@ -246,24 +277,32 @@ export class PoolGame {
 
 	// ── The Boss ───────────────────────────────────────────────────────────
 
-	/** Where the Boss has to stand for it, or nothing when it is not their turn. */
-	public standsFor(push: Flat): Flat | undefined {
+	/** Where the Boss has to stand for it, or nothing when this is not a shot they may play now. */
+	public standsFor({ from, stroke }: PoolShot): Flat | undefined {
+		const { frame } = this;
 		if (this.phase !== "boss") return undefined;
-		const speed = long(push);
-		return standFor(this.white(), { x: push.x / speed, z: push.z / speed }, (spot) =>
-			this.floor.isFree(this.player(), spot),
-		);
+		if (from !== undefined && !hasRoomFor(from, frame.balls, frame.inHand)) return undefined;
+		const speed = long(stroke);
+		const way = { x: stroke.x / speed, z: stroke.z / speed };
+		return standFor(from ?? this.white(), way, (spot) => this.floor.isFree(this.player(), spot));
 	}
 
 	/** What the Boss played. It counts when they are on, and only once. */
-	public shoot(push: Flat): void {
-		if (this.phase !== "boss") return;
+	public shoot(shot: PoolShot): void {
+		if (this.standsFor(shot) === undefined) return;
+		const { from, pocket, stroke } = shot;
+		if (from !== undefined) this.putWhite(from);
 		const now = os.clock();
+		// Only a break is hit with everything they have.
+		const most = this.frame.breaks ? FASTEST : HARDEST;
+		const kept = math.min(1, most / long(stroke));
+		const push: Stroke = { ...stroke, x: stroke.x * kept, z: stroke.z * kept };
 		this.launched = false;
+		this.called = pocket;
 		this.note = "";
 		this.shots += 1;
 		const temper = this.tempers[1 - this.frame.turn];
-		temper.lastForce = long(push) / FASTEST;
+		temper.lastForce = math.min(1, long(push) / HARDEST);
 		this.go("rolls", now + 60);
 		this.after(now + STRIKES_AFTER, () => {
 			this.result = this.slate.roll(push);
@@ -298,8 +337,7 @@ export class PoolGame {
 		this.after(now + 0.6, () => this.floor.act(player, { seconds: 1.4, gesture, line: this.fresher(lines) }));
 		this.asleep = false;
 		this.note = "";
-		this.plan = planOf("sleepyhead", this.frame, this.tempers[this.frame.turn], this.rng);
-		this.after(now + 2, () => this.walkUp(os.clock(), this.plan!.way));
+		this.after(now + 2, () => this.think("sleepyhead"));
 		this.go("takes it in", now + 60);
 	}
 
@@ -308,27 +346,29 @@ export class PoolGame {
 	private takeIn(now: number): void {
 		const before = this.frame;
 		const [player, other] = [this.player(), this.other()];
-		const verdict = judge(before, this.result!, this.launched);
-		this.frame = verdict.frame;
+		const verdict = judge(before, this.result!, this.called, this.launched);
+		this.frame = verdict.rerack === true ? rack(this.rng, verdict.frame.turn) : verdict.frame;
 		// Whatever has come back is on the table again.
-		if (verdict.foul || this.result!.potted.includes(BLACK)) this.slate.show(verdict.frame.balls);
+		const comesBack = verdict.foul !== undefined || this.result!.potted.includes(EIGHT);
+		if (verdict.rerack === true || comesBack) this.slate.show(this.frame.balls);
 		this.remember(before.turn, verdict);
 		const { winner } = verdict.frame;
 		if (winner !== undefined) {
 			this.finish(winner, now);
 			return;
 		}
-		const good = verdict.own > 0 && !verdict.foul;
+		const fouled = verdict.foul !== undefined;
+		const good = verdict.own > 0 && !fouled;
 		this.note = this.withBoss() ? this.describe(player, verdict) : "";
 		const temper = this.tempers[before.turn];
-		this.answer(player, verdict.foul ? "foul" : good ? "pot" : "miss", good, 0.75);
+		this.answer(player, fouled ? "foul" : good ? "pot" : "miss", good, 0.75);
 		this.after(now + NOTICES, () => {
 			this.answer(other, good ? "theirPot" : "theirMiss", good, 0.6);
 			if (this.rng.nextNumber() < 0.3) this.floor.remark(good);
 		});
 		temper.startled = false;
 		if (!this.withBoss() && this.shots >= MOST_SHOTS_AMONG_THEMSELVES) {
-			const [a, b] = [ownBalls(0, this.frame.balls).size(), ownBalls(1, this.frame.balls).size()];
+			const [a, b] = [ownBalls(this.frame, 0).size(), ownBalls(this.frame, 1).size()];
 			this.finish(a <= b ? 0 : 1, now);
 			return;
 		}
@@ -343,15 +383,23 @@ export class PoolGame {
 		if (own > 0) theirs.seenIn += 1;
 	}
 
-	private describe({ name, recruit }: Seat, { foul, gift, own }: Verdict): string {
+	private describe({ name, recruit }: Seat, { chosen, foul, gift, own, rerack }: Verdict): string {
 		const you = recruit === undefined;
-		if (this.launched) return `${name} put the white ball on the floor.`;
-		if (foul) return you ? "The white ball. That's a foul." : `${name} fouls. Your table.`;
-		if (this.result!.potted.includes(BLACK)) return "Too early for the black one. It comes back.";
+		const [who, on] = you ? ["You", `${this.other().name} has`] : [name, "You have"];
+		if (rerack === true) return `${who} broke too softly. Four balls have to reach a cushion. Racked again.`;
+		const hand = `${on} the white ball in hand.`;
+		if (foul === "table") return `${who} put the white ball on the floor. ${hand}`;
+		if (foul === "white") return `${who} potted the white ball. ${hand}`;
+		if (foul === "nothing") return `${who} hit nothing at all. ${hand}`;
+		if (foul === "wrong") return `${who} hit the wrong ball first. ${hand}`;
+		if (foul === "cushion") return `Nothing reached a cushion after that. ${hand}`;
+		if (chosen !== undefined)
+			return you ? `You have ${chosen} from now on.` : `${name} takes ${chosen}. The rest are yours.`;
+		if (this.result!.potted.includes(EIGHT)) return "The 8 on the break! It comes back, and nobody minds.";
 		if (own > 1) return you ? `${own} at once!` : `${name} pots ${own} at once.`;
-		if (own > 0) return you ? "In. Go again." : `${name} pots one, and goes again.`;
+		if (own > 0) return you ? "In. Go on." : `${name} pots one, and goes on.`;
 		if (gift > 0) return you ? `That one was ${name}'s. They say thank you.` : "They potted one of yours.";
-		return you ? "Not this time." : `${name} misses. You're on.`;
+		return you ? "" : `${name} misses. You're on.`;
 	}
 
 	private answer(who: Seat, moment: Moment, good: boolean, often: number): void {
@@ -401,8 +449,21 @@ export class PoolGame {
 		react(best, "win");
 		this.after(now + 1.6, () => react(rest, "lose"));
 		this.floor.won(best, rest);
-		this.note = best.recruit === undefined ? "The table is yours." : `${best.name} wins this one.`;
+		this.note = this.withBoss() ? this.farewell(best) : "";
 		this.go("over", now + (this.withBoss() ? AFTERWARDS : 3.6));
+	}
+
+	private farewell({ name, recruit }: Seat): string {
+		const { ends } = this.frame;
+		const won = recruit === undefined;
+		const loser = won ? this.seats.find((each) => each.recruit !== undefined)!.name : "You";
+		if (ends === "early") return `${loser} sank the 8 too early. ${won ? "The rack is yours." : `${name} wins.`}`;
+		if (ends === "foul") return `${loser} fouled on the 8. ${won ? "The rack is yours." : `${name} wins.`}`;
+		if (ends === "wrong pocket") {
+			const said = this.called !== undefined ? ` The call was ${POCKET_NAMES[this.called]}.` : "";
+			return `${loser} sank the 8 in the wrong pocket.${said}`;
+		}
+		return won ? "The 8, where you said. The rack is yours." : `${name} sinks the 8, and wins this one.`;
 	}
 
 	/** Puts everything back the way it was. */
@@ -417,19 +478,14 @@ export class PoolGame {
 		const { asleep, frame, note, phase, seats } = this;
 		const them = seats.find((each) => each.recruit !== undefined);
 		if (this.floor.tell === undefined || them?.recruit === undefined) return;
-		const boss: Turn = seats[0].recruit === undefined ? 0 : 1;
-		const count = (who: Turn) => {
-			const own = ownBalls(who, frame.balls).size();
-			return own + (frame.balls.some(({ id }) => id === BLACK) ? 1 : 0);
-		};
 		this.floor.tell({
 			kind: "view",
 			phase: phase === "boss" ? "yours" : phase === "over" ? "over" : phase === "rolls" ? "rolling" : "theirs",
 			middle: this.slate.middle,
-			balls: frame.balls,
+			aisle: this.aisle,
+			frame,
 			name: them.name,
 			plays: MINDS[them.recruit.trait].plays,
-			left: [count(boss), count(boss === 0 ? 1 : 0)],
 			note,
 			asleep,
 		});

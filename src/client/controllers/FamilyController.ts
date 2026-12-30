@@ -257,7 +257,7 @@ export class FamilyController {
 			this.plays = plays;
 			if (!plays) this.sight.reset();
 		}
-		this.hud.setShown(!plays && this.closeUp.target() === undefined);
+		this.hud.setShown(!plays && this.closeUp.target() === undefined, "close up");
 		this.clearTheWay(this.open || (this.isReading() && !plays));
 		const app = React.createElement(App, {
 			screen: this.gui.AbsoluteSize,

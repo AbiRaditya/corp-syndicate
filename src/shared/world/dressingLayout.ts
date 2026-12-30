@@ -6,7 +6,7 @@
  */
 
 import { FACTORY_BLOCKS } from "shared/world/factoryLayout";
-import { Block, DISTRICT_BLOCKS, POOL_HALL_FLOORS, Rect, ROUTE_AREAS } from "shared/world/districtLayout";
+import { Block, DISTRICT_BLOCKS, POOL_HALL_FLOORS, Rect, ROUTE_AREAS, Spot } from "shared/world/districtLayout";
 import { CAR_SIZE } from "shared/world/stripLayout";
 
 export type Paint =
@@ -342,22 +342,11 @@ s.panel("Wainscot", "wood", "S", -135, [32, 58], [0, 5.5]);
 s.panel("Wainscot", "wood", "S", -135, [74, 84], [0, 5.5]);
 s.panel("Wainscot", "wood", "E", 32, [-135, -114], [0, 5.5]);
 s.panel("Wainscot", "wood", "E", 32, [-98, -78], [0, 5.5]);
-const BALLS: ReadonlyArray<readonly [number, number, Paint]> = [
-	[-1.2, -2, "toolRed"],
-	[0.8, -2.8, "gold"],
-	[-0.4, 3, "ivory"],
-];
 for (const slate of DISTRICT_BLOCKS) {
 	if (slate.name !== "PoolTableA" && slate.name !== "PoolTableB") continue;
 	const { x0, x1, z0, z1 } = slate;
 	const x = (x0 + x1) / 2;
 	const z = (z0 + z1) / 2;
-	s.put("TableBase", "woodDark", [x0 + 0.5, x1 - 0.5], [z0 + 0.5, z1 - 0.5], [0, 2]);
-	s.put("TableRail", "wood", [x0, x1], [z0, z1], [2, 3]);
-	s.put("TableFelt", "felt", [x0 + 0.6, x1 - 0.6], [z0 + 0.6, z1 - 0.6], [2.9, 3.06]);
-	for (const px of [x0 + 0.6, x1 - 0.6])
-		for (const pz of [z0 + 0.6, z1 - 0.6]) s.post("Pocket", "black", px, pz, 0.9, [2.9, 3.1]);
-	for (const [dx, dz, paint] of BALLS) s.ball("Ball", paint, x + dx, 3.26, z + dz, 0.45);
 	s.put("TableShade", "felt", [x - 1.4, x + 1.4], [z - 3.6, z + 3.6], [9.4, 10.2]);
 	s.put("TableLamp", "litWarm", [x - 1.1, x + 1.1], [z - 3.3, z + 3.3], [9.2, 9.4]);
 }
@@ -583,5 +572,10 @@ export const REPAINT_EXACT: ReadonlyMap<string, Paint> = new Map<string, Paint>(
 	["LaneYardWall_end", "brickSoot"],
 ]);
 
+/** Both pool tables of a hall. They are cut in server/world/PoolSet.ts. */
+export const POOL_TABLES: ReadonlyArray<Spot> = [
+	{ x: 47, z: -89 },
+	{ x: 61, z: -89 },
+];
 /** Blocks whose own surface is hidden because a nicer shape is drawn in the same place. */
 export const HIDDEN: ReadonlyArray<string> = ["Van", "ParkedCarA", "ParkedCarB", "PoolTableA", "PoolTableB"];

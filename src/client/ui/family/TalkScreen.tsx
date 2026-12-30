@@ -38,7 +38,13 @@ export function TalkScreen({ talk, person, onAnswer }: TalkProps) {
 					<Face
 						name={talk.name}
 						look={person?.look ?? 0}
-						person={person && { complexion: person.complexion, outfit: person.wardrobe.home }}
+						person={
+							person && {
+								complexion: person.complexion,
+								outfit: person.wardrobe.home,
+								story: person.story,
+							}
+						}
 						size={size}
 					/>
 				}

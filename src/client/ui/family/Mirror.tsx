@@ -202,7 +202,11 @@ export function Mirror({ recruit, page }: MirrorProps) {
 					<Outline color={before || changed ? BRASS : EDGE} thickness={2} />
 					<Backlight look={recruit.look} />
 					<Likeness
-						person={{ complexion: recruit.complexion, outfit: before ? saved : draft }}
+						person={{
+							complexion: recruit.complexion,
+							outfit: before ? saved : draft,
+							story: recruit.story,
+						}}
 						whole={true}
 						turn={turn}
 						zoom={near ? 2.1 : 1}

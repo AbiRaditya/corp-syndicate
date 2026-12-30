@@ -133,7 +133,7 @@ export class StripService {
 		display.friend?.Destroy();
 		display.friend = undefined;
 		if (recruit === undefined) return;
-		const dress = { outfit: recruit.wardrobe.strip, complexion: recruit.complexion };
+		const dress = { outfit: recruit.wardrobe.strip, complexion: recruit.complexion, story: recruit.story };
 		task.spawn(() => {
 			const [ok, result] = pcall(() =>
 				standBeside(family.home, recruit.name.split(" ")[0], dress, pose?.pose ?? STANDING),

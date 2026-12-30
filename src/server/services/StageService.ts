@@ -13,6 +13,7 @@ import { CORNERS, postOf } from "shared/defense/layout";
 import { DefenseSheet, usablePost } from "shared/defense/sheet";
 import { statsOf } from "shared/family/crewTraits";
 import { LOOK_COLORS } from "shared/family/looks";
+import { mannerOf } from "shared/family/home/signature";
 import { SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
 
@@ -135,7 +136,8 @@ export class StageService {
 					slot: GUARD_SLOTS[index],
 					weapon: recruit.weapon,
 					jacket: Color3.fromRGB(...LOOK_COLORS[recruit.look % LOOK_COLORS.size()]),
-					dress: { outfit: recruit.wardrobe.field, complexion: recruit.complexion },
+					dress: { outfit: recruit.wardrobe.field, complexion: recruit.complexion, story: recruit.story },
+					manner: mannerOf(recruit),
 					stats: statsOf(recruit, gear),
 					arms,
 					at,

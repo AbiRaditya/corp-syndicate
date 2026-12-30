@@ -20,6 +20,7 @@ import { firstName, initials } from "shared/family/familyText";
 import { Candidate, Recruit } from "shared/family/familyTypes";
 import { visibleScars } from "shared/family/people/history";
 import { buildFigure } from "shared/family/wardrobe/dress";
+import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 import { Outfit, PARTS } from "shared/family/wardrobe/outfit";
 
 /** What a portrait needs to know about somebody. */
@@ -28,10 +29,19 @@ export interface Pictured {
 	readonly outfit: Outfit;
 	/** Healed scars that show. */
 	readonly marks?: number;
+	/** Their past, for the one thing they always have on them. */
+	readonly story?: string;
 }
 
-export function picture(who: Pick<Candidate, "complexion" | "wardrobe"> & Pick<Recruit, "history">): Pictured {
-	return { complexion: who.complexion, outfit: who.wardrobe.strip, marks: visibleScars(who) };
+export function picture(
+	who: Pick<Candidate, "complexion" | "wardrobe" | "story"> & Pick<Recruit, "history">,
+): Pictured {
+	return {
+		complexion: who.complexion,
+		outfit: who.wardrobe.strip,
+		marks: visibleScars(who),
+		story: who.story,
+	};
 }
 
 interface LikenessProps {
@@ -47,16 +57,17 @@ interface LikenessProps {
 /** Somebody's likeness, drawn from what they wear. */
 export function Likeness({ person, whole = false, turn = 0, zoom = 1, grey = false }: LikenessProps) {
 	const ref = React.useRef<ViewportFrame>();
-	const { complexion, outfit, marks = 0 } = person;
+	const { complexion, outfit, marks = 0, story } = person;
 	const key = PARTS.map((part) => outfit[part]).join(",");
 	React.useEffect(() => {
 		const frame = ref.current;
 		if (frame === undefined) return;
 		const figure = buildFigure(outfit, complexion, whole, marks);
+		if (story !== undefined) showKeepsake(figure, story);
 		figure.Name = "Figure";
 		figure.Parent = frame;
 		return () => figure.Destroy();
-	}, [key, complexion, whole, marks]);
+	}, [key, complexion, whole, marks, story]);
 	React.useEffect(() => {
 		const frame = ref.current;
 		if (frame === undefined) return;

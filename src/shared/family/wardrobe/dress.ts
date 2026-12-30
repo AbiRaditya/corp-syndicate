@@ -9,7 +9,7 @@ import { CLOTH, COMPLEXION_COLORS, HAIR_COLORS, HairId, HatId } from "shared/fam
 import { Outfit, swatch } from "shared/family/wardrobe/outfit";
 
 const LAYER = "Outfit";
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 
 interface Shape {
 	readonly mesh: number;
@@ -62,7 +62,7 @@ const shade = (color: Color3, share: number) => color.Lerp(new Color3(0, 0, 0), 
 const METAL = Color3.fromRGB(214, 184, 108);
 const DARK = Color3.fromRGB(24, 22, 26);
 
-class Dresser {
+export class Dresser {
 	private readonly layer = new Instance("Folder");
 
 	constructor(

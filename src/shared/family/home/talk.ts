@@ -15,7 +15,7 @@ export interface Conversation {
 	/** Buttons, when an answer means something. */
 	readonly answers: ReadonlyArray<string>;
 	/** What the answers are to. */
-	readonly about: "concern" | "goal" | "quarrel" | "farewell" | "praise" | "nothing";
+	readonly about: "concern" | "goal" | "quarrel" | "farewell" | "praise" | "nothing" | "shot" | "throw" | "hand";
 }
 
 export const CONCERN_ANSWERS = ["Listen", "Explain", "Give them space"] as const;

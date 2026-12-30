@@ -76,6 +76,8 @@ import { homeSite, SITES, STRIP_SITE } from "shared/world/sites";
 import { ARRIVAL_FACING, BAYS } from "shared/world/stripLayout";
 import { toWorld } from "shared/world/worldMap";
 
+import { mannerOf } from "shared/family/home/signature";
+
 const Workspace = game.GetService("Workspace");
 /** Longer than bodies ever take to load. */
 const MUSTER_SECONDS = 8;
@@ -423,7 +425,8 @@ export class FamilyService {
 			slot,
 			weapon: recruit.weapon,
 			jacket: Color3.fromRGB(r, g, b),
-			dress: { outfit: recruit.wardrobe.home, complexion: recruit.complexion },
+			dress: { outfit: recruit.wardrobe.home, complexion: recruit.complexion, story: recruit.story },
+			manner: mannerOf(recruit),
 			stats: statsOf(recruit, gearOf(family.state, recruit)),
 			at,
 			post,

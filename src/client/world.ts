@@ -68,6 +68,9 @@ export interface FighterView {
 	readonly pickup: number | undefined;
 	/** A small gesture that shows who they are. */
 	readonly mood: unknown;
+	/** How they stand and walk at ease, and what they look at. */
+	readonly manner: unknown;
+	readonly eyes: unknown;
 	/** Missing when they are too far away to be loaded. */
 	readonly root: BasePart | undefined;
 	readonly model: Model | undefined;
@@ -129,6 +132,8 @@ export function allFighters(): Array<FighterView> {
 			planState: get(FighterAttribute.PlanState) as PlanState | undefined,
 			pickup: get(FighterAttribute.Pickup) as number | undefined,
 			mood: get(FighterAttribute.Mood),
+			manner: get(FighterAttribute.Manner),
+			eyes: get(FighterAttribute.Eyes),
 			order: pointFrom(get(FighterAttribute.OrderX), get(FighterAttribute.OrderZ)),
 			root: model?.FindFirstChild("HumanoidRootPart") as BasePart | undefined,
 			model,
@@ -146,6 +151,8 @@ export function residents(): Array<FighterView> {
 			...NOBODY,
 			id: model.GetFullName(),
 			mood: model.GetAttribute(FighterAttribute.Mood),
+			manner: model.GetAttribute(FighterAttribute.Manner),
+			eyes: model.GetAttribute(FighterAttribute.Eyes),
 			root: model.FindFirstChild("HumanoidRootPart") as BasePart | undefined,
 			model,
 		});
@@ -188,6 +195,8 @@ const NOBODY: FighterView = {
 	planState: undefined,
 	pickup: undefined,
 	mood: undefined,
+	manner: undefined,
+	eyes: undefined,
 	root: undefined,
 	model: undefined,
 };

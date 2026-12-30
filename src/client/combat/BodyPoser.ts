@@ -6,7 +6,6 @@
 
 import {
 	BROKEN,
-	FightPose,
 	GUARDS,
 	Joint,
 	JOINTS,
@@ -23,8 +22,9 @@ import {
 } from "shared/combat/poses";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
-import { isMood, MOODS } from "shared/combat/moods";
 import { isGun, MeleeId, Strike } from "shared/combat/weapons";
+import { beatAt, EasePose, LEG_JOINTS, LegJoint, readGesture } from "shared/family/home/gestures";
+import { Manner, readManner } from "shared/family/home/signature";
 
 const RunService = game.GetService("RunService");
 const Workspace = game.GetService("Workspace");
@@ -34,6 +34,13 @@ const FARTHEST = 70;
 /** How quickly a body follows its pose, per second. */
 const EASY = 13;
 const SNAP = 34;
+/** Somebody turning their head because they feel like it. */
+const LAZY = 6;
+const FLAT = new Vector3(1, 0, 1);
+const MOVING = 1;
+const STRIDE_BEAT = 7;
+/** Nobody looks straight behind them. */
+const MOST_TURN = 64;
 const HIT_LEAD = 0.07;
 const THROUGH_SECONDS = 0.2;
 /** All that weight has to go somewhere, and comes back slowly. */
@@ -65,12 +72,25 @@ interface Playing {
 	readonly landsAt: number;
 }
 
+/** A hip or a knee as well, for whoever is at ease. */
+type AnyJoint = Joint | LegJoint;
+interface Wanted {
+	readonly pose: EasePose;
+	readonly speed: number;
+	readonly low?: number;
+}
+
 interface Doll {
 	readonly model: Model;
 	readonly root: BasePart;
 	readonly animator: Animator | undefined;
 	readonly humanoid: Humanoid;
-	readonly bones: Map<Joint, Bone>;
+	readonly bones: Map<AnyJoint, Bone>;
+	/** What holds the hips to the ground, for ducking and dancing. */
+	readonly hips: AnimationConstraint | undefined;
+	low: number;
+	gesture: unknown;
+	gestureSince: number;
 	view: FighterView;
 	playing: Playing | undefined;
 	/** Your own guard, up before the server has heard of it. */
@@ -121,20 +141,26 @@ export class BodyPoser {
 		const { model, root } = fighter;
 		const humanoid = model?.FindFirstChildOfClass("Humanoid");
 		if (model === undefined || root === undefined || humanoid === undefined) return undefined;
-		const bones = new Map<Joint, Bone>();
+		const bones = new Map<AnyJoint, Bone>();
+		let hips: AnimationConstraint | undefined;
 		for (const each of model.GetDescendants()) {
 			if (!each.IsA("AnimationConstraint")) continue;
-			const name = JOINTS.find((joint) => joint === each.Name);
+			if (each.Name === "Root") hips = each;
+			const name = JOINTS.find((joint) => joint === each.Name) ?? LEG_JOINTS.find((joint) => joint === each.Name);
 			if (name === undefined) continue;
 			bones.set(name, { joint: each, angles: Vector3.zero, weight: 0, bend: Vector3.zero, speed: Vector3.zero });
 		}
-		if (bones.size() < JOINTS.size()) return undefined;
+		if (!JOINTS.every((joint) => bones.has(joint))) return undefined;
 		const doll: Doll = {
 			model,
 			root,
 			humanoid,
 			animator: humanoid.FindFirstChildOfClass("Animator"),
 			bones,
+			hips,
+			low: 0,
+			gesture: undefined,
+			gestureSince: 0,
 			view: fighter,
 			playing: undefined,
 			guarding: false,
@@ -258,7 +284,7 @@ export class BodyPoser {
 
 	// ── Every frame ────────────────────────────────────────────────────────
 
-	private poseFor(doll: Doll, now: number): { readonly pose: FightPose; readonly speed: number } | undefined {
+	private poseFor(doll: Doll, now: number): Wanted | undefined {
 		const { view, playing } = doll;
 		if (view.phase === "broken") return { pose: BROKEN, speed: SNAP };
 		if (view.phase === "open") return { pose: OPEN, speed: SNAP };
@@ -277,7 +303,8 @@ export class BodyPoser {
 		}
 		if ((view.phase === "guard" || doll.guarding) && !isGun(view.weapon))
 			return { pose: GUARDS[view.weapon], speed: SNAP };
-		if (isMood(view.mood) && view.phase === "") return { pose: MOODS[view.mood], speed: EASY };
+		const ease = view.phase === "" ? this.easeFor(doll, now) : undefined;
+		if (ease !== undefined) return ease;
 		if (!view.drawn) return undefined;
 		if (isGun(view.weapon)) {
 			if (view.reloading) {
@@ -290,6 +317,41 @@ export class BodyPoser {
 		}
 		// At ease on the move, ready when somebody could swing at them.
 		return view.encounter !== 0 ? { pose: STANCES[view.weapon], speed: EASY } : undefined;
+	}
+
+	/** Whatever they do with themselves when there is nothing to fight. */
+	private easeFor(doll: Doll, now: number): Wanted | undefined {
+		const { mood } = doll.view;
+		if (mood !== doll.gesture) {
+			doll.gesture = mood;
+			doll.gestureSince = now;
+		}
+		const { root, view } = doll;
+		const gesture = readGesture(mood);
+		const beat = gesture !== undefined ? beatAt(gesture, now - doll.gestureSince) : undefined;
+		if (beat === undefined && view.encounter !== 0) return undefined;
+		const manner = view.drawn ? undefined : readManner(view.manner);
+		const speed = root.AssemblyLinearVelocity.mul(FLAT).Magnitude;
+		let pose = beat?.pose;
+		if (pose === undefined && manner !== undefined)
+			pose = speed > MOVING ? this.striding(manner.walk, now) : manner.rest;
+		if (speed > MOVING || !typeIs(view.eyes, "Vector3")) {
+			return pose !== undefined ? { pose, low: beat?.low, speed: EASY } : undefined;
+		}
+		// Whatever their hands are doing, their face is turned to whoever they are with.
+		const { X, Z } = root.CFrame.PointToObjectSpace(view.eyes);
+		const [nod, , tilt] = pose?.Neck ?? [0, 0, 0];
+		const [, bodyTurn] = pose?.Waist ?? [0, 0, 0];
+		const turn = math.clamp(math.deg(math.atan2(-X, -Z)) - bodyTurn, -MOST_TURN, MOST_TURN);
+		return { pose: { ...pose, Neck: [nod, turn, tilt] }, low: beat?.low, speed: beat !== undefined ? EASY : LAZY };
+	}
+
+	/** The shoulders of a walk. The feet are Roblox's. */
+	private striding({ pose, roll }: Manner["walk"], now: number): EasePose {
+		if (roll === 0) return pose;
+		const [x, y] = pose.Waist ?? [0, 0, 0];
+		const swing = math.sin(now * STRIDE_BEAT);
+		return { ...pose, Waist: [x, y + swing * roll, swing * roll * 0.5] };
 	}
 
 	private step(dt: number): void {
@@ -310,14 +372,17 @@ export class BodyPoser {
 				const { joint } = bone;
 				joint.Transform = joint.Transform.Lerp(toTurn(bone.angles), bone.weight).mul(toTurn(bone.bend));
 			}
+			doll.low += ((wanted?.low ?? 0) - doll.low) * (1 - math.exp(-EASY * dt));
+			if (doll.hips !== undefined && math.abs(doll.low) > 0.01)
+				doll.hips.Transform = doll.hips.Transform.mul(new CFrame(0, -doll.low, 0));
 		}
 	}
 
 	private move(
 		doll: Doll,
-		name: Joint,
+		name: AnyJoint,
 		bone: Bone,
-		wanted: { readonly pose: FightPose; readonly speed: number } | undefined,
+		wanted: Wanted | undefined,
 		pitch: number,
 		now: number,
 		dt: number,

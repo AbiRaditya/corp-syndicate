@@ -15,7 +15,7 @@ export class Voice {
 	private readonly last = new Map<string, string>();
 	/** Gestures that are going on right now, and how each stands the rest of the time. */
 	private readonly moods = new Map<string, number>();
-	private readonly usual = new Map<string, Mood>();
+	private readonly usual = new Map<string, string>();
 
 	constructor(private readonly fighters: FighterService) {}
 
@@ -50,7 +50,7 @@ export class Voice {
 	}
 
 	/** How they stand from now on, whenever nothing else is going on. */
-	public settle(body: Body, mood: Mood | undefined): void {
+	public settle(body: Body, mood: string | undefined): void {
 		const { id } = body.setup;
 		if (this.usual.get(id) === mood) return;
 		if (mood === undefined) this.usual.delete(id);

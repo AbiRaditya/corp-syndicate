@@ -2,11 +2,12 @@
 
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 
-export type Prop = "cue" | "paper" | "cup" | "pad" | "none";
+export type Prop = "cue" | "paper" | "cup" | "pad" | "dart" | "handset" | "chalk" | "can" | "rag" | "none";
 /** What a place is good for. "watch" looks at the front door, and "corner" is away from everybody. */
 export type SpotKind =
 	| "table"
 	| "arcade"
+	| "arcades"
 	| "counter"
 	| "portraits"
 	| "till"
@@ -14,7 +15,18 @@ export type SpotKind =
 	| "bench"
 	| "watch"
 	| "corner"
-	| "pace";
+	| "pace"
+	| "jukebox"
+	| "game"
+	| "darts"
+	| "coffee"
+	| "phone"
+	| "board"
+	| "plant"
+	| "behind"
+	| "window"
+	| "front"
+	| "back";
 
 export interface Activity {
 	readonly id: string;
@@ -38,8 +50,9 @@ export const HALL_SPOTS: ReadonlyArray<HallSpot> = [
 	{ id: "table end", kind: "table", x: 61, z: -97, facing: 180, prop: "cue" },
 	{ id: "arcade", kind: "arcade", x: 39.4, z: -83.4, facing: 180, prop: "none" },
 	{ id: "arcade left", kind: "arcade", x: 36, z: -83.4, facing: 180, prop: "none" },
+	{ id: "both arcades", kind: "arcades", x: 37.7, z: -83.4, facing: 180, prop: "none" },
 	{ id: "counter", kind: "counter", x: 49, z: -130, facing: 0, prop: "cup" },
-	{ id: "counter right", kind: "counter", x: 53, z: -130, facing: 0, prop: "cup" },
+	{ id: "counter right", kind: "coffee", x: 52.6, z: -130, facing: 0, prop: "cup" },
 	{ id: "portraits", kind: "portraits", x: 80.6, z: -96, facing: -90, prop: "none" },
 	{ id: "portraits left", kind: "portraits", x: 80.6, z: -88, facing: -90, prop: "none" },
 	{ id: "till", kind: "till", x: 46, z: -121, facing: -54, prop: "none" },
@@ -50,6 +63,20 @@ export const HALL_SPOTS: ReadonlyArray<HallSpot> = [
 	{ id: "corner left", kind: "corner", x: 81, z: -121, facing: 90, prop: "none" },
 	{ id: "pace one", kind: "pace", x: 58, z: -119, facing: 90, prop: "none" },
 	{ id: "pace two", kind: "pace", x: 72, z: -122, facing: -90, prop: "none" },
+	{ id: "jukebox", kind: "jukebox", x: 37.4, z: -96.2, facing: -90, prop: "none" },
+	{ id: "dance left", kind: "jukebox", x: 41.4, z: -98.6, facing: -90, prop: "none" },
+	{ id: "dance right", kind: "jukebox", x: 38.6, z: -92.4, facing: -120, prop: "none" },
+	{ id: "game west", kind: "game", x: 60.4, z: -113, facing: 90, prop: "none" },
+	{ id: "game east", kind: "game", x: 67.6, z: -113, facing: -90, prop: "none" },
+	{ id: "game south", kind: "game", x: 64, z: -116.6, facing: 180, prop: "none" },
+	{ id: "darts", kind: "darts", x: 75.4, z: -116.6, facing: 90, prop: "dart" },
+	{ id: "phone", kind: "phone", x: 56, z: -131.6, facing: 0, prop: "handset" },
+	{ id: "board", kind: "board", x: 54, z: -81, facing: 180, prop: "chalk" },
+	{ id: "plant", kind: "plant", x: 78.6, z: -126, facing: 90, prop: "can" },
+	{ id: "behind the plant", kind: "behind", x: 82, z: -128.8, facing: 180, prop: "none" },
+	{ id: "window", kind: "window", x: 35, z: -90, facing: -90, prop: "none" },
+	{ id: "front door", kind: "front", x: 40.4, z: -112.4, facing: -45, prop: "none" },
+	{ id: "back door", kind: "back", x: 63, z: -126.6, facing: 20, prop: "none" },
 ];
 /** For anyone who should be sitting down. */
 export const BENCH: ReadonlyArray<HallSpot> = [

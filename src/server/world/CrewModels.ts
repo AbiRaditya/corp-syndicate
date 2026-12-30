@@ -2,6 +2,7 @@
 
 import { WeaponId } from "shared/combat/weapons";
 import { dressBody } from "shared/family/wardrobe/dress";
+import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 import { drawOutfit, Outfit } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
 
@@ -39,6 +40,8 @@ export function putInGroup(model: Model, group: string): void {
 export interface Dress {
 	readonly outfit: Outfit;
 	readonly complexion: number;
+	/** Their past, for the one thing they always have on them. Strangers keep theirs to themselves. */
+	readonly story?: string;
 }
 
 function strangerFrom(name: string): Dress {
@@ -62,6 +65,7 @@ export function createCrewModel(name: string, jacket: Color3 | undefined, dress 
 	);
 	model.Name = name;
 	dressBody(model, dress.outfit, dress.complexion, jacket);
+	if (dress.story !== undefined) showKeepsake(model, dress.story);
 	putInGroup(model, CREW_GROUP);
 	return model;
 }

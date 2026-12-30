@@ -261,6 +261,7 @@ function undertake(family: Family, request: unknown): string | undefined {
 		if (about === "praise") visits.answer(family, ask.choice);
 		if (about === "concern" || about === "goal" || about === "quarrel" || about === "farewell")
 			home.answer(family, ask.id, about, ask.choice);
+		if (about === "shot" || about === "throw" || about === "hand") home.playAlong(family, about, ask.choice);
 		return undefined;
 	}
 	return families.manage(family, request);

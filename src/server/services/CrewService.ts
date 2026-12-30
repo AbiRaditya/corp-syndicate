@@ -6,6 +6,7 @@ import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { findWay } from "server/world/Walkways";
 import { createCrewModel, Dress } from "server/world/CrewModels";
+import { giveProp } from "server/world/HandProps";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 import { canHurt, isUp, roundsLeft } from "shared/combat/combatRules";
 import { GunWeapon, isGun, MELEE, usefulRange, WeaponId, WEAPONS } from "shared/combat/weapons";
@@ -18,7 +19,6 @@ import {
 	WALK_SPEED,
 } from "shared/config/balance";
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
-import { Mood } from "shared/combat/moods";
 import { placesRound, Probe, standAt, Stands } from "shared/crew/guardSpots";
 import { DuelMind, newMind, sizeUp, think } from "shared/crew/meleeBrain";
 import { Mate, TeamMind } from "server/services/crew/TeamMind";
@@ -60,8 +60,6 @@ const FIGHTING_REACH = 9;
 /** They close in this long before their next strike. */
 const STEP_IN_SECONDS = 0.45;
 const CIRCLING_SPEED = 9;
-const STROLLING_SPEED = 8;
-const SNEAKING_SPEED = 4.5;
 const REFUSED_SECONDS = 2.5;
 /** This near to where they wait, they are ready. */
 const IN_PLACE = 3;
@@ -184,6 +182,8 @@ export interface CrewSetup {
 	readonly jacket: Color3;
 	/** Somebody in particular. Anyone else gets a face of their own. */
 	readonly dress?: Dress;
+	/** How they stand and walk at ease. */
+	readonly manner?: string;
 	readonly at: Point;
 	readonly stats?: CrewStats;
 	/** Guards hold a post; the others follow their Boss. */
@@ -205,8 +205,11 @@ export interface Leisure {
 	readonly at: Point;
 	/** Degrees, as for a place in the pool hall. Missing to look wherever they like. */
 	readonly facing?: number;
-	readonly mood?: Mood;
+	/** A gesture, as it is written on a body. */
+	readonly mood?: string;
 	readonly sneaks: boolean;
+	/** Studs a second on the way there. */
+	readonly pace: number;
 }
 
 /** A guard's post in world coordinates. */
@@ -276,6 +279,7 @@ export class CrewService {
 		const body = this.fighters.add({ ...setup, isPlayer: false }, model);
 		if (body === undefined) return;
 		body.stats = setup.stats ?? NORMAL_STATS;
+		body.record.SetAttribute(FighterAttribute.Manner, setup.manner);
 		const standing = usualOrder(setup.at, setup.post, setup.patrolTo);
 		this.members.set(setup.id, {
 			body,
@@ -519,14 +523,24 @@ export class CrewService {
 		if (member?.rest !== undefined) this.setOrder(member, member.standing);
 	}
 
-	public speak(id: string, line: string, mood?: Mood): void {
-		const member = this.members.get(id);
-		if (member !== undefined) this.voice.say(member.body, line, mood);
-	}
-
-	public turnTo(id: string, at: Point): void {
+	/** Do something where they are, until the next thing. */
+	public perform(id: string, mood: string | undefined, line?: string, hops?: boolean): void {
 		const member = this.members.get(id);
 		if (member?.rest === undefined) return;
+		member.rest = { ...member.rest, mood };
+		this.voice.settle(member.body, mood);
+		if (line !== undefined) this.voice.say(member.body, line);
+		if (hops === true) member.body.humanoid.Jump = true;
+	}
+
+	/** Turn their face to a place, and their feet too with `body`. */
+	public lookAt(id: string, at: Point | undefined, body: boolean): void {
+		const member = this.members.get(id);
+		if (member?.rest === undefined) return;
+		const { root, record } = member.body;
+		const eyes = at !== undefined ? new Vector3(at.x, root.Position.Y, at.z) : undefined;
+		record.SetAttribute(FighterAttribute.Eyes, eyes);
+		if (at === undefined || !body) return;
 		const here = this.fighters.pointOf(member.body);
 		this.combat.face(member.body, new Vector3(at.x - here.x, 0, at.z - here.z));
 		member.rest = { ...member.rest, facing: undefined };
@@ -814,6 +828,11 @@ export class CrewService {
 			this.showPlan(member);
 		}
 		member.thinkAt = 0;
+		if (member.rest !== undefined) {
+			giveProp(member.body.model, "none");
+			member.body.record.SetAttribute(FighterAttribute.Eyes, undefined);
+			this.voice.settle(member.body, undefined);
+		}
 		member.rest = undefined;
 		member.order = order;
 		member.misses = 0;
@@ -1261,7 +1280,7 @@ export class CrewService {
 		const running = rest === undefined && (gap > 14 || leader !== undefined);
 		body.hurrying = running && humanoid.AutoRotate;
 		const usual = running ? body.stats.sprint : WALK_SPEED + 2;
-		const strolls = rest !== undefined ? (rest.sneaks ? SNEAKING_SPEED : STROLLING_SPEED) : usual;
+		const strolls = rest !== undefined ? rest.pace : usual;
 		const pace = !humanoid.AutoRotate ? CIRCLING_SPEED : strolls;
 		if (pace !== body.pace || boost !== body.boost) {
 			body.pace = pace;

@@ -20,6 +20,7 @@ import { ManageRequest } from "shared/family/messages";
 import { DISCOVERY_LEVELS } from "shared/family/people/attributes";
 import { HABIT_INFO, HABITS, historyOf, LIMIT_INFO } from "shared/family/people/history";
 import { describePractice, nextBenefit, rankAt, RANKS } from "shared/family/people/practice";
+import { describeSignature } from "shared/family/home/signature";
 import { storyOf } from "shared/family/people/stories";
 
 function hiddenTalent({ discovered }: Recruit): string {
@@ -137,6 +138,8 @@ function Life({ recruit }: { readonly recruit: Recruit }) {
 			<Heading text="Before Ironvale" />
 			<Text size="small" text={`${story.before}. ${recruit.age} years old.`} />
 			<Note text={`Always carries ${story.object}. ${name} ${story.habit}.`} />
+			<Kicker text="You'll know them by" />
+			<Text size="small" text={describeSignature(recruit)} />
 			<Rule />
 			<Kicker text="What matters now" />
 			<Text size="small" text={`${name} wants to ${story.wants}.`} />

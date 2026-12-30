@@ -118,4 +118,8 @@ export const enum FighterAttribute {
 	Pickup = "Pickup",
 	/** A small gesture while they have nothing better to do. */
 	Mood = "Mood",
+	/** How they stand and walk when there is nothing to fight. */
+	Manner = "Manner",
+	/** Who or what they are looking at, as a place in the world. */
+	Eyes = "Eyes",
 }

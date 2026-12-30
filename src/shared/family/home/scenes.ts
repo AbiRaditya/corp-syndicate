@@ -124,6 +124,26 @@ const isFree = (room: Room, spotId: string, cast: ReadonlyArray<Guest>): boolean
 	);
 };
 
+/** Open floor, for whatever needs no furniture. The first with room for everybody is where it happens. */
+const FLOORS: ReadonlyArray<Point> = [
+	{ x: 57, z: -104 },
+	{ x: 52, z: -118 },
+	{ x: 71, z: -98 },
+	{ x: 66, z: -121 },
+	{ x: 47, z: -102 },
+];
+
+/** Where each of them stands, seen from the middle of a free piece of floor. */
+function onTheFloor(room: Room, people: ReadonlyArray<readonly [Guest, Point]>): Array<Point> | undefined {
+	const ids = people.map(([{ id }]) => id);
+	const crowd = { guests: room.guests.filter(({ id }) => !ids.includes(id)), boss: room.boss };
+	for (const { x, z } of FLOORS) {
+		const places = people.map(([, off]) => ({ x: x + off.x, z: z + off.z }));
+		if (places.every((at, index) => isClear(at) && hasRoom(at, ids[index], crowd))) return places;
+	}
+	return undefined;
+}
+
 const argue = (a: Guest, b: Guest) => a.quarrels.includes(b.id) || b.quarrels.includes(a.id);
 const close = (a: Guest, b: Guest) => a.friends.includes(b.id) || b.friends.includes(a.id);
 
@@ -234,16 +254,17 @@ const MAKERS: Record<SceneId, Maker> = {
 		const talks = lead.trait === "chatterbox" || lead.trait === "showoff" || rng.nextNumber() < 0.25;
 		const people = companions(lead, others, 3, rng);
 		if (!talks || people.size() < 2) return undefined;
-		const middle = { x: 57, z: -106 };
-		const cast: Array<Part> = [{ id: lead.id, at: middle, facing: 0, prop: "none" }];
 		const angles = [-35, 0, 35];
-		people.forEach(({ id }, index) => {
-			const at = ahead({ at: middle, facing: angles[index] }, 4.6);
-			cast.push({ id, at, facing: facingTo(at, middle), prop: "none" });
+		const spots: Array<readonly [Guest, Point]> = [[lead, { x: 0, z: 2.4 }]];
+		people.forEach((each, index) => {
+			spots.push([each, ahead({ at: { x: 0, z: 2.4 }, facing: angles[index] }, 4.6)]);
 		});
-		const ids = cast.map(({ id }) => id);
-		const crowd = { guests: room.guests.filter(({ id }) => !ids.includes(id)), boss: room.boss };
-		if (!cast.every(({ at, id }) => isClear(at) && hasRoom(at, id, crowd))) return undefined;
+		const places = onTheFloor(room, spots);
+		if (places === undefined) return undefined;
+		const cast = spots.map(([{ id }], index): Part => {
+			const at = places[index];
+			return { id, at, facing: index === 0 ? 0 : facingTo(at, places[0]), prop: "none" };
+		});
 		const [opening, middlePart, ending] = pick(
 			[
 				["So I open the door, right...", "...and there's a GOOSE.", "...and THAT'S why I don't own a boat."],
@@ -354,13 +375,12 @@ const MAKERS: Record<SceneId, Maker> = {
 	lesson: (lead, others, room, rng) => {
 		const teacher = others.find((each) => each.id === lead.mentor);
 		if (teacher === undefined) return undefined;
-		const [west, east] = [
-			{ x: 56.4, z: -101 },
-			{ x: 59.8, z: -101 },
-		];
-		const ids = [lead.id, teacher.id];
-		const crowd = { guests: room.guests.filter(({ id }) => !ids.includes(id)), boss: room.boss };
-		if (!hasRoom(west, teacher.id, crowd) || !hasRoom(east, lead.id, crowd)) return undefined;
+		const places = onTheFloor(room, [
+			[teacher, { x: -1.7, z: 0 }],
+			[lead, { x: 1.7, z: 0 }],
+		]);
+		if (places === undefined) return undefined;
+		const [west, east] = places;
 		const tale = new Script(rng);
 		const shown = habitOf(teacher.story, "steady", rng)[0] ?? act(3, "nod");
 		tale.does(teacher, act(1.4, "point", pick(["Watch. Once.", "This is how it's done."], rng), { eyes: lead.id }));
@@ -376,13 +396,12 @@ const MAKERS: Record<SceneId, Maker> = {
 	argument: (lead, others, room, rng) => {
 		const other = others.find((each) => argue(lead, each));
 		if (other === undefined) return undefined;
-		const [west, east] = [
-			{ x: 54, z: -104 },
-			{ x: 59.4, z: -104 },
-		];
-		const ids = [lead.id, other.id];
-		const crowd = { guests: room.guests.filter(({ id }) => !ids.includes(id)), boss: room.boss };
-		if (!hasRoom(west, lead.id, crowd) || !hasRoom(east, other.id, crowd)) return undefined;
+		const places = onTheFloor(room, [
+			[lead, { x: -2.7, z: 0 }],
+			[other, { x: 2.7, z: 0 }],
+		]);
+		if (places === undefined) return undefined;
+		const [west, east] = places;
 		const tale = new Script(rng);
 		tale.does(
 			lead,
@@ -395,7 +414,7 @@ const MAKERS: Record<SceneId, Maker> = {
 			act(1.4, "open arms", pick(["I NEVER said Tuesday.", "Who else has a key? WHO?"], rng), { eyes: lead.id }),
 		);
 		const judge = room.guests.find(
-			(each) => each.story === "boxing door" && !ids.includes(each.id) && isInHall(each.at),
+			(each) => each.story === "boxing door" && each !== lead && each !== other && isInHall(each.at),
 		);
 		if (judge !== undefined && judge.engaged !== true)
 			tale.does(
@@ -414,13 +433,12 @@ const MAKERS: Record<SceneId, Maker> = {
 	truce: (lead, others, room, rng) => {
 		const other = others.find((each) => lead.madeUp?.includes(each.id));
 		if (other === undefined || argue(lead, other)) return undefined;
-		const [west, east] = [
-			{ x: 55.4, z: -104 },
-			{ x: 58.4, z: -104 },
-		];
-		const ids = [lead.id, other.id];
-		const crowd = { guests: room.guests.filter(({ id }) => !ids.includes(id)), boss: room.boss };
-		if (!hasRoom(west, lead.id, crowd) || !hasRoom(east, other.id, crowd)) return undefined;
+		const places = onTheFloor(room, [
+			[lead, { x: -1.5, z: 0 }],
+			[other, { x: 1.5, z: 0 }],
+		]);
+		if (places === undefined) return undefined;
+		const [west, east] = places;
 		const tale = new Script(rng);
 		const words = pick(
 			[

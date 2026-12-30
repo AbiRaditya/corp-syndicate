@@ -9,6 +9,8 @@ import { FighterService } from "server/services/FighterService";
 import { Resident } from "server/services/home/Resident";
 import { HallFittings } from "server/world/HallFittings";
 import { giveProp } from "server/world/HandProps";
+import { PoolGame, Seat } from "server/services/home/PoolGame";
+import { AT_REST, PoolTable } from "server/world/PoolTable";
 import { distance, Point } from "shared/carry/carryRules";
 import { findRecruit } from "shared/family/familyRules";
 import { Recruit } from "shared/family/familyTypes";
@@ -16,14 +18,21 @@ import { bondOf, closenessOf } from "shared/family/home/bonds";
 import { waitingFarewell } from "shared/family/home/farewell";
 import { Guest, isDrawnAway, nextPastime, Pastime, Room, total } from "shared/family/home/freeTime";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
-import { isInHall, spotOf } from "shared/family/home/hall";
+import { anyHit, DartHit, Hidden } from "shared/family/home/games";
+import { facingTo, hasRoom, isClear, isInHall, spotOf } from "shared/family/home/hall";
 import { JUKEBOX_SONGS } from "shared/family/home/jukebox";
 import { lineFor, Occasion, REACTIONS } from "shared/family/home/reactions";
 import { nextScene, Part, Scene, SceneId, stage } from "shared/family/home/scenes";
 import { signatureOf, WALKS } from "shared/family/home/signature";
-import { Act } from "shared/family/home/solo";
+import { Act, Effect, TICS } from "shared/family/home/solo";
 import { Activity, ENTRANCE, whoIsAbout } from "shared/family/home/spots";
+import { Shown, tellId } from "shared/family/home/tells";
+import { calm, planOf } from "shared/family/pool/minds";
+import { Flat, WHITE } from "shared/family/pool/physics";
+import { ownBalls, Turn } from "shared/family/pool/rules";
+import { PoolEnd, PoolView } from "shared/family/pool/view";
 import { PARTS } from "shared/family/wardrobe/outfit";
+import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
 import { Spot } from "shared/world/districtLayout";
 import { homeSite, SITES } from "shared/world/sites";
@@ -51,6 +60,18 @@ const GREETERS = 2;
 const REMEMBERS_SCENES = 4;
 const WAITS_FOR_ANSWER = 40;
 const GAME_TABLE_X = 64;
+/** A cue meets the ball, and a dart leaves the hand, this long after the arm begins to move. */
+const CUE_AFTER = 0.45;
+const DART_AFTER = 0.34;
+/** Balls that somebody left scattered are put back this long after the last shot. */
+const TIDIES_AFTER = 6;
+/** It takes a moment to notice what somebody else is doing to you. */
+const ANSWERS_AFTER = 0.9;
+/** The people around somebody turn to look, but not all at once. */
+const LOOKS_UP_AFTER = 0.35;
+/** Nobody leaves a table at the same moment. */
+const LEAVES_APART = 1.3;
+const SIDES = { "game west": "west", "game east": "east", "game south": "south" } as const;
 
 /** Somebody who is at home. One of those who come along has a body of their own, which fights too. */
 interface Person {
@@ -102,6 +123,10 @@ export class Hall {
 	private readonly lately = new Array<SceneId>();
 	private quietUntil = 0;
 	private turns = 0;
+	private pool: PoolGame | undefined;
+	private poolTable: PoolTable | undefined;
+	private tidyAt = 0;
+	private matchAt: Point | undefined;
 
 	constructor(
 		private readonly family: Family,
@@ -109,11 +134,19 @@ export class Hall {
 		private readonly crew: CrewService,
 		private readonly rng: Rng,
 		parent: Instance,
+		private readonly remotes: Map<RemoteName, RemoteEvent>,
 	) {
 		// Two families can both have a Lou.
 		this.folder.Name = `Residents ${family.id}`;
 		this.folder.Parent = parent;
-		this.fittings = new HallFittings((spot) => this.toWorld(spot), this.folder, JUKEBOX_SONGS);
+		this.fittings = new HallFittings(
+			(spot) => this.toWorld(spot),
+			this.folder,
+			JUKEBOX_SONGS,
+			remotes.get(RemoteName.Glide)!,
+			remotes.get(RemoteName.Pool)!,
+			rng,
+		);
 	}
 
 	private toWorld(spot: Spot): Spot {
@@ -158,6 +191,7 @@ export class Hall {
 	public step(): void {
 		const now = os.clock();
 		for (const [, { resident }] of this.people) resident?.walk();
+		this.playPool(now);
 		if (now < this.lookAt) return;
 		this.lookAt = now + LOOK_SECONDS;
 		this.callIn(now);
@@ -274,7 +308,7 @@ export class Hall {
 		const { bossAt } = this;
 		const standing = os.clock() - this.bossSince >= STANDS_STILL;
 		const boss = bossAt !== undefined ? { at: bossAt, standing } : undefined;
-		return { guests, boss, somber: this.isSomber() };
+		return { guests, boss, somber: this.isSomber(), match: this.matchAt };
 	}
 
 	private guestFor(recruit: Recruit, rest: Pick<Guest, "at" | "facing" | "sits"> & Partial<Guest>): Guest {
@@ -342,16 +376,22 @@ export class Hall {
 	private act(person: Person, now: number): void {
 		const { acts, copies } = person.pastime;
 		if (now < person.actsAt) return;
-		if (acts === undefined || copies !== undefined) {
+		if (copies !== undefined) {
 			if (person.gesture !== undefined) this.perform(person, { seconds: 0 });
 			return;
 		}
-		if (person.turn >= acts.size()) {
-			person.turn = 0;
-			this.perform(person, { seconds: 0 });
-			const again = now + this.between(BREATHER);
-			// No use in starting something they will not finish.
-			person.actsAt = again + total(acts) < (person.stopsAt ?? 0) ? again : math.huge;
+		if (acts === undefined || person.turn >= acts.size()) {
+			// In between they do what they always do. No use in starting something they will not finish.
+			const goesOn = acts !== undefined && now + 6 + total(acts) < (person.stopsAt ?? 0);
+			if (person.gesture === "dozing") {
+				person.actsAt = math.huge;
+				return;
+			}
+			const tic = TICS[person.recruit.trait];
+			const rests = person.gesture !== undefined && person.gesture === tic.gesture;
+			this.perform(person, rests ? { seconds: 0 } : tic);
+			if (rests && goesOn) person.turn = 0;
+			person.actsAt = now + (rests ? this.between(BREATHER) : tic.seconds);
 			return;
 		}
 		const each = acts[person.turn];
@@ -362,14 +402,14 @@ export class Hall {
 
 	// ── Showing it ─────────────────────────────────────────────────────────
 
-	private written(gesture: GestureId): string {
+	private written(gesture: GestureId, hops = false): string {
 		this.turns += 1;
-		return writeGesture(gesture, this.turns);
+		return writeGesture(gesture, this.turns, hops);
 	}
 
 	private perform(person: Person, act: Act): void {
 		const { fighterId, recruit, resident } = person;
-		const { effect, eyes, gesture, hops, line, prop } = act;
+		const { answer, effect, eyes, gesture, hops, line, prop } = act;
 		person.gesture = gesture;
 		if (line !== undefined) this.quietUntil = os.clock() + ONE_VOICE;
 		if (eyes !== undefined) {
@@ -378,12 +418,12 @@ export class Hall {
 		}
 		if (resident !== undefined) resident.perform(act);
 		else if (fighterId !== undefined) {
-			this.crew.perform(fighterId, gesture !== undefined ? this.written(gesture) : undefined, line, hops);
+			this.crew.perform(fighterId, gesture !== undefined ? this.written(gesture, hops) : undefined, line);
 			const body = this.fighters.get(fighterId);
 			if (prop !== undefined && body !== undefined) giveProp(body.model, prop);
 		}
-		if (effect === "next song") this.fittings.playSong();
-		else if (effect === "stop song") this.fittings.stopSong();
+		if (effect !== undefined) this.happens(effect, person);
+		if (answer !== undefined && typeIs(eyes, "number")) this.answer(person, eyes, answer);
 		if (gesture === undefined) return;
 		for (const [, other] of this.people) {
 			if (other.pastime.copies !== recruit.id || other.engaged || other.stopsAt === undefined) continue;
@@ -394,6 +434,54 @@ export class Hall {
 				}
 			});
 		}
+	}
+
+	/** Something in the room moves because of what somebody does. */
+	private happens(effect: Effect, person: Person): void {
+		const { games } = this.fittings;
+		const side = SIDES[person.pastime.spot as keyof typeof SIDES] as (typeof SIDES)[keyof typeof SIDES] | undefined;
+		if (effect === "next song") this.fittings.playSong();
+		else if (effect === "stop song") this.fittings.stopSong();
+		else if (effect === "shoot") task.delay(CUE_AFTER, () => this.practice(person));
+		else if (effect === "dart" || effect === "dart good" || effect === "dart bad") {
+			const good = effect === "dart" ? this.rng.nextNumber() < 0.6 : effect === "dart good";
+			task.delay(DART_AFTER, () => games.throwDart(this.handOf(person), anyHit(good, this.rng)));
+		} else if (side !== undefined) {
+			if (effect === "push") games.dominoes.nudge(side === "west" ? "east" : "west");
+			else games.dominoes.lay(side, effect === "slam");
+		}
+	}
+
+	private handOf({ fighterId, pastime, resident }: Person): Vector3 {
+		const model = fighterId !== undefined ? this.fighters.get(fighterId)?.model : resident?.body();
+		const hand = model?.FindFirstChild("RightHand");
+		if (hand?.IsA("BasePart") === true) return hand.Position;
+		const { x, z } = this.toWorld(pastime.at);
+		return new Vector3(x, 4.4, z);
+	}
+
+	/** One shot by themselves, at whatever happens to lie there. */
+	private practice(person: Person): void {
+		const { x, z } = this.toWorld(person.pastime.at);
+		const slate = this.fittings.games.tableAt(new Vector3(x, 0, z));
+		if (person.stopsAt === undefined || slate === this.poolTable) return;
+		if (slate.lying().size() < 2 || !slate.lying().some(({ id }) => id === WHITE)) slate.show(AT_REST);
+		const balls = slate.lying();
+		const turn: Turn = ownBalls(0, balls).size() > 0 ? 0 : 1;
+		const { speed, way } = planOf(person.recruit.trait, { balls, turn, black: false }, calm(), this.rng);
+		slate.roll({ x: way.x * speed, z: way.z * speed });
+		this.tidyAt = os.clock() + TIDIES_AFTER;
+	}
+
+	/** Whoever it is done to has something to say about it, without a word. */
+	private answer(by: Person, id: number, gesture: GestureId): void {
+		const other = this.people.get(id);
+		if (other === undefined || other.busy || other.engaged || other.gesture === "dozing") return;
+		task.delay(ANSWERS_AFTER, () => {
+			if (this.people.get(id) !== other || other.stopsAt === undefined || other.engaged) return;
+			this.perform(other, { seconds: 1.6, gesture, eyes: by.recruit.id });
+			other.actsAt = os.clock() + 1.8;
+		});
 	}
 
 	private whereIs(id: number): Point | undefined {
@@ -458,9 +546,11 @@ export class Hall {
 
 	private begin(scene: Scene, now: number, ready?: () => void): void {
 		this.cut();
-		if (scene.id !== "hand") this.lately.push(scene.id);
+		if (scene.id !== "hand" && scene.id !== "match") this.lately.push(scene.id);
 		while (this.lately.size() > REMEMBERS_SCENES) this.lately.remove(0);
 		this.playing = { scene, since: now, startedAt: undefined, next: 0, ready };
+		if (scene.id === "dominoes") this.fittings.games.dominoes.reset();
+		if (scene.plays !== undefined) this.setTable(this.fittings.games.tables[0], scene.plays);
 		for (const part of scene.cast) {
 			const person = this.people.get(part.id);
 			if (person === undefined) continue;
@@ -492,6 +582,7 @@ export class Hall {
 		if (playing.startedAt === undefined) {
 			if (cast.every((each) => each.stopsAt !== undefined)) {
 				playing.startedAt = now;
+				this.pool?.start(now);
 				playing.ready?.();
 			} else if (now - playing.since > GATHERS_FOR) this.cut();
 			return;
@@ -507,7 +598,10 @@ export class Hall {
 			}
 			playing.next += 1;
 			if (person === undefined) continue;
-			if (act !== undefined) this.perform(person, act);
+			if (act !== undefined) {
+				this.perform(person, act);
+				this.turnHeads(person, cast);
+			}
 			if (goes !== undefined) this.place(person, goes);
 			if (leaves === true) this.release(person, now);
 		}
@@ -518,10 +612,22 @@ export class Hall {
 		this.cut();
 	}
 
-	private release(person: Person, now: number): void {
+	/** Everybody else in it looks at whoever is doing something now. */
+	private turnHeads(at: Person, cast: ReadonlyArray<Person>): void {
+		const { playing } = this;
+		for (const each of cast) {
+			if (each === at || !each.engaged || each.gesture === "dozing") continue;
+			task.delay(LOOKS_UP_AFTER * (1 + this.rng.nextNumber()), () => {
+				const spot = this.whereIs(at.recruit.id);
+				if (this.playing === playing && each.engaged && spot !== undefined) this.face(each, spot, false);
+			});
+		}
+	}
+
+	private release(person: Person, now: number, late = 0): void {
 		if (!person.engaged) return;
 		person.engaged = false;
-		person.stopsAt = now + 0.5 + this.rng.nextNumber();
+		person.stopsAt = now + 0.5 + late + this.rng.nextNumber();
 		person.actsAt = math.huge;
 		if (person.gesture !== undefined) this.perform(person, { seconds: 0 });
 	}
@@ -533,11 +639,12 @@ export class Hall {
 		this.playing = undefined;
 		const now = os.clock();
 		this.sceneAt = now + this.between(BETWEEN_SCENES);
-		for (const { id } of playing.scene.cast) {
+		playing.scene.cast.forEach(({ id }, index) => {
 			const person = this.people.get(id);
-			if (person !== undefined) this.release(person, now);
-		}
+			if (person !== undefined) this.release(person, now, index * LEAVES_APART);
+		});
 		if (playing.scene.id === "dance") this.fittings.stopSong();
+		this.clearTable();
 	}
 
 	// ── With the Boss ──────────────────────────────────────────────────────
@@ -559,33 +666,172 @@ export class Hall {
 	public comment(id: number, good: boolean): void {
 		const person = this.people.get(id);
 		if (person === undefined || person.engaged || person.busy || person.stopsAt === undefined) return;
-		this.react(person, good ? "applause" : "win", os.clock());
+		if (good) this.react(person, "applause", os.clock());
+		else {
+			const gesture =
+				person.recruit.trait === "loyal" ? "slow clap" : this.rng.nextNumber() < 0.5 ? "laugh" : "shrug";
+			this.perform(person, { seconds: 1.8, gesture });
+			person.actsAt = os.clock() + 2;
+		}
 		if (this.bossAt !== undefined) this.face(person, this.bossAt, true);
 	}
 
 	/** They come to the game table and hide something in their hands. `ready` is called once they are there. */
-	public invite(id: number, ready: () => void): void {
+	public invite(id: number, shown: Shown, ready: () => void): void {
 		const { bossAt } = this;
-		if (bossAt === undefined || !this.people.has(id)) return;
+		const trait = this.people.get(id)?.recruit.trait;
+		if (bossAt === undefined || trait === undefined) return;
 		const seat = bossAt.x > GAME_TABLE_X ? "game west" : "game east";
 		const { x, z, facing } = spotOf(seat)!;
-		const waits: Act = { seconds: WAITS_FOR_ANSWER, gesture: "think", eyes: "boss" };
+		const waits: Act = { seconds: WAITS_FOR_ANSWER, gesture: tellId(trait, shown), eyes: "boss" };
 		const cast: Array<Part> = [{ id, at: { x, z }, facing, prop: "none", spot: seat }];
 		const cues = [{ at: 0.2, who: id, act: waits }];
 		this.begin({ id: "hand", cast, cues, length: WAITS_FOR_ANSWER }, os.clock(), ready);
 	}
 
+	/** Where somebody is, or is going to be. */
+	public seatOf(id: number): Point {
+		return this.whereIs(id) ?? { x: GAME_TABLE_X, z: -113 };
+	}
+
+	public throwDart(from: Vector3, hit: DartHit): void {
+		this.fittings.games.throwDart(from, hit);
+	}
+
 	/** The hands are open. Returns whether they were still there to open them. */
-	public reveal(id: number, bossWon: boolean): boolean {
+	public reveal(id: number, hidden: Hidden, bossWon: boolean): boolean {
 		const { playing } = this;
 		const person = this.people.get(id);
 		if (playing?.scene.id !== "hand" || person === undefined || !person.engaged) return false;
-		this.react(person, bossWon ? "lose" : "win", os.clock());
+		// Open hands first. What they think of it comes after.
+		const open = hidden === 2 ? "show none" : hidden === 0 ? "show right" : "show left";
+		const prop = hidden === 2 ? "none" : hidden === 0 ? "domino" : "domino left";
+		this.perform(person, { seconds: 1.4, gesture: open, prop, eyes: "boss" });
+		task.delay(1.5, () => {
+			if (this.playing !== playing) return;
+			this.react(person, bossWon ? "lose" : "win", os.clock());
+		});
 		if (!bossWon) this.fittings.scored(person.recruit.name.split(" ")[0]);
-		task.delay(2.6, () => {
+		task.delay(4.2, () => {
 			if (this.playing === playing) this.cut();
 		});
 		return true;
+	}
+
+	// ── Pool ───────────────────────────────────────────────────────────────
+
+	/** Whoever could play now, the nearest first. */
+	public players(most: number): Array<Recruit> {
+		const at = this.bossAt;
+		if (at === undefined || this.isSomber()) return [];
+		const free = new Array<Person>();
+		for (const [, each] of this.people)
+			if (!each.busy && !each.engaged && each.stopsAt !== undefined) free.push(each);
+		free.sort((a, b) => distance(a.pastime.at, at) < distance(b.pastime.at, at));
+		return free.filter((_, index) => index < most).map(({ recruit }) => recruit);
+	}
+
+	/** A game between the Boss and one of them, at the table the Boss stands at. */
+	public challenge(id: number, tell: (view: PoolView | PoolEnd) => void): boolean {
+		const { bossAt } = this;
+		const person = this.people.get(id);
+		if (bossAt === undefined || person === undefined || person.busy) return false;
+		const { x, z } = this.toWorld(bossAt);
+		const slate = this.fittings.games.tableAt(new Vector3(x, 0, z));
+		const middle = toLocal(SITES[homeSite(this.family.home)], { x: slate.middle.X, z: slate.middle.Z });
+		const at = { x: middle.x, z: middle.z + 6.9 };
+		// Whoever was practising here finds something else to do.
+		for (const [, each] of this.people)
+			if (each !== person && !each.busy && distance(each.pastime.at, middle) < 8.5) each.stopsAt &&= os.clock();
+		const cast: Array<Part> = [{ id, at, facing: 0, prop: "cue" }];
+		this.begin({ id: "match", cast, cues: [], length: math.huge }, os.clock());
+		this.setTable(slate, ["boss", id], tell);
+		this.matchAt = middle;
+		return true;
+	}
+
+	public match(): PoolGame | undefined {
+		return this.playing?.scene.id === "match" ? this.pool : undefined;
+	}
+
+	private setTable(
+		slate: PoolTable,
+		who: readonly ["boss" | number, "boss" | number],
+		tell?: (view: PoolView | PoolEnd) => void,
+	): void {
+		const seat = (each: "boss" | number): Seat => {
+			const recruit = each !== "boss" ? this.people.get(each)?.recruit : undefined;
+			return { recruit, name: recruit?.name.split(" ")[0] ?? "Boss" };
+		};
+		const middle = toLocal(SITES[homeSite(this.family.home)], { x: slate.middle.X, z: slate.middle.Z });
+		const inHall = ({ x, z }: Flat): Point => ({ x: middle.x + x, z: middle.z + z });
+		const personOf = ({ recruit }: Seat) => (recruit !== undefined ? this.people.get(recruit.id) : undefined);
+		this.clearTable();
+		this.poolTable = slate;
+		this.tellBoss = tell;
+		this.pool = new PoolGame(
+			[seat(who[0]), seat(who[1])],
+			slate,
+			{
+				act: (one, act) => {
+					const person = personOf(one);
+					if (person !== undefined) this.perform(person, act);
+				},
+				walk: (one, to, looks) => {
+					const person = personOf(one);
+					const at = inHall(to);
+					const facing = facingTo(at, inHall(looks));
+					if (person !== undefined) this.send(person, { at, facing, prop: "cue", stays: math.huge });
+				},
+				isThere: (one) => personOf(one)?.stopsAt !== undefined,
+				isFree: ({ recruit }, to) => {
+					const at = inHall(to);
+					const { guests } = this.room();
+					// The other one is standing somewhere, too.
+					return isClear(at) && hasRoom(at, recruit?.id ?? 0, { guests });
+				},
+				tell,
+				won: (one) => this.fittings.scored(one.name),
+				remark: (good) => {
+					const { recruit } = this.freeNear(middle) ?? {};
+					if (recruit !== undefined) this.comment(recruit.id, good);
+				},
+			},
+			this.rng,
+		);
+	}
+
+	private tellBoss: ((view: PoolView | PoolEnd) => void) | undefined;
+
+	private freeNear(at: Point): Person | undefined {
+		for (const [, each] of this.people) {
+			const free = !each.busy && !each.engaged && each.stopsAt !== undefined && each.gesture !== "dozing";
+			if (free && distance(each.pastime.at, at) < 16) return each;
+		}
+		return undefined;
+	}
+
+	private playPool(now: number): void {
+		const { playing, pool } = this;
+		if (this.tidyAt !== 0 && now > this.tidyAt) {
+			this.tidyAt = 0;
+			for (const slate of this.fittings.games.tables) if (slate !== this.poolTable) slate.show(AT_REST);
+		}
+		if (pool === undefined || playing?.startedAt === undefined) return;
+		if (pool.over) this.cut();
+		else pool.step(now);
+	}
+
+	/** Cues back in the rack, balls where they always lie. */
+	private clearTable(): void {
+		if (this.pool === undefined) return;
+		this.pool.stop();
+		this.pool = undefined;
+		this.poolTable?.show(AT_REST);
+		this.poolTable = undefined;
+		this.matchAt = undefined;
+		this.tellBoss?.({ kind: "end" });
+		this.tellBoss = undefined;
 	}
 
 	/** Another record. Whoever likes to dance comes over by themselves. */
@@ -613,6 +859,8 @@ export class Hall {
 
 	public close(): void {
 		this.playing = undefined;
+		this.clearTable();
+		this.fittings.games.close();
 		for (const [, { fighterId, resident }] of this.people) {
 			resident?.leave();
 			if (fighterId !== undefined) this.crew.wake(fighterId);

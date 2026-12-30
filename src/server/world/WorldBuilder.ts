@@ -1,5 +1,6 @@
 /** Turns the plain-data layout into parts. What it looks like is added by Dressing. */
 
+import { hangPicture } from "server/world/Pictures";
 import { dressCity, dressDistrict } from "server/world/Dressing";
 import { planBlocks, ROOF_PERCH } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
@@ -274,31 +275,7 @@ function hangMarks(placement: Placement, marks: ReadonlyArray<Framed>, parent: I
 	newest.forEach(({ text, name }, index) => {
 		const at = toWorld(placement, { x: 32.5, z: -116.4 - (index % 5) * 3.8 });
 		const y = 9.6 - math.floor(index / 5) * 3;
-		const frame = new Instance("Part");
-		frame.Name = "Mark";
-		frame.Anchored = true;
-		frame.CanCollide = false;
-		frame.Material = Enum.Material.Wood;
-		frame.Color = Color3.fromRGB(150, 110, 62);
-		frame.Size = new Vector3(3.3, 2.5, 0.25);
-		frame.CFrame = CFrame.lookAt(new Vector3(at.x, y, at.z), new Vector3(at.x + 1, y, at.z));
-		const gui = new Instance("SurfaceGui");
-		gui.Face = Enum.NormalId.Front;
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud;
-		gui.PixelsPerStud = 60;
-		gui.MaxDistance = 50;
-		const card = new Instance("TextLabel");
-		card.Size = UDim2.fromScale(0.9, 0.86);
-		card.Position = UDim2.fromScale(0.05, 0.07);
-		card.BackgroundColor3 = Color3.fromRGB(236, 228, 208);
-		card.BorderSizePixel = 0;
-		card.Font = Enum.Font.GothamMedium;
-		card.TextColor3 = Color3.fromRGB(48, 40, 36);
-		card.TextScaled = true;
-		card.Text = `${text}\n${name}`;
-		card.Parent = gui;
-		gui.Parent = frame;
-		frame.Parent = parent;
+		hangPicture(new Vector3(at.x, y, at.z), text, name, parent);
 	});
 }
 const MARKS_SHOWN = 10;

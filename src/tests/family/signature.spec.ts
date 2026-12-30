@@ -1,9 +1,21 @@
 import { describe, expect, it } from "../framework";
+import { TICS } from "shared/family/home/solo";
+import { PASTS } from "shared/family/people/pasts";
+import { tellId } from "shared/family/home/tells";
 import { plainFace } from "../people";
 import { CHARACTERS } from "shared/crew/traits";
 import { TraitId } from "shared/family/familyTypes";
-import { attempt, HANDS, hide, TELLS } from "shared/family/home/games";
-import { beatAt, GestureId, GESTURES, readGesture, secondsOf, writeGesture } from "shared/family/home/gestures";
+import { attempt, hide, TELLS } from "shared/family/home/games";
+import {
+	beatAt,
+	GestureId,
+	GESTURES,
+	hopAt,
+	isGesture,
+	readGesture,
+	secondsOf,
+	writeGesture,
+} from "shared/family/home/gestures";
 import { describeSignature, mannerOf, readManner, signatureOf } from "shared/family/home/signature";
 import { drawOutfit, newWardrobe } from "shared/family/wardrobe/outfit";
 import { MOST_TEXT } from "shared/tags";
@@ -108,28 +120,29 @@ describe("Which hand", () => {
 		for (const trait of ALL) {
 			const { means } = TELLS[trait];
 			for (let i = 0; i < 60; i++) {
-				const { hidden, text } = hide(trait, rng);
+				const { hidden, shown, text } = hide(trait, rng);
 				expect(text.find("{", 1, true)[0]).toBeUndefined();
+				// It is in what they do now, not in what is written.
+				expect(isGesture(tellId(trait, shown))).toBe(true);
 				if (hidden === 2 || means === "nothing") continue;
-				const named = text.find(HANDS[hidden].lower(), 1, true)[0] !== undefined;
-				expect(`${trait} ${named}`).toBe(`${trait} ${means === "true"}`);
+				expect(`${trait} ${shown === hidden}`).toBe(`${trait} ${means === "true"}`);
 			}
 		}
 	});
 });
 
-describe("A shot or a throw", () => {
+describe("A throw", () => {
 	it("works out more often the more careful it is, and never on nonsense", () => {
 		const rng = new Rng(3);
 		const share = (way: number) => {
 			let good = 0;
-			for (let i = 0; i < 1000; i++) if (attempt("shot", way, rng)!.good) good += 1;
+			for (let i = 0; i < 1000; i++) if (attempt(way, rng)!.good) good += 1;
 			return good / 1000;
 		};
 		const [careful, hard, silly] = [share(0), share(1), share(2)];
 		expect(careful > hard && hard > silly && silly > 0.15).toBe(true);
-		expect(attempt("throw", 3, rng)).toBeUndefined();
-		expect(attempt("throw", 0.5, rng)).toBeUndefined();
+		expect(attempt(3, rng)).toBeUndefined();
+		expect(attempt(0.5, rng)).toBeUndefined();
 	});
 });
 
@@ -137,5 +150,32 @@ describe("Old outfits", () => {
 	it("still give everybody a signature", () => {
 		const wardrobe = newWardrobe(drawOutfit(30, new Rng(4)));
 		expect(signatureOf({ id: 1, trait: "quick", wardrobe }).stance).toBeDefined();
+	});
+});
+
+describe("What people do when they do nothing", () => {
+	it("is something else for every trait, and something real", () => {
+		const seen = new Set<string>();
+		for (const trait of ALL) {
+			const { gesture } = TICS[trait];
+			expect(isGesture(gesture)).toBe(true);
+			seen.add(gesture!);
+		}
+		expect(seen.size()).toBe(ALL.size());
+	});
+	it("shows a past from across the room, and never the same one twice", () => {
+		const seen = new Set<string>();
+		for (const [story, { gesture, answer }] of pairs(PASTS)) {
+			expect(`${story} ${isGesture(gesture)}`).toBe(`${story} true`);
+			expect(`${story} ${seen.has(gesture)}`).toBe(`${story} false`);
+			if (answer !== undefined) expect(isGesture(answer)).toBe(true);
+			seen.add(gesture);
+		}
+	});
+	it("goes up and comes down again", () => {
+		expect(hopAt(writeGesture("stamp", 3, true), 0.17) > 0.6).toBe(true);
+		expect(hopAt(writeGesture("stamp", 3, true), 0.5)).toBe(0);
+		expect(hopAt(writeGesture("stamp", 3), 0.17)).toBe(0);
+		expect(readGesture(writeGesture("tell quick 1", 7, true))).toBe("tell quick 1");
 	});
 });

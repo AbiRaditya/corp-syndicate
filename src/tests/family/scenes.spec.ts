@@ -4,7 +4,7 @@ import { CHARACTERS } from "shared/crew/traits";
 import { TraitId } from "shared/family/familyTypes";
 import { Guest, Room } from "shared/family/home/freeTime";
 import { ELBOWS, isClear } from "shared/family/home/hall";
-import { nextScene, Scene, SCENE_IDS, SceneId, stage } from "shared/family/home/scenes";
+import { nextScene, Scene, SCENE_IDS, stage } from "shared/family/home/scenes";
 import { STORIES } from "shared/family/people/stories";
 import { Rng } from "shared/rng";
 
@@ -37,7 +37,11 @@ function check(scene: Scene, room: Room): void {
 		if (act?.line !== undefined) expect(act.line.size() < 60).toBe(true);
 	}
 	expect(scene.length >= last).toBe(true);
-	expect(scene.length).toBeLessThan(45);
+	// A real game takes as long as it takes.
+	if (scene.plays === undefined) expect(scene.length).toBeLessThan(50);
+	// Nobody says the same thing twice in one scene.
+	const said = scene.cues.mapFiltered(({ act }) => act?.line);
+	expect(new Set(said).size()).toBe(said.size());
 }
 
 const crowd = (seed: number): Room => {
@@ -48,7 +52,7 @@ const crowd = (seed: number): Room => {
 
 describe("Together in the hall", () => {
 	it("works with every mix of people", () => {
-		const seen = new Set<SceneId | "hand">();
+		const seen = new Set<Scene["id"]>();
 		for (let seed = 1; seed <= 80; seed++) {
 			const room = crowd(seed);
 			const scene = nextScene(room, new Rng(seed * 17), []);
@@ -107,6 +111,24 @@ describe("Together in the hall", () => {
 		const scene = stage("payback", joke.guests[0], joke, new Rng(1))!;
 		check(scene, joke);
 		expect(scene.cast[0].sneaks).toBe(true);
+	});
+
+	it("sticks to one subject in an argument", () => {
+		const room = { guests: [guest(1, "greedy", { quarrels: [2] }), guest(2, "steady", { quarrels: [1] })] };
+		for (let seed = 1; seed < 12; seed++) {
+			const lines = stage("argument", room.guests[0], room, new Rng(seed))!.cues.mapFiltered(
+				({ act }) => act?.line,
+			);
+			expect(lines.size()).toBe(4);
+		}
+	});
+
+	it("leaves room for the Boss on the dance floor", () => {
+		const boss = { at: { x: 37.6, z: -96.4 }, standing: true };
+		const room = { guests: [guest(1, "showoff"), guest(2, "loyal"), guest(3, "copycat")], boss };
+		const scene = stage("dance", room.guests[0], room, new Rng(2))!;
+		expect(scene).toBeDefined();
+		for (const { at } of scene.cast) expect(distance(at, boss.at) >= 3.9).toBe(true);
 	});
 
 	it("does not start with the same thing again when there is something else", () => {

@@ -5,28 +5,14 @@
  */
 
 import { Mood, MOODS } from "shared/combat/moods";
-import { FightPose } from "shared/combat/poses";
-
-type Turn = readonly [number, number, number];
-export type LegJoint = "LeftHip" | "LeftKnee" | "RightHip" | "RightKnee";
-export const LEG_JOINTS: ReadonlyArray<LegJoint> = ["LeftHip", "LeftKnee", "RightHip", "RightKnee"];
-export type EasePose = FightPose & Partial<Record<LegJoint, Turn>>;
-
-export interface Beat {
-	readonly pose: EasePose;
-	readonly seconds: number;
-	/** How far the whole body sinks, in studs. Up when it is negative. */
-	readonly low?: number;
-}
-
-export interface Gesture {
-	readonly beats: ReadonlyArray<Beat>;
-	/** Goes round and round until something else comes along. */
-	readonly loops?: boolean;
-}
+import { ANTICS, Antic } from "shared/family/home/antics";
+import { Beat, beat, CROSSED, EasePose, Gesture, HANDS, hold, once, round } from "shared/family/home/beats";
+import { tellGestures, TellId } from "shared/family/home/tells";
 
 export type GestureId =
 	| Mood
+	| Antic
+	| TellId
 	| "nod"
 	| "wave"
 	| "salute"
@@ -75,26 +61,6 @@ export type GestureId =
 	| "reach"
 	| "place";
 
-const hold = (pose: EasePose, low?: number): Gesture => ({ beats: [{ pose, seconds: 1, low }], loops: true });
-/** Once through, and then back to how they stand. */
-const once = (...beats: ReadonlyArray<Beat>): Gesture => ({ beats });
-const round = (...beats: ReadonlyArray<Beat>): Gesture => ({ beats, loops: true });
-const beat = (seconds: number, pose: EasePose, low?: number): Beat => ({ pose, seconds, low });
-
-/** Both hands in front of them, busy with something small. */
-const HANDS: EasePose = {
-	Neck: [-20, 0, 0],
-	RightShoulder: [38, 0, -14],
-	RightElbow: [82, 0, 0],
-	LeftShoulder: [38, 0, 14],
-	LeftElbow: [82, 0, 0],
-};
-const CROSSED: EasePose = {
-	RightShoulder: [44, 0, -30],
-	RightElbow: [96, 0, 0],
-	LeftShoulder: [34, 0, 30],
-	LeftElbow: [104, 0, 0],
-};
 const AT_TABLE: EasePose = {
 	Waist: [-34, 18, 0],
 	Neck: [22, -14, 0],
@@ -107,6 +73,8 @@ const AT_EAR: EasePose = { RightShoulder: [58, 0, 34], RightElbow: [142, 0, 0], 
 const DART: EasePose = { Waist: [2, 24, 0], RightShoulder: [84, 0, 8], RightElbow: [124, 0, 0] };
 
 export const GESTURES: Record<GestureId, Gesture> = {
+	...ANTICS,
+	...tellGestures(),
 	startled: hold(MOODS.startled),
 	cheering: hold(MOODS.cheering),
 	dozing: hold(MOODS.dozing),
@@ -463,9 +431,22 @@ export function isGesture(value: unknown): value is GestureId {
 	return typeIs(value, "string") && value in GESTURES;
 }
 
-/** What is written on a body: the gesture, and a number so the same one can be seen twice in a row. */
-export function writeGesture(id: GestureId, turn: number): string {
-	return `${id}#${turn % 100}`;
+/** Off the ground for a moment, this high and this long. */
+const HOP = 0.8;
+const HOP_SECONDS = 0.34;
+
+/**
+ * What is written on a body: the gesture, a number so the same one can be seen
+ * twice in a row, and a mark when it takes them off the ground.
+ */
+export function writeGesture(id: GestureId, turn: number, hops = false): string {
+	return `${id}#${turn % 100}${hops ? "!" : ""}`;
+}
+
+/** How high off the ground they are, this long after it was written. */
+export function hopAt(value: unknown, elapsed: number): number {
+	if (!typeIs(value, "string") || value.sub(-1) !== "!" || elapsed >= HOP_SECONDS) return 0;
+	return math.sin((elapsed / HOP_SECONDS) * math.pi) * HOP;
 }
 
 export function readGesture(value: unknown): GestureId | undefined {

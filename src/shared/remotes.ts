@@ -64,6 +64,10 @@ export const enum RemoteName {
 	Talk = "Talk",
 	/** Server → client: something to see or hear. Never changes the game. */
 	Effect = "Effect",
+	/** Small things that move by themselves in a pool hall. */
+	Glide = "Glide",
+	/** A game of pool: how a shot starts, for everybody, and what the player at the table does. */
+	Pool = "Pool",
 }
 
 /** Screens that a door on the Strip opens. */
@@ -114,6 +118,8 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Challenge,
 	RemoteName.Talk,
 	RemoteName.Effect,
+	RemoteName.Glide,
+	RemoteName.Pool,
 ];
 
 /** Server-side: create the remotes folder and all events. */

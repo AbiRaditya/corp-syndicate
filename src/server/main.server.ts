@@ -16,6 +16,7 @@ import { noteProgress } from "server/services/InsightService";
 import { HomeLifeService } from "server/services/HomeLifeService";
 import { JobService } from "server/services/JobService";
 import { RaidService } from "server/services/RaidService";
+import { readAsk } from "shared/family/pool/view";
 import { RemoteGuard } from "server/services/RemoteGuard";
 import { openSave } from "server/services/SaveService";
 import { ShopService } from "server/services/ShopService";
@@ -261,7 +262,7 @@ function undertake(family: Family, request: unknown): string | undefined {
 		if (about === "praise") visits.answer(family, ask.choice);
 		if (about === "concern" || about === "goal" || about === "quarrel" || about === "farewell")
 			home.answer(family, ask.id, about, ask.choice);
-		if (about === "shot" || about === "throw" || about === "hand") home.playAlong(family, about, ask.choice);
+		if (about === "pool" || about === "throw" || about === "hand") home.playAlong(family, about, ask.choice);
 		return undefined;
 	}
 	return families.manage(family, request);
@@ -355,6 +356,11 @@ handle(RemoteName.Challenge, (family, _, request) => {
 		family.state.social.garden = ask.garden ? true : undefined;
 	} else if (ask.kind === "answer" && typeIs(ask.yes, "boolean")) challenges.answer(family, ask.yes);
 	else if (ask.kind === "mute" && typeIs(ask.on, "boolean")) challenges.mute(family, ask.on);
+});
+
+handle(RemoteName.Pool, (family, _, payload) => {
+	const ask = readAsk(payload);
+	if (ask !== undefined) home.atTable(family, ask);
 });
 
 /** Held buttons: letting go is always honoured, so a dropped message can never leave one stuck on. */

@@ -15,7 +15,14 @@ export interface Conversation {
 	/** Buttons, when an answer means something. */
 	readonly answers: ReadonlyArray<string>;
 	/** What the answers are to. */
-	readonly about: "concern" | "goal" | "quarrel" | "farewell" | "praise" | "nothing" | "shot" | "throw" | "hand";
+	readonly about: "concern" | "goal" | "quarrel" | "farewell" | "praise" | "nothing" | "pool" | "throw" | "hand";
+	/** What it is about, somewhere in the world. The camera turns to it. */
+	readonly look?: Vector3;
+}
+
+/** Small things to join in with. Walking away is always an answer, too. */
+export function isGame({ about }: Conversation): boolean {
+	return about === "pool" || about === "throw" || about === "hand";
 }
 
 export const CONCERN_ANSWERS = ["Listen", "Explain", "Give them space"] as const;

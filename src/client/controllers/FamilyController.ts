@@ -17,7 +17,7 @@ import {
 	RescueAnswer,
 	RescuePrompt,
 } from "shared/family/messages";
-import { Conversation } from "shared/family/home/talk";
+import { Conversation, isGame } from "shared/family/home/talk";
 import { firstLookProblem } from "shared/family/style";
 import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "shared/remotes";
 
@@ -25,11 +25,27 @@ const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
 const StarterGui = game.GetService("StarterGui");
 const UserInputService = game.GetService("UserInputService");
+const Workspace = game.GetService("Workspace");
 
 /** Requests wait for the last answer, so a double tap never buys twice. Without any answer they open again after this long. */
 const ANSWER_SECONDS = 4;
 const DOUBLE_TAP_SECONDS = 0.35;
 const SCOUT_SECONDS = 2;
+
+/** A little past the Boss's own shoulder, so nobody stands in front of what it is about. */
+const PAST_SHOULDER = math.rad(24);
+
+function turnCamera(to: Vector3): void {
+	const camera = Workspace.CurrentCamera;
+	const root = Players.LocalPlayer.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+	if (camera === undefined || root === undefined) return;
+	const ahead = to.sub(root.Position).mul(new Vector3(1, 0, 1));
+	if (ahead.Magnitude < 1) return;
+	const look = CFrame.Angles(0, PAST_SHOULDER, 0)
+		.mul(ahead.Unit)
+		.sub(new Vector3(0, 0.16, 0));
+	camera.CFrame = CFrame.lookAt(camera.CFrame.Position, camera.CFrame.Position.add(look));
+}
 
 export class FamilyController {
 	private readonly gui = new Instance("ScreenGui");
@@ -45,6 +61,8 @@ export class FamilyController {
 	private raidReport: RaidNews | undefined;
 	private card: CardView | undefined;
 	private talk: Conversation | undefined;
+	/** Whether what they are asked is part of a game. */
+	private plays = false;
 	private invitation: Invitation | undefined;
 	/** The free suit, paint and pose come up by themselves once. */
 	private offeredLook = false;
@@ -121,6 +139,7 @@ export class FamilyController {
 			}
 			this.open = false;
 			this.talk = talk;
+			if (talk.look !== undefined) turnCamera(talk.look);
 			this.render();
 		});
 		this.challengeRemote.OnClientEvent.Connect((invitation) => {
@@ -142,8 +161,7 @@ export class FamilyController {
 
 	/** The Boss walked away from a game. Anything else they were asked stays. */
 	private dropGame(): void {
-		const about = this.talk?.about;
-		if (about !== "shot" && about !== "throw" && about !== "hand") return;
+		if (this.talk === undefined || !isGame(this.talk)) return;
 		this.talk = undefined;
 		this.render();
 	}
@@ -210,7 +228,13 @@ export class FamilyController {
 
 	private render(): void {
 		this.hud.showMenus(this.view !== undefined && !this.view.busy);
-		this.clearTheWay(this.open || this.isReading());
+		// During a game people still have to be able to walk away.
+		const plays = this.talk !== undefined && isGame(this.talk);
+		if (plays !== this.plays) {
+			this.plays = plays;
+			this.hud.setShown(!plays);
+		}
+		this.clearTheWay(this.open || (this.isReading() && !plays));
 		const app = React.createElement(App, {
 			screen: this.gui.AbsoluteSize,
 			menuEnd: GuiService.TopbarInset.Min.X,
@@ -255,8 +279,10 @@ export class FamilyController {
 				const { talk } = this;
 				this.talk = undefined;
 				this.render();
-				if (talk !== undefined && choice !== undefined) {
-					this.manage.FireServer({ kind: "answer", id: talk.id, about: talk.about, choice });
+				// In a game somebody is waiting, so "not now" is an answer, too.
+				const said = choice ?? (talk !== undefined && isGame(talk) ? -1 : undefined);
+				if (talk !== undefined && said !== undefined) {
+					this.manage.FireServer({ kind: "answer", id: talk.id, about: talk.about, choice: said });
 				}
 			},
 			onRequest: (request) => this.request(request),

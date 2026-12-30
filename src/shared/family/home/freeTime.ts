@@ -58,6 +58,8 @@ export interface Room {
 	readonly guests: ReadonlyArray<Guest>;
 	/** Missing when the Boss is somewhere else. */
 	readonly boss?: { readonly at: Point; readonly standing: boolean };
+	/** The middle of a table where the Boss is playing. Whoever wants to watch keeps their distance. */
+	readonly match?: Point;
 	/** Somebody has fallen. People stay close and keep it down. */
 	readonly somber?: boolean;
 }
@@ -136,8 +138,8 @@ export const FOLLOWS_BEYOND = 13;
 /** Somebody they are not speaking to has to be at least this far away. */
 const NOT_NEXT_TO = 14;
 /** How often they do what is most like them, and how often something from their past. */
-const LIKE_THEM = 0.38;
-const FROM_BEFORE = 0.34;
+const LIKE_THEM = 0.42;
+const FROM_BEFORE = 0.36;
 const LIKE_THEIR_MENTOR = 0.4;
 
 function lasting([least, most]: readonly [number, number], rng: Rng): number {
@@ -161,8 +163,26 @@ function free(me: Guest, room: Room): Array<HallSpot> {
 	const taken = new Set<string>();
 	for (const { id, spot } of room.guests) if (id !== me.id && spot !== undefined) taken.add(spot);
 	return [...HALL_SPOTS, ...(me.sits ? BENCH : [])].filter(
-		(spot) => !taken.has(spot.id) && hasRoom(spot, me.id, room) && !avoids(me, spot, room),
+		(spot) =>
+			!taken.has(spot.id) &&
+			hasRoom(spot, me.id, room) &&
+			!avoids(me, spot, room) &&
+			(room.match === undefined || distance(spot, room.match) > MATCH_ROOM),
 	);
+}
+
+/** As much room as two people with cues need. */
+const MATCH_ROOM = 8.5;
+/** A corner with this many people in it already is full enough for anybody. */
+const CROWD = 2;
+const CORNER = 8;
+
+/** Of all the places that will do, the ones where there is still some room to breathe. */
+function roomy(me: Guest, room: Room, spots: Array<HallSpot>): Array<HallSpot> {
+	const near = (spot: HallSpot) =>
+		room.guests.filter((each) => each.id !== me.id && distance(whereTo(each), spot) < CORNER).size();
+	const quiet = spots.filter((spot) => near(spot) < CROWD);
+	return quiet.size() > 0 ? quiet : spots;
 }
 
 /** The best free spot for them: the kind they like, near friends and away from an argument. */
@@ -177,6 +197,7 @@ function choose(me: Guest, room: Room, habit: Habit, rng: Rng): HallSpot | undef
 		if (spot.id === me.spot) total += habit.restless === true ? 30 : -3;
 		for (const other of others) {
 			const gap = distance(whereTo(other), spot);
+			if (gap < CORNER) total += 5;
 			if (me.friends.includes(other.id) && gap < 14) total -= 8;
 			if (me.trait === "loner") total -= math.min(gap, 25) * 0.2;
 			if (me.quarrels.includes(other.id) && gap < NOT_NEXT_TO) total += me.trait === "grudge" ? 200 : 6;
@@ -217,7 +238,11 @@ export function total(acts: ReadonlyArray<Act> | undefined): number {
 
 function solo(me: Guest, room: Room, { where, acts, round }: Solo, rng: Rng, at?: SpotKind): Pastime | undefined {
 	const kinds = at !== undefined ? [at] : where;
-	const spots = free(me, room).filter((spot) => kinds.includes(spot.kind) && spot.id !== me.spot);
+	const spots = roomy(
+		me,
+		room,
+		free(me, room).filter((spot) => kinds.includes(spot.kind) && spot.id !== me.spot),
+	);
 	if (spots.size() === 0) return undefined;
 	const doing = acts(rng);
 	const spot = pick(spots, rng);

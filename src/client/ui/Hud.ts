@@ -282,6 +282,11 @@ export class Hud {
 		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false);
 	}
 
+	/** Out of the way for as long as something else is going on. */
+	public setShown(on: boolean): void {
+		this.gui.Enabled = on;
+	}
+
 	public isTouch(): boolean {
 		return UserInputService.PreferredInput === Enum.PreferredInput.Touch;
 	}

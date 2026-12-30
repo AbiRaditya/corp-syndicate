@@ -8,7 +8,7 @@ import { distance, Point } from "shared/carry/carryRules";
 import { TraitId } from "shared/family/familyTypes";
 import { Guest, Room } from "shared/family/home/freeTime";
 import { ahead, BESIDE, beside, facingTo, hasRoom, isClear, isInHall, spotOf, whereTo } from "shared/family/home/hall";
-import { lineFor, Occasion, pick, REACTIONS } from "shared/family/home/reactions";
+import { Occasion, pick, REACTIONS } from "shared/family/home/reactions";
 import { Act, habitOf } from "shared/family/home/solo";
 import { Prop } from "shared/family/home/spots";
 import { Rng } from "shared/rng";
@@ -50,21 +50,33 @@ export interface Cue {
 }
 
 export interface Scene {
-	/** "hand" is a game with the Boss, who starts it. */
-	readonly id: SceneId | "hand";
+	/** "hand" and "match" are games with the Boss, who starts them. */
+	readonly id: SceneId | "hand" | "match";
 	readonly cast: ReadonlyArray<Part>;
 	readonly cues: ReadonlyArray<Cue>;
 	readonly length: number;
 	/** Two names and what became of it, for the chalkboard. */
 	readonly result?: { readonly winner: number; readonly loser: number };
+	/** A real game, which takes as long as it takes. The first one begins. */
+	readonly plays?: readonly [number, number];
 }
 
 /** Writes a scene down in the order it happens. */
 class Script {
 	public now = 0.4;
 	public readonly cues = new Array<Cue>();
+	private readonly said = new Set<string>();
 
 	constructor(private readonly rng: Rng) {}
+
+	/** One of these, but nothing that has been said already. */
+	public says(lines: ReadonlyArray<string>): string | undefined {
+		const fresh = lines.filter((each) => !this.said.has(each));
+		if (fresh.size() === 0) return undefined;
+		const line = pick(fresh, this.rng);
+		this.said.add(line);
+		return line;
+	}
 
 	/** They do this, and the next one waits until they are done, or for as long as `then` says. */
 	public does(who: Guest, act: Act, thenAfter = act.seconds): this {
@@ -83,7 +95,7 @@ class Script {
 		const { gesture, hops } = REACTIONS[who.trait][occasion];
 		return this.does(
 			who,
-			{ seconds: 2.4, gesture, hops, line: lineFor(who.trait, occasion, this.rng), eyes },
+			{ seconds: 2.4, gesture, hops, line: this.says(REACTIONS[who.trait][occasion].lines), eyes },
 			thenAfter,
 		);
 	}
@@ -144,6 +156,37 @@ function onTheFloor(room: Room, people: ReadonlyArray<readonly [Guest, Point]>):
 	return undefined;
 }
 
+/** Around the jukebox, the best places first. */
+const DANCE_FLOOR = ["jukebox", "dance left", "dance right"];
+const MORE_FLOOR: ReadonlyArray<Point> = [
+	{ x: 44.6, z: -101.4 },
+	{ x: 40.6, z: -102.2 },
+	{ x: 46, z: -97.4 },
+	{ x: 48.4, z: -103 },
+];
+
+interface Place extends Point {
+	readonly facing: number;
+	readonly spot?: string;
+}
+
+/** Room to dance for everybody, and for the Boss too when they are standing right there. */
+function onTheDanceFloor(room: Room, people: ReadonlyArray<Guest>): Array<Place> | undefined {
+	const music = spotOf("jukebox")!;
+	const ids = people.map(({ id }) => id);
+	const crowd = { guests: room.guests.filter(({ id }) => !ids.includes(id)), boss: room.boss };
+	const all: Array<Place> = [
+		...DANCE_FLOOR.map((id): Place => ({ ...spotOf(id)!, spot: id })),
+		...MORE_FLOOR.map((at): Place => ({ ...at, facing: facingTo(at, room.boss?.at ?? music) })),
+	];
+	const out = new Array<Place>();
+	for (const at of all) {
+		if (out.size() === people.size()) break;
+		if (isClear(at) && hasRoom(at, 0, crowd) && out.every((each) => distance(each, at) >= BESIDE)) out.push(at);
+	}
+	return out.size() === people.size() ? out : undefined;
+}
+
 const argue = (a: Guest, b: Guest) => a.quarrels.includes(b.id) || b.quarrels.includes(a.id);
 const close = (a: Guest, b: Guest) => a.friends.includes(b.id) || b.friends.includes(a.id);
 
@@ -159,52 +202,78 @@ function companions(me: Guest, all: ReadonlyArray<Guest>, most: number, rng: Rng
 }
 
 /** How somebody takes their turn. This is where people who play the same game differ the most. */
-function turn(tale: Script, who: Guest, other: Guest, kind: "pool" | "dominoes" | "darts", rng: Rng): void {
-	const aim = kind === "pool" ? "line up" : kind === "darts" ? "aim dart" : "think";
-	const play = kind === "pool" ? "shoot" : kind === "darts" ? "throw" : "place";
+function turn(tale: Script, who: Guest, other: Guest, kind: "dominoes" | "darts", good: boolean, rng: Rng): void {
 	const { trait } = who;
 	const before: Partial<Record<TraitId, () => void>> = {
 		cautious: () =>
-			tale.does(who, act(1, "look round", pick(["Don't look at my side.", "Eyes on your own."], rng))),
-		showoff: () => tale.does(who, act(0.9, "bow", pick(["Trick shot. Watch.", "With my eyes closed."], rng))),
+			tale.does(who, act(1, "look round", tale.says(["Don't look at my side.", "Eyes on your own."]))),
+		showoff: () =>
+			tale.does(who, act(0.9, "bow", tale.says(["Trick shot. Watch.", "With my eyes closed.", "And now..."]))),
 		sleepyhead: () => {
-			tale.does(who, act(2.4, "dozing", "Zzz..."));
-			tale.does(
-				other,
-				act(1, "nudge", pick(["Your turn. Hey. HEY.", "You're up. Wake up."], rng), { eyes: who.id }),
-			);
+			tale.does(who, act(2.4, "dozing", tale.says(["Zzz..."])));
+			const line = tale.says(["Your turn. Hey. HEY.", "You're up. Wake up."]);
+			tale.does(other, act(1, "nudge", line, { eyes: who.id }));
 			tale.reacts(who, "woken", other.id);
+			// The next piece, right under their nose. As a hint.
+			if (kind === "dominoes") tale.does(other, act(0.9, "place", undefined, { effect: "push", eyes: who.id }));
 		},
 		greedy: () =>
-			tale.does(who, act(1.4, "count", pick(["That's eleven for me. Twelve.", "Let me check that score."], rng))),
-		scaredy: () => tale.does(who, act(0.9, "startled", pick(["Everybody's looking!", "What if I miss?"], rng))),
-		chatterbox: () =>
-			tale.does(
-				who,
-				act(1.8, "chatting", pick(["This reminds me of my uncle.", "So, funny thing about this shot."], rng)),
-			),
+			tale.does(who, act(1.4, "count", tale.says(["That's eleven for me. Twelve.", "Let me check that score."]))),
+		scaredy: () => tale.does(who, act(1, "tremble", tale.says(["Everybody's looking!", "What if I miss?"]))),
+		chatterbox: () => {
+			const line = tale.says(["This reminds me of my uncle.", "So, funny thing about this one."]);
+			tale.does(who, act(1.8, "chatting", line));
+		},
 		prankster: () => {
-			tale.does(who, act(0.8, "point", "What's that behind you?", { eyes: other.id }), 0.5);
+			tale.does(who, act(0.8, "point", tale.says(["What's that behind you?"]), { eyes: other.id }), 0.5);
 			tale.does(other, act(1, "look round"), 0.8);
 		},
+		quick: () => tale.does(who, act(0.4, "tap foot")),
+		copycat: () => tale.does(who, act(0.9, "mimic", undefined, { eyes: other.id })),
+		grudge: () => tale.does(who, act(1.4, "watching you", undefined, { eyes: other.id })),
 	};
 	before[trait]?.();
 	const aims = trait === "quick" ? 0.3 : trait === "steady" || trait === "cautious" ? 1.8 : 1.1;
-	tale.does(who, act(aims, aim));
-	if (trait === "hothead" && kind === "dominoes") tale.does(who, act(1, "thump", "HA!", { hops: true }));
-	else tale.does(who, act(0.9, play, undefined, { effect: "score" }));
+	tale.does(who, act(aims, kind === "darts" ? "aim dart" : "think"));
+	if (kind === "darts") tale.does(who, act(0.9, "throw", undefined, { effect: good ? "dart good" : "dart bad" }));
+	else if (trait === "hothead") tale.does(who, act(1, "thump", tale.says(["HA!", "TAKE that."]), { effect: "slam" }));
+	else tale.does(who, act(0.9, "place", undefined, { effect: "tile" }));
+	// Half a second later the other one has seen it, too.
+	tale.wait(0.45);
+	if (kind === "dominoes") tale.does(other, act(1, trait === "hothead" ? "startled" : "look down"), 0.6);
+	else
+		tale.does(
+			other,
+			act(1.4, good ? "slow clap" : pick(["shrug", "laugh"] as const, rng), undefined, { eyes: who.id }),
+			1,
+		);
 }
 
-function play(tale: Script, a: Guest, b: Guest, kind: "pool" | "dominoes" | "darts", rng: Rng): Scene["result"] {
+function play(tale: Script, a: Guest, b: Guest, kind: "dominoes" | "darts", rng: Rng): Scene["result"] {
+	const first = rng.nextNumber() < 0.5;
 	tale.does(b, act(1.4, "nod", undefined, { eyes: a.id }), 0.5);
-	turn(tale, a, b, kind, rng);
-	turn(tale, b, a, kind, rng);
-	turn(tale, a, b, kind, rng);
-	const [winner, loser] = rng.nextNumber() < 0.5 ? [a, b] : [b, a];
+	// Whoever wins has just done something to deserve it.
+	turn(tale, a, b, kind, rng.nextNumber() < 0.5, rng);
+	turn(tale, b, a, kind, !first, rng);
+	turn(tale, a, b, kind, first, rng);
+	const [winner, loser] = first ? [a, b] : [b, a];
 	tale.reacts(winner, "win", loser.id);
 	tale.reacts(loser, "lose", winner.id, 1.8);
 	return { winner: winner.id, loser: loser.id };
 }
+
+/** What it was about, always. */
+const QUARRELS: ReadonlyArray<readonly [string, string, string, string]> = [
+	["YOU said Tuesday.", "I said THURSDAY.", "You wrote Tuesday. On my HAND.", "That was a phone number!"],
+	["Who ate my sandwich?", "Which sandwich?", "The one with my NAME on it.", "It said 'Do not eat'. Not a name."],
+	[
+		"You had the key last.",
+		"I GAVE you the key.",
+		"You gave me a bottle opener.",
+		"...it opened the door, didn't it?",
+	],
+	["You parked on my foot.", "Your foot was in my SPOT.", "Feet don't have spots!", "Mine do. Ask anybody."],
+];
 
 type Maker = (lead: Guest, others: ReadonlyArray<Guest>, room: Room, rng: Rng) => Scene | undefined;
 
@@ -214,9 +283,14 @@ const MAKERS: Record<SceneId, Maker> = {
 		if (other === undefined) return undefined;
 		const cast = [lead, other];
 		if (!isFree(room, "table near", cast) || !isFree(room, "table far", cast)) return undefined;
-		const tale = new Script(rng);
-		const result = play(tale, lead, other, "pool", rng);
-		return tale.done("pool", [partAt(lead.id, "table near"), partAt(other.id, "table far")], result);
+		// Nobody knows how this ends. The balls really roll.
+		return {
+			id: "pool",
+			cast: [partAt(lead.id, "table near"), partAt(other.id, "table far")],
+			cues: [],
+			length: math.huge,
+			plays: [lead.id, other.id],
+		};
 	},
 	dominoes: (lead, others, room, rng) => {
 		const seats = ["game west", "game east", "game south"];
@@ -268,7 +342,11 @@ const MAKERS: Record<SceneId, Maker> = {
 		const [opening, middlePart, ending] = pick(
 			[
 				["So I open the door, right...", "...and there's a GOOSE.", "...and THAT'S why I don't own a boat."],
-				["It was raining. Sideways.", "So I'm holding the ladder, and...", "...anyway, he's a dentist now."],
+				[
+					"It was raining. Sideways.",
+					"So I'm holding the ladder, and...",
+					"...and that's why the ladder has a name.",
+				],
 				["Nobody believes this one.", "...forty sandwiches. FORTY.", "...and we never found the hat."],
 			] as const,
 			rng,
@@ -294,43 +372,58 @@ const MAKERS: Record<SceneId, Maker> = {
 		return tale.done("story", cast);
 	},
 	dance: (lead, others, room, rng) => {
-		const spots = ["jukebox", "dance left", "dance right"];
 		const likes = (each: Guest) => each.trait !== "loner" && each.trait !== "grudge" && each.trait !== "cautious";
 		if (!likes(lead)) return undefined;
 		const people = [lead, ...companions(lead, others.filter(likes), 2, rng)];
-		if (people.size() < 2 || !spots.every((spot) => isFree(room, spot, people))) return undefined;
+		const places = onTheDanceFloor(room, people);
+		if (people.size() < 2 || places === undefined) return undefined;
 		const steps: Partial<Record<TraitId, Act["gesture"]>> = {
-			showoff: "pump",
-			hothead: "pump",
-			quick: "twist",
-			sleepyhead: "sway",
-			steady: "nod",
+			...{ showoff: "shimmy", hothead: "pump", quick: "twist", sleepyhead: "sway", steady: "nod" },
+			...{ scaredy: "two left feet", loyal: "side step", chatterbox: "side step", greedy: "sway" },
 		};
-		const danceOf = (each: Guest) =>
-			each.trait === "copycat"
-				? (steps[lead.trait] ?? "twist")
-				: (steps[each.trait] ?? pick(["sway", "twist"] as const, rng));
+		const lit = steps[lead.trait] ?? "twist";
 		const tale = new Script(rng);
-		tale.does(lead, act(1, "reach", pick(["This one. THIS one.", "Turn it up."], rng), { effect: "next song" }), 1);
-		for (const each of people) tale.does(each, act(9, danceOf(each)), 0.5);
-		tale.wait(4);
+		const byIt = distance(places[0], spotOf("jukebox")!) < 1;
+		const cry = tale.says(["This one. THIS one.", "Turn it up."]);
+		tale.does(lead, act(1, byIt ? "reach" : "cheering", cry, { effect: byIt ? "next song" : undefined }), 1);
+		tale.does(lead, act(9, lit), 0.9);
+		const [, second, third] = people;
+		// The second one joins in with steps of their own, or with somebody else's.
+		const copies = second.trait === "copycat" || rng.nextNumber() < 0.3;
+		tale.does(
+			second,
+			act(9, copies ? "two left feet" : (steps[second.trait] ?? "side step"), undefined, { eyes: lead.id }),
+			0.8,
+		);
+		// The third one watches for a while before they dare.
+		if (third !== undefined) {
+			tale.does(third, act(2.6, "slow clap", undefined, { eyes: lead.id }), 2.6);
+			tale.does(third, act(5, steps[third.trait] ?? "side step"), 0.6);
+		}
+		if (copies)
+			tale.does(lead, act(1.6, "laugh", tale.says(["Other left! OTHER left!"]), { eyes: second.id }), 1.4);
+		tale.does(lead, act(4, lit), 1.2);
 		const joker = people.find((each) => each.trait === "prankster");
 		const sleeper = people.find((each) => each.trait === "sleepyhead");
 		if (joker !== undefined) {
-			tale.does(joker, act(1.2, "reach", "Oops.", { effect: "stop song" }), 0.5);
-			for (const each of people) if (each !== joker) tale.reacts(each, "fright", joker.id, 0.4);
-			tale.wait(1).does(joker, act(1.4, "laugh"));
+			tale.does(joker, act(1.2, "reach", "Oops.", { effect: "stop song" }), 0.7);
+			for (const each of people) if (each !== joker) tale.reacts(each, "fright", joker.id, 0.6);
+			tale.wait(0.8).does(joker, act(1.4, "laugh"));
 		} else if (sleeper !== undefined) {
 			tale.does(sleeper, act(4, "dozing", "Zzz..."), 2.4);
 			const awake = people.find((each) => each !== sleeper)!;
 			tale.does(awake, act(1, "nudge", "Asleep. On the BEAT.", { eyes: sleeper.id })).reacts(sleeper, "woken");
 		} else {
-			tale.wait(2);
-			for (const each of people) tale.reacts(each, "applause", people[0].id, 0.5);
+			tale.wait(1);
+			tale.does(lead, act(1, "bow"), 0.6);
+			for (const each of people) if (each !== lead) tale.reacts(each, "applause", lead.id, 0.7);
 		}
 		return tale.done(
 			"dance",
-			people.map(({ id }, index) => partAt(id, spots[index])),
+			people.map(({ id }, index): Part => {
+				const { x, z, facing, spot } = places[index];
+				return { id, at: { x, z }, facing, prop: "none", spot };
+			}),
 		);
 	},
 	coffee: (lead, others, room, rng) => {
@@ -403,28 +496,23 @@ const MAKERS: Record<SceneId, Maker> = {
 		if (places === undefined) return undefined;
 		const [west, east] = places;
 		const tale = new Script(rng);
-		tale.does(
-			lead,
-			act(1.4, "point", pick(["YOU said Tuesday.", "It was like that when I got here!"], rng), {
-				eyes: other.id,
-			}),
-		);
-		tale.does(
-			other,
-			act(1.4, "open arms", pick(["I NEVER said Tuesday.", "Who else has a key? WHO?"], rng), { eyes: lead.id }),
-		);
+		// One thing, from beginning to end. Neither of them hears the other.
+		const [says, denies, insists, ends] = pick(QUARRELS, rng);
+		const at = (each: Guest): Partial<Act> => ({ eyes: each.id });
+		tale.does(lead, act(1.5, "point", says, at(other)), 1.9);
+		tale.does(other, act(1.5, "open arms", denies, at(lead)), 1.9);
+		tale.does(lead, act(1.4, lead.trait === "hothead" ? "stamp" : "count", insists, at(other)), 1.9);
 		const judge = room.guests.find(
 			(each) => each.story === "boxing door" && each !== lead && each !== other && isInHall(each.at),
 		);
-		if (judge !== undefined && judge.engaged !== true)
-			tale.does(
-				judge,
-				act(2, "point", pick(["Six out of ten.", "Point to the left corner."], rng), { eyes: lead.id }),
-				1.2,
-			);
-		tale.reacts(lead, "lose", other.id, 1.6).reacts(other, "lose", lead.id, 1.6);
-		// Backs turned, and nobody says another word.
-		tale.does(lead, act(4, "sulk"), 0).does(other, act(4, "sulk"), 3);
+		const scores = judge !== undefined && judge.engaged !== true ? judge : undefined;
+		if (scores !== undefined)
+			tale.does(scores, act(2.2, "score card", "Seven. Both of you.", { prop: "card", eyes: lead.id }), 1.6);
+		tale.does(other, act(1.4, other.trait === "hothead" ? "stamp" : "brush off", ends, at(lead)), 1.7);
+		if (scores !== undefined) tale.does(scores, act(0.2, undefined, undefined, { prop: "none" }), 0);
+		// Backs turned, and nobody says another word. But one of them does look round.
+		tale.does(lead, act(4, "sulk"), 0.5).does(other, act(4, "sulk"), 1.6);
+		tale.does(lead, act(1.2, "collar up", undefined, at(other)), 1.6);
 		return tale.done("argument", [
 			{ id: lead.id, at: west, facing: 90, prop: "none" },
 			{ id: other.id, at: east, facing: -90, prop: "none" },

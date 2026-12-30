@@ -4,6 +4,8 @@
  * the hall is as bare as it always was, so cover and ways through stay the same.
  */
 
+import { HallGames } from "server/world/HallGames";
+import { Rng } from "shared/rng";
 import { Spot } from "shared/world/districtLayout";
 
 type V3 = readonly [number, number, number];
@@ -34,12 +36,16 @@ export class HallFittings {
 	private readonly title: TextLabel;
 	private readonly rows: TextLabel;
 	private song = 0;
+	public readonly games: HallGames;
 
 	/** `place` turns a spot in the hall into one in the world. */
 	constructor(
 		private readonly place: (spot: Spot) => Spot,
 		parent: Instance,
 		private readonly songs: ReadonlyArray<string>,
+		glides: RemoteEvent,
+		rolls: RemoteEvent,
+		rng: Rng,
 	) {
 		this.folder.Name = "Fittings";
 		this.glow = this.jukebox();
@@ -49,6 +55,7 @@ export class HallFittings {
 		this.phone();
 		this.plant();
 		[this.title, this.rows] = this.board();
+		this.games = new HallGames(place, this.folder, glides, rolls, rng);
 		this.folder.Parent = parent;
 	}
 
@@ -132,22 +139,6 @@ export class HallFittings {
 		this.block([3.5, 0.06, 3.5], [x, 3.03, z], rgb(58, 72, 60), M.Fabric);
 		this.block([0.5, 2.7, 0.5], [x, 1.4, z], WALNUT, M.Wood);
 		for (const turn of [0, 90]) this.block([2.7, 0.2, 0.44], [x, 0.12, z], WALNUT, M.Wood, [0, turn, 0]);
-		// A game somebody walked away from.
-		const line: ReadonlyArray<readonly [number, number, number]> = [
-			[-1.1, 0.2, 0],
-			[-0.66, 0.2, 0],
-			[-0.22, 0.2, 0],
-			[0.12, -0.04, 90],
-			[0.12, -0.48, 90],
-			[0.46, -0.72, 0],
-			[0.9, -0.72, 0],
-			[-0.9, 1.1, 24],
-			[1.1, 0.9, -40],
-		];
-		for (const [dx, dz, turn] of line) {
-			this.block([0.4, 0.08, 0.2], [x + dx, 3.1, z + dz], IVORY, M.SmoothPlastic, [0, turn, 0]);
-			this.block([0.03, 0.09, 0.19], [x + dx, 3.1, z + dz], BLACK, M.SmoothPlastic, [0, turn, 0]);
-		}
 		for (const [dx, dz] of [
 			[-3, 1.7],
 			[3, 1.7],
@@ -179,12 +170,6 @@ export class HallFittings {
 			this.block([0.2, 3.2, 1.5], [x, y, z + side * 2.7], WALNUT, M.Wood);
 			this.block([0.08, 2.6, 1], [x - 0.12, y, z + side * 2.7], SLATE);
 		}
-		for (const [dy, dz] of [
-			[0.3, 0.2],
-			[-0.5, 0.44],
-			[0.1, -0.6],
-		] as const)
-			this.block([0.7, 0.07, 0.07], [x - 0.5, y + dy, z + dz], BRASS, M.Metal, [0, 0, -6]);
 		this.block([0.24, 0.03, 3], [76.6, 0.1, z], rgb(150, 144, 126), M.Fabric);
 	}
 

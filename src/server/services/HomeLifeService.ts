@@ -9,18 +9,22 @@ import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { Hall } from "server/services/home/Hall";
+import { giveProp } from "server/world/HandProps";
 import { distance, Point } from "shared/carry/carryRules";
 import { findRecruit } from "shared/family/familyRules";
 import { Recruit } from "shared/family/familyTypes";
 import { farewellFor, finishFarewell, waitingFarewell } from "shared/family/home/farewell";
-import { attempt, HANDS, Hidden, hide, TryId, WAYS } from "shared/family/home/games";
+import { attempt, HANDS, Hidden, hide, WAYS } from "shared/family/home/games";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
-import { HALL_SPOTS } from "shared/family/home/spots";
+import { HALL_SPOTS, Prop } from "shared/family/home/spots";
+import { PoolAsk, PoolEnd, PoolView } from "shared/family/pool/view";
 import { answerTo, Conversation, talkTo } from "shared/family/home/talk";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
 import { FighterAttribute } from "shared/tags";
 import { Spot } from "shared/world/districtLayout";
+import { homeSite, SITES } from "shared/world/sites";
+import { toWorld } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
 const REACH = 7;
@@ -33,10 +37,17 @@ const TALKS_FOR = 9;
 const LOOKS_ON_WITHIN = 24;
 /** This far from where they were asked, the Boss has walked away. */
 const WALKED_OFF = 6;
+/** A table is long, and whoever plays walks around it. */
+const LEFT_TABLE = 15;
+const MOST_NAMES = 4;
+/** What the Boss holds is put away again after this. */
+const PUT_AWAY_AFTER = 1.6;
 
 interface Asked {
 	readonly about: Conversation["about"];
 	readonly at: Point;
+	/** Whose names are on the buttons. */
+	readonly names?: ReadonlyArray<number>;
 }
 
 interface Riddle {
@@ -51,6 +62,8 @@ export class HomeLifeService {
 	private readonly riddles = new Map<Family, Riddle>();
 	/** What the Boss was asked to join in with, and where they stood. */
 	private readonly asked = new Map<Family, Asked>();
+	/** Where the Boss is playing pool. */
+	private readonly tables = new Map<Family, Point>();
 	private gestures = 0;
 
 	constructor(
@@ -76,7 +89,7 @@ export class HomeLifeService {
 		this.sayGoodbye(family);
 		let hall = this.halls.get(family);
 		if (hall === undefined) {
-			hall = new Hall(family, this.fighters, this.crew, this.rng, Workspace);
+			hall = new Hall(family, this.fighters, this.crew, this.rng, Workspace, this.remotes);
 			this.halls.set(family, hall);
 		}
 		hall.refresh();
@@ -93,13 +106,27 @@ export class HomeLifeService {
 
 	/** Walking away is an answer too. The question goes, and so does whoever was waiting for it. */
 	private noticeLeaving(family: Family, hall: Hall): void {
+		const now = hall.bossSpot();
+		const slate = this.tables.get(family);
+		if (slate !== undefined && hall.match() === undefined) this.tables.delete(family);
+		else if (slate !== undefined && (now === undefined || distance(now, slate) > LEFT_TABLE)) hall.cut();
 		const asked = this.asked.get(family);
 		if (asked === undefined) return;
-		const now = hall.bossSpot();
 		if (now !== undefined && distance(now, asked.at) < WALKED_OFF) return;
-		this.asked.delete(family);
-		if (this.riddles.delete(family)) hall.cut();
+		this.forget(family, hall);
 		this.remotes.get(RemoteName.Talk)!.FireClient(family.player, undefined);
+	}
+
+	/** The question is off the table, whatever became of it. */
+	private forget(family: Family, hall: Hall): void {
+		this.asked.delete(family);
+		this.hold(family, "none");
+		if (this.riddles.delete(family)) hall.cut();
+	}
+
+	private hold(family: Family, prop: Prop): void {
+		const boss = this.fighters.get(bossId(family.id));
+		if (boss !== undefined) giveProp(boss.model, prop);
 	}
 
 	/** On the first visit after someone is gone for good. */
@@ -123,6 +150,7 @@ export class HomeLifeService {
 		this.halls.delete(family);
 		this.riddles.delete(family);
 		this.asked.delete(family);
+		this.tables.delete(family);
 	}
 
 	// ── What the Boss can do here ──────────────────────────────────────────
@@ -153,8 +181,9 @@ export class HomeLifeService {
 		const near = (kind: string) =>
 			HALL_SPOTS.some((spot) => spot.kind === kind && distance(spot, at) < math.min(AT_HAND, gap));
 		const chore = (key: string, label: string, done: () => void): Chore => ({ key, label, seconds: 0, done });
-		if (near("table")) return chore("pool", "Take a shot", () => this.offerTry(family, hall, "shot"));
-		if (near("darts")) return chore("darts", "Throw a dart", () => this.offerTry(family, hall, "throw"));
+		if (hall.match() !== undefined) return undefined;
+		if (near("table")) return chore("pool", "Play pool", () => this.whoPlays(family, hall));
+		if (near("darts")) return chore("darts", "Throw a dart", () => this.offerDart(family, hall));
 		if (near("jukebox")) return chore("jukebox", "Next song", () => this.nextSong(family, hall));
 		if (!near("game")) return undefined;
 		const partner = hall.nearest(math.huge);
@@ -180,22 +209,47 @@ export class HomeLifeService {
 	}
 
 	/** Ask the Boss to join in. It holds for as long as they stay. */
-	private ask(family: Family, hall: Hall, talk: Conversation): void {
+	private ask(family: Family, hall: Hall, talk: Conversation, names?: ReadonlyArray<number>): void {
 		const at = hall.bossSpot();
 		if (at === undefined) return;
-		this.asked.set(family, { about: talk.about, at });
+		this.asked.set(family, { about: talk.about, at, names });
 		this.tell(family, talk);
 	}
 
-	private offerTry(family: Family, hall: Hall, about: TryId): void {
+	/** The Boss turns to what it is about, and so does the player's camera. */
+	private turnTo(family: Family, spot: Point): Vector3 {
+		const { x, z } = toWorld(SITES[homeSite(family.home)], spot);
+		const boss = this.fighters.get(bossId(family.id));
+		if (boss !== undefined) {
+			const { X, Y, Z } = boss.root.Position;
+			if (math.abs(X - x) + math.abs(Z - z) > 0.5)
+				boss.root.CFrame = CFrame.lookAt(boss.root.Position, new Vector3(x, Y, z));
+		}
+		return new Vector3(x, 4, z);
+	}
+
+	private offerDart(family: Family, hall: Hall): void {
 		const witness = hall.nearest(LOOKS_ON_WITHIN);
-		const place = about === "shot" ? "Pool table" : "Dartboard";
 		const line = witness !== undefined ? "Go on, Boss. Show us." : "Nobody's looking. Perfect.";
-		this.gesture(family, about === "shot" ? "line up" : "aim dart", 6);
+		const look = this.turnTo(family, { x: 83, z: -116.6 });
+		this.hold(family, "dart");
+		this.gesture(family, "aim dart", 20);
 		this.ask(family, hall, {
-			...{ id: witness?.id ?? 0, name: witness?.name ?? place, line },
-			...{ answers: WAYS[about], about },
+			...{ id: witness?.id ?? 0, name: witness?.name ?? "Dartboard", line },
+			...{ answers: WAYS, about: "throw" as const, look },
 		});
+	}
+
+	private whoPlays(family: Family, hall: Hall): void {
+		const people = hall.players(MOST_NAMES);
+		if (people.size() === 0) {
+			this.say(family, "Pool table", "Nobody is free for a game right now.");
+			return;
+		}
+		const answers = people.map(({ name }) => name.split(" ")[0]);
+		const names = people.map(({ id }) => id);
+		const line = "Red against gold, and the black one last. Who's playing?";
+		this.ask(family, hall, { id: 0, name: "Pool table", line, answers, about: "pool" }, names);
 	}
 
 	private nextSong(family: Family, hall: Hall): void {
@@ -205,12 +259,12 @@ export class HomeLifeService {
 
 	private askIn(family: Family, hall: Hall, partner: Recruit): void {
 		const riddle = hide(partner.trait, this.rng);
-		hall.invite(partner.id, () => {
+		hall.invite(partner.id, riddle.shown, () => {
 			if (this.halls.get(family) !== hall) return;
 			this.riddles.set(family, { id: partner.id, hidden: riddle.hidden });
 			this.ask(family, hall, {
 				...{ id: partner.id, name: partner.name, line: riddle.text },
-				...{ answers: HANDS, about: "hand" as const },
+				...{ answers: HANDS, about: "hand" as const, look: this.turnTo(family, hall.seatOf(partner.id)) },
 			});
 			// Whoever walks away has not answered, and that is fine.
 			task.delay(45, () => {
@@ -219,24 +273,87 @@ export class HomeLifeService {
 		});
 	}
 
-	/** What came of a shot, a throw or a guess. */
-	public playAlong(family: Family, about: TryId | "hand", choice: number): void {
+	/** What the Boss answered: a name, a way to throw, or a hand. Less than nothing is "another time". */
+	public playAlong(family: Family, about: "pool" | "throw" | "hand", choice: number): void {
 		const hall = this.halls.get(family);
-		if (hall === undefined || !this.isAbout(family) || this.asked.get(family)?.about !== about) return;
-		if (about === "hand") {
-			this.guess(family, hall, choice);
-			return;
+		const asked = this.asked.get(family);
+		if (hall === undefined || !this.isAbout(family) || asked?.about !== about) return;
+		if (choice < 0) this.forget(family, hall);
+		else if (about === "hand") this.guess(family, hall, choice);
+		else if (about === "throw") this.throwDart(family, hall, choice);
+		else {
+			const id = asked.names?.[choice];
+			if (id === undefined) return;
+			this.asked.delete(family);
+			const at = hall.bossSpot();
+			const tell = (view: PoolView | PoolEnd) => {
+				if (view.kind === "end") this.hold(family, "none");
+				this.remotes.get(RemoteName.Pool)!.FireClient(family.player, view);
+			};
+			if (at === undefined || !hall.challenge(id, tell)) return;
+			this.tables.set(family, at);
+			this.hold(family, "cue");
+			this.stepBack(family, hall);
 		}
-		const result = attempt(about, choice, this.rng);
+	}
+
+	private throwDart(family: Family, hall: Hall, way: number): void {
+		const result = attempt(way, this.rng);
 		if (result === undefined) return;
 		this.asked.delete(family);
 		const witness = hall.nearest(LOOKS_ON_WITHIN);
-		this.gesture(family, about === "shot" ? "shoot" : "throw", 0.8);
-		task.delay(0.8, () => {
+		this.gesture(family, "throw", 0.8);
+		task.delay(0.34, () => {
+			const hand = this.fighters.get(bossId(family.id))?.model.FindFirstChild("RightHand");
+			this.hold(family, "none");
+			if (hand?.IsA("BasePart") === true && this.halls.get(family) === hall)
+				hall.throwDart(hand.Position, result.hit);
+		});
+		task.delay(1, () => {
 			if (family.gone) return;
-			this.say(family, about === "shot" ? "Pool table" : "Dartboard", result.text);
+			this.say(family, "Dartboard", result.text);
 			if (witness !== undefined && this.halls.get(family) === hall) hall.comment(witness.id, result.good);
 		});
+	}
+
+	/** The Boss waits beside the table, where the player can see them and they can see the game. */
+	private stepBack(family: Family, hall: Hall): void {
+		const middle = hall.match()?.middle();
+		if (middle === undefined) return;
+		this.fighters.place(
+			bossId(family.id),
+			{ x: middle.X - 5.4, z: middle.Z + 1.4 },
+			0,
+			new Vector3(1, 0, -0.35).Unit,
+		);
+	}
+
+	/** Everything the player does at the table. Whether it counts is up to the game. */
+	public atTable(family: Family, ask: PoolAsk): void {
+		const hall = this.halls.get(family);
+		const match = hall?.match();
+		const boss = this.fighters.get(bossId(family.id));
+		if (hall === undefined || match === undefined || boss === undefined || !this.isAbout(family)) return;
+		if (ask.kind === "leave") hall.cut();
+		else if (ask.kind === "wake") match.wakeUp();
+		else if (ask.kind === "again") match.again(os.clock());
+		else {
+			const { x, z } = ask;
+			const stand = match.standsFor({ x, z });
+			if (stand === undefined) return;
+			const middle = match.middle();
+			this.fighters.place(
+				boss.setup.id,
+				{ x: middle.X + stand.x, z: middle.Z + stand.z },
+				0,
+				new Vector3(x, 0, z).Unit,
+			);
+			this.hold(family, "cue");
+			this.gesture(family, "shoot", PUT_AWAY_AFTER);
+			match.shoot({ x, z });
+			// Upright again once the ball is on its way, and with their eyes on the table.
+			task.delay(PUT_AWAY_AFTER, () => this.stepBack(family, hall));
+		}
 	}
 
 	private guess(family: Family, hall: Hall, choice: number): void {
@@ -245,9 +362,9 @@ export class HomeLifeService {
 		this.riddles.delete(family);
 		this.asked.delete(family);
 		const right = choice === riddle.hidden;
-		if (!hall.reveal(riddle.id, right)) return;
+		if (!hall.reveal(riddle.id, riddle.hidden, right)) return;
 		const where = HANDS[riddle.hidden].lower();
-		const truth = riddle.hidden === 2 ? "Nothing in either hand." : `It was in the ${where} hand.`;
+		const truth = riddle.hidden === 2 ? "Nothing in either hand." : `It was the one on the ${where}.`;
 		this.say(family, right ? "You got it" : "Not this time", truth);
 	}
 

@@ -2,7 +2,21 @@
 
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 
-export type Prop = "cue" | "paper" | "cup" | "pad" | "dart" | "handset" | "chalk" | "can" | "rag" | "none";
+export type Prop =
+	| "cue"
+	| "paper"
+	| "cup"
+	| "pad"
+	| "dart"
+	| "handset"
+	| "chalk"
+	| "can"
+	| "rag"
+	| "brush"
+	| "card"
+	| "domino"
+	| "domino left"
+	| "none";
 /** What a place is good for. "watch" looks at the front door, and "corner" is away from everybody. */
 export type SpotKind =
 	| "table"

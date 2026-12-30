@@ -23,7 +23,7 @@ export const REACTIONS: Record<TraitId, Record<Occasion, Reaction>> = {
 	},
 	quick: {
 		win: { gesture: "chin up", lines: ["Next! Who's next?", "Done. What else is there?"] },
-		lose: { gesture: "shrug", lines: ["Too slow a game. Again?", "My hands won. My head didn't."] },
+		lose: { gesture: "shrug", lines: ["Too slow a game. Again?", "I was done before you started."] },
 		fright: { gesture: "fists", lines: ["Ha! Caught it. What was it?", "Missed me!"] },
 		woken: { gesture: "stretch", lines: ["I'm up I'm up I'm up."] },
 		applause: { gesture: "clap", lines: ["Faster!"] },

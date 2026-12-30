@@ -16,6 +16,11 @@ export interface Control {
 	readonly button?: GuiButton;
 }
 
+/** While something else needs the same buttons. */
+export function pauseInput(on: boolean): void {
+	context.Enabled = !on;
+}
+
 export function bind(control: Control, pressed: () => void, released?: () => void): void {
 	const action = new Instance("InputAction");
 	action.Name = control.name;

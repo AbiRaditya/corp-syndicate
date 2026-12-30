@@ -69,7 +69,6 @@ export class Resident {
 	private travels = false;
 	private gone = false;
 	private turns = 0;
-	private jumps = 0;
 
 	/** `place` turns a spot in the hall into one in the world. */
 	constructor(
@@ -124,6 +123,10 @@ export class Resident {
 		const { figure } = this;
 		if (figure === undefined || this.way === undefined) return this.place(this.pastime.at);
 		return { x: figure.root.Position.X, z: figure.root.Position.Z };
+	}
+
+	public body(): Model | undefined {
+		return this.figure?.model;
 	}
 
 	public isWalking(): boolean {
@@ -215,9 +218,9 @@ export class Resident {
 
 	// ── What they do there ─────────────────────────────────────────────────
 
-	private write(gesture: GestureId | undefined): void {
+	private write(gesture: GestureId | undefined, hops = false): void {
 		this.turns += 1;
-		const value = gesture !== undefined ? writeGesture(gesture, this.turns) : undefined;
+		const value = gesture !== undefined ? writeGesture(gesture, this.turns, hops) : undefined;
 		this.figure?.model.SetAttribute(FighterAttribute.Mood, value);
 	}
 
@@ -225,10 +228,9 @@ export class Resident {
 	public perform({ gesture, line, prop, hops }: Act): void {
 		const { figure } = this;
 		if (figure === undefined || this.isWalking()) return;
-		this.write(gesture);
+		this.write(gesture, hops);
 		if (prop !== undefined) giveProp(figure.model, prop);
 		if (line !== undefined) speak(figure.model, line);
-		if (hops === true) this.hop(figure);
 	}
 
 	/** Turn their face to somebody, and their feet too when `body` is set and they are standing. */
@@ -242,18 +244,6 @@ export class Resident {
 		const { X, Y, Z } = root.Position;
 		if (math.abs(at.x - X) + math.abs(at.z - Z) < 0.5) return;
 		root.CFrame = CFrame.lookAt(root.Position, new Vector3(at.x, Y, at.z));
-	}
-
-	/** Off the ground for a moment. Whoever sits only yells. */
-	private hop({ root }: Figure): void {
-		if (this.pastime.seated === true) return;
-		this.jumps += 1;
-		const turn = this.jumps;
-		const rest = root.CFrame;
-		root.CFrame = rest.add(new Vector3(0, 0.9, 0));
-		task.delay(0.16, () => {
-			if (!this.gone && !this.isWalking() && this.jumps === turn) root.CFrame = rest;
-		});
 	}
 
 	public leave(): void {

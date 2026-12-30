@@ -23,7 +23,8 @@ import {
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
 import { isGun, MeleeId, Strike } from "shared/combat/weapons";
-import { beatAt, EasePose, LEG_JOINTS, LegJoint, readGesture } from "shared/family/home/gestures";
+import { EasePose, LEG_JOINTS, LegJoint } from "shared/family/home/beats";
+import { beatAt, hopAt, readGesture } from "shared/family/home/gestures";
 import { Manner, readManner } from "shared/family/home/signature";
 
 const RunService = game.GetService("RunService");
@@ -78,6 +79,7 @@ interface Wanted {
 	readonly pose: EasePose;
 	readonly speed: number;
 	readonly low?: number;
+	readonly side?: number;
 }
 
 interface Doll {
@@ -89,6 +91,10 @@ interface Doll {
 	/** What holds the hips to the ground, for ducking and dancing. */
 	readonly hips: AnimationConstraint | undefined;
 	low: number;
+	side: number;
+	/** How the hips were before they were moved, and how they were left. */
+	plain: CFrame;
+	shifted: CFrame | undefined;
 	gesture: unknown;
 	gestureSince: number;
 	view: FighterView;
@@ -159,6 +165,9 @@ export class BodyPoser {
 			bones,
 			hips,
 			low: 0,
+			side: 0,
+			plain: new CFrame(),
+			shifted: undefined,
 			gesture: undefined,
 			gestureSince: 0,
 			view: fighter,
@@ -336,14 +345,17 @@ export class BodyPoser {
 		if (pose === undefined && manner !== undefined)
 			pose = speed > MOVING ? this.striding(manner.walk, now) : manner.rest;
 		if (speed > MOVING || !typeIs(view.eyes, "Vector3")) {
-			return pose !== undefined ? { pose, low: beat?.low, speed: EASY } : undefined;
+			return pose !== undefined ? { pose, low: beat?.low, side: beat?.side, speed: EASY } : undefined;
 		}
 		// Whatever their hands are doing, their face is turned to whoever they are with.
 		const { X, Z } = root.CFrame.PointToObjectSpace(view.eyes);
 		const [nod, , tilt] = pose?.Neck ?? [0, 0, 0];
 		const [, bodyTurn] = pose?.Waist ?? [0, 0, 0];
 		const turn = math.clamp(math.deg(math.atan2(-X, -Z)) - bodyTurn, -MOST_TURN, MOST_TURN);
-		return { pose: { ...pose, Neck: [nod, turn, tilt] }, low: beat?.low, speed: beat !== undefined ? EASY : LAZY };
+		// Somebody who throws their head about does not stop for that.
+		const own = math.abs(pose?.Neck?.[1] ?? 0) > 8 ? pose!.Neck! : ([nod, turn, tilt] as const);
+		const { low, side } = beat ?? {};
+		return { pose: { ...pose, Neck: own }, low, side, speed: beat !== undefined ? EASY : LAZY };
 	}
 
 	/** The shoulders of a walk. The feet are Roblox's. */
@@ -373,9 +385,26 @@ export class BodyPoser {
 				joint.Transform = joint.Transform.Lerp(toTurn(bone.angles), bone.weight).mul(toTurn(bone.bend));
 			}
 			doll.low += ((wanted?.low ?? 0) - doll.low) * (1 - math.exp(-EASY * dt));
-			if (doll.hips !== undefined && math.abs(doll.low) > 0.01)
-				doll.hips.Transform = doll.hips.Transform.mul(new CFrame(0, -doll.low, 0));
+			doll.side += ((wanted?.side ?? 0) - doll.side) * (1 - math.exp(-EASY * dt));
+			const up = hopAt(doll.gesture, now - doll.gestureSince) - doll.low;
+			this.shift(doll, up);
 		}
+	}
+
+	/** Lifts, lowers or moves the whole body, on top of whatever Roblox's own animation does with it. */
+	private shift(doll: Doll, up: number): void {
+		const { hips, side } = doll;
+		if (hips === undefined) return;
+		// Not every frame brings a new animation pose. What was added last time must not be added again.
+		const plain = doll.shifted !== undefined && hips.Transform === doll.shifted ? doll.plain : hips.Transform;
+		if (math.abs(up) + math.abs(side) <= 0.01) {
+			if (doll.shifted !== undefined) hips.Transform = plain;
+			doll.shifted = undefined;
+			return;
+		}
+		doll.plain = plain;
+		hips.Transform = plain.mul(new CFrame(side, up, 0));
+		doll.shifted = hips.Transform;
 	}
 
 	private move(

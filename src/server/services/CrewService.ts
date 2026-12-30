@@ -524,13 +524,12 @@ export class CrewService {
 	}
 
 	/** Do something where they are, until the next thing. */
-	public perform(id: string, mood: string | undefined, line?: string, hops?: boolean): void {
+	public perform(id: string, mood: string | undefined, line?: string): void {
 		const member = this.members.get(id);
 		if (member?.rest === undefined) return;
 		member.rest = { ...member.rest, mood };
 		this.voice.settle(member.body, mood);
 		if (line !== undefined) this.voice.say(member.body, line);
-		if (hops === true) member.body.humanoid.Jump = true;
 	}
 
 	/** Turn their face to a place, and their feet too with `body`. */

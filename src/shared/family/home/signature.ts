@@ -6,7 +6,8 @@
 
 import { FightPose } from "shared/combat/poses";
 import { Recruit, TraitId } from "shared/family/familyTypes";
-import { EasePose, GestureId } from "shared/family/home/gestures";
+import { EasePose } from "shared/family/home/beats";
+import { GestureId } from "shared/family/home/gestures";
 
 interface Stance {
 	/** Follows "Stands". */

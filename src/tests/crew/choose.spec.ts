@@ -97,6 +97,21 @@ describe("A crew nobody gives orders to", () => {
 		expect(kinds.filter((kind) => kind === "regroup").size()).toBe(1);
 	});
 
+	it("stops a second rival beside somebody who carries, however far the Boss is", () => {
+		const carrying = { order: { kind: "collect" as const, point: CASE.at, lootId: 7 }, reason: "carry" as const };
+		const lou = helper("lou", { at: { x: 100, z: 0 }, holding: "loot", current: carrying });
+		const helpers = [lou, helper("inez", { at: { x: 98, z: 0 } }), helper("vic", { at: { x: 96, z: 0 }, slot: 3 })];
+		const threats = [sentry(108), { id: "foreman", at: { x: 98, z: 12 } }];
+		const tasks = assign(scene({ helpers, threats }));
+		expect(tasks.get("inez")!.order.kind).toBe("protect");
+		expect(tasks.get("vic")!.order.kind).toBe("intercept");
+	});
+
+	it("comes back to the others instead of following a rival away from them", () => {
+		const helpers = [helper("lou"), helper("inez", { at: { x: 78, z: 0 } })];
+		expect(kindOf(scene({ helpers, threats: [sentry(84)] }), "inez")).toBe("regroup");
+	});
+
 	it("does not run after a rival who is far away", () => {
 		expect(kindOf(scene({ threats: [sentry(90)] }), "lou")).toBe("regroup");
 	});

@@ -64,8 +64,6 @@ export interface CrewView {
 	readonly teamwork?: boolean;
 	/** Between whoever they protect and the danger. */
 	readonly between?: Point;
-	/** How far from the Boss they go after a rival, when that is more than usual. */
-	readonly leash?: number;
 	/** Who the Boss, a teammate or their own task is about: that one first. */
 	readonly focus?: string;
 }
@@ -97,8 +95,6 @@ const TIDIES_BEYOND = 16;
 const CORNERED = 9;
 /** A gun reaches farther, so whoever keeps still starts earlier. */
 const WAKES_FOR_A_SHOT = 2;
-/** How far from the Boss somebody goes to stop a rival. */
-const INTERCEPT_LEASH = 26;
 const LIFT_REACH = PICKUP_REACH - 1.5;
 
 function targetInRange(view: CrewView): string | undefined {
@@ -210,12 +206,12 @@ function protect(view: CrewView): CrewDecision {
 	return { goal: between ?? ally?.position ?? order.point, status: `Protecting ${name}`, attackId };
 }
 
-/** Meet one rival, as long as they are still near. */
+/** Meet one rival. Whoever shares out the work has already thought about how far that may be. */
 function intercept(view: CrewView): CrewDecision {
 	const attackId = targetInRange(view);
 	const target = view.rivals.find((rival) => rival.id === view.order.targetId);
-	const near = target !== undefined && distance(view.formation, target.position) <= (view.leash ?? INTERCEPT_LEASH);
-	return { goal: near ? target.position : view.formation, status: near ? "Stopping them" : "With you", attackId };
+	if (target === undefined) return { goal: view.formation, status: "With you", attackId };
+	return { goal: target.position, status: "Stopping them", attackId };
 }
 
 /** A guard told to rescue drops everything for a teammate, and carries them home. */

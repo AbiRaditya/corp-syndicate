@@ -179,10 +179,10 @@ describe("Guards with a plan", () => {
 		expect(decision.attackId).toBe("other");
 		expect(decision.status).toBe("Protecting Lou");
 	});
-	it("goes to meet a rival who is near, and lets go of one who leaves", () => {
+	it("goes for the rival they were sent after, and comes back once nobody sees them", () => {
 		const task = { kind: "intercept" as const, point: POST, targetId: "rival" };
 		expect(decide(view({ order: task, rivals: seen(55), melee: true })).goal).toEqual({ x: 55, z: 0 });
-		expect(decide(view({ order: task, rivals: seen(90), melee: true })).goal).toEqual({ x: 38, z: 0 });
+		expect(decide(view({ order: task, rivals: [], melee: true })).goal).toEqual({ x: 38, z: 0 });
 	});
 	it("only follows when the others have the rivals in hand", () => {
 		const near = { rivals: seen(45), melee: true, weaponRange: 3 };

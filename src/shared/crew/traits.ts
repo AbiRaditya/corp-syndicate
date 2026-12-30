@@ -114,7 +114,7 @@ export const CHARACTERS: Record<TraitId, Character> = {
 	greedy: { ...PLAIN, leans: { fetch: 1 }, greedy: true, guard: { leash: 23, stands: "goods" } },
 	showoff: {
 		...PLAIN,
-		leans: { stop: 1 },
+		leans: { stop: 1, fetch: -1 },
 		urge: "spare",
 		line: "Watch this",
 		guard: { leash: 25, stands: "open", mood: "posing" },
@@ -127,7 +127,7 @@ export const CHARACTERS: Record<TraitId, Character> = {
 	},
 	prankster: {
 		...PLAIN,
-		leans: { stop: 1 },
+		leans: { stop: 1, fetch: -1 },
 		flanks: true,
 		guard: { leash: 25, stands: "cover", wakes: 18, mood: "sneaking" },
 	},

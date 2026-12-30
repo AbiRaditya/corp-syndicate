@@ -88,8 +88,6 @@ const LOOSE_SIGHT = 45;
 const ALARM_SECONDS = 14;
 /** With nobody in sight for this long, the next rival is news. */
 const FORGETS_SECONDS = 8;
-/** Whoever goes after a rival of their own accord may go this far from the Boss. */
-const URGE_LEASH = 48;
 /** A wall this near closes off that side of a place. */
 const SHELTER_REACH = 6;
 /** Nobody dozes off again this soon after a hit. */
@@ -939,7 +937,6 @@ export class CrewService {
 			routeBlocked: member.blocked,
 			teamwork,
 			between: order.kind === "protect" ? this.between(ally?.position, order.targetId, rivals) : undefined,
-			leash: member.task?.line !== undefined ? URGE_LEASH : undefined,
 			focus: order.targetId ?? this.shooterIn(member) ?? member.targetId,
 			shield: !teamwork && body.stats.protects ? this.shieldFor(body, rivals) : undefined,
 			guarding: guards && member.floor === 0,

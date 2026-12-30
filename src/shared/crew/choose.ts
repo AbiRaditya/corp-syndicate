@@ -24,8 +24,10 @@ import { TraitId } from "shared/family/familyTypes";
 export const THREAT_REACH = 20;
 /** Whoever is already dealing with a rival keeps at it until they are this much farther away. */
 const LETS_GO = 7;
-/** A rival this close to the Boss or the crew is worth stopping. */
+/** A rival this close to the Boss, or to somebody with full hands, is worth stopping. */
 const NEAR_US = 20;
+/** One who is only beside themselves is, too, as long as that is this close to the Boss. */
+const STAYS_WITHIN = 26;
 /** Nobody runs farther than this to protect somebody. */
 const PROTECT_REACH = 45;
 /** Whoever fits the work best gets it, if they are at most this much later than the quickest. */
@@ -269,11 +271,16 @@ export function assign(situation: Situation): Map<string, Task> {
 	for (const threat of threats) {
 		if (handled.has(threat.id) || free.size() === 0) continue;
 		const claim = `stop ${threat.id}`;
-		const near = NEAR_US + (isOn(claim) ? LETS_GO : 0);
-		if (![boss, ...helpers].some((each) => distance(each.at, threat.at) <= near)) continue;
+		const slack = isOn(claim) ? LETS_GO : 0;
+		const near = NEAR_US + slack;
+		// Never after a rival who leads them away from everybody else.
+		const matters = (helper: Helper) =>
+			distance(boss.at, threat.at) <= STAYS_WITHIN + slack ||
+			wards.some((ward) => ward.id !== helper.id && distance(ward.at, threat.at) <= near);
 		const fighter = pick(
 			STOPS,
-			(helper) => (distance(helper.at, threat.at) <= near ? walk(helper, threat.at) : undefined),
+			(helper) =>
+				distance(helper.at, threat.at) <= near && matters(helper) ? walk(helper, threat.at) : undefined,
 			claim,
 		);
 		if (fighter === undefined) continue;

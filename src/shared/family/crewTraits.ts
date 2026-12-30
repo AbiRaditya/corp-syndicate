@@ -39,12 +39,24 @@ export interface Nature {
 
 /**
  * How each kind of person fights. Only the choices differ: the damage, the speed
- * and the reaction are the same, and none of the three should win more often.
+ * and the reaction are the same, and none of them should win more often.
  */
+const STEADY: Manner = { opens: 0.2, guards: 0.65, enough: 2, run: 2, rest: 0.88 };
 export const MANNERS: Record<TraitId, Manner> = {
 	cautious: { opens: 0.5, guards: 0.9, enough: 1, run: 1, rest: 0.62 },
 	quick: { opens: 0, guards: 0.4, enough: 3, run: 3, rest: 0.94 },
-	steady: { opens: 0.2, guards: 0.65, enough: 2, run: 2, rest: 0.88 },
+	steady: STEADY,
+	hothead: STEADY,
+	loyal: STEADY,
+	copycat: STEADY,
+	loner: STEADY,
+	grudge: STEADY,
+	greedy: STEADY,
+	showoff: STEADY,
+	scaredy: STEADY,
+	prankster: STEADY,
+	chatterbox: STEADY,
+	sleepyhead: STEADY,
 };
 
 /** How one person performs. */
@@ -197,6 +209,41 @@ export const TRAITS: Record<TraitId, Change> = {
 		},
 	},
 	steady: { title: "Steady", text: "No surprises, good or bad", apply: () => {} },
+	hothead: {
+		title: "Hothead",
+		text: "Goes straight for the nearest rival, but leaves the carrier alone",
+		apply: () => {},
+	},
+	loyal: {
+		title: "Loyal",
+		text: "Stays near you and gets you up first, but rarely fetches anything",
+		apply: () => {},
+	},
+	copycat: { title: "Copycat", text: "Does whatever you are doing, but nobody covers the rest", apply: () => {} },
+	loner: {
+		title: "Lone Wolf",
+		text: "Covers the side nobody else does, but is far away when you need help",
+		apply: () => {},
+	},
+	grudge: {
+		title: "Grudge Holder",
+		text: "Goes after whoever knocked one of you down, but drops other work for it",
+		apply: () => {},
+	},
+	greedy: { title: "Greedy", text: "Goes for whatever is worth most, but walks farther for it", apply: () => {} },
+	showoff: { title: "Showoff", text: "Takes on the rival nobody is fighting, but is easy to spot", apply: () => {} },
+	scaredy: {
+		title: "Scaredy-Cat",
+		text: "Loves fetching, far away from any trouble, but hides behind you in a fight",
+		apply: () => {},
+	},
+	prankster: { title: "Prankster", text: "Sneaks round to hit from behind, but takes the long way", apply: () => {} },
+	chatterbox: { title: "Chatterbox", text: "Calls out every rival, but the rivals hear it too", apply: () => {} },
+	sleepyhead: {
+		title: "Sleepyhead",
+		text: "Finishes whatever they start, but lets everybody else go first",
+		apply: () => {},
+	},
 };
 
 export interface Perk extends Change {

@@ -9,7 +9,22 @@ import { Specialty, TraitId } from "shared/family/familyTypes";
 
 const VAN = { x: 0, z: 0 };
 const HERE = { x: 40, z: 0 };
-const TRAITS: ReadonlyArray<TraitId> = ["cautious", "quick", "steady"];
+const TRAITS: ReadonlyArray<TraitId> = [
+	"cautious",
+	"quick",
+	"steady",
+	"hothead",
+	"loyal",
+	"copycat",
+	"loner",
+	"grudge",
+	"greedy",
+	"showoff",
+	"scaredy",
+	"prankster",
+	"chatterbox",
+	"sleepyhead",
+];
 const SPECIALTIES: ReadonlyArray<Specialty> = ["driver", "enforcer", "lookout", "fixer"];
 
 function helper(id: string, changes: Partial<Helper> = {}): Helper {
@@ -216,13 +231,15 @@ describe("Who they are", () => {
 		expect(tasks.get("inez")!.order.kind).toBe("protect");
 	});
 
-	it("gives every one of the twelve kinds of recruit something sensible to do", () => {
+	it("gives every trait with every specialty something sensible to do", () => {
 		const boss = { id: "boss", at: HERE, up: true, holding: true };
 		for (const trait of TRAITS) {
 			for (const specialty of SPECIALTIES) {
 				const lou = [helper("lou", { trait, specialty })];
 				expect(kindOf(scene({ helpers: lou, cargo: [CASE] }), "lou")).toBe("collect");
-				expect(kindOf(scene({ helpers: lou, boss, threats: [sentry(50)] }), "lou")).toBe("protect");
+				// In front of the Boss, or straight at the rival: either way somebody deals with it.
+				const kind = kindOf(scene({ helpers: lou, boss, threats: [sentry(50)] }), "lou");
+				expect(kind).toBe(trait === "hothead" || trait === "showoff" ? "intercept" : "protect");
 				expect(kindOf(scene({ helpers: lou }), "lou")).toBe("regroup");
 			}
 		}

@@ -58,6 +58,8 @@ export interface FighterView {
 	readonly planState: PlanState | undefined;
 	/** Seconds they need to pick something up. */
 	readonly pickup: number | undefined;
+	/** A small gesture that shows who they are. */
+	readonly mood: unknown;
 	/** Missing when they are too far away to be loaded. */
 	readonly root: BasePart | undefined;
 	readonly model: Model | undefined;
@@ -118,6 +120,7 @@ export function allFighters(): Array<FighterView> {
 			plan: get(FighterAttribute.Plan) as string | undefined,
 			planState: get(FighterAttribute.PlanState) as PlanState | undefined,
 			pickup: get(FighterAttribute.Pickup) as number | undefined,
+			mood: get(FighterAttribute.Mood),
 			order: pointFrom(get(FighterAttribute.OrderX), get(FighterAttribute.OrderZ)),
 			root: model?.FindFirstChild("HumanoidRootPart") as BasePart | undefined,
 			model,

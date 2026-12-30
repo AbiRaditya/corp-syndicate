@@ -105,6 +105,11 @@ export interface Body {
 	readonly proofs: Map<HabitId, string>;
 	/** Going somewhere as fast as they can. Kept up to date for recruits only. */
 	hurrying: boolean;
+	/** Who they last struck or shot, and when. */
+	opponent: { readonly id: string; readonly at: number } | undefined;
+	/** The sides they have hit in this fight, and the ones they have knocked somebody down of. */
+	readonly struck: Set<string>;
+	readonly felled: Set<string>;
 	/** What they were in the middle of when they last went down. */
 	doing: Doing;
 	/** A Boss who gets up alone after a while, as in a raid. On a job somebody has to help. */
@@ -230,6 +235,9 @@ export class FighterService {
 			metAt: 0,
 			proofs: new Map<HabitId, string>(),
 			hurrying: false,
+			opponent: undefined,
+			struck: new Set<string>(),
+			felled: new Set<string>(),
 			doing: "other",
 			practiced: new Set<Skill>(),
 			returns: true,
@@ -382,6 +390,9 @@ export class FighterService {
 		fighter.armor = stats.armor;
 		body.practiced.clear();
 		body.proofs.clear();
+		body.opponent = undefined;
+		body.struck.clear();
+		body.felled.clear();
 		showArmor(body.model, stats.wears);
 		issue(fighter, loadout?.gun, loadout?.rounds ?? 0);
 		this.recover(id);

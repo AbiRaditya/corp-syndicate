@@ -1,6 +1,7 @@
 /** Where everyone stands, so nobody stands in somebody else. */
 
 import { distance, Point } from "shared/carry/carryRules";
+import { Place } from "shared/crew/traits";
 
 /** Shoulder to shoulder, with room to swing. */
 export const ELBOW_ROOM = 2.5;
@@ -61,6 +62,9 @@ const FOLLOW: ReadonlyArray<{ readonly aside: number; readonly behind: number }>
 	{ aside: -4.6, behind: 2.2 },
 	{ aside: 5, behind: 4.4 },
 ];
+const CLOSE_BY = 0.68;
+const FAR_OFF = 2.2;
+const HIDES_BEHIND = 4.5;
 /** A Lookout keeps some distance, for the view. */
 const LOOKS_FROM = { aside: 6.5, behind: 8 };
 
@@ -74,6 +78,18 @@ export function followSpots(boss: Facing, lookout = false): ReadonlyArray<Point>
 			z: at.z + right.z * aside - way.z * behind,
 		};
 	});
+}
+
+/** Some people like it closer, farther away, or with the Boss between them and trouble. */
+export function likedSpot(spot: Point, { at, way }: Facing, place: Place, trouble?: Point): Point {
+	if (place === "beside") return spot;
+	const [dx, dz] = [spot.x - at.x, spot.z - at.z];
+	if (place === "close") return { x: at.x + dx * CLOSE_BY, z: at.z + dz * CLOSE_BY };
+	if (place === "far") return { x: at.x + dx * FAR_OFF - way.x * 3, z: at.z + dz * FAR_OFF - way.z * 3 };
+	if (trouble === undefined || distance(trouble, at) < 0.5)
+		return { x: at.x + dx * 0.4 - way.x * HIDES_BEHIND, z: at.z + dz * 0.4 - way.z * HIDES_BEHIND };
+	const angle = angleTo(trouble, at);
+	return { x: at.x + math.cos(angle) * HIDES_BEHIND, z: at.z + math.sin(angle) * HIDES_BEHIND };
 }
 
 /** Which of the two places each takes: whatever saves the most steps, so nobody crosses over. */

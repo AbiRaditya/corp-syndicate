@@ -51,3 +51,19 @@ export function sheltered(
 	});
 	return best;
 }
+
+/** The way that stays farthest from a partner, within the same limits. */
+export function apart(ways: ReadonlyArray<ReadonlyArray<Point>>, partner: Point): number {
+	let shortest = math.huge;
+	for (const way of ways) if (way.size() > 1) shortest = math.min(shortest, lengthOf(way));
+	let best = 0;
+	let most = -1;
+	ways.forEach((way, index) => {
+		if (way.size() < 2 || lengthOf(way) > shortest * MOST_LONGER) return;
+		let total = 0;
+		for (const step of way) total += distance(step, partner);
+		const mean = total / way.size();
+		if (mean > most) [best, most] = [index, mean];
+	});
+	return best;
+}

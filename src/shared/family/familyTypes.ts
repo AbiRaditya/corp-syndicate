@@ -20,7 +20,21 @@ import { RaidReport } from "shared/raid/settlement";
 export type Specialty = "driver" | "enforcer" | "lookout" | "fixer";
 export type Assignment = "field" | "guard" | "pool hall" | "garage" | "training" | "lead" | "reserve";
 export type Building = "garage" | "lookout" | "clinic" | "warehouse" | "gym" | "pool hall";
-export type TraitId = "cautious" | "quick" | "steady";
+export type TraitId =
+	| "cautious"
+	| "quick"
+	| "steady"
+	| "hothead"
+	| "loyal"
+	| "copycat"
+	| "loner"
+	| "grudge"
+	| "greedy"
+	| "showoff"
+	| "scaredy"
+	| "prankster"
+	| "chatterbox"
+	| "sleepyhead";
 /** The five parts of a district. The pool hall is owned from the start. */
 export type Area = "pool hall" | "garage row" | "market square" | "freight yard" | "viaduct crossing";
 

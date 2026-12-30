@@ -83,6 +83,8 @@ export class CombatService {
 	public onInterrupted: (id: string) => void = () => {};
 	/** Told when someone who can be carried to safety goes down. */
 	public onDown: (body: Body) => void = () => {};
+	/** Somebody has been knocked down by somebody else. */
+	public onFelled: (by: Body, target: Body) => void = () => {};
 
 	/** Everything but people and loot. */
 	private readonly scenery = new RaycastParams();
@@ -410,6 +412,8 @@ export class CombatService {
 		// Before anything is dropped, because that is what it may have cost them.
 		if (down) target.doing = this.doingOf(target);
 		this.onInterrupted(target.setup.id);
+		if (blow !== undefined && !target.setup.isPlayer) blow.by.struck.add(target.setup.team);
+		if (blow !== undefined && down) blow.by.felled.add(target.setup.team);
 		if (blow !== undefined)
 			this.tellContact(target, blow, "hit", amount, armored, down, vest && fighter.armor === 0);
 		if (!down) {
@@ -438,6 +442,7 @@ export class CombatService {
 		}
 		this.fighters.knock(target.setup.id, velocity, strength, blow?.part);
 		this.fighters.refresh(target.setup.id);
+		if (blow !== undefined) this.onFelled(blow.by, target);
 	}
 
 	private doingOf({ setup, root, hurrying }: Body): Doing {
@@ -455,6 +460,7 @@ export class CombatService {
 		down: boolean,
 		stripped = false,
 	): void {
+		by.opponent = { id: target.setup.id, at: os.clock() };
 		const gap = target.root.Position.sub(by.root.Position).mul(FLAT);
 		const push = gap.Magnitude > 0.1 ? gap.Unit : by.root.CFrame.LookVector;
 		const { weapon } = by.fighter;

@@ -8,6 +8,7 @@ import { Shutter } from "shared/crew/tasks";
 import { crateSpots } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
 import { dollars } from "shared/family/familyRules";
+import { CRATE_VALUE, JEWELRY_VALUE } from "shared/raid/raidEconomy";
 import { LootPile, LootPlace } from "shared/raid/raidRules";
 import { FighterAttribute, LootAttribute, LOOT_TAG } from "shared/tags";
 import { JEWELRY_SPOT, SAFE_SPOTS, Spot, TILL_SPOTS, VAN_DROP } from "shared/world/districtLayout";
@@ -244,6 +245,14 @@ export class CarryService {
 	/** Where something was before anyone touched it. */
 	public placeOf(itemId: number): LootPlace | undefined {
 		return this.piles.get(itemId)?.place;
+	}
+
+	/** What it is worth, in dollars. */
+	public worthOf(itemId: number): number {
+		const pile = this.piles.get(itemId);
+		if (pile === undefined) return 0;
+		if (pile.kind === "cash") return pile.amount;
+		return pile.kind === "crate" ? CRATE_VALUE : JEWELRY_VALUE;
 	}
 
 	private canTake(body: Body, item: LootItem): boolean {

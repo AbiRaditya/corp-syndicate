@@ -19,6 +19,7 @@ import {
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
 import { DuelMind, newMind, sizeUp, think } from "shared/crew/meleeBrain";
 import { Mate, TeamMind } from "server/services/crew/TeamMind";
+import { Voice } from "server/services/crew/Voice";
 import {
 	canStage,
 	CommandRequest,
@@ -28,12 +29,12 @@ import {
 	signalFor,
 	stagingSpot,
 } from "shared/crew/commands";
-import { sheltered } from "shared/crew/routes";
+import { apart, sheltered } from "shared/crew/routes";
 import { aroundTarget, keepApart } from "shared/crew/spots";
 import { Task, Threat } from "shared/crew/tasks";
 import { CHARACTERS } from "shared/crew/traits";
 import { AllyOption, CrewOrder, describeOrder, LootOption, sameOrder } from "shared/crew/orders";
-import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
+import { CrewStats, NORMAL_STATS, TRAITS } from "shared/family/crewTraits";
 import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attributes";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
 import { DRIVE_TOP } from "shared/sim/driving";
@@ -81,6 +82,12 @@ const HELPED_HEALTH = 50;
 const LOOSE_SIGHT = 45;
 /** A bell is worth looking into for this long, or until someone gets there. */
 const ALARM_SECONDS = 14;
+/** With nobody in sight for this long, the next rival is news. */
+const FORGETS_SECONDS = 8;
+/** Whoever goes after a rival of their own accord may go this far from the Boss. */
+const URGE_LEASH = 48;
+/** The most somebody turns at once on their way round behind a rival. */
+const ROUND_AT_ONCE = math.rad(70);
 /** How often somebody decides what to do, and somebody with no rival near. */
 const THINK_SECONDS = 0.15;
 const ALONE_SECONDS = 0.4;
@@ -101,6 +108,8 @@ interface Member extends Mate {
 	given: CrewOrder | undefined;
 	task: Task | undefined;
 	seen: ReadonlyArray<Threat>;
+	/** When they last had a rival in sight. */
+	sawAt: number;
 	readonly givenUp: Map<string, number>;
 	spot: Point | undefined;
 	/** An order that waits for the signal, and how far they are with getting into place. */
@@ -202,6 +211,7 @@ export class CrewService {
 	private readonly wanted = new Map<string, CrewSetup>();
 	private readonly folder: Folder;
 	private readonly mind: TeamMind;
+	private readonly voice: Voice;
 	/** Lets a place give its own meaning to a spot. Returns what the recruit answers, or nothing. */
 	public onPointed: (body: Body, point: Point) => string | undefined = () => undefined;
 	/** The Boss has told somebody something. */
@@ -216,6 +226,10 @@ export class CrewService {
 		this.folder.Name = "Crew";
 		this.folder.Parent = Workspace;
 		this.mind = new TeamMind(fighters, carry, hands, (mate, task) => this.take(mate as Member, task));
+		this.voice = new Voice(fighters);
+		combat.onFelled = (by) => {
+			if (!by.setup.isPlayer) this.voice.react(by, "wins");
+		};
 	}
 
 	/** Yields while the body loads. */
@@ -251,6 +265,7 @@ export class CrewService {
 			given: undefined,
 			task: undefined,
 			seen: [],
+			sawAt: -math.huge,
 			givenUp: new Map<string, number>(),
 			spot: undefined,
 			plan: undefined,
@@ -291,6 +306,7 @@ export class CrewService {
 		this.wanted.delete(id);
 		const member = this.members.get(id);
 		if (member !== undefined) this.mind.drop(member.body);
+		this.voice.forget(id);
 		this.members.delete(id);
 		this.fighters.remove(id);
 	}
@@ -512,7 +528,7 @@ export class CrewService {
 			this.walk(member, this.footwork(member, decision, now), now, leader);
 			const own = member.given !== undefined && member.given === member.order && member.given.kind !== "regroup";
 			const plain = own ? `${decision.status} · your order` : decision.status;
-			const waits = member.plan !== undefined ? this.planLine(member.plan) : plain;
+			const waits = member.plan !== undefined ? this.planLine(member.plan) : this.explain(member, plain);
 			const status = leader !== undefined ? this.rallyLine(leader, member.body) : waits;
 			const refused = member.refused !== undefined && now < member.refused.till ? member.refused.why : undefined;
 			if (member.body.setup.owner !== 0) this.report(member, status, refused ?? decision.problem ?? "");
@@ -526,6 +542,12 @@ export class CrewService {
 				member.misses = 0;
 			}
 		}
+	}
+
+	/** What they are doing, and that it is just like them, when it is. */
+	private explain({ given, task }: Member, status: string): string {
+		if (given !== undefined || task?.trait === undefined) return status;
+		return `${task.line ?? status} · ${TRAITS[task.trait].title}`;
 	}
 
 	private planLine({ order, state }: NonNullable<Member["plan"]>): string {
@@ -561,6 +583,7 @@ export class CrewService {
 	private take(member: Member, task: Task): void {
 		member.task = task;
 		if (task.order === member.order) return;
+		if (task.order.kind === "collect") this.voice.react(member.body, "fetches");
 		this.begin(member, task.order);
 	}
 
@@ -789,7 +812,11 @@ export class CrewService {
 			}
 		}
 
+		const now = os.clock();
+		const surprised = rivals.size() > 0 && now - member.sawAt > FORGETS_SECONDS;
+		if (rivals.size() > 0) member.sawAt = now;
 		member.seen = rivals.map((rival) => ({ id: rival.id, at: rival.position }));
+		if (surprised && body.fighter.encounter !== 0) this.voice.react(body, "sees");
 		const teamwork = this.isMate(member);
 		const weapon = WEAPONS[body.fighter.weapon];
 		const van = body.rescueAt;
@@ -822,6 +849,7 @@ export class CrewService {
 			routeBlocked: member.blocked,
 			teamwork,
 			between: order.kind === "protect" ? this.between(ally?.position, order.targetId, rivals) : undefined,
+			leash: member.task?.line !== undefined ? URGE_LEASH : undefined,
 			focus: order.targetId ?? this.shooterIn(member) ?? member.targetId,
 			shield: !teamwork && body.stats.protects ? this.shieldFor(body, rivals) : undefined,
 			guarding: member.defending && member.floor === 0 && order === member.standing,
@@ -1008,6 +1036,16 @@ export class CrewService {
 		const angle = math.atan2(here.z - there.z, here.x - there.x) + member.circling * (resting ? 0.35 : 0.1);
 		// Everyone comes from a side of their own, and nobody ends up inside a friend.
 		const friends = this.friendsNear(member, there);
+		const { nature } = body.stats;
+		if (nature !== undefined && CHARACTERS[nature.trait].flanks === true) {
+			// Round to where they are not looking, step by step.
+			const { LookVector } = target.root.CFrame;
+			const mine = math.atan2(here.z - there.z, here.x - there.x);
+			const back = math.atan2(-LookVector.Z, -LookVector.X) - mine;
+			const short = math.atan2(math.sin(back), math.cos(back));
+			const round = math.clamp(short, -ROUND_AT_ONCE, ROUND_AT_ONCE);
+			return keepApart(aroundTarget(there, here, range, friends, round), here, friends);
+		}
 		const turn = angle - math.atan2(here.z - there.z, here.x - there.x);
 		return keepApart(aroundTarget(there, here, range, friends, turn), here, friends);
 	}
@@ -1124,10 +1162,19 @@ export class CrewService {
 		if (out.Magnitude > 1) this.combat.face(body, out, 0.5);
 	}
 
-	private isCareful({ body, order, seen }: Member): boolean {
-		const { nature } = body.stats;
-		if (nature === undefined || CHARACTERS[nature.trait].way !== "sheltered" || seen.size() === 0) return false;
+	/** Whether they care which way they take, more than how long it is. */
+	private isCareful(member: Member): boolean {
+		const { body, order, seen } = member;
+		const way = body.stats.nature !== undefined ? CHARACTERS[body.stats.nature.trait].way : undefined;
+		if (way === "apart") return order.kind === "collect" && this.partnerOf(member) !== undefined;
+		if (way !== "sheltered" || seen.size() === 0) return false;
 		return order.kind === "collect" || order.kind === "rescue";
+	}
+
+	/** The other one who came along, or else the Boss. */
+	private partnerOf({ body }: Member): Body | undefined {
+		const others = this.fighters.alongside(body).filter((other) => other !== body && isUp(other.fighter));
+		return others.find((other) => !other.setup.isPlayer) ?? others[0];
 	}
 
 	/** Wedged against something: a step aside in a fight, where everybody would see more. Elsewhere onto the route. */
@@ -1176,7 +1223,7 @@ export class CrewService {
 			// Once for each errand. Thinking about it again halfway only sends them back and forth.
 			const looks = this.isCareful(member) && member.sheltered !== member.order;
 			member.sheltered = member.order;
-			const route = looks ? this.sheltered(member, from, to) : this.wayTo(from, to);
+			const route = looks ? this.roundabout(member, from, to) : this.wayTo(from, to);
 			member.thinking = false;
 			// A newer order makes this answer meaningless.
 			if (member.order !== order) return;
@@ -1201,8 +1248,8 @@ export class CrewService {
 		return path.GetWaypoints().map((waypoint) => waypoint.Position);
 	}
 
-	/** Straight there, or round by either side: whichever shows them least. */
-	private sheltered({ seen }: Member, from: Vector3, to: Vector3): Array<Vector3> | undefined {
+	/** Straight there, or round by either side: whichever shows them least, or keeps them to themselves. */
+	private roundabout(member: Member, from: Vector3, to: Vector3): Array<Vector3> | undefined {
 		const straight = this.wayTo(from, to);
 		if (straight === undefined) return undefined;
 		const middle = from.add(to).div(2);
@@ -1217,9 +1264,12 @@ export class CrewService {
 			if (first !== undefined && second !== undefined) ways.push([...first, ...second]);
 		}
 		const flat = ways.map((way) => way.map((step) => ({ x: step.X, z: step.Z })));
+		const partner = this.partnerOf(member);
+		if (member.body.stats.nature?.trait === "loner" && partner !== undefined)
+			return ways[apart(flat, this.fighters.pointOf(partner))];
 		const height = from.Y;
 		const sees = (threat: Threat, step: Point) =>
 			this.combat.clearLine(new Vector3(threat.at.x, height, threat.at.z), new Vector3(step.x, height, step.z));
-		return ways[sheltered(flat, seen, sees)];
+		return ways[sheltered(flat, member.seen, sees)];
 	}
 }

@@ -50,6 +50,8 @@ export interface CrewView {
 	readonly teamwork?: boolean;
 	/** Between whoever they protect and the danger. */
 	readonly between?: Point;
+	/** How far from the Boss they go after a rival, when that is more than usual. */
+	readonly leash?: number;
 	/** Who the Boss, a teammate or their own task is about: that one first. */
 	readonly focus?: string;
 }
@@ -160,7 +162,7 @@ function protect(view: CrewView): CrewDecision {
 function intercept(view: CrewView): CrewDecision {
 	const attackId = targetInRange(view);
 	const target = view.rivals.find((rival) => rival.id === view.order.targetId);
-	const near = target !== undefined && distance(view.formation, target.position) <= INTERCEPT_LEASH;
+	const near = target !== undefined && distance(view.formation, target.position) <= (view.leash ?? INTERCEPT_LEASH);
 	return { goal: near ? target.position : view.formation, status: near ? "Stopping them" : "With you", attackId };
 }
 

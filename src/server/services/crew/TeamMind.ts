@@ -14,8 +14,9 @@ import { assign } from "shared/crew/choose";
 import { ClaimBoard } from "shared/crew/claims";
 import { CrewOrder } from "shared/crew/orders";
 import { Permits } from "shared/crew/permits";
-import { followSpots, shareSpots } from "shared/crew/spots";
+import { followSpots, likedSpot, shareSpots } from "shared/crew/spots";
 import { Cargo, Casualty, Helper, lootClaim, personClaim, Situation, Task, Threat } from "shared/crew/tasks";
+import { CHARACTERS } from "shared/crew/traits";
 import { FighterAttribute } from "shared/tags";
 
 const Workspace = game.GetService("Workspace");
@@ -34,6 +35,10 @@ const CONTESTED_WITHIN = 20;
 const BACK_WITHIN = 9;
 /** What they could not reach is worth another try after this long. */
 const TRIES_AGAIN_SECONDS = 10;
+/** After its last blow a fight still counts as going on for this long. */
+const STILL_AT_IT = 4;
+/** Trouble this near to the Boss is worth hiding from. */
+const TROUBLE_WITHIN = 34;
 /** The Boss has to look another way for this long, or walk this far, before anyone changes places. */
 const TURNS_AFTER_SECONDS = 0.6;
 const TURNS_FROM = math.cos(math.rad(50));
@@ -258,14 +263,25 @@ export class TeamMind {
 				at,
 				up: isUp(boss.fighter),
 				holding: this.fighters.isHolding(boss.setup.id),
+				fighting: this.opponentOf(boss),
 			},
-			threats: [...threats].map(([, threat]) => threat),
+			threats: [...threats].map(([, threat]) => ({
+				...threat,
+				wronged: this.fighters.get(threat.id)?.felled.has(boss.setup.team),
+			})),
 			cargo: this.cargo(team, boss, at, watch?.fetches),
 			arriving: watch?.arriving?.(),
 			casualties: this.casualties(boss, mates),
 			shutters: watch?.shutters?.() ?? [],
 			heldBy: (claim) => claims.holder(claim),
 		};
+	}
+
+	/** Who the Boss is trading blows with, as long as it lasts. */
+	private opponentOf({ opponent }: Body): string | undefined {
+		if (opponent === undefined || os.clock() - opponent.at > STILL_AT_IT) return undefined;
+		const other = this.fighters.get(opponent.id);
+		return other !== undefined && isUp(other.fighter) ? opponent.id : undefined;
 	}
 
 	private helper({ body, given, task, givenUp }: Mate): Helper {
@@ -311,7 +327,7 @@ export class TeamMind {
 				once.add(source);
 			}
 			if (this.leftToBoss(team, boss, at, item.id, item.position)) continue;
-			out.push({ id: item.id, at: item.position, to: item.van });
+			out.push({ id: item.id, at: item.position, to: item.van, worth: this.carry.worthOf(item.id) });
 		}
 		out.sort((a, b) => distance(at, a.at) < distance(at, b.at));
 		return out;
@@ -388,6 +404,23 @@ export class TeamMind {
 			mates.map((mate) => this.fighters.pointOf(mate.body)),
 			spots,
 		);
-		mates.forEach((mate, index) => (mate.spot = spots[shared[index] ?? index % spots.size()]));
+		const trouble = this.nearestTrouble(at, mates);
+		mates.forEach((mate, index) => {
+			const spot = spots[shared[index] ?? index % spots.size()];
+			const { nature } = mate.body.stats;
+			const place = nature !== undefined ? CHARACTERS[nature.trait].place : "beside";
+			mate.spot = likedSpot(spot, { at, way: team.way }, place, trouble);
+		});
+	}
+
+	private nearestTrouble(at: Point, mates: ReadonlyArray<Mate>): Point | undefined {
+		let best: Point | undefined;
+		for (const mate of mates) {
+			for (const threat of mate.seen) {
+				const gap = distance(threat.at, at);
+				if (gap <= TROUBLE_WITHIN && (best === undefined || gap < distance(best, at))) best = threat.at;
+			}
+		}
+		return best;
 	}
 }

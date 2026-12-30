@@ -113,4 +113,6 @@ export const enum FighterAttribute {
 	PlanState = "PlanState",
 	/** Seconds they need to pick something up, for whoever thinks about sending them. */
 	Pickup = "Pickup",
+	/** A small gesture while they have nothing better to do. */
+	Mood = "Mood",
 }

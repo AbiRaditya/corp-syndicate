@@ -23,6 +23,7 @@ import {
 } from "shared/combat/poses";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
+import { isMood, MOODS } from "shared/combat/moods";
 import { isGun, MeleeId, Strike } from "shared/combat/weapons";
 
 const RunService = game.GetService("RunService");
@@ -276,6 +277,7 @@ export class BodyPoser {
 		}
 		if ((view.phase === "guard" || doll.guarding) && !isGun(view.weapon))
 			return { pose: GUARDS[view.weapon], speed: SNAP };
+		if (isMood(view.mood) && view.phase === "") return { pose: MOODS[view.mood], speed: EASY };
 		if (!view.drawn) return undefined;
 		if (isGun(view.weapon)) {
 			if (view.reloading) {

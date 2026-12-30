@@ -17,6 +17,10 @@ export interface Task {
 	readonly reason: Reason;
 	/** Only one person at a time can have this. */
 	readonly claim?: string;
+	/** Set when this is who they are, more than what was needed. The portrait says so. */
+	readonly trait?: TraitId;
+	/** What the portrait says about it. */
+	readonly line?: string;
 }
 
 /** One member of the crew who is on their feet. */
@@ -47,6 +51,8 @@ export interface Helper {
 export interface Threat {
 	readonly id: string;
 	readonly at: Point;
+	/** Knocked one of us down. */
+	readonly wronged?: boolean;
 }
 
 export interface Cargo {
@@ -54,6 +60,8 @@ export interface Cargo {
 	readonly at: Point;
 	/** Where it has to go. */
 	readonly to: Point;
+	/** In dollars. */
+	readonly worth?: number;
 }
 
 export interface Casualty {
@@ -76,7 +84,14 @@ export interface Shutter {
 /** Everything the crew knows at this moment. Nothing in here was seen through a wall. */
 export interface Situation {
 	readonly helpers: ReadonlyArray<Helper>;
-	readonly boss: { readonly id: string; readonly at: Point; readonly up: boolean; readonly holding: boolean };
+	readonly boss: {
+		readonly id: string;
+		readonly at: Point;
+		readonly up: boolean;
+		readonly holding: boolean;
+		/** Who they are fighting right now. */
+		readonly fighting?: string;
+	};
 	readonly threats: ReadonlyArray<Threat>;
 	/** Free, and the Boss has opened the way to it. */
 	readonly cargo: ReadonlyArray<Cargo>;

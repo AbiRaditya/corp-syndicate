@@ -25,7 +25,7 @@ export interface Style {
 export const PLAIN: Style = { seconds: 1.9, pace: 0.85, swing: 0.24, drawn: 0.85, shake: 0, nods: 0 };
 
 const STYLES: Record<TraitId, Partial<Style>> = {
-	cautious: { seconds: 3.2, pace: 1.15, swing: 0.16, drawn: 0.6 },
+	cautious: { seconds: 2.6, pace: 1.15, swing: 0.16, drawn: 0.6 },
 	quick: { seconds: 0.55, pace: 0.36, swing: 0.16 },
 	steady: { seconds: 2.4, pace: 0.8 },
 	hothead: { seconds: 1.7, pace: 0.7, swing: 0.32, drawn: 1.05 },
@@ -37,8 +37,8 @@ const STYLES: Record<TraitId, Partial<Style>> = {
 	showoff: { seconds: 2.1, pace: 1.05, swing: 0.42, drawn: 1.15 },
 	scaredy: { seconds: 2.4, pace: 0.5, swing: 0.12, drawn: 0.55, shake: 0.035 },
 	prankster: { seconds: 1.5, pace: 0.6, swing: 0.2 },
-	chatterbox: { seconds: 3, pace: 1.2, swing: 0.2 },
-	sleepyhead: { seconds: 3.4, pace: 1.9, swing: 0.2, nods: 34 },
+	chatterbox: { seconds: 2.6, pace: 1.2, swing: 0.2 },
+	sleepyhead: { seconds: 2.8, pace: 1.7, swing: 0.2, nods: 34 },
 };
 
 /** Changed by how the game is going. */

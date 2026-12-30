@@ -61,6 +61,8 @@ const SLIDES = 0.9;
 /** The other one reacts a moment later, as people do. */
 const NOTICES = 0.7;
 const TAKES_IN = 1.9;
+/** What they do beforehand is most of the thinking already, and somebody is waiting. */
+const PAUSE = 0.35;
 const SLEEPS = 7;
 const WALKS_AT_MOST = 7;
 /** The Boss hears about it when it takes this long. */
@@ -302,7 +304,8 @@ export class PoolGame {
 			from += move.act.seconds;
 		});
 		const [least, most] = thinks;
-		this.go("thinks", now + from + least + (most - least) * this.rng.nextNumber());
+		const pause = (least + (most - least) * this.rng.nextNumber()) * PAUSE;
+		this.go("thinks", now + from + pause);
 	}
 
 	private moves(who: Seat, { act, at }: Move, line?: string): void {

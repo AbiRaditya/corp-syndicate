@@ -5,6 +5,7 @@
  */
 
 import { pauseInput } from "client/input";
+import { isDrawn, showRobloxScreens } from "client/ui/curtain";
 import { Hud } from "client/ui/Hud";
 import { PoolHud } from "client/ui/PoolHud";
 import { FASTEST, Flat, POCKETS, RADIUS, Roll, sightAlong, unit, WHITE } from "shared/family/pool/physics";
@@ -13,9 +14,7 @@ import { RemoteName, waitForRemote } from "shared/remotes";
 import { RESIDENT_TAG } from "shared/tags";
 
 const CollectionService = game.GetService("CollectionService");
-const GuiService = game.GetService("GuiService");
 const RunService = game.GetService("RunService");
-const StarterGui = game.GetService("StarterGui");
 const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
 
@@ -157,8 +156,7 @@ export class PoolController {
 		if (!first) return;
 		this.hud.setShown(false);
 		pauseInput(true);
-		GuiService.TouchControlsEnabled = false;
-		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false);
+		showRobloxScreens(false);
 		this.drawn.Parent = Workspace;
 	}
 
@@ -169,8 +167,7 @@ export class PoolController {
 		this.screen.hide();
 		this.hud.setShown(true);
 		pauseInput(false);
-		GuiService.TouchControlsEnabled = true;
-		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true);
+		showRobloxScreens(true);
 		this.drawn.Parent = undefined;
 		for (const part of this.faded) part.LocalTransparencyModifier = 0;
 		this.faded.clear();
@@ -183,6 +180,8 @@ export class PoolController {
 	private frame(view: PoolView, dt: number): void {
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
+		// A cinematic has the camera to itself.
+		if (isDrawn()) return;
 		camera.CameraType = Enum.CameraType.Scriptable;
 		const to = CFrame.lookAt(view.middle.add(EYE), view.middle.add(LOOKS_AT));
 		const share = 1 - math.exp((-3 / SWINGS_IN) * dt);

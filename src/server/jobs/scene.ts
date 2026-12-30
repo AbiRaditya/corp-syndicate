@@ -5,6 +5,7 @@
  */
 
 import { CarryService } from "server/services/CarryService";
+import { CinematicService } from "server/services/CinematicService";
 import { bossId, CrewService } from "server/services/CrewService";
 import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
@@ -74,6 +75,7 @@ export interface Services {
 	readonly families: FamilyService;
 	readonly stages: StageService;
 	readonly remotes: Map<RemoteName, RemoteEvent>;
+	readonly cinematics: CinematicService;
 }
 
 /** On a first job, rivals leave more time between attacks. */

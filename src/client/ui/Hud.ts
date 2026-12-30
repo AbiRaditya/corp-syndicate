@@ -1,5 +1,6 @@
 /** Everything on screen while playing. The buttons are for thumbs; PC players see a key list instead. */
 
+import { openScreen } from "client/ui/curtain";
 import { capitals } from "client/ui/letters";
 import {
 	BODY,
@@ -284,7 +285,7 @@ export class Hud {
 
 	/** Out of the way for as long as something else is going on. */
 	public setShown(on: boolean): void {
-		this.gui.Enabled = on;
+		openScreen(this.gui, on);
 	}
 
 	public isTouch(): boolean {

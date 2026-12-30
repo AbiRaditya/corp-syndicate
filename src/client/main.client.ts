@@ -2,6 +2,7 @@
 
 import { BodyPoser } from "client/combat/BodyPoser";
 import { Impact } from "client/combat/Impact";
+import { startCinematics } from "client/controllers/CinematicController";
 import { CombatController } from "client/controllers/CombatController";
 import { startDriveCamera } from "client/controllers/DriveController";
 import { FallController } from "client/controllers/FallController";
@@ -35,6 +36,7 @@ startMovers();
 startGlides();
 new PoolController(hud);
 startDriveCamera();
+startCinematics(poser);
 
 let elapsed = REFRESH_SECONDS;
 RunService.Heartbeat.Connect((dt) => {

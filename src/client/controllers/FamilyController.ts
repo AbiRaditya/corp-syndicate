@@ -3,6 +3,7 @@
 import React from "@rbxts/react";
 import { createPortal, createRoot } from "@rbxts/react-roblox";
 import { bind } from "client/input";
+import { showRobloxScreens } from "client/ui/curtain";
 import { App } from "client/ui/family/App";
 import { Place } from "client/ui/family/desk";
 import { RaidNews } from "client/ui/family/RaidPages";
@@ -23,7 +24,6 @@ import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "s
 
 const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
-const StarterGui = game.GetService("StarterGui");
 const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
 
@@ -221,9 +221,7 @@ export class FamilyController {
 	private clearTheWay(covered: boolean): void {
 		if (covered === this.covered) return;
 		this.covered = covered;
-		GuiService.TouchControlsEnabled = !covered;
-		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, !covered);
-		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, !covered);
+		showRobloxScreens(!covered);
 	}
 
 	private render(): void {

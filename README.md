@@ -68,6 +68,7 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Send everyone who is ready | `C` | Go |
 | Call everyone back | `G` | Regroup |
 | Change weapon | Click its name | Tap its name |
+| Skip a cinematic | `X` | Skip |
 
 ## Where things are
 
@@ -83,6 +84,7 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
   `src/server/services/home/Hall.ts` acts it all out. None of it is saved, and none of it pays.
 - The tone: people may be silly, the world is not. Jokes belong in what they do and say. Places and things look real and worn.
 - `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.
+- `src/shared/cinematic/`: short scenes as plain data. How to write and play one is in [docs/cinematics.md](docs/cinematics.md).
 - `src/shared/sim/`: driving and the sidestep, worked out on the player's screen and the server alike.
 - `src/shared/defense/`, `raid/`, `family/`: defense plans, raids and what they change, and the family.
 - `src/shared/family/testRound.ts`: shortcuts for testers. Turn `TEST_ROUND` off before opening the game up.

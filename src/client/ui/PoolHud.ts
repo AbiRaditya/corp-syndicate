@@ -1,6 +1,7 @@
 /** What is on screen at the pool table: the score, how hard you hit, and a way out. */
 
 import { HEADING, BODY, BRASS, CORAL, CREAM, FADED, STRONG } from "client/ui/family/theme";
+import { openScreen } from "client/ui/curtain";
 import { pad, panel, plate, round, words } from "client/ui/plates";
 import { PoolView } from "shared/family/pool/view";
 
@@ -136,7 +137,7 @@ export class PoolHud {
 	public show(view: PoolView): void {
 		const { asleep, left, name, note, phase, plays } = view;
 		const [mine, theirs] = left;
-		this.gui.Enabled = true;
+		openScreen(this.gui, true);
 		this.count(this.mine, "YOU", mine, phase === "yours");
 		this.count(this.theirs, name.upper(), theirs, phase === "theirs");
 		const hint = this.isTouch()
@@ -165,6 +166,6 @@ export class PoolHud {
 	}
 
 	public hide(): void {
-		this.gui.Enabled = false;
+		openScreen(this.gui, false);
 	}
 }

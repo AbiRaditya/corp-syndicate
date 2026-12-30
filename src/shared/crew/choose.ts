@@ -17,6 +17,7 @@ import {
 	Task,
 	Threat,
 } from "shared/crew/tasks";
+import { CHARACTERS, leanOf, Work } from "shared/crew/traits";
 
 /** A rival this close to somebody who cannot defend themselves is a threat to them. */
 export const THREAT_REACH = 20;
@@ -28,9 +29,6 @@ const NEAR_US = 20;
 const PROTECT_REACH = 45;
 /** Whoever fits the work best gets it, if they are at most this much later than the quickest. */
 const FIT_SECONDS = 3;
-/** Nobody hands over what they are doing for less than this. Steady people least of all. */
-const KEEP_SECONDS = 1.2;
-const STEADY_KEEPS_SECONDS = 4;
 /** Room for a hit or a detour on the way to somebody whose time is running out. */
 const SPARE_SECONDS = 1.5;
 
@@ -45,20 +43,20 @@ interface Ward {
 interface Fit {
 	readonly specialty?: Helper["specialty"];
 	readonly habit?: Helper["habit"];
-	readonly trait?: Helper["trait"];
+	readonly work?: Work;
 }
 
-const PROTECTS: Fit = { specialty: "enforcer", habit: "watch", trait: "cautious" };
-const FETCHES: Fit = { specialty: "driver", habit: "courier", trait: "quick" };
-const SAVES: Fit = { habit: "responder" };
+const PROTECTS: Fit = { specialty: "enforcer", habit: "watch", work: "protect" };
+const FETCHES: Fit = { specialty: "driver", habit: "courier", work: "fetch" };
+const SAVES: Fit = { habit: "responder", work: "save" };
 const REPAIRS: Fit = { specialty: "fixer" };
-const STOPS: Fit = { specialty: "enforcer", trait: "quick" };
+const STOPS: Fit = { specialty: "enforcer", work: "stop" };
 
 function suits(helper: Helper, fit: Fit): number {
 	// Being trained for it counts most, then what they have learned, then who they are.
 	const trained = fit.specialty !== undefined && helper.specialty === fit.specialty ? 4 : 0;
 	const learned = fit.habit !== undefined && helper.habit === fit.habit ? 2 : 0;
-	return trained + learned + (fit.trait !== undefined && helper.trait === fit.trait ? 1 : 0);
+	return trained + learned + leanOf(helper.trait, fit.work);
 }
 
 export function assign(situation: Situation): Map<string, Task> {
@@ -88,8 +86,7 @@ export function assign(situation: Situation): Map<string, Task> {
 			if (claim !== undefined && !isOpen(claim, helper)) continue;
 			let needs = seconds(helper);
 			if (needs === undefined) continue;
-			if (claim !== undefined && helper.current?.claim === claim)
-				needs -= helper.trait === "steady" ? STEADY_KEEPS_SECONDS : KEEP_SECONDS;
+			if (claim !== undefined && helper.current?.claim === claim) needs -= CHARACTERS[helper.trait].keeps;
 			quickest = math.min(quickest, needs);
 			able.push({ helper, seconds: needs });
 		}
@@ -239,7 +236,7 @@ export function assign(situation: Situation): Map<string, Task> {
 	if (situation.arriving !== undefined) {
 		const claim = "arriving";
 		const { arriving } = situation;
-		const catcher = pick({ trait: "quick" }, (h) => (h.trait === "quick" ? walk(h, arriving) : undefined), claim);
+		const catcher = pick({}, (h) => (CHARACTERS[h.trait].catches === true ? walk(h, arriving) : undefined), claim);
 		if (catcher !== undefined) give(catcher, { kind: "watch", point: arriving }, "objective", claim);
 	}
 

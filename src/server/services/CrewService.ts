@@ -31,6 +31,7 @@ import {
 import { sheltered } from "shared/crew/routes";
 import { aroundTarget, keepApart } from "shared/crew/spots";
 import { Task, Threat } from "shared/crew/tasks";
+import { CHARACTERS } from "shared/crew/traits";
 import { AllyOption, CrewOrder, describeOrder, LootOption, sameOrder } from "shared/crew/orders";
 import { CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
 import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attributes";
@@ -1124,7 +1125,8 @@ export class CrewService {
 	}
 
 	private isCareful({ body, order, seen }: Member): boolean {
-		if (body.stats.nature?.trait !== "cautious" || seen.size() === 0) return false;
+		const { nature } = body.stats;
+		if (nature === undefined || CHARACTERS[nature.trait].way !== "sheltered" || seen.size() === 0) return false;
 		return order.kind === "collect" || order.kind === "rescue";
 	}
 

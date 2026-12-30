@@ -13,6 +13,7 @@ import { Recruit } from "shared/family/familyTypes";
 import { Pastime } from "shared/family/home/freeTime";
 import { Prop } from "shared/family/home/spots";
 import { visibleScars } from "shared/family/people/history";
+import { Pose } from "shared/family/style";
 import { dressBody } from "shared/family/wardrobe/dress";
 import { FighterAttribute, RESIDENT_TAG } from "shared/tags";
 import { Spot } from "shared/world/districtLayout";
@@ -31,6 +32,9 @@ const ALREADY_THERE = 1;
 /** Somebody who makes no headway for this long is simply put where they were going. */
 const STUCK_SECONDS = 2.5;
 const FRIGHT_SECONDS = 1.4;
+/** How long, and how far, somebody on the bench looks round. */
+const LOOKS_UP_SECONDS = 3.5;
+const MOST_TURN = 70;
 const FLAT = new Vector3(1, 0, 1);
 /** Asleep where they sit. */
 const SLUMPED = { ...SEATED, Head: [-38, 0, 14] as const };
@@ -95,6 +99,7 @@ export class Resident {
 	private arrive: (() => void) | undefined;
 	private gone = false;
 	private frights = 0;
+	private glances = 0;
 	private mood: Mood | undefined;
 
 	/** `place` turns a spot in the hall into one in the world. */
@@ -239,18 +244,43 @@ export class Resident {
 		if (seated) {
 			// Held in place by hand: the sitting animation expects a real seat.
 			for (const part of model.GetDescendants()) if (part.IsA("BasePart")) part.Anchored = true;
-			strike(model, pastime.mood === "dozing" ? SLUMPED : SEATED);
-			// What they wear follows by itself only while nothing is held in place.
-			dressBody(
-				model,
-				this.recruit.wardrobe.home,
-				this.recruit.complexion,
-				undefined,
-				visibleScars(this.recruit),
-			);
+			this.hold(model, pastime.mood === "dozing" ? SLUMPED : SEATED);
 		}
 		this.wear(seated ? undefined : pastime.mood);
 		giveProp(model, pastime.prop);
+	}
+
+	/** Everything that hangs from a body follows by itself only while nothing is held in place. */
+	private hold(model: Model, pose: Pose): void {
+		const { recruit } = this;
+		const head = model.FindFirstChild("Head") as BasePart | undefined;
+		const before = head?.CFrame;
+		strike(model, pose);
+		if (head !== undefined && before !== undefined) {
+			for (const each of model.GetChildren()) {
+				const handle = each.IsA("Accessory") ? each.FindFirstChild("Handle") : undefined;
+				if (handle?.IsA("BasePart") !== true) continue;
+				const weld = handle.FindFirstChild("AccessoryWeld") as Weld | undefined;
+				if (weld !== undefined && weld.Part1 !== head && weld.Part0 !== head) continue;
+				handle.CFrame = head.CFrame.mul(before.ToObjectSpace(handle.CFrame));
+			}
+		}
+		dressBody(model, recruit.wardrobe.home, recruit.complexion, undefined, visibleScars(recruit));
+	}
+
+	/** Somebody on the bench only turns their head, and goes back to what they were doing. */
+	private lookUp({ model, root }: Figure, to: Vector3): void {
+		const { pastime } = this;
+		if (pastime.mood === "dozing") return;
+		const { X, Z } = root.CFrame.PointToObjectSpace(to);
+		const turn = math.clamp(math.deg(math.atan2(-X, -Z)), -MOST_TURN, MOST_TURN);
+		this.glances += 1;
+		const glance = this.glances;
+		this.hold(model, { ...SEATED, Head: [0, turn, 0] });
+		task.delay(LOOKS_UP_SECONDS, () => {
+			if (!this.gone && !this.isWalking() && this.pastime === pastime && this.glances === glance)
+				this.hold(model, SEATED);
+		});
 	}
 
 	private wear(mood: Mood | undefined): void {
@@ -261,8 +291,12 @@ export class Resident {
 	/** Look somebody in the face. */
 	public turnTo({ x, z }: Spot): void {
 		const { figure, pastime } = this;
-		if (figure === undefined || this.isWalking() || pastime.seated === true) return;
+		if (figure === undefined || this.isWalking()) return;
 		const { Position } = figure.root;
+		if (pastime.seated === true) {
+			this.lookUp(figure, new Vector3(x, Position.Y, z));
+			return;
+		}
 		if (math.abs(x - Position.X) + math.abs(z - Position.Z) < 0.5) return;
 		figure.root.CFrame = CFrame.lookAt(Position, new Vector3(x, Position.Y, z));
 	}

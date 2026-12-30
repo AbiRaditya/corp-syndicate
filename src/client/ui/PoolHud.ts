@@ -18,11 +18,11 @@ const PAINT: ReadonlyArray<Color3> = [
 	...[Color3.fromRGB(132, 44, 44), Color3.fromRGB(92, 90, 98)],
 ];
 const SEVEN = [0, 1, 2, 3, 4, 5, 6];
-const DOT = 15;
 
 interface Dot {
 	readonly ball: Frame;
 	readonly stripes: ReadonlyArray<Frame>;
+	readonly number: TextLabel;
 }
 interface Side {
 	readonly frame: Frame;
@@ -43,7 +43,6 @@ function block(parent: Instance, name: string, color: Color3): Frame {
 
 export class PoolHud {
 	private readonly gui = new Instance("ScreenGui");
-	private readonly score = panel(this.gui, "Score", false);
 	private readonly talk = panel(this.gui, "Talk", false);
 	private readonly note = words(this.talk, "Note", 18, STRONG);
 	private readonly plays = words(this.talk, "Plays", 15, BODY, FADED);
@@ -55,11 +54,12 @@ export class PoolHud {
 	private readonly fill = block(this.track, "Fill", BRASS);
 	private readonly stick = block(this.track, "Stick", Color3.fromRGB(196, 156, 100));
 	private readonly pull = words(this.track, "Pull", 13, STRONG, CREAM);
+	private readonly spin = words(this.gui, "Spin", 13, STRONG, CREAM);
 	/** The white ball from behind, with a dot where the tip is going to be. */
 	public readonly tip = this.ballButton("Tip", 58);
 	private readonly tipDot = this.dotOn(this.tip);
 	/** The same, large enough for a thumb. */
-	public readonly pad = this.ballButton("TipLarge", 190);
+	public readonly pad = this.ballButton("TipLarge", 150);
 	private readonly padDot = this.dotOn(this.pad);
 	/** Wake them up, or play again. */
 	public readonly other = this.otherPlate.button;
@@ -71,7 +71,6 @@ export class PoolHud {
 		this.gui.ResetOnSpawn = false;
 		this.gui.DisplayOrder = 4;
 		this.gui.Enabled = false;
-		this.score.AnchorPoint = new Vector2(0.5, 0);
 		this.talk.AnchorPoint = new Vector2(0.5, 1);
 		for (const label of [this.note, this.plays]) {
 			label.AnchorPoint = new Vector2(0.5, 0);
@@ -91,9 +90,12 @@ export class PoolHud {
 		butt.ZIndex = 2;
 		round(butt, 3);
 		this.pull.Text = "PULL";
+		this.spin.Text = "SPIN";
+		this.spin.TextXAlignment = Enum.TextXAlignment.Center;
 		this.pull.TextXAlignment = Enum.TextXAlignment.Center;
-		this.pull.Size = new UDim2(1, 0, 0, 18);
-		this.pull.Position = new UDim2(0, 0, 1, -22);
+		this.pull.Size = new UDim2(1, 0, 0, 30);
+		this.pull.Position = new UDim2(0, 0, 1, -32);
+		this.pull.TextStrokeTransparency = 0.4;
 		this.pull.ZIndex = 3;
 		this.pad.Visible = false;
 		this.pad.ZIndex = 5;
@@ -148,26 +150,23 @@ export class PoolHud {
 		return dot;
 	}
 
+	/** One in each corner, so faces and what people say stay free in the middle. */
 	private side(name: string, index: number): Side {
-		const frame = block(this.score, name, Color3.fromRGB(20, 18, 20));
-		frame.Size = new UDim2(0.5, -8, 1, -8);
-		frame.Position = new UDim2(index * 0.5, 4, 0, 4);
-		frame.BackgroundTransparency = 0.5;
-		round(frame, 4);
-		pad(frame, 8, 3);
-		const stroke = outline(frame, BRASS, 2);
-		const label = words(frame, "Name", 16, HEADING, CREAM);
-		label.Size = UDim2.fromScale(0.5, 0.5);
+		const frame = panel(this.gui, name, false);
+		frame.AnchorPoint = new Vector2(index, 0);
+		pad(frame, 8, 4);
+		const stroke = outline(frame, BRASS, 3);
+		const label = words(frame, "Name", 18, HEADING, CREAM);
+		label.Size = new UDim2(0.5, 0, 0, 20);
 		label.TextTruncate = Enum.TextTruncate.AtEnd;
-		const group = words(frame, "Group", 13, BODY, FADED);
-		group.Size = UDim2.fromScale(0.5, 0.5);
+		const group = words(frame, "Group", 15, STRONG, BRASS);
+		group.Size = new UDim2(0.5, 0, 0, 20);
 		group.Position = UDim2.fromScale(0.5, 0);
 		group.TextXAlignment = Enum.TextXAlignment.Right;
 		const dots = [...SEVEN, 7].map((i): Dot => {
 			const ball = block(frame, `Ball${i + 1}`, IVORY);
-			ball.AnchorPoint = new Vector2(0, 0.5);
-			ball.Position = new UDim2(0, i * (DOT + 3), 0.75, 0);
-			ball.Size = UDim2.fromOffset(DOT, DOT);
+			ball.AnchorPoint = new Vector2(0.5, 1);
+			ball.Position = new UDim2((i + 0.5) / 8, 0, 1, 0);
 			round(ball, new UDim(0.5, 0));
 			// A striped one is white above and below.
 			const stripes = [0, 1].map((edge) => {
@@ -176,7 +175,11 @@ export class PoolHud {
 				white.Position = UDim2.fromScale(0.19, edge * 0.8);
 				return white;
 			});
-			return { ball, stripes };
+			const number = words(ball, "Number", 12, STRONG, IVORY);
+			number.Size = UDim2.fromScale(1, 1);
+			number.TextXAlignment = Enum.TextXAlignment.Center;
+			number.ZIndex = 3;
+			return { ball, stripes, number };
 		});
 		return { frame, name: label, group, dots, stroke };
 	}
@@ -184,9 +187,19 @@ export class PoolHud {
 	private layout(): void {
 		const { X, Y } = this.gui.AbsoluteSize;
 		const small = Y < 500;
-		const wide = math.min(small ? 380 : 480, X - 200);
-		this.score.Size = UDim2.fromOffset(wide, small ? 48 : 54);
-		this.score.Position = new UDim2(0.5, 0, 0, small ? 4 : 14);
+		const wide = math.min(small ? 194 : 270, X * 0.36);
+		const dot = math.floor((wide - 16) / 8) - 2;
+		for (const [side, edge] of [
+			[this.mine, 0],
+			[this.theirs, 1],
+		] as const) {
+			side.frame.Size = UDim2.fromOffset(wide, dot + 32);
+			side.frame.Position = new UDim2(edge, edge === 0 ? 16 : -16, 0, small ? 4 : 12);
+			for (const { ball, number } of side.dots) {
+				ball.Size = UDim2.fromOffset(dot, dot);
+				number.TextSize = math.floor(dot * 0.62);
+			}
+		}
 		this.talk.Size = UDim2.fromOffset(math.min(small ? 400 : 600, X - (small ? 330 : 420)), small ? 42 : 54);
 		this.talk.Position = new UDim2(0.5, 0, 1, small ? -8 : -16);
 		this.note.Size = new UDim2(1, -16, 0.5, 0);
@@ -195,12 +208,17 @@ export class PoolHud {
 		this.plays.Position = new UDim2(0.5, 0, 0.5, 0);
 		this.note.TextSize = small ? 14 : 18;
 		this.plays.TextSize = small ? 12 : 15;
-		const tall = math.min(small ? 210 : 340, Y - 130);
+		const tall = math.min(small ? 200 : 330, Y - 130);
 		this.track.AnchorPoint = new Vector2(1, 0.5);
 		this.track.Size = UDim2.fromOffset(small ? 54 : 60, tall);
-		this.track.Position = new UDim2(1, -16, 0.5, small ? 0 : -10);
+		// Under the other one's corner, and above the bottom.
+		this.track.Position = new UDim2(1, -16, 0.5, small ? 26 : 16);
 		this.tip.AnchorPoint = new Vector2(1, 1);
 		this.tip.Position = new UDim2(1, small ? -84 : -92, 1, -16);
+		this.spin.AnchorPoint = new Vector2(1, 1);
+		this.spin.Size = UDim2.fromOffset(58, 16);
+		this.spin.Position = new UDim2(1, small ? -84 : -92, 1, -76);
+		this.spin.TextStrokeTransparency = 0.4;
 		this.pad.AnchorPoint = new Vector2(1, 1);
 		this.pad.Position = new UDim2(1, small ? -84 : -92, 1, -16);
 		this.other.AnchorPoint = new Vector2(1, 1);
@@ -226,7 +244,7 @@ export class PoolHud {
 		this.note.Text = phase === "yours" && note === "" ? hint : note;
 		this.plays.Text = phase === "yours" && note !== "" ? hint : `${name}: ${plays}`;
 		const mine = phase === "yours";
-		for (const each of [this.track, this.tip]) each.Visible = mine;
+		for (const each of [this.track, this.tip, this.spin]) each.Visible = mine;
 		if (!mine) this.pad.Visible = false;
 		this.other.Visible = asleep || phase === "over";
 		this.other.Text = asleep ? "WAKE THEM UP" : "PLAY AGAIN";
@@ -242,18 +260,22 @@ export class PoolHud {
 		name.Text = who;
 		stroke.Enabled = on;
 		const has = frame.groups?.[turn];
-		group.Text = has ?? "open table";
+		// Nobody has pocketed anything yet, and that decides it.
+		group.Text = has ?? "any ball";
 		const left = has !== undefined ? ownBalls(frame, turn).map(({ id }) => id) : [];
 		const first = has === "stripes" ? EIGHT + 1 : 1;
-		dots.forEach(({ ball, stripes }, index) => {
+		dots.forEach(({ ball, number, stripes }, index) => {
 			const id = index === 7 ? EIGHT : first + index;
 			const there = index === 7 ? frame.balls.some((each) => each.id === EIGHT) : left.includes(id);
 			ball.Visible = has !== undefined;
 			ball.BackgroundColor3 = PAINT[id > EIGHT ? id - EIGHT : id];
-			ball.BackgroundTransparency = there ? 0 : 0.86;
+			// What is gone leaves only an empty place.
+			ball.BackgroundTransparency = there ? 0 : 1;
+			number.Text = there ? `${id}` : "";
+			number.TextColor3 = id === 1 || id === EIGHT + 1 ? INK : IVORY;
 			for (const each of stripes) {
 				each.Visible = groupOf(id) === "stripes";
-				each.BackgroundTransparency = there ? 0 : 0.9;
+				each.BackgroundTransparency = there ? 0 : 1;
 			}
 		});
 	}
@@ -264,7 +286,9 @@ export class PoolHud {
 		this.fill.BackgroundTransparency = 0.35;
 		this.stick.Size = new UDim2(0, 9, 0.86, 0);
 		this.stick.Position = UDim2.fromScale(0.5, 0.04 + share * 0.9);
-		this.pull.Text = share > 0.02 ? `${math.round(share * 100)}` : "PULL";
+		const pulls = share > 0.02;
+		this.pull.Text = pulls ? `${math.round(share * 100)}` : "PULL";
+		this.pull.TextSize = pulls ? 24 : 14;
 	}
 
 	/** From -1 to 1, right and up. */

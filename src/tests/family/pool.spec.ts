@@ -2,7 +2,7 @@ import { describe, expect, it } from "../framework";
 import { CHARACTERS } from "shared/crew/traits";
 import { TraitId } from "shared/family/familyTypes";
 import { linesFor, placeFor } from "shared/family/pool/aim";
-import { calm, errorOf, MINDS, planOf, Temper } from "shared/family/pool/minds";
+import { calm, cheatOf, errorOf, MINDS, planOf, Temper } from "shared/family/pool/minds";
 import {
 	Ball,
 	EIGHT,
@@ -40,6 +40,7 @@ import {
 	STRIKES_AFTER,
 	wayAround,
 } from "shared/family/pool/stance";
+import { moveAfter, movesBefore, readStyle, styleOf, writeStyle } from "shared/family/pool/style";
 import { Rng } from "shared/rng";
 
 const ALL = new Array<TraitId>();
@@ -431,5 +432,57 @@ describe("pool, the people", () => {
 		expect(math.abs(gapAt(true, STRIKES_AFTER)) < 0.01).toBe(true);
 		expect(gapAt(true, 2) < -0.5).toBe(true);
 		for (let since = 0; since < 4; since += 0.05) expect(gapAt(false, since) > 0.05).toBe(true);
+	});
+	it("can be told apart without a word", () => {
+		const seen = new Map<string, TraitId>();
+		for (const id of ALL) {
+			const look = [
+				writeStyle(styleOf(id, calm())),
+				...movesBefore(id, calm()).map(({ act }) => act.gesture ?? "none"),
+				...(["pot", "miss", "foul"] as const).map(
+					(outcome) => moveAfter(id, outcome, calm()).act.gesture ?? "none",
+				),
+			].join(" ");
+			expect(seen.get(look)).toBeUndefined();
+			seen.set(look, id);
+			// Whatever they do with the cue, it meets the ball at the same moment.
+			const style = styleOf(id, calm());
+			expect(math.abs(gapAt(true, STRIKES_AFTER, readStyle(writeStyle(style)))) < 0.01).toBe(true);
+			for (let since = 0; since < 4; since += 0.1) expect(gapAt(false, since, style) >= 0.09).toBe(true);
+		}
+	});
+	it("show what the game does to them", () => {
+		const angry = calm();
+		const before = styleOf("hothead", angry);
+		const rituals = movesBefore("hothead", angry).size();
+		angry.misses = 2;
+		expect(styleOf("hothead", angry).seconds < before.seconds - 0.5).toBe(true);
+		expect(styleOf("hothead", angry).swing > before.swing).toBe(true);
+		expect(movesBefore("hothead", angry).size() < rituals).toBe(true);
+		const scared = calm();
+		scared.startled = true;
+		expect(styleOf("scaredy", scared).shake > styleOf("scaredy", calm()).shake * 2).toBe(true);
+		const copied = calm();
+		copied.lastForce = 1;
+		expect(styleOf("copycat", copied).pace < styleOf("copycat", calm()).pace).toBe(true);
+	});
+	it("only slide a ball as far as a hand does, and not through another one", () => {
+		const rng = new Rng(44);
+		let times = 0;
+		for (let i = 0; i < 200; i++) {
+			const frame = lateFrame(rng, 1);
+			const move = cheatOf(frame);
+			if (move === undefined) continue;
+			times += 1;
+			const { from, to } = move;
+			expect(groupOf(from.id)).toBe("stripes");
+			expect(long(minus(to, from)) < 1.31).toBe(true);
+			for (const each of frame.balls)
+				if (each.id !== from.id) expect(long(minus(each, to)) > RADIUS * 2).toBe(true);
+			const near = POCKETS.some(({ mouth }) => long(minus(mouth, to)) < long(minus(mouth, from)) - 0.5);
+			expect(near).toBe(true);
+		}
+		print(`[pool] a Prankster finds something to help along in ${times} of 200 games`);
+		expect(times > 60).toBe(true);
 	});
 });

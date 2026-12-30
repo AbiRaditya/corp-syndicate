@@ -1,7 +1,8 @@
 /** Small things people hold while they are at ease. Nothing here can be bumped into or picked up. */
 
 import { Prop } from "shared/family/home/spots";
-import { CUE_KIND, CueAttribute, PROP } from "shared/tags";
+import { Style, writeStyle } from "shared/family/pool/style";
+import { CUE_KIND, CueAttribute, PROP, TOUCH } from "shared/tags";
 
 type Look = readonly [Vector3, Vector3, Color3, Enum.Material];
 const { Metal, SmoothPlastic, Wood, Fabric } = Enum.Material;
@@ -117,6 +118,7 @@ export interface CueShot {
 	readonly white: Vector3;
 	readonly way: Vector3;
 	readonly middle: Vector3;
+	readonly style: Style;
 }
 
 /** Down over the table for this shot, or upright again. */
@@ -124,6 +126,18 @@ export function aimCue(model: Model, shot: CueShot | undefined): void {
 	const cue = model.FindFirstChild(PROP);
 	if (cue?.GetAttribute("Kind") !== CUE_KIND) return;
 	const line = shot !== undefined ? CFrame.lookAt(shot.white, shot.white.add(shot.way)) : undefined;
+	cue.SetAttribute(CueAttribute.Style, shot !== undefined ? writeStyle(shot.style) : undefined);
 	cue.SetAttribute(CueAttribute.Table, shot?.middle);
 	cue.SetAttribute(CueAttribute.Shot, line);
+}
+
+/** Their free hand on a ball, or off it again. */
+export function touchBall(model: Model, ball: Model | undefined): void {
+	const cue = model.FindFirstChild(PROP);
+	cue?.FindFirstChild(TOUCH)?.Destroy();
+	if (ball === undefined || cue?.GetAttribute("Kind") !== CUE_KIND) return;
+	const touch = new Instance("ObjectValue");
+	touch.Name = TOUCH;
+	touch.Value = ball;
+	touch.Parent = cue;
 }

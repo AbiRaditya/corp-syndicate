@@ -6,7 +6,7 @@
 
 import { Mood, MOODS } from "shared/combat/moods";
 import { ANTICS, Antic } from "shared/family/home/antics";
-import { Beat, beat, CROSSED, EasePose, Gesture, HANDS, hold, once, round } from "shared/family/home/beats";
+import { Beat, beat, CROSSED, EasePose, Gesture, HANDS, hold, KNEES, once, round } from "shared/family/home/beats";
 import { tellGestures, TellId } from "shared/family/home/tells";
 
 export type GestureId =
@@ -59,6 +59,8 @@ export type GestureId =
 	| "fists"
 	| "think"
 	| "reach"
+	| "peer"
+	| "twirl"
 	| "place";
 
 const AT_TABLE: EasePose = {
@@ -276,6 +278,24 @@ export const GESTURES: Record<GestureId, Gesture> = {
 	throw: once(
 		beat(0.32, { ...DART, RightElbow: [140, 0, 0] }),
 		beat(0.36, { Waist: [-6, 30, 0], RightShoulder: [92, 0, 4], RightElbow: [6, 0, 0] }),
+	),
+	/** Eyes just over the edge of the table. */
+	peer: once(
+		beat(0.4, { ...KNEES, Waist: [-24, 0, 0], Neck: [20, 0, 0] }, 0.7),
+		beat(0.55, { ...KNEES, Waist: [-26, 0, 8], Neck: [22, 0, 14] }, 0.75),
+		beat(0.55, { ...KNEES, Waist: [-26, 0, -8], Neck: [22, 0, -14] }, 0.75),
+	),
+	/** One hand in the side, and the cue goes round in the other. */
+	twirl: once(
+		beat(0.95, {
+			RightShoulder: [78, 0, 16],
+			RightElbow: [22, 0, 0],
+			LeftShoulder: [6, 0, -40],
+			LeftElbow: [92, 0, 0],
+			Waist: [4, -10, 0],
+			Neck: [6, 0, -6],
+		}),
+		beat(0.2, { RightShoulder: [40, 0, 8], RightElbow: [66, 0, 0], Neck: [-16, 0, 0] }),
 	),
 	"line up": round(beat(0.5, AT_TABLE), beat(0.5, { ...AT_TABLE, RightShoulder: [-30, 0, 14] })),
 	shoot: once(

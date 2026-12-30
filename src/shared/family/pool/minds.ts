@@ -5,15 +5,17 @@
  */
 
 import { TraitId } from "shared/family/familyTypes";
-import { Act } from "shared/family/home/solo";
 import { anyPlace, Line, linesFor, placeFor, trueBank } from "shared/family/pool/aim";
 import {
+	along,
 	Ball,
 	END,
 	FASTEST,
 	Flat,
 	long,
 	minus,
+	onSlate,
+	POCKETS,
 	Roll,
 	SIDE,
 	sightAlong,
@@ -39,20 +41,15 @@ export interface Mind {
 	readonly pictures: number;
 	/** In one line, for whoever wants to know what they are up against. */
 	readonly plays: string;
-	/** What they do before every shot. */
-	readonly ritual: Act;
 	readonly says: Readonly<Record<Moment, ReadonlyArray<string>>>;
 }
 /** About their own shot, about the other one's, and when they have to wait. */
 export type Moment = "before" | "pot" | "miss" | "foul" | "theirPot" | "theirMiss" | "wait";
 
-const act = (seconds: number, gesture: Act["gesture"]): Act => ({ seconds, gesture });
-
 export const MINDS: Record<TraitId, Mind> = {
 	cautious: {
 		...{ pictures: 4, slip: 0.34, force: 0.95, thinks: [2.6, 3.6], taste: "easy" },
 		plays: "Looks at it from every side. Would rather leave you nothing.",
-		ritual: act(1.6, "inspect"),
 		says: {
 			before: ["One look from this side.", "And one from that side."],
 			pot: ["As calculated.", "No surprises. Good."],
@@ -66,7 +63,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	quick: {
 		...{ pictures: 0, slip: 0.62, force: 1.12, thinks: [0.1, 0.3], taste: "quickest" },
 		plays: "Shoots before you have sat down. Good, until they're too fast.",
-		ritual: act(0.3, "nod"),
 		says: {
 			before: ["Seen it.", "That one."],
 			pot: ["Next.", "And again."],
@@ -80,7 +76,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	steady: {
 		...{ pictures: 3, slip: 0.36, force: 1, thinks: [1.4, 1.5], taste: "easy" },
 		plays: "The same shot, every time. Nothing you do changes that.",
-		ritual: act(1, "nod"),
 		says: {
 			before: [],
 			pot: ["Mm-hm."],
@@ -94,7 +89,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	hothead: {
 		...{ pictures: 0, slip: 0.62, force: 1.6, thinks: [0.5, 0.9], taste: "easy" },
 		plays: "Hits harder after every miss. And misses more.",
-		ritual: act(0.8, "fume"),
 		says: {
 			before: ["GET in there.", "This one's going THROUGH the wall."],
 			pot: ["YES! THAT'S how!", "Did you SEE that?!"],
@@ -108,7 +102,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	loyal: {
 		...{ pictures: 1, slip: 0.46, force: 1, thinks: [1, 1.6], taste: "easy" },
 		plays: "Plays well, until they're ahead of you.",
-		ritual: act(0.9, "salute"),
 		says: {
 			before: ["May I, Boss?", "With your permission."],
 			pot: ["Sorry, Boss.", "I'll slow down, Boss."],
@@ -122,7 +115,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	copycat: {
 		...{ pictures: 0, slip: 0.55, force: 1, thinks: [1, 1.6], taste: "easy" },
 		plays: "Plays exactly as well, and as hard, as you just did.",
-		ritual: act(1.2, "mimic"),
 		says: {
 			before: ["You held it like this, right?", "Your shot. My turn."],
 			pot: ["I did what you did!", "We're so good at this."],
@@ -136,7 +128,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	loner: {
 		...{ pictures: 6, slip: 0.2, force: 0.97, thinks: [1, 1.8], taste: "easy" },
 		plays: "The best in the house. Hasn't told anybody.",
-		ritual: act(1, "collar up"),
 		says: {
 			before: [],
 			pot: ["Mm."],
@@ -150,7 +141,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	grudge: {
 		...{ pictures: 2, slip: 0.72, force: 1.04, thinks: [1.2, 2], taste: "easy" },
 		plays: "Gets better with every ball you pot. They're counting.",
-		ritual: act(1.4, "watching you"),
 		says: {
 			before: ["This one's for March.", "I have a list. You're on it."],
 			pot: ["That's one back.", "Crossed off."],
@@ -164,7 +154,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	greedy: {
 		...{ pictures: 0, slip: 0.5, force: 1.06, thinks: [1, 1.6], taste: "quickest" },
 		plays: "Always takes the nearest pocket. Counts out loud.",
-		ritual: act(1.1, "flip coin"),
 		says: {
 			before: ["That one's mine. So is that one.", "Come to me..."],
 			pot: ["Mine.", "One more for the collection."],
@@ -178,7 +167,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	showoff: {
 		...{ pictures: 0, slip: 0.36, force: 1.05, thinks: [1.2, 1.8], taste: "bank" },
 		plays: "Never takes the easy one. When it works, you'll hear about it.",
-		ritual: act(1.5, "fix hair"),
 		says: {
 			before: ["Off the cushion. Watch.", "Ladies, gentlemen, Boss..."],
 			pot: ["Hold your applause. Or don't.", "Somebody should paint that."],
@@ -192,7 +180,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	scaredy: {
 		...{ pictures: 1, slip: 0.52, force: 0.97, thinks: [1.2, 2], taste: "easy" },
 		plays: "Not bad at all. Unless you shoot hard and make them jump.",
-		ritual: act(1.2, "tremble"),
 		says: {
 			before: ["Is this one all right? Can I?", "Nobody breathe."],
 			pot: ["Was that me?!", "Please don't be angry."],
@@ -206,7 +193,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	prankster: {
 		...{ pictures: 0, slip: 0.58, force: 1, thinks: [0.9, 1.5], taste: "any" },
 		plays: "Watch the balls. Especially when they tell you to look away.",
-		ritual: act(0.9, "snicker"),
 		says: {
 			before: ["Bet you can't look at the ceiling.", "Wait for it..."],
 			pot: ["How did THAT get in there?", "Magic."],
@@ -220,7 +206,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	chatterbox: {
 		...{ pictures: 0, slip: 0.55, force: 1, thinks: [1.4, 2.2], taste: "any" },
 		plays: "Talks through your shot, and through their own.",
-		ritual: act(1.6, "chatting"),
 		says: {
 			before: ["This is just like the time with the goose.", "So I said to them, I said..."],
 			pot: ["Anyway! Where was I?", "That reminds me!"],
@@ -234,7 +219,6 @@ export const MINDS: Record<TraitId, Mind> = {
 	sleepyhead: {
 		...{ pictures: 0, slip: 0.8, force: 0.95, thinks: [0.8, 1.2], taste: "any" },
 		plays: "Has to be woken up first. Plays better than they should.",
-		ritual: act(1.4, "yawn"),
 		says: {
 			before: ["Which ones are mine?", "Mm. That one looks soft."],
 			pot: ["Did it go in? Good. Night.", "I dreamed that."],
@@ -444,14 +428,23 @@ export function planOf(trait: TraitId, start: Frame, temper: Temper, rng: Rng, r
 	return { stroke: { x: way.x * speed, z: way.z * speed, side: 0, top }, from, banks, pocket, safe: false, flies };
 }
 
-/** Where a Prankster would rather have one of their own balls: a little closer to the pocket. */
+/** As far as a hand slides a ball without letting go of it. */
+const SLID = 1.3;
+
+/** One of their own balls, a little closer to a pocket. It has to lie near the edge, where an arm gets to it. */
 export function cheatOf(frame: Frame): { readonly from: Ball; readonly to: Ball } | undefined {
 	const { balls, groups, turn } = frame;
 	if (groups === undefined) return undefined;
 	for (const from of ownBalls(frame, turn)) {
-		const to = { id: from.id, x: (from.x > 0 ? 1 : -1) * (SIDE - 0.42), z: (from.z > 0 ? 1 : -1) * (END - 0.46) };
-		const free = balls.every((each) => each.id === from.id || long(minus(each, to)) > 0.5);
-		if (free && long(minus(from, to)) > 0.9) return { from, to };
+		if (math.abs(from.x) < SIDE - 1.5 && math.abs(from.z) < END - 1.5) continue;
+		for (const { mouth } of POCKETS) {
+			const way = minus(mouth, from);
+			const far = math.min(SLID, long(way) - 0.42);
+			if (far < 0.6 || long(way) > 4) continue;
+			const to = { ...from, ...along(from, unit(way), far) };
+			if (onSlate(to) && balls.every((each) => each.id === from.id || long(minus(each, to)) > 0.4))
+				return { from, to };
+		}
 	}
 	return undefined;
 }

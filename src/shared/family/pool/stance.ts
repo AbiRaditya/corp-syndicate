@@ -5,6 +5,7 @@
  */
 
 import { along, Ball, dot, Flat, long, minus, OUTER, RADIUS, unit, WHITE } from "shared/family/pool/physics";
+import { PLAIN, Style } from "shared/family/pool/style";
 import { hasRoomFor } from "shared/family/pool/rules";
 
 /** From the edge of the table to the middle of somebody who is about to lean over it. */
@@ -42,6 +43,20 @@ export function standFor(white: Flat, way: Flat, isFree: (at: Flat) => boolean =
 		for (const off of [0, -1.5, 1.5, -3, 3]) places.push({ x, z: math.clamp(grip.z + off, -deep, deep) });
 	for (const z of [-deep, deep])
 		for (const off of [0, -1.5, 1.5]) places.push({ x: math.clamp(grip.x + off, -wide, wide), z });
+	return places.reduce((best, at) => (costOf(at) < costOf(best) ? at : best));
+}
+
+/** As near as somebody can get to a ball, without playing it. */
+export function besideTable(ball: Flat, isFree: (at: Flat) => boolean = () => true): Flat {
+	const wide = OUTER.x + STANDS_OFF;
+	const deep = OUTER.z + STANDS_OFF;
+	const places = [
+		{ x: wide, z: ball.z },
+		{ x: -wide, z: ball.z },
+		{ x: ball.x, z: deep },
+		{ x: ball.x, z: -deep },
+	];
+	const costOf = (at: Flat) => long(minus(at, ball)) + (isFree(at) ? 0 : 20);
 	return places.reduce((best, at) => (costOf(at) < costOf(best) ? at : best));
 }
 
@@ -106,18 +121,16 @@ export function wayAround(from: Flat, to: Flat): Array<Flat> {
 export const CUE_LONG = 5.6;
 /** The tip meets the ball this long after somebody begins to strike. */
 export const STRIKES_AFTER = 0.45;
-const PRACTICE = 0.85;
-const DRAWN = 0.85;
 const THROUGH = 0.6;
 
 /** How far the tip is from the white ball. Below nothing it has gone through where the ball was. */
-export function gapAt(strikes: boolean, since: number): number {
-	if (!strikes) return 0.1 + 0.24 * (1 - math.cos((since / PRACTICE) * math.pi * 2));
+export function gapAt(strikes: boolean, since: number, { drawn, pace, swing }: Style = PLAIN): number {
+	if (!strikes) return 0.1 + swing * (1 - math.cos((since / pace) * math.pi * 2));
 	const back = STRIKES_AFTER * 0.55;
-	if (since < back) return 0.1 + (DRAWN - 0.1) * math.sin((since / back) * (math.pi / 2));
+	if (since < back) return 0.1 + (drawn - 0.1) * math.sin((since / back) * (math.pi / 2));
 	if (since < STRIKES_AFTER) {
 		const share = (since - back) / (STRIKES_AFTER - back);
-		return DRAWN * (1 - share * share);
+		return drawn * (1 - share * share);
 	}
 	return -THROUGH * math.min(1, (since - STRIKES_AFTER) / 0.1);
 }

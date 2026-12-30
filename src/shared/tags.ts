@@ -131,4 +131,8 @@ export const CUE_KIND = "cue";
 export const enum CueAttribute {
 	Shot = "Shot",
 	Table = "Table",
+	/** How they move it, as style.ts writes it. */
+	Style = "Style",
 }
+/** Points at a ball they have their hand on. */
+export const TOUCH = "Touch";

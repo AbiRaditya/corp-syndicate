@@ -64,6 +64,24 @@ export class PoolTable {
 		}
 	}
 
+	public ballOf(id: number): Model | undefined {
+		return this.balls.get(id);
+	}
+
+	/** One ball, slid to somewhere else by a hand. */
+	public slide(to: Ball, seconds: number): void {
+		const from = this.layout.find(({ id }) => id === to.id);
+		const thing = this.balls.get(to.id);
+		if (from === undefined || thing === undefined) return;
+		const way = [from, to].map((ball) => new CFrame(this.at(ball)).mul(lying(from)));
+		this.glides([{ thing, after: 0, seconds, way, slows: true }]);
+		const { turn } = from;
+		this.settleAfter(
+			seconds,
+			this.layout.map((each) => (each.id === to.id ? { ...to, turn } : each)),
+		);
+	}
+
 	public lying(): ReadonlyArray<Ball> {
 		return this.layout;
 	}

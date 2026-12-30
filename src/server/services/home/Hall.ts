@@ -9,8 +9,8 @@ import { FighterService } from "server/services/FighterService";
 import { Resident } from "server/services/home/Resident";
 import { HallFittings } from "server/world/HallFittings";
 import { bossId } from "server/services/CrewService";
-import { aimCue, giveProp } from "server/world/HandProps";
-import { PoolGame, Seat } from "server/services/home/PoolGame";
+import { aimCue, giveProp, touchBall } from "server/world/HandProps";
+import { Aimed, PoolGame, Seat } from "server/services/home/PoolGame";
 import { AT_REST, PoolTable } from "server/world/PoolTable";
 import { distance, Point } from "shared/carry/carryRules";
 import { findRecruit } from "shared/family/familyRules";
@@ -29,7 +29,9 @@ import { Act, Effect, TICS } from "shared/family/home/solo";
 import { Activity, ENTRANCE, whoIsAbout } from "shared/family/home/spots";
 import { Shown, tellId } from "shared/family/home/tells";
 import { Flat, WHITE } from "shared/family/pool/physics";
+import { calm } from "shared/family/pool/minds";
 import { practiceShot } from "shared/family/pool/stance";
+import { styleOf } from "shared/family/pool/style";
 import { PoolEnd, PoolView } from "shared/family/pool/view";
 import { PARTS } from "shared/family/wardrobe/outfit";
 import { RemoteName } from "shared/remotes";
@@ -471,11 +473,7 @@ export class Hall {
 	}
 
 	/** Down over the table with their cue, or up again. */
-	private bend(
-		person: Person,
-		slate: PoolTable,
-		shot: { readonly white: Flat; readonly way: Flat } | undefined,
-	): void {
+	private bend(person: Person, slate: PoolTable, shot: Aimed | undefined): void {
 		const model = this.bodyOf(person);
 		if (model === undefined) return;
 		const { middle } = slate;
@@ -483,11 +481,12 @@ export class Hall {
 			aimCue(model, undefined);
 			return;
 		}
-		const { way, white } = shot;
+		const { style, way, white } = shot;
 		aimCue(model, {
 			middle,
 			white: middle.add(new Vector3(white.x, 0, white.z)),
 			way: new Vector3(way.x, 0, way.z),
+			style,
 		});
 	}
 
@@ -510,7 +509,7 @@ export class Hall {
 		const { way, white } = shot;
 		slate.show([{ id: WHITE, ...white }, ...slate.lying().filter(({ id }) => id !== WHITE)]);
 		person.practises = way;
-		this.bend(person, slate, shot);
+		this.bend(person, slate, { ...shot, style: styleOf(person.recruit.trait, calm()) });
 	}
 
 	private practice(person: Person): void {
@@ -840,6 +839,11 @@ export class Hall {
 				aims: (one, shot) => {
 					const person = personOf(one);
 					if (person !== undefined) this.bend(person, slate, shot);
+				},
+				touches: (one, ball) => {
+					const person = personOf(one);
+					const model = person !== undefined ? this.bodyOf(person) : undefined;
+					if (model !== undefined) touchBall(model, ball);
 				},
 				bodyOf: (one) => {
 					const person = personOf(one);

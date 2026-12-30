@@ -85,7 +85,7 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
   `src/server/services/home/Hall.ts` acts it all out. None of it is saved, and none of it pays.
 - `src/shared/family/pool/`: eight-ball, for the Boss and for people among themselves. `physics.ts` slides, rolls and
   spins the balls the same way on the server and on every screen, `rules.ts` follows the World Pool-Billiard Association,
-  `aim.ts` finds shots, `stance.ts` is where and how to stand for one, and `minds.ts` is how each trait plays.
+  `aim.ts` finds shots, `stance.ts` is where and how to stand for one, `minds.ts` is how well each trait plays, and `style.ts` what that looks like.
   `src/client/combat/Cueing.ts` bends bodies over the table and puts both hands on the cue. `src/server/world/PoolSet.ts` cuts the table and the balls.
   `src/server/services/home/PoolGame.ts` runs it and `src/client/controllers/PoolController.ts` aims and hits.
 - The tone: people may be silly, the world is not. Jokes belong in what they do and say. Places and things look real and worn.

@@ -30,6 +30,8 @@ export interface PoolView {
 	readonly note: string;
 	/** They have fallen asleep over their turn. */
 	readonly asleep: boolean;
+	/** Themselves, so the camera knows where to look. */
+	readonly body?: Model;
 }
 export interface PoolEnd {
 	readonly kind: "end";

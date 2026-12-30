@@ -48,6 +48,8 @@ const TABLE_VIEW = 48;
 const WATCHES = new Vector3(8.6, 4.9, 0);
 const WATCHES_AT = new Vector3(-1.2, 0.7, 0);
 const WATCH_VIEW = 58;
+const NEAR_CORNER = 5.6;
+const SHORT = 500;
 /** Or right behind the white ball, the way whoever plays sees it. */
 const BEHIND = 4.4;
 const OVER = 1.9;
@@ -234,11 +236,12 @@ export class PoolController {
 		const touch = this.screen.isTouch();
 		if (frame.inHand !== "no")
 			return frame.inHand === "head"
-				? "Drag the white ball anywhere behind the line, then aim."
-				: "Ball in hand. Drag the white ball anywhere, then aim.";
-		if (this.onEight(frame)) return "The 8. Tap the pocket it goes in, or it's the one that lights up.";
+				? "Drag the white ball behind the line. Then aim."
+				: "Drag the white ball where you want it. Then aim.";
+		if (this.onEight(frame))
+			return touch ? "Tap a pocket for the 8. Then shoot." : "Click a pocket for the 8. Then shoot.";
 		return touch
-			? "Drag to aim. Pull the cue down and let go."
+			? "Drag to aim. Pull the cue down, let go."
 			: "Point to aim. Hold, pull the mouse back and let go.";
 	}
 
@@ -336,7 +339,7 @@ export class PoolController {
 		this.send({ kind: "aim", stroke: { x: way.x, z: way.z, side: 0, top: 0 }, from });
 	}
 
-	private turnTo(camera: Camera, { frame, middle, phase }: PoolView, mine: boolean, dt: number): void {
+	private turnTo(camera: Camera, { body, frame, middle, phase }: PoolView, mine: boolean, dt: number): void {
 		// A cinematic has the camera to itself.
 		if (isDrawn()) return;
 		const at = ({ x, z }: Flat, y: number) => middle.add(new Vector3(x, y, z));
@@ -348,15 +351,27 @@ export class PoolController {
 			middle.add(new Vector3(FROM_AISLE.X * aisle, FROM_AISLE.Y, 0)),
 			middle.add(new Vector3(0.35 * aisle, 0, 0)),
 		);
-		let wide = TABLE_VIEW;
+		// A phone has less height to spare for what is on top of it.
+		let wide = camera.ViewportSize.Y < SHORT ? TABLE_VIEW + 3 : TABLE_VIEW;
 		if (this.behind && mine) {
 			const { white, way } = this;
 			const eye = at({ x: white.x - way.x * BEHIND, z: white.z - way.z * BEHIND }, OVER);
 			to = CFrame.lookAt(eye, at({ x: white.x + way.x * 2.4, z: white.z + way.z * 2.4 }, 0));
 			wide = CUE_VIEW;
 		} else if (watches) {
-			const over = (by: Vector3) => middle.add(new Vector3(by.X * aisle, by.Y, 0));
-			to = CFrame.lookAt(over(WATCHES), over(WATCHES_AT));
+			const over = (by: Vector3) => middle.add(new Vector3(by.X * aisle, by.Y, by.Z));
+			const root = body?.FindFirstChild("HumanoidRootPart");
+			const who = root?.IsA("BasePart") === true ? root.Position.sub(middle) : Vector3.zero;
+			const [across, along] = [who.X * aisle, who.Z];
+			// Somebody on this side of the table would only show their back. Then it looks at them from the corner.
+			const near = across > SIDE;
+			const from = new Vector3(
+				WATCHES.X,
+				WATCHES.Y,
+				near ? (along > 0 ? -NEAR_CORNER : NEAR_CORNER) : along * -0.2,
+			);
+			const between = WATCHES_AT.Lerp(new Vector3(across, WATCHES_AT.Y + 0.5, along), near ? 0.62 : 0.4);
+			to = CFrame.lookAt(over(from), over(between));
 			wide = WATCH_VIEW;
 		}
 		const share = 1 - math.exp(-(mine ? SWINGS : DRIFTS) * dt);
@@ -368,7 +383,7 @@ export class PoolController {
 		const seen = along
 			? { x: this.white.x + this.way.x * ALONG, z: this.white.z + this.way.z * ALONG }
 			: { x: SIDE * aisle, z: 0 };
-		this.sight.look(camera.CFrame.Position, at(seen, 0), IN_THE_WAY, along ? "hidden" : mine ? "aside" : "seen");
+		this.sight.look(camera.CFrame.Position, at(seen, 0), IN_THE_WAY, along ? "hidden" : "aside");
 	}
 
 	/** The two tables stand side by side, and the camera hangs between them. */

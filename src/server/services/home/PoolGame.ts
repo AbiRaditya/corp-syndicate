@@ -9,7 +9,8 @@ import { TraitId } from "shared/family/familyTypes";
 import { REACTIONS } from "shared/family/home/reactions";
 import { Act } from "shared/family/home/solo";
 import { calm, cheatOf, MINDS, Moment, Plan, planOf, Temper } from "shared/family/pool/minds";
-import { standFor, STRIKES_AFTER } from "shared/family/pool/stance";
+import { besideTable, standFor, STRIKES_AFTER } from "shared/family/pool/stance";
+import { Move, moveAfter, movesBefore, Style, styleOf } from "shared/family/pool/style";
 import { Ball, EIGHT, FASTEST, Flat, long, Result, Stroke, unit, WHITE } from "shared/family/pool/physics";
 import { Frame, hasRoomFor, judge, lateFrame, ownBalls, rack, Turn, Verdict } from "shared/family/pool/rules";
 import { HARDEST, PoolShot, PoolView } from "shared/family/pool/view";
@@ -21,12 +22,20 @@ export interface Seat {
 	readonly name: string;
 }
 
+export interface Aimed {
+	readonly white: Flat;
+	readonly way: Flat;
+	readonly style: Style;
+}
+
 /** What the hall does for a game. Places are measured from the middle of the table. */
 export interface Floor {
 	readonly act: (who: Seat, act: Act) => void;
 	readonly walk: (who: Seat, to: Flat, looks: Flat) => void;
 	/** Bent over the table for this shot, or upright again. */
-	readonly aims: (who: Seat, shot: { readonly white: Flat; readonly way: Flat } | undefined) => void;
+	readonly aims: (who: Seat, shot: Aimed | undefined) => void;
+	/** A hand on this ball, or off the table again. */
+	readonly touches: (who: Seat, ball: Model | undefined) => void;
 	readonly bodyOf: (who: Seat) => Model | undefined;
 	readonly isThere: (who: Seat) => boolean;
 	/** Whether somebody could stand there without getting in anybody else's way. */
@@ -37,18 +46,18 @@ export interface Floor {
 	readonly remark: (good: boolean) => void;
 }
 
-type Phase = "plans" | "walks" | "asleep" | "thinks" | "strikes" | "rolls" | "takes it in" | "boss" | "over";
+type Phase = "sneaks" | "plans" | "walks" | "asleep" | "thinks" | "strikes" | "rolls" | "takes it in" | "boss" | "over";
 
 /** What the player's screen makes of it. */
 const SHOWN: Record<Phase, PoolView["phase"]> = {
-	...{ plans: "theirs", walks: "theirs", asleep: "theirs", thinks: "theirs", strikes: "theirs" },
+	...{ sneaks: "theirs", plans: "theirs", walks: "theirs", asleep: "theirs", thinks: "theirs", strikes: "theirs" },
 	...{ rolls: "rolling", "takes it in": "after", boss: "yours", over: "over" },
 };
 
-/** Bending down, and a practice stroke or two. */
-const LINES_UP = 1.9;
 /** They stay down for a moment after they have hit it. */
 const STAYS_DOWN = 0.9;
+/** A ball under somebody's hand. */
+const SLIDES = 0.9;
 /** The other one reacts a moment later, as people do. */
 const NOTICES = 0.7;
 const TAKES_IN = 1.9;
@@ -56,7 +65,7 @@ const SLEEPS = 7;
 const WALKS_AT_MOST = 7;
 /** The Boss hears about it when it takes this long. */
 const PATIENCE = 14;
-const MOST_SHOTS_AMONG_THEMSELVES = 14;
+const MOST_SHOTS_AMONG_THEMSELVES = 8;
 /** Nobody pictures a shot for longer than this. */
 const PLANS_AT_MOST = 4;
 const POCKET_NAMES = ["far left", "far right", "near left", "near right", "left middle", "right middle"];
@@ -76,6 +85,7 @@ export class PoolGame {
 	private asleep = false;
 	/** Cautious ones look at it from the other side first. */
 	private lookedTwice = false;
+	private sneaksTo: { readonly from: Ball; readonly to: Ball } | undefined;
 	private lastLine = "";
 	private readonly later = new Array<{ readonly at: number; readonly run: () => void }>();
 	public over = false;
@@ -184,27 +194,45 @@ export class PoolGame {
 		this.go("walks", now + WALKS_AT_MOST);
 	}
 
-	/** One of their own balls is suddenly a lot closer to a pocket. */
+	/** Somebody is about to help one of their own balls along. First they have to get to it. */
 	private cheat(now: number): boolean {
-		const { frame } = this;
-		const player = this.player();
-		const move = cheatOf(frame);
-		if (move === undefined || this.rng.nextNumber() > 0.6) return false;
-		const temper = this.tempers[frame.turn];
-		temper.cheated = true;
-		this.floor.act(player, { seconds: 1.2, gesture: "point", line: "What's that behind you?" });
-		if (this.other().recruit !== undefined) this.floor.act(this.other(), { seconds: 1.4, gesture: "look round" });
-		this.after(now + 0.9, () => {
-			const balls = this.frame.balls.map((each) => (each.id === move.from.id ? move.to : each));
-			this.frame = { ...this.frame, balls };
-			this.slate.show(balls);
-			this.floor.act(player, { seconds: 1.2, gesture: "snicker" });
+		const move = cheatOf(this.frame);
+		if (move === undefined || this.rng.nextNumber() > 0.75) return false;
+		this.tempers[this.frame.turn].cheated = true;
+		this.sneaksTo = move;
+		const { from } = move;
+		const beside = besideTable(from, (spot) => this.floor.isFree(this.player(), spot));
+		this.floor.walk(this.player(), beside, from);
+		this.go("sneaks", now + WALKS_AT_MOST);
+		return true;
+	}
+
+	/** Look over there. And while everybody does, a hand on the ball, and a little push. */
+	private slideOne(now: number): void {
+		const { from, to } = this.sneaksTo!;
+		const [other, player] = [this.other(), this.player()];
+		this.floor.act(player, {
+			seconds: 1.2,
+			gesture: "point",
+			line: "What's that behind you?",
+			eyes: this.eyesOf(player),
+		});
+		if (other.recruit !== undefined) this.floor.act(other, { seconds: 2.4, gesture: "look round" });
+		this.after(now + 1.2, () => this.floor.touches(player, this.slate.ballOf(from.id)));
+		this.after(now + 1.8, () => {
+			this.slate.slide(to, SLIDES);
+			this.frame = { ...this.frame, balls: this.frame.balls.map((each) => (each.id === to.id ? to : each)) };
+		});
+		this.after(now + 1.9 + SLIDES, () => {
+			this.floor.touches(player, undefined);
 			this.note = this.withBoss() ? "Wait. Wasn't that ball somewhere else?" : "";
 			this.tell();
 		});
-		this.after(now + 2.3, () => this.think("prankster"));
+		this.after(now + 2.4 + SLIDES, () =>
+			this.floor.act(player, { seconds: 1.2, gesture: "snicker", eyes: this.eyesOf(player) }),
+		);
+		this.after(now + 3.6 + SLIDES, () => this.think("prankster"));
 		this.go("takes it in", now + 60);
-		return true;
 	}
 
 	private go(phase: Phase, when: number): void {
@@ -230,6 +258,7 @@ export class PoolGame {
 		const { phase } = this;
 		const player = this.player();
 		if (phase === "walks" && (this.floor.isThere(player) || now >= this.until)) this.getReady(now);
+		else if (phase === "sneaks" && (this.floor.isThere(player) || now >= this.until)) this.slideOne(now);
 		else if (now < this.until) return;
 		else if (phase === "asleep") this.wake(now);
 		else if (phase === "plans") this.think("quick");
@@ -245,35 +274,59 @@ export class PoolGame {
 
 	private getReady(now: number): void {
 		const { trait } = this.player().recruit!;
-		const { ritual, says, thinks } = MINDS[trait];
+		const { says, thinks } = MINDS[trait];
+		const moves = movesBefore(trait, this.tempers[this.frame.turn]);
 		if (trait === "cautious" && !this.lookedTwice && this.rng.nextNumber() < 0.6) {
 			// Once around the table, to be sure.
 			this.lookedTwice = true;
 			const { stroke } = this.plan!;
 			const way = unit(stroke);
-			this.floor.act(this.player(), { ...ritual, line: this.fresher(says.before) });
-			this.after(now + ritual.seconds, () => {
+			this.floor.act(this.player(), { seconds: 1.4, gesture: "peer", line: this.fresher(says.before) });
+			this.after(now + 1.4, () => {
 				const far = standFor(this.white(), { x: -way.x, z: -way.z }, (spot) =>
 					this.floor.isFree(this.player(), spot),
 				);
 				this.floor.walk(this.player(), far, this.white());
 			});
-			this.after(now + ritual.seconds + 3.2, () => this.walkUp(os.clock(), stroke));
+			this.after(now + 4.6, () => this.walkUp(os.clock(), stroke));
 			this.go("takes it in", now + 60);
 			return;
 		}
 		const talks = this.rng.nextNumber() < (trait === "chatterbox" ? 0.9 : 0.5);
-		this.floor.act(this.player(), { ...ritual, line: talks ? this.fresher(says.before) : undefined });
+		const player = this.player();
+		const line = talks ? this.fresher(says.before) : undefined;
+		if (moves.size() === 0 && line !== undefined) this.floor.act(player, { seconds: 0.4, line });
+		let from = 0;
+		moves.forEach((move, index) => {
+			this.after(now + from, () => this.moves(player, move, index === 0 ? line : undefined));
+			from += move.act.seconds;
+		});
 		const [least, most] = thinks;
-		this.go("thinks", now + ritual.seconds + least + (most - least) * this.rng.nextNumber());
+		this.go("thinks", now + from + least + (most - least) * this.rng.nextNumber());
+	}
+
+	private moves(who: Seat, { act, at }: Move, line?: string): void {
+		this.floor.act(who, { ...act, line: line ?? act.line, eyes: at === "other" ? this.eyesOf(who) : act.eyes });
 	}
 
 	private lineUp(now: number): void {
 		const player = this.player();
-		this.floor.act(player, { seconds: LINES_UP, gesture: "line up", prop: "cue" });
-		this.floor.aims(player, { white: this.white(), way: unit(this.plan!.stroke) });
-		this.go("strikes", now + LINES_UP);
-		this.after(now + LINES_UP + STRIKES_AFTER + STAYS_DOWN, () => this.floor.aims(player, undefined));
+		const { trait } = player.recruit!;
+		const style = styleOf(trait, this.tempers[this.frame.turn]);
+		const { seconds } = style;
+		this.floor.act(player, { seconds, gesture: "line up", prop: "cue" });
+		this.floor.aims(player, { white: this.white(), way: unit(this.plan!.stroke), style });
+		// Even with one eye on the ball.
+		if (trait === "chatterbox")
+			this.after(now + seconds * 0.45, () =>
+				this.floor.act(player, {
+					seconds: seconds * 0.5,
+					gesture: "line up",
+					line: this.fresher(MINDS.chatterbox.says.wait),
+				}),
+			);
+		this.go("strikes", now + seconds);
+		this.after(now + seconds + STRIKES_AFTER + STAYS_DOWN, () => this.floor.aims(player, undefined));
 	}
 
 	private strike(now: number): void {
@@ -417,18 +470,22 @@ export class PoolGame {
 	private answer(who: Seat, moment: Moment, good: boolean, often: number): void {
 		const { recruit } = who;
 		if (recruit === undefined) return;
-		const happy = moment === "pot" || (moment === "theirMiss" && recruit.trait !== "loyal");
-		const kind = moment === "theirPot" ? "applause" : happy ? "win" : "lose";
-		const { gesture, hops } = REACTIONS[recruit.trait][kind];
-		// It is only a miss. The big gestures are for the end.
-		const small = moment === "theirMiss" || (moment === "miss" && recruit.trait !== "hothead");
-		const line = this.rng.nextNumber() < often ? this.fresher(MINDS[recruit.trait].says[moment]) : undefined;
+		const { trait } = recruit;
+		const line = this.rng.nextNumber() < often ? this.fresher(MINDS[trait].says[moment]) : undefined;
+		if (moment === "pot" || moment === "miss" || moment === "foul") {
+			const turn = who === this.seats[0] ? 0 : 1;
+			this.moves(who, moveAfter(trait, moment, this.tempers[turn]), line);
+			return;
+		}
+		const { gesture, hops } = REACTIONS[trait].applause;
+		const cheers = moment === "theirPot";
+		const eyes = this.eyesOf(who);
 		this.floor.act(who, {
 			seconds: 1.8,
-			gesture: small ? (good ? "slow clap" : "shrug") : gesture,
-			hops: small ? undefined : hops,
+			gesture: cheers ? gesture : "slow clap",
+			hops: cheers ? hops : undefined,
 			line,
-			eyes: this.eyesOf(who),
+			eyes,
 		});
 	}
 
@@ -439,8 +496,14 @@ export class PoolGame {
 
 	private speak(who: Seat, moment: Moment, often: number): void {
 		if (who.recruit === undefined || this.rng.nextNumber() >= often) return;
-		const { ritual, says } = MINDS[who.recruit.trait];
-		this.floor.act(who, { ...ritual, line: this.fresher(says[moment]), eyes: this.eyesOf(who) });
+		const { trait } = who.recruit;
+		const { says } = MINDS[trait];
+		const [first] = movesBefore(trait, calm());
+		this.floor.act(who, {
+			...((first as Move | undefined)?.act ?? { seconds: 1 }),
+			line: this.fresher(says[moment]),
+			eyes: this.eyesOf(who),
+		});
 	}
 
 	/** Not what was said last, when there is anything else. */
@@ -500,6 +563,7 @@ export class PoolGame {
 			plays: MINDS[them.recruit.trait].plays,
 			note,
 			asleep,
+			body: this.floor.bodyOf(them),
 		});
 	}
 }

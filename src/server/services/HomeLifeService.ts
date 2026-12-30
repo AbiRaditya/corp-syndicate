@@ -17,9 +17,10 @@ import { farewellFor, finishFarewell, waitingFarewell } from "shared/family/home
 import { attempt, HANDS, Hidden, hide, WAYS } from "shared/family/home/games";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
 import { HALL_SPOTS, Prop } from "shared/family/home/spots";
-import { Flat, OUTER } from "shared/family/pool/physics";
+import { Flat, long, OUTER } from "shared/family/pool/physics";
 import { wayAround } from "shared/family/pool/stance";
-import { PoolAsk, PoolEnd, PoolView } from "shared/family/pool/view";
+import { PLAIN } from "shared/family/pool/style";
+import { HARDEST, PoolAsk, PoolEnd, PoolView } from "shared/family/pool/view";
 import { answerTo, Conversation, talkTo } from "shared/family/home/talk";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
@@ -392,7 +393,8 @@ export class HomeLifeService {
 			this.fighters.place(boss.setup.id, { x: middle.X + stand.x, z: middle.Z + stand.z }, 0, ahead);
 			this.hold(family, "cue");
 			const white = ask.from ?? match.white();
-			aimCue(boss.model, { middle, way: ahead, white: middle.add(new Vector3(white.x, 0, white.z)) });
+			const style = { ...PLAIN, drawn: 0.4 + math.min(1, long(ask.stroke) / HARDEST) * 0.8 };
+			aimCue(boss.model, { middle, way: ahead, style, white: middle.add(new Vector3(white.x, 0, white.z)) });
 			this.gesture(family, "shoot", PUT_AWAY_AFTER);
 			match.shoot(ask);
 			// Upright again once the ball is on its way, and with their eyes on the table.

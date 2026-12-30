@@ -40,6 +40,8 @@ const HOLD: Record<LootKind, CFrame> = {
 	jewel: new CFrame(0, 0.2, -1.8),
 };
 const LOCKED = "locked";
+/** What a guard counts as theirs to look after. */
+const DEAR_WITHIN = 45;
 
 function spotsFor(place: LootPlace, plan: DefensePlan): ReadonlyArray<Spot> {
 	if (place === "safe") return SAFE_SPOTS;
@@ -245,6 +247,16 @@ export class CarryService {
 	/** Where something was before anyone touched it. */
 	public placeOf(itemId: number): LootPlace | undefined {
 		return this.piles.get(itemId)?.place;
+	}
+
+	/** Where the most valuable thing near a place lies, while nobody has touched it. */
+	public dearestNear(site: number, at: Point): Point | undefined {
+		let best: LootItem | undefined;
+		for (const item of this.board.all()) {
+			if (item.district !== site || item.state !== "home" || distance(item.position, at) > DEAR_WITHIN) continue;
+			if (best === undefined || this.worthOf(item.id) > this.worthOf(best.id)) best = item;
+		}
+		return best?.position;
 	}
 
 	/** What it is worth, in dollars. */

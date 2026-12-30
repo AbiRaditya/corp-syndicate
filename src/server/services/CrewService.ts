@@ -17,6 +17,7 @@ import {
 	WALK_SPEED,
 } from "shared/config/balance";
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
+import { placesRound, Probe, standAt, Stands } from "shared/crew/guardSpots";
 import { DuelMind, newMind, sizeUp, think } from "shared/crew/meleeBrain";
 import { Mate, TeamMind } from "server/services/crew/TeamMind";
 import { Voice } from "server/services/crew/Voice";
@@ -86,6 +87,11 @@ const ALARM_SECONDS = 14;
 const FORGETS_SECONDS = 8;
 /** Whoever goes after a rival of their own accord may go this far from the Boss. */
 const URGE_LEASH = 48;
+/** A wall this near closes off that side of a place. */
+const SHELTER_REACH = 6;
+/** Nobody dozes off again this soon after a hit. */
+const STIRRED_SECONDS = 6;
+const LOOKS_FOR_BOSS_SECONDS = 1.5;
 /** The most somebody turns at once on their way round behind a rival. */
 const ROUND_AT_ONCE = math.rad(70);
 /** How often somebody decides what to do, and somebody with no rival near. */
@@ -112,6 +118,10 @@ interface Member extends Mate {
 	sawAt: number;
 	readonly givenUp: Map<string, number>;
 	spot: Point | undefined;
+	/** On guard: the places round their post, and the one they have chosen. */
+	stand:
+		| { readonly post: Point; readonly probes: ReadonlyArray<Probe>; readonly at: Point; readonly again: number }
+		| undefined;
 	/** An order that waits for the signal, and how far they are with getting into place. */
 	plan: { readonly order: CrewOrder; readonly spot: CrewOrder; state: PlanState } | undefined;
 	/** The errand they have already chosen the safest way for. */
@@ -268,6 +278,7 @@ export class CrewService {
 			sawAt: -math.huge,
 			givenUp: new Map<string, number>(),
 			spot: undefined,
+			stand: undefined,
 			plan: undefined,
 			sheltered: undefined,
 			refused: undefined,
@@ -521,6 +532,7 @@ export class CrewService {
 			const decision = decide(view);
 			this.useHands(member, decision);
 			if (decision.turn === true) this.turnRound(member);
+			this.voice.settle(member.body, decision.mood);
 
 			this.fight(member, decision.attackId, now);
 			const saving = decision.goal !== view.self && this.isGoingToSave(member, decision);
@@ -816,7 +828,15 @@ export class CrewService {
 		const surprised = rivals.size() > 0 && now - member.sawAt > FORGETS_SECONDS;
 		if (rivals.size() > 0) member.sawAt = now;
 		member.seen = rivals.map((rival) => ({ id: rival.id, at: rival.position }));
-		if (surprised && body.fighter.encounter !== 0) this.voice.react(body, "sees");
+		const style = body.stats.nature !== undefined ? CHARACTERS[body.stats.nature.trait].guard : undefined;
+		const guards = member.defending && order === member.standing;
+		if (surprised && body.fighter.encounter !== 0) {
+			this.voice.react(body, "sees");
+			// Whoever is on patrol comes to look, as they would for a bell.
+			if (guards && style?.shouts === true) this.alert(this.otherGuards(member), rivals[0].position);
+		}
+		const partner = guards ? this.members.get(this.otherGuards(member)[0] ?? "") : undefined;
+		const wronged = rivals.filter(({ other }) => other.struck.has(body.setup.team)).map(({ id }) => id);
 		const teamwork = this.isMate(member);
 		const weapon = WEAPONS[body.fighter.weapon];
 		const van = body.rescueAt;
@@ -852,12 +872,65 @@ export class CrewService {
 			leash: member.task?.line !== undefined ? URGE_LEASH : undefined,
 			focus: order.targetId ?? this.shooterIn(member) ?? member.targetId,
 			shield: !teamwork && body.stats.protects ? this.shieldFor(body, rivals) : undefined,
-			guarding: member.defending && member.floor === 0 && order === member.standing,
+			guarding: guards && member.floor === 0,
+			style: guards ? style : undefined,
+			stand: guards && style !== undefined ? this.standOf(member, style.stands, partner, now) : undefined,
+			friend: partner !== undefined ? this.fighters.pointOf(partner.body) : undefined,
+			shared: partner?.targetId,
+			wronged: new Set(wronged),
+			stirred: now - body.struckAt < STIRRED_SECONDS,
 			thieves: rivals.filter((seen) => this.fighters.isHolding(seen.id)).map((seen) => seen.position),
 			loose: loose?.position,
 			alarm: this.alarmFor(member, here),
 			wounded: member.defending && member.rescues ? this.woundedNear(body) : undefined,
 		};
+	}
+
+	/** The other one on this side who has a post and is on their feet. */
+	private otherGuards({ body }: Member): Array<string> {
+		return this.fighters
+			.alongside(body)
+			.filter((other) => other !== body && isUp(other.fighter) && this.members.get(other.setup.id)?.defending)
+			.map((other) => other.setup.id);
+	}
+
+	/** Where they like to stand. Looked up once, except for whoever keeps an eye on the Boss. */
+	private standOf(member: Member, stands: Stands, partner: Member | undefined, now: number): Point | undefined {
+		const { body, floor, standing } = member;
+		// Nobody moves about on a perch, or away from the way they walk.
+		if (stands === "post" || floor !== 0 || standing.kind !== "hold") return undefined;
+		const { stand } = member;
+		if (stand !== undefined && stand.post === standing.point && (stands !== "boss" || now < stand.again))
+			return stand.at;
+		const post = standing.point;
+		const probes = stand?.post === post ? stand.probes : this.probesRound(body, post);
+		const boss = this.fighters.get(bossId(body.setup.owner));
+		let about: Point | undefined;
+		if (stands === "boss" && boss !== undefined && boss.site === body.site && isUp(boss.fighter))
+			about = boss.fighter.encounter === body.fighter.encounter ? this.fighters.pointOf(boss) : undefined;
+		else if (stands === "away") about = partner?.standing.point;
+		else if (stands === "goods") about = this.carry.dearestNear(body.site, post);
+		const at = standAt(probes[0], probes, stands, about);
+		member.stand = { post, probes, at, again: now + LOOKS_FOR_BOSS_SECONDS };
+		return at;
+	}
+
+	/** The post itself first, then every place round it that can be reached in a straight line. */
+	private probesRound(body: Body, post: Point): ReadonlyArray<Probe> {
+		const { Y } = body.root.Position;
+		const params = this.combat.sceneryOnly();
+		const from = new Vector3(post.x, Y, post.z);
+		const probe = (at: Point): Probe => {
+			let shelter = 0;
+			for (let turn = 0; turn < 8; turn++) {
+				const way = CFrame.Angles(0, (turn * math.pi) / 4, 0).LookVector.mul(SHELTER_REACH);
+				if (Workspace.Raycast(new Vector3(at.x, Y, at.z), way, params) !== undefined) shelter += 1;
+			}
+			return { at, shelter };
+		};
+		const out = [probe(post)];
+		for (const at of placesRound(post)) if (this.laneClear(from, new Vector3(at.x, Y, at.z))) out.push(probe(at));
+		return out;
 	}
 
 	/** Whoever only shoots back looks for the one who shot. */

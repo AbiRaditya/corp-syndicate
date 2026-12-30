@@ -13,7 +13,9 @@ export class Voice {
 	private readonly spoke = new Map<string, number>();
 	private readonly sideSpoke = new Map<string, number>();
 	private readonly last = new Map<string, string>();
+	/** Gestures that are going on right now, and how each stands the rest of the time. */
 	private readonly moods = new Map<string, number>();
+	private readonly usual = new Map<string, Mood>();
 
 	constructor(private readonly fighters: FighterService) {}
 
@@ -39,14 +41,25 @@ export class Voice {
 		return true;
 	}
 
-	/** Hold a gesture, for a while or until told otherwise. */
-	public show({ record, setup }: Body, mood: Mood | undefined, seconds?: number): void {
-		const turn = (this.moods.get(setup.id) ?? 0) + 1;
-		this.moods.set(setup.id, turn);
-		if (record.GetAttribute(FighterAttribute.Mood) !== mood) record.SetAttribute(FighterAttribute.Mood, mood);
-		if (seconds === undefined || mood === undefined) return;
+	/** How they stand from now on, whenever nothing else is going on. */
+	public settle(body: Body, mood: Mood | undefined): void {
+		const { id } = body.setup;
+		if (this.usual.get(id) === mood) return;
+		if (mood === undefined) this.usual.delete(id);
+		else this.usual.set(id, mood);
+		if (!this.moods.has(id)) body.record.SetAttribute(FighterAttribute.Mood, mood);
+	}
+
+	/** One gesture, and then back to how they were. */
+	public show({ record, setup }: Body, mood: Mood, seconds: number): void {
+		const { id } = setup;
+		const turn = os.clock();
+		this.moods.set(id, turn);
+		record.SetAttribute(FighterAttribute.Mood, mood);
 		task.delay(seconds, () => {
-			if (this.moods.get(setup.id) === turn) record.SetAttribute(FighterAttribute.Mood, undefined);
+			if (this.moods.get(id) !== turn) return;
+			this.moods.delete(id);
+			record.SetAttribute(FighterAttribute.Mood, this.usual.get(id));
 		});
 	}
 
@@ -54,5 +67,6 @@ export class Voice {
 		this.spoke.delete(id);
 		this.last.delete(id);
 		this.moods.delete(id);
+		this.usual.delete(id);
 	}
 }

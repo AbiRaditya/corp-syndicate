@@ -6,7 +6,9 @@
 
 import { distance, LootState, Point } from "shared/carry/carryRules";
 import { MELEE_LEASH, PICKUP_REACH, VAN_REACH } from "shared/config/balance";
+import { Mood } from "shared/combat/moods";
 import { CrewOrder } from "shared/crew/orders";
+import { GUARD_LEASH, GuardStyle } from "shared/crew/traits";
 
 export interface CrewView {
 	readonly self: Point;
@@ -42,6 +44,18 @@ export interface CrewView {
 	readonly wounded?: { readonly id: string; readonly name: string; readonly position: Point };
 	/** A home guard on the ground floor, who leaves their post for a thief close by. */
 	readonly guarding?: boolean;
+	/** How they keep their post, for whoever has one. */
+	readonly style?: GuardStyle;
+	/** Where they like to stand, near the post. */
+	readonly stand?: Point;
+	/** The other guard, when both are on their feet. */
+	readonly friend?: Point;
+	/** Who the other guard is fighting. */
+	readonly shared?: string;
+	/** Rivals who have hit one of us. */
+	readonly wronged?: ReadonlySet<string>;
+	/** Hit a moment ago, so wide awake. */
+	readonly stirred?: boolean;
 	/** Rivals with loot in their hands, nearest first. */
 	readonly thieves?: ReadonlyArray<Point>;
 	/** Loot of ours that someone dropped nearby. Only defenders are told about it. */
@@ -65,6 +79,8 @@ export interface CrewDecision {
 	readonly hands?: Hands;
 	/** Who to lift, when nobody ordered it. */
 	readonly liftId?: string;
+	/** How they stand there while nothing is wrong. */
+	readonly mood?: Mood;
 	/** Reached this end of the patrol. */
 	readonly turn?: boolean;
 	/** Shown beside the portrait when an order cannot be carried out. */
@@ -75,7 +91,12 @@ export interface CrewDecision {
 
 const COVER_DISTANCE = 7;
 const RECOVER_LEASH = 45;
-const GUARD_LEASH = 28;
+/** With a rival nearer than this to them or to the loot, nobody bends down for it. */
+const TIDIES_BEYOND = 16;
+/** This near, there is no running away from it. */
+const CORNERED = 9;
+/** A gun reaches farther, so whoever keeps still starts earlier. */
+const WAKES_FOR_A_SHOT = 2;
 /** How far from the Boss somebody goes to stop a rival. */
 const INTERCEPT_LEASH = 26;
 const LIFT_REACH = PICKUP_REACH - 1.5;
@@ -90,6 +111,37 @@ function targetInRange(view: CrewView): string | undefined {
 function stepOut(view: CrewView, post: Point, leash = MELEE_LEASH): Point | undefined {
 	if (!view.melee || view.holding !== "nothing") return undefined;
 	return view.rivals.find((rival) => distance(post, rival.position) <= leash)?.position;
+}
+
+/** Who a guard goes out to meet, in the way that is like them. */
+function meet(view: CrewView, post: Point): Point | undefined {
+	const { style, rivals, shared, wronged, friend } = view;
+	if (!view.melee || view.holding !== "nothing") return undefined;
+	const within = (id: string | undefined, leash: number) =>
+		rivals.find((rival) => rival.id === id && distance(post, rival.position) <= leash)?.position;
+	if (style?.remembers === true) {
+		const culprit = rivals.find((rival) => wronged?.has(rival.id) === true);
+		const at = within(culprit?.id, GUARD_LEASH);
+		if (at !== undefined) return at;
+	}
+	if (style?.shares === true) {
+		const at = within(shared, style.leash);
+		if (at !== undefined) return at;
+	}
+	// Together or not at all, as long as that does not take them out of their area.
+	if (style?.joins === true && friend !== undefined && rivals.size() > 0 && distance(post, friend) <= GUARD_LEASH) {
+		const cornered = stepOut(view, view.self, CORNERED);
+		if (cornered !== undefined) return cornered;
+		return distance(view.self, friend) > MELEE_LEASH ? friend : stepOut(view, post, style.leash);
+	}
+	return stepOut(view, post, style?.leash ?? GUARD_LEASH);
+}
+
+/** Whether somebody who keeps still has a reason not to. */
+function isAwake({ style, rivals, alarm, stirred, self: here, melee, thieves }: CrewView): boolean {
+	if (style?.wakes === undefined || alarm !== undefined || stirred === true) return true;
+	const reach = style.wakes * (melee ? 1 : WAKES_FOR_A_SHOT);
+	return rivals.some((rival) => distance(here, rival.position) <= reach) || (thieves?.size() ?? 0) > 0;
 }
 
 function deliver(view: CrewView, status: string): CrewDecision {
@@ -183,7 +235,7 @@ function patrol(view: CrewView): CrewDecision {
 	const attackId = targetInRange(view);
 	const thief = view.thieves?.find((at) => distance(view.self, at) <= GUARD_LEASH);
 	if (thief !== undefined) return { goal: thief, status: "Stopping the thief", attackId };
-	const rival = stepOut(view, view.self, GUARD_LEASH);
+	const rival = meet(view, view.self);
 	if (rival !== undefined) return { goal: rival, status: "Seeing them off", attackId };
 	if (attackId !== undefined) return { goal: view.self, status: "Seeing them off", attackId };
 	if (view.alarm !== undefined && !view.routeBlocked) return { goal: view.alarm, status: "Checking the alarm" };
@@ -194,7 +246,9 @@ function patrol(view: CrewView): CrewDecision {
 /** With nobody in sight, a guard puts dropped loot back before returning to their place. */
 function tidyUp(view: CrewView, post: Point): CrewDecision | undefined {
 	const loose = view.loose;
-	if (loose === undefined || view.holding !== "nothing" || view.rivals.size() > 0) return undefined;
+	if (loose === undefined || view.holding !== "nothing") return undefined;
+	const near = (at: Point) => view.rivals.some((rival) => distance(rival.position, at) <= TIDIES_BEYOND);
+	if (view.rivals.size() > 0 && (view.style?.tidies !== true || near(view.self) || near(loose))) return undefined;
 	if (distance(post, loose) > RECOVER_LEASH) return undefined;
 	if (distance(view.self, loose) <= LIFT_REACH) {
 		return { goal: view.self, status: "Putting it back", hands: "recover" };
@@ -215,6 +269,14 @@ export function decide(view: CrewView): CrewDecision {
 	if (shield === undefined || busy || decision.hands !== undefined) return decision;
 	// Someone who protects others leaves their place for a teammate who cannot defend themselves.
 	return { goal: shield, status: "Keeping them off", attackId: decision.attackId };
+}
+
+/** On their post, in the place and the way that suits them. */
+function stayPut({ self: here, order, stand, style, rivals }: CrewView): CrewDecision {
+	const goal = stand ?? order.point;
+	const there = distance(here, goal) <= 2;
+	const still = style?.wakes !== undefined || rivals.size() === 0;
+	return { goal, status: there ? "Holding" : "Moving up", mood: there && still ? style?.mood : undefined };
 }
 
 function carryOut(view: CrewView): CrewDecision {
@@ -241,8 +303,10 @@ function carryOut(view: CrewView): CrewDecision {
 		}
 		if (view.guarding === true) {
 			const thief = view.thieves?.find((at) => distance(view.order.point, at) <= GUARD_LEASH);
-			const goal = thief ?? stepOut(view, view.order.point, GUARD_LEASH);
+			if (thief === undefined && !isAwake(view)) return stayPut(view);
+			const goal = thief ?? meet(view, view.order.point);
 			if (goal !== undefined) return { goal, status: thief ? "Stopping the thief" : "Seeing them off", attackId };
+			if (attackId === undefined) return stayPut(view);
 		}
 		// Anyone else who holds never chases: the goal stays the post whatever is in sight.
 		return { goal: view.order.point, status: arrived ? "Holding" : "Moving up", attackId };

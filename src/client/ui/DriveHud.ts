@@ -1,6 +1,7 @@
 /** What a driver sees: pedals for thumbs, how fast and which way, and a way out when the car is stuck. */
 
 import { BRASS, FIGURES, HEADING, isCompact } from "client/ui/family/theme";
+import { openScreen } from "client/ui/curtain";
 import { outline, pad, panel, plate, Plate, round, words } from "client/ui/plates";
 import { DRIVE_CONTEXT, Pedal } from "shared/sim/driving";
 
@@ -110,7 +111,7 @@ export class DriveHud {
 
 	/** Undefined when nobody drives. */
 	public show(reading: Reading | undefined): void {
-		this.gui.Enabled = reading !== undefined;
+		openScreen(this.gui, reading !== undefined);
 		if (reading === undefined) return;
 		const { speed, backing, parked, rolls, stuck } = reading;
 		if (rolls !== this.rolls) {

@@ -14,6 +14,8 @@ export interface Control {
 	/** Missing for what only a thumb does. */
 	readonly key?: Enum.KeyCode;
 	readonly button?: GuiButton;
+	/** Missing for the street. */
+	readonly context?: InputContext;
 }
 
 export function bind(control: Control, pressed: () => void, released?: () => void): void {
@@ -43,5 +45,5 @@ export function bind(control: Control, pressed: () => void, released?: () => voi
 		held = false;
 		released?.();
 	});
-	action.Parent = context;
+	action.Parent = control.context ?? context;
 }

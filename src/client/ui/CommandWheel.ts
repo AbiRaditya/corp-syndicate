@@ -4,6 +4,7 @@
  * street goes on around it. What an order means is up to the OrderController.
  */
 
+import { isScreenOpen, openScreen } from "client/ui/curtain";
 import { capitals } from "client/ui/letters";
 import { BODY, BRASS, CREAM, EDGE, FADED, FIGURES, HEADING, INK, isCompact, PINE } from "client/ui/family/theme";
 import { outline, pad, panel, Plate, plate, round, words } from "client/ui/plates";
@@ -254,7 +255,7 @@ export class CommandWheel {
 			this.point(new Vector2(input.Position.X, input.Position.Y));
 		});
 		UserInputService.InputChanged.Connect((input) => {
-			if (!gui.Enabled) return;
+			if (!this.isOpen()) return;
 			// The same thumb that opened it may slide straight on to a part.
 			if (this.thumb === undefined && input.UserInputType === Enum.UserInputType.Touch && this.isOver(input))
 				this.thumb = input;
@@ -262,7 +263,7 @@ export class CommandWheel {
 			else if (input.UserInputType === Enum.UserInputType.MouseMovement) this.follow();
 		});
 		UserInputService.InputEnded.Connect((input) => {
-			if (!gui.Enabled || input !== this.thumb) return;
+			if (!this.isOpen() || input !== this.thumb) return;
 			this.thumb = undefined;
 			this.point(new Vector2(input.Position.X, input.Position.Y));
 			this.release();
@@ -273,7 +274,7 @@ export class CommandWheel {
 	}
 
 	public isOpen(): boolean {
-		return this.gui.Enabled;
+		return isScreenOpen(this.gui);
 	}
 
 	/** A click there changes the mode, and chooses nothing. */
@@ -292,11 +293,11 @@ export class CommandWheel {
 		this.thumb = undefined;
 		this.openedAt = this.isTouch() ? undefined : this.mouse();
 		this.layout();
-		this.gui.Enabled = true;
+		openScreen(this.gui, true);
 	}
 
 	public close(): void {
-		this.gui.Enabled = false;
+		openScreen(this.gui, false);
 		this.lit = undefined;
 		this.thumb = undefined;
 	}

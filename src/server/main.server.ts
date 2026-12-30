@@ -1,6 +1,7 @@
 /** Server entry point: build Ironvale, then wire players to the services. */
 
 import { CarryService } from "server/services/CarryService";
+import { CinematicService } from "server/services/CinematicService";
 import { CommunityService } from "server/services/CommunityService";
 import { CoopService } from "server/services/CoopService";
 import { ChallengeService } from "server/services/ChallengeService";
@@ -55,12 +56,13 @@ const crew = new CrewService(fighters, carry, combat, hands);
 const families = new FamilyService(fighters, crew, districts, remotes);
 const stages = new StageService(fighters, carry, crew, families);
 const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
-const services = { fighters, carry, crew, families, stages, remotes };
+const guard = new RemoteGuard();
+const cinematics = new CinematicService(remotes, guard);
+const services = { fighters, carry, crew, families, stages, remotes, cinematics };
 const jobs = new JobService(services, hands);
 const chapters = new ChapterService(services, hands);
 const campaign = new CampaignService(services, hands);
 const coop = new CoopService(services, jobs, hands);
-const guard = new RemoteGuard();
 const community = new CommunityService(families, remotes);
 const shop = new ShopService(families, remotes);
 coop.onCleared = (both, id) => task.spawn(() => community.cleared(both, id));

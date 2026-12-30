@@ -64,6 +64,8 @@ export const enum RemoteName {
 	Talk = "Talk",
 	/** Server → client: something to see or hear. Never changes the game. */
 	Effect = "Effect",
+	/** Server → client: a Show, or the run of one to stop. Client → server: (run, Answer), once it is over here. */
+	Cinematic = "Cinematic",
 }
 
 /** Screens that a door on the Strip opens. */
@@ -114,6 +116,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Challenge,
 	RemoteName.Talk,
 	RemoteName.Effect,
+	RemoteName.Cinematic,
 ];
 
 /** Server-side: create the remotes folder and all events. */

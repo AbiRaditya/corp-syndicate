@@ -118,6 +118,8 @@ export class BodyPoser {
 	private readonly dolls = new Map<string, Doll>();
 	/** Whether the player is aiming down the sights. */
 	public aiming = false;
+	/** What a cinematic has somebody do, by their body. It comes before their own mood. */
+	public readonly staged = new Map<Instance, string>();
 
 	constructor() {
 		// Anywhere else, Roblox's own animation is laid over this again.
@@ -321,7 +323,7 @@ export class BodyPoser {
 
 	/** Whatever they do with themselves when there is nothing to fight. */
 	private easeFor(doll: Doll, now: number): Wanted | undefined {
-		const { mood } = doll.view;
+		const mood = this.staged.get(doll.model) ?? doll.view.mood;
 		if (mood !== doll.gesture) {
 			doll.gesture = mood;
 			doll.gestureSince = now;

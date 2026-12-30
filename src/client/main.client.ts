@@ -2,6 +2,7 @@
 
 import { BodyPoser } from "client/combat/BodyPoser";
 import { Impact } from "client/combat/Impact";
+import { startCinematics } from "client/controllers/CinematicController";
 import { CombatController } from "client/controllers/CombatController";
 import { startDriveCamera } from "client/controllers/DriveController";
 import { FallController } from "client/controllers/FallController";
@@ -31,6 +32,7 @@ const raids = new RaidController();
 new FamilyController(hud);
 startMovers();
 startDriveCamera();
+startCinematics(poser);
 
 let elapsed = REFRESH_SECONDS;
 RunService.Heartbeat.Connect((dt) => {

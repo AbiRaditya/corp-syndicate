@@ -379,6 +379,8 @@ export class CombatController {
 		const camera = Workspace.CurrentCamera;
 		const humanoid = player.Character?.FindFirstChildOfClass("Humanoid");
 		if (camera === undefined || humanoid === undefined) return;
+		// A cinematic has it.
+		if (camera.CameraType === Enum.CameraType.Scriptable) return;
 		const blend = 1 - math.exp(-14 * dt);
 		const view = this.aiming ? AIM_VIEW : NORMAL_VIEW;
 		camera.FieldOfView += (view - camera.FieldOfView) * blend;

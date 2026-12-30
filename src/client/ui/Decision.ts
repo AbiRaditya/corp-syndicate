@@ -1,5 +1,6 @@
 /** One question with two answers, over the street. Only for what cannot be taken back. */
 
+import { isScreenOpen, openScreen } from "client/ui/curtain";
 import { capitals } from "client/ui/letters";
 import { BODY, HEADING } from "client/ui/family/theme";
 import { outline, panel, plate, round, words } from "client/ui/plates";
@@ -48,7 +49,7 @@ export class Decision {
 	}
 
 	public isOpen(): boolean {
-		return this.gui.Enabled;
+		return isScreenOpen(this.gui);
 	}
 
 	public ask(
@@ -62,12 +63,12 @@ export class Decision {
 		const touch = UserInputService.PreferredInput === Enum.PreferredInput.Touch;
 		this.box.Position = touch ? new UDim2(1, -20, 0.5, 0) : new UDim2(1, -80, 0.5, 0);
 		this.answer = answer;
-		this.gui.Enabled = true;
+		openScreen(this.gui, true);
 	}
 
 	public close(yes = false): void {
-		if (!this.gui.Enabled) return;
-		this.gui.Enabled = false;
+		if (!this.isOpen()) return;
+		openScreen(this.gui, false);
 		const { answer } = this;
 		this.answer = undefined;
 		answer?.(yes);

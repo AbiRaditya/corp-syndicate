@@ -12,14 +12,14 @@ const FLAT = new Vector3(1, 0, 1);
 export class ClearView {
 	private readonly faded = new Set<BasePart>();
 
-	/** Call it every frame. `room` is how close somebody may come to the camera itself. */
-	public look(eye: Vector3, to: Vector3, room = WIDE): void {
+	/** Call it every frame. `room` is how close somebody may come to the camera itself. The Boss is meant to be seen, mostly. */
+	public look(eye: Vector3, to: Vector3, room = WIDE, bossToo = false): void {
 		const near = new Set<BasePart>();
 		const way = to.sub(eye).mul(FLAT);
 		const far = way.Magnitude;
 		for (const { mine, model, root, slot } of [...allFighters(), ...residents()]) {
-			// The Boss is meant to be seen.
-			if (model === undefined || root === undefined || (mine && slot === 0)) continue;
+			const isBoss = mine && slot === 0;
+			if (model === undefined || root === undefined || (isBoss && !bossToo)) continue;
 			const from = root.Position.sub(eye).mul(FLAT);
 			const along = far > 0 ? from.Dot(way.Unit) : 0;
 			const aside = from.sub(way.Unit.mul(along)).Magnitude;

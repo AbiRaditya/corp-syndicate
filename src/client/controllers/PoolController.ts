@@ -70,6 +70,8 @@ const LEAVES_LINE = 1.5;
 const GLANCE_LINE = 0.9;
 const GRABS = 0.45;
 const IN_THE_WAY = 4.5;
+/** How far down the cue the view has to be free. */
+const ALONG = 9;
 const CUE_LONG = 5;
 const LINE = Color3.fromRGB(236, 228, 208);
 const MAPLE = Color3.fromRGB(198, 158, 104);
@@ -318,7 +320,12 @@ export class PoolController {
 		camera.CameraType = Enum.CameraType.Scriptable;
 		camera.CFrame = camera.CFrame.Lerp(to, share);
 		camera.FieldOfView += (wide - camera.FieldOfView) * share;
-		this.sight.look(camera.CFrame.Position, middle.add(new Vector3(SIDE * aisle, 0, 0)), IN_THE_WAY);
+		// Along the cue, nobody belongs in front of the table, not even the Boss.
+		const along = this.behind && mine;
+		const seen = along
+			? { x: this.white.x + this.way.x * ALONG, z: this.white.z + this.way.z * ALONG }
+			: { x: SIDE * aisle, z: 0 };
+		this.sight.look(camera.CFrame.Position, at(seen, 0), IN_THE_WAY, along);
 	}
 
 	/** The two tables stand side by side, and the camera hangs between them. */

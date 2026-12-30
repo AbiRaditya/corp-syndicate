@@ -50,7 +50,7 @@ const gestures = (all: ReadonlyArray<Pastime>) => {
 	for (const { acts } of all) for (const { gesture } of acts ?? []) if (gesture !== undefined) seen.add(gesture);
 	return seen;
 };
-const LOU = guest(50, "steady", { at: { x: 53, z: -88 }, spot: "table near", facing: -90 });
+const LOU = guest(50, "steady", { at: { x: 51.6, z: -88 }, spot: "table near", facing: -90 });
 
 describe("Places in the pool hall", () => {
 	it("can all be reached from the front door, and nobody stands in the furniture", () => {

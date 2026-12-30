@@ -123,3 +123,12 @@ export const enum FighterAttribute {
 	/** Who or what they are looking at, as a place in the world. */
 	Eyes = "Eyes",
 }
+
+/** Whatever somebody holds while they are at ease, as a part of their body with its kind on it. */
+export const PROP = "Prop";
+export const CUE_KIND = "cue";
+/** On a cue, while its owner is bent over a shot: from the white ball along the way it goes, and the middle of the table. */
+export const enum CueAttribute {
+	Shot = "Shot",
+	Table = "Table",
+}

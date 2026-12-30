@@ -8,8 +8,9 @@ import { isLoud, PoolTable } from "server/world/PoolTable";
 import { TraitId } from "shared/family/familyTypes";
 import { REACTIONS } from "shared/family/home/reactions";
 import { Act } from "shared/family/home/solo";
-import { calm, cheatOf, MINDS, Moment, Plan, planOf, standFor, Temper } from "shared/family/pool/minds";
-import { Ball, EIGHT, FASTEST, Flat, long, Result, Stroke, WHITE } from "shared/family/pool/physics";
+import { calm, cheatOf, MINDS, Moment, Plan, planOf, Temper } from "shared/family/pool/minds";
+import { standFor, STRIKES_AFTER } from "shared/family/pool/stance";
+import { Ball, EIGHT, FASTEST, Flat, long, Result, Stroke, unit, WHITE } from "shared/family/pool/physics";
 import { Frame, hasRoomFor, judge, lateFrame, ownBalls, rack, Turn, Verdict } from "shared/family/pool/rules";
 import { HARDEST, PoolShot, PoolView } from "shared/family/pool/view";
 import { Rng } from "shared/rng";
@@ -24,6 +25,8 @@ export interface Seat {
 export interface Floor {
 	readonly act: (who: Seat, act: Act) => void;
 	readonly walk: (who: Seat, to: Flat, looks: Flat) => void;
+	/** Bent over the table for this shot, or upright again. */
+	readonly aims: (who: Seat, shot: { readonly white: Flat; readonly way: Flat } | undefined) => void;
 	readonly isThere: (who: Seat) => boolean;
 	/** Whether somebody could stand there without getting in anybody else's way. */
 	readonly isFree: (who: Seat, at: Flat) => boolean;
@@ -41,9 +44,10 @@ const SHOWN: Record<Phase, PoolView["phase"]> = {
 	...{ rolls: "rolling", "takes it in": "after", boss: "yours", over: "over" },
 };
 
-/** The cue touches the ball this long after somebody begins to strike. */
-const STRIKES_AFTER = 0.45;
-const LINES_UP = 0.9;
+/** Bending down, and a practice stroke or two. */
+const LINES_UP = 1.9;
+/** They stay down for a moment after they have hit it. */
+const STAYS_DOWN = 0.9;
 /** The other one reacts a moment later, as people do. */
 const NOTICES = 0.7;
 const TAKES_IN = 1.9;
@@ -122,7 +126,7 @@ export class PoolGame {
 	private other(): Seat {
 		return this.seats[1 - this.frame.turn];
 	}
-	private white(): Ball {
+	public white(): Ball {
 		return this.frame.balls.find(({ id }) => id === WHITE)!;
 	}
 
@@ -171,8 +175,7 @@ export class PoolGame {
 
 	/** To where they can play it from. */
 	private walkUp(now: number, { x, z }: Flat): void {
-		const size = math.sqrt(x * x + z * z);
-		const way = { x: x / size, z: z / size };
+		const way = unit({ x, z });
 		const white = this.white();
 		const player = this.player();
 		const at = standFor(white, way, (spot) => this.floor.isFree(player, spot));
@@ -246,7 +249,7 @@ export class PoolGame {
 			// Once around the table, to be sure.
 			this.lookedTwice = true;
 			const { stroke } = this.plan!;
-			const way = { x: stroke.x / math.max(0.1, long(stroke)), z: stroke.z / math.max(0.1, long(stroke)) };
+			const way = unit(stroke);
 			this.floor.act(this.player(), { ...ritual, line: this.fresher(says.before) });
 			this.after(now + ritual.seconds, () => {
 				const far = standFor(this.white(), { x: -way.x, z: -way.z }, (spot) =>
@@ -265,10 +268,12 @@ export class PoolGame {
 	}
 
 	private lineUp(now: number): void {
-		this.floor.act(this.player(), { seconds: LINES_UP, gesture: "line up", prop: "cue" });
-		this.go("strikes", now + LINES_UP);
-		this.after(now + LINES_UP - 0.05, () => this.floor.act(this.player(), { seconds: 1, gesture: "shoot" }));
-		this.until = now + LINES_UP + STRIKES_AFTER;
+		const player = this.player();
+		this.floor.act(player, { seconds: LINES_UP, gesture: "line up", prop: "cue" });
+		this.floor.aims(player, { white: this.white(), way: unit(this.plan!.stroke) });
+		this.go("strikes", now + LINES_UP + STRIKES_AFTER);
+		this.after(now + LINES_UP, () => this.floor.act(player, { seconds: 1, gesture: "shoot" }));
+		this.after(now + LINES_UP + STRIKES_AFTER + STAYS_DOWN, () => this.floor.aims(player, undefined));
 	}
 
 	private strike(now: number): void {
@@ -288,9 +293,7 @@ export class PoolGame {
 		const { frame } = this;
 		if (this.phase !== "boss") return undefined;
 		if (from !== undefined && !hasRoomFor(from, frame.balls, frame.inHand)) return undefined;
-		const speed = long(stroke);
-		const way = { x: stroke.x / speed, z: stroke.z / speed };
-		return standFor(from ?? this.white(), way, (spot) => this.floor.isFree(this.player(), spot));
+		return standFor(from ?? this.white(), unit(stroke), (spot) => this.floor.isFree(this.player(), spot));
 	}
 
 	/** What the Boss played. It counts when they are on, and only once. */

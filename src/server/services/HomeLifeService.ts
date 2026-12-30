@@ -9,7 +9,7 @@ import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
 import { Hall } from "server/services/home/Hall";
-import { giveProp } from "server/world/HandProps";
+import { aimCue, giveProp } from "server/world/HandProps";
 import { distance, Point } from "shared/carry/carryRules";
 import { findRecruit } from "shared/family/familyRules";
 import { Recruit } from "shared/family/familyTypes";
@@ -322,6 +322,8 @@ export class HomeLifeService {
 		const middle = match?.middle();
 		if (match === undefined || middle === undefined) return;
 		const away = match.away();
+		const boss = this.fighters.get(bossId(family.id));
+		if (boss !== undefined) aimCue(boss.model, undefined);
 		this.fighters.place(
 			bossId(family.id),
 			{ x: middle.X + away * 4.8, z: middle.Z + 3.4 },
@@ -347,6 +349,8 @@ export class HomeLifeService {
 			const ahead = new Vector3(x, 0, z).Unit;
 			this.fighters.place(boss.setup.id, { x: middle.X + stand.x, z: middle.Z + stand.z }, 0, ahead);
 			this.hold(family, "cue");
+			const white = ask.from ?? match.white();
+			aimCue(boss.model, { middle, way: ahead, white: middle.add(new Vector3(white.x, 0, white.z)) });
 			this.gesture(family, "shoot", PUT_AWAY_AFTER);
 			match.shoot(ask);
 			// Upright again once the ball is on its way, and with their eyes on the table.

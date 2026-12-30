@@ -6,6 +6,7 @@
  */
 
 import { ClearView } from "client/clearView";
+import { CueStick } from "client/cueStick";
 import { pauseInput } from "client/input";
 import { playPool } from "client/poolSounds";
 import { isDrawn, showRobloxScreens } from "client/ui/curtain";
@@ -30,6 +31,7 @@ import {
 	WHITE,
 } from "shared/family/pool/physics";
 import { Frame, hasRoomFor, HEAD_LINE, ownBalls, targetsOf } from "shared/family/pool/rules";
+import { CUE_LONG } from "shared/family/pool/stance";
 import { HARDEST, PoolAsk, PoolNews, PoolRoll, PoolView, SOFTEST } from "shared/family/pool/view";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
@@ -72,10 +74,7 @@ const GRABS = 0.45;
 const IN_THE_WAY = 4.5;
 /** How far down the cue the view has to be free. */
 const ALONG = 9;
-const CUE_LONG = 5;
 const LINE = Color3.fromRGB(236, 228, 208);
-const MAPLE = Color3.fromRGB(198, 158, 104);
-const EBONY = Color3.fromRGB(48, 28, 24);
 const CALLED = Color3.fromRGB(226, 176, 84);
 const BAD = Color3.fromRGB(210, 84, 70);
 
@@ -108,9 +107,7 @@ export class PoolController {
 	private readonly line = this.stick(0.03, LINE, 0.2);
 	private readonly after = this.stick(0.03, LINE, 0.35);
 	private readonly glance = this.stick(0.02, LINE, 0.55);
-	private readonly shaft = this.stick(0.07, MAPLE, 0);
-	private readonly butt = this.stick(0.1, EBONY, 0);
-	private readonly tipEnd = this.stick(0.072, Color3.fromRGB(70, 96, 120), 0);
+	private readonly cue = new CueStick();
 	private readonly ghost = this.round(RADIUS * 2, LINE, 0.6);
 	private readonly ring = this.round(0.78, CALLED, 0.3);
 	private rolling = new Array<Rolling>();
@@ -271,6 +268,7 @@ export class PoolController {
 		pauseInput(false);
 		showRobloxScreens(true);
 		this.drawn.Parent = undefined;
+		this.cue.hide();
 		this.sight.reset();
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
@@ -291,6 +289,7 @@ export class PoolController {
 		for (const part of this.drawn.GetChildren()) if (part.IsA("BasePart")) part.Transparency = 1;
 		this.screen.setPower(this.power);
 		if (mine) this.aim(view);
+		else this.cue.hide();
 	}
 
 	private turnTo(camera: Camera, { frame, middle, phase }: PoolView, mine: boolean, dt: number): void {
@@ -609,9 +608,7 @@ export class PoolController {
 			.add(touch)
 			.sub(ahead.mul(RADIUS + 0.06 + power * 1.5));
 		const back = tip.sub(ahead.mul(CUE_LONG)).add(new Vector3(0, behind ? 0.5 : 0.62, 0));
-		this.lay(this.tipEnd, tip, tip.Lerp(back, 0.012));
-		this.lay(this.shaft, tip.Lerp(back, 0.012), tip.Lerp(back, 0.56));
-		this.lay(this.butt, tip.Lerp(back, 0.56), back);
+		this.cue.lay(tip, back);
 	}
 
 	/** The ball itself goes along while it is carried. The server puts it there for good. */

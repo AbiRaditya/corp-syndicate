@@ -8,7 +8,7 @@ import { Family, FIELD_SLOTS } from "server/services/FamilyService";
 import { FighterService } from "server/services/FighterService";
 import { Resident } from "server/services/home/Resident";
 import { HallFittings } from "server/world/HallFittings";
-import { giveProp } from "server/world/HandProps";
+import { aimCue, giveProp } from "server/world/HandProps";
 import { PoolGame, Seat } from "server/services/home/PoolGame";
 import { AT_REST, PoolTable } from "server/world/PoolTable";
 import { distance, Point } from "shared/carry/carryRules";
@@ -27,9 +27,8 @@ import { signatureOf, WALKS } from "shared/family/home/signature";
 import { Act, Effect, TICS } from "shared/family/home/solo";
 import { Activity, ENTRANCE, whoIsAbout } from "shared/family/home/spots";
 import { Shown, tellId } from "shared/family/home/tells";
-import { calm, planOf } from "shared/family/pool/minds";
-import { EIGHT, Flat, WHITE } from "shared/family/pool/physics";
-import { Frame, Turn } from "shared/family/pool/rules";
+import { Flat, WHITE } from "shared/family/pool/physics";
+import { practiceWay, STRIKES_AFTER } from "shared/family/pool/stance";
 import { PoolEnd, PoolView } from "shared/family/pool/view";
 import { PARTS } from "shared/family/wardrobe/outfit";
 import { RemoteName } from "shared/remotes";
@@ -61,7 +60,9 @@ const REMEMBERS_SCENES = 4;
 const WAITS_FOR_ANSWER = 40;
 const GAME_TABLE_X = 64;
 /** A cue meets the ball, and a dart leaves the hand, this long after the arm begins to move. */
-const CUE_AFTER = 0.45;
+const PRACTICE_SPEED = 6;
+/** They stay bent over the table for this long after a shot of their own. */
+const CUE_DOWN = 1.4;
 const DART_AFTER = 0.34;
 /** Balls that somebody left scattered are put back this long after the last shot. */
 const TIDIES_AFTER = 6;
@@ -90,6 +91,8 @@ interface Person {
 	gesture: GestureId | undefined;
 	/** Part of what a few people do together. */
 	engaged: boolean;
+	/** Which way they are about to play, all by themselves at a table. */
+	practises?: Flat;
 }
 
 interface Playing {
@@ -422,6 +425,7 @@ export class Hall {
 			const body = this.fighters.get(fighterId);
 			if (prop !== undefined && body !== undefined) giveProp(body.model, prop);
 		}
+		if (gesture === "line up") this.addressBall(person);
 		if (effect !== undefined) this.happens(effect, person);
 		if (answer !== undefined && typeIs(eyes, "number")) this.answer(person, eyes, answer);
 		if (gesture === undefined) return;
@@ -442,7 +446,7 @@ export class Hall {
 		const side = SIDES[person.pastime.spot as keyof typeof SIDES] as (typeof SIDES)[keyof typeof SIDES] | undefined;
 		if (effect === "next song") this.fittings.playSong();
 		else if (effect === "stop song") this.fittings.stopSong();
-		else if (effect === "shoot") task.delay(CUE_AFTER, () => this.practice(person));
+		else if (effect === "shoot") task.delay(STRIKES_AFTER, () => this.practice(person));
 		else if (effect === "dart" || effect === "dart good" || effect === "dart bad") {
 			const good = effect === "dart" ? this.rng.nextNumber() < 0.6 : effect === "dart good";
 			task.delay(DART_AFTER, () => games.throwDart(this.handOf(person), anyHit(good, this.rng)));
@@ -452,24 +456,70 @@ export class Hall {
 		}
 	}
 
-	private handOf({ fighterId, pastime, resident }: Person): Vector3 {
-		const model = fighterId !== undefined ? this.fighters.get(fighterId)?.model : resident?.body();
+	private bodyOf({ fighterId, resident }: Person): Model | undefined {
+		return fighterId !== undefined ? this.fighters.get(fighterId)?.model : resident?.body();
+	}
+
+	private handOf(person: Person): Vector3 {
+		const { pastime } = person;
+		const model = this.bodyOf(person);
 		const hand = model?.FindFirstChild("RightHand");
 		if (hand?.IsA("BasePart") === true) return hand.Position;
 		const { x, z } = this.toWorld(pastime.at);
 		return new Vector3(x, 4.4, z);
 	}
 
-	/** One shot by themselves, at whatever happens to lie there. */
-	private practice(person: Person): void {
-		const { x, z } = this.toWorld(person.pastime.at);
+	/** Down over the table with their cue, or up again. */
+	private bend(
+		person: Person,
+		slate: PoolTable,
+		shot: { readonly white: Flat; readonly way: Flat } | undefined,
+	): void {
+		const model = this.bodyOf(person);
+		if (model === undefined) return;
+		const { middle } = slate;
+		if (shot === undefined) {
+			aimCue(model, undefined);
+			return;
+		}
+		const { way, white } = shot;
+		aimCue(model, {
+			middle,
+			white: middle.add(new Vector3(white.x, 0, white.z)),
+			way: new Vector3(way.x, 0, way.z),
+		});
+	}
+
+	/** The table they are playing at by themselves, unless somebody has a game on it. */
+	private ownTable({ pastime, stopsAt }: Person): PoolTable | undefined {
+		const { x, z } = this.toWorld(pastime.at);
 		const slate = this.fittings.games.tableAt(new Vector3(x, 0, z));
-		if (person.stopsAt === undefined || slate === this.poolTable) return;
+		return stopsAt === undefined || slate === this.poolTable ? undefined : slate;
+	}
+
+	/** By themselves they play at whatever lies there, from where they already stand. */
+	private addressBall(person: Person): void {
+		const slate = this.ownTable(person);
+		if (slate === undefined) return;
 		if (slate.lying().size() < 2 || !slate.lying().some(({ id }) => id === WHITE)) slate.show(AT_REST);
-		const balls = slate.lying();
-		const turn: Turn = balls.some(({ id }) => id > WHITE && id < EIGHT) ? 0 : 1;
-		const frame: Frame = { balls, turn, breaks: false, inHand: "no", groups: ["solids", "stripes"] };
-		slate.roll(planOf(person.recruit.trait, frame, calm(), this.rng).stroke);
+		const white = slate.lying().find(({ id }) => id === WHITE)!;
+		const { x, z } = this.toWorld(person.pastime.at);
+		const way = practiceWay(white, { x: x - slate.middle.X, z: z - slate.middle.Z });
+		person.practises = way;
+		this.bend(person, slate, { white, way });
+	}
+
+	private practice(person: Person): void {
+		const { practises } = person;
+		const slate = this.ownTable(person);
+		task.delay(CUE_DOWN - STRIKES_AFTER, () => {
+			if (person.practises !== practises) return;
+			person.practises = undefined;
+			if (slate !== undefined) this.bend(person, slate, undefined);
+		});
+		if (slate === undefined || practises === undefined) return;
+		const speed = PRACTICE_SPEED + this.rng.nextNumber() * 5;
+		slate.roll({ x: practises.x * speed, z: practises.z * speed, side: 0, top: 0 });
 		this.tidyAt = os.clock() + TIDIES_AFTER;
 	}
 
@@ -782,6 +832,10 @@ export class Hall {
 					const at = inHall(to);
 					const facing = facingTo(at, inHall(looks));
 					if (person !== undefined) this.send(person, { at, facing, prop: "cue", stays: math.huge });
+				},
+				aims: (one, shot) => {
+					const person = personOf(one);
+					if (person !== undefined) this.bend(person, slate, shot);
 				},
 				isThere: (one) => personOf(one)?.stopsAt !== undefined,
 				isFree: ({ recruit }, to) => {

@@ -8,15 +8,12 @@ import { TraitId } from "shared/family/familyTypes";
 import { Act } from "shared/family/home/solo";
 import { anyPlace, Line, linesFor, placeFor, trueBank } from "shared/family/pool/aim";
 import {
-	along,
 	Ball,
-	dot,
 	END,
 	FASTEST,
 	Flat,
 	long,
 	minus,
-	OUTER,
 	Roll,
 	SIDE,
 	sightAlong,
@@ -457,30 +454,4 @@ export function cheatOf(frame: Frame): { readonly from: Ball; readonly to: Ball 
 		if (free && long(minus(from, to)) > 0.9) return { from, to };
 	}
 	return undefined;
-}
-
-/** As far from the table as somebody leaning over it stands. */
-const STANDS_OFF = 1.6;
-
-/** Where to stand for a shot: right behind the white ball, or as near to that as there is room. */
-export function standFor(white: Flat, way: Flat, isFree: (at: Flat) => boolean = () => true): Flat {
-	const wide = OUTER.x + STANDS_OFF;
-	const deep = OUTER.z + STANDS_OFF;
-	const back = { x: -way.x, z: -way.z };
-	const toSide = math.abs(back.x) > 0.001 ? (wide * math.sign(back.x) - white.x) / back.x : math.huge;
-	const toEnd = math.abs(back.z) > 0.001 ? (deep * math.sign(back.z) - white.z) / back.z : math.huge;
-	const wanted = along(white, back, math.min(toSide, toEnd));
-	if (isFree(wanted)) return wanted;
-	let best = wanted;
-	let least = math.huge;
-	for (const x of [-wide, 0, wide])
-		for (const z of [-deep, -3, 0, 3, deep]) {
-			const at = { x, z };
-			// On the outside, and not on the table.
-			if (math.abs(x) < wide && math.abs(z) < deep) continue;
-			const gap =
-				long(minus(at, wanted)) + (isFree(at) ? 0 : 20) + (dot(unit(minus(at, white)), way) > 0.5 ? 6 : 0);
-			if (gap < least) [best, least] = [at, gap];
-		}
-	return best;
 }

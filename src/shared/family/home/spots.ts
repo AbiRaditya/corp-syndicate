@@ -58,10 +58,10 @@ export interface HallSpot extends Activity {
 
 /** Side by side with a table, a machine or a counter, never in anyone's way. */
 export const HALL_SPOTS: ReadonlyArray<HallSpot> = [
-	{ id: "table near", kind: "table", x: 53, z: -88, facing: -90, prop: "cue" },
-	{ id: "table far", kind: "table", x: 41.2, z: -90.5, facing: 90, prop: "cue" },
-	{ id: "table back", kind: "table", x: 67, z: -88, facing: -90, prop: "cue" },
-	{ id: "table end", kind: "table", x: 61, z: -97, facing: 180, prop: "cue" },
+	{ id: "table near", kind: "table", x: 51.6, z: -88, facing: -90, prop: "cue" },
+	{ id: "table far", kind: "table", x: 42.4, z: -90.5, facing: 90, prop: "cue" },
+	{ id: "table back", kind: "table", x: 65.6, z: -88, facing: -90, prop: "cue" },
+	{ id: "table end", kind: "table", x: 61, z: -95.6, facing: 180, prop: "cue" },
 	{ id: "arcade", kind: "arcade", x: 39.4, z: -83.4, facing: 180, prop: "none" },
 	{ id: "arcade left", kind: "arcade", x: 36, z: -83.4, facing: 180, prop: "none" },
 	{ id: "both arcades", kind: "arcades", x: 37.7, z: -83.4, facing: 180, prop: "none" },

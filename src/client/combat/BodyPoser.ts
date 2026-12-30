@@ -20,6 +20,7 @@ import {
 	Swing,
 	swingOf,
 } from "shared/combat/poses";
+import { Cueing } from "client/combat/Cueing";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
 import { isGun, MeleeId, Strike } from "shared/combat/weapons";
@@ -43,6 +44,7 @@ const STRIDE_BEAT = 7;
 /** Nobody looks straight behind them. */
 const MOST_TURN = 64;
 const HIT_LEAD = 0.07;
+const WITH_CUE: EasePose = { RightShoulder: [30, 0, 10], RightElbow: [66, 0, 0] };
 const THROUGH_SECONDS = 0.2;
 /** All that weight has to go somewhere, and comes back slowly. */
 const HEAVY_THROUGH_SECONDS = 0.38;
@@ -90,6 +92,7 @@ interface Doll {
 	readonly bones: Map<AnyJoint, Bone>;
 	/** What holds the hips to the ground, for ducking and dancing. */
 	readonly hips: AnimationConstraint | undefined;
+	readonly jointOf: (name: string) => AnimationConstraint | undefined;
 	low: number;
 	side: number;
 	/** How the hips were before they were moved, and how they were left. */
@@ -122,6 +125,7 @@ function toTurn(degrees: Vector3): CFrame {
 
 export class BodyPoser {
 	private readonly dolls = new Map<string, Doll>();
+	private readonly cues = new Cueing();
 	/** Whether the player is aiming down the sights. */
 	public aiming = false;
 	/** What a cinematic has somebody do, by their body. It comes before their own mood. */
@@ -150,9 +154,11 @@ export class BodyPoser {
 		const humanoid = model?.FindFirstChildOfClass("Humanoid");
 		if (model === undefined || root === undefined || humanoid === undefined) return undefined;
 		const bones = new Map<AnyJoint, Bone>();
+		const joints = new Map<string, AnimationConstraint>();
 		let hips: AnimationConstraint | undefined;
 		for (const each of model.GetDescendants()) {
 			if (!each.IsA("AnimationConstraint")) continue;
+			joints.set(each.Name, each);
 			if (each.Name === "Root") hips = each;
 			const name = JOINTS.find((joint) => joint === each.Name) ?? LEG_JOINTS.find((joint) => joint === each.Name);
 			if (name === undefined) continue;
@@ -166,6 +172,7 @@ export class BodyPoser {
 			animator: humanoid.FindFirstChildOfClass("Animator"),
 			bones,
 			hips,
+			jointOf: (name) => joints.get(name),
 			low: 0,
 			side: 0,
 			plain: new CFrame(),
@@ -346,6 +353,8 @@ export class BodyPoser {
 		let pose = beat?.pose;
 		if (pose === undefined && manner !== undefined)
 			pose = speed > MOVING ? this.striding(manner.walk, now) : manner.rest;
+		// One hand around the cue, in front of them, walking or not.
+		if (beat === undefined && this.cues.holdsCue(doll.model)) pose = { ...pose, ...WITH_CUE };
 		if (speed > MOVING || !typeIs(view.eyes, "Vector3")) {
 			return pose !== undefined ? { pose, low: beat?.low, side: beat?.side, speed: EASY } : undefined;
 		}
@@ -389,23 +398,25 @@ export class BodyPoser {
 			doll.low += ((wanted?.low ?? 0) - doll.low) * (1 - math.exp(-EASY * dt));
 			doll.side += ((wanted?.side ?? 0) - doll.side) * (1 - math.exp(-EASY * dt));
 			const up = hopAt(doll.gesture, now - doll.gestureSince) - doll.low;
-			this.shift(doll, up);
+			const strikes = typeIs(doll.gesture, "string") && doll.gesture.sub(1, 5) === "shoot";
+			this.shift(doll, up, this.cues.lean(doll, strikes, now, dt));
+			this.cues.reach(doll, now);
 		}
 	}
 
 	/** Lifts, lowers or moves the whole body, on top of whatever Roblox's own animation does with it. */
-	private shift(doll: Doll, up: number): void {
+	private shift(doll: Doll, up: number, lean: CFrame | undefined): void {
 		const { hips, side } = doll;
 		if (hips === undefined) return;
 		// Not every frame brings a new animation pose. What was added last time must not be added again.
 		const plain = doll.shifted !== undefined && hips.Transform === doll.shifted ? doll.plain : hips.Transform;
-		if (math.abs(up) + math.abs(side) <= 0.01) {
+		if (math.abs(up) + math.abs(side) <= 0.01 && lean === undefined) {
 			if (doll.shifted !== undefined) hips.Transform = plain;
 			doll.shifted = undefined;
 			return;
 		}
 		doll.plain = plain;
-		hips.Transform = plain.mul(new CFrame(side, up, 0));
+		hips.Transform = (lean ?? new CFrame()).mul(plain).mul(new CFrame(side, up, 0));
 		doll.shifted = hips.Transform;
 	}
 

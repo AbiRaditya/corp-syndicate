@@ -1,8 +1,8 @@
 /** Small things people hold while they are at ease. Nothing here can be bumped into or picked up. */
 
 import { Prop } from "shared/family/home/spots";
+import { CUE_KIND, CueAttribute, PROP } from "shared/tags";
 
-const NAME = "Prop";
 type Look = readonly [Vector3, Vector3, Color3, Enum.Material];
 const { Metal, SmoothPlastic, Wood, Fabric } = Enum.Material;
 
@@ -84,14 +84,14 @@ function number(card: BasePart, text: string): void {
 }
 
 export function giveProp(model: Model, prop: Prop): void {
-	const held = model.FindFirstChild(NAME);
+	const held = model.FindFirstChild(PROP);
 	if (held?.GetAttribute("Kind") === prop) return;
 	held?.Destroy();
 	const hand = model.FindFirstChild(prop === "domino left" ? "LeftHand" : "RightHand") as BasePart | undefined;
 	if (hand === undefined || prop === "none") return;
 	const [size, offset, color, material] = PROPS[prop];
 	const part = new Instance("Part");
-	part.Name = NAME;
+	part.Name = PROP;
 	part.SetAttribute("Kind", prop);
 	part.Size = size;
 	part.Color = color;
@@ -101,6 +101,8 @@ export function giveProp(model: Model, prop: Prop): void {
 	part.CanTouch = false;
 	part.Massless = true;
 	part.CFrame = hand.CFrame.mul(new CFrame(offset));
+	// Every screen draws the cue itself, right through both hands.
+	if (prop === CUE_KIND) part.Transparency = 1;
 	if (prop === "card") number(part, "7");
 	if (prop === "domino" || prop === "domino left") pips(part);
 	const weld = new Instance("WeldConstraint");
@@ -108,4 +110,20 @@ export function giveProp(model: Model, prop: Prop): void {
 	weld.Part1 = part;
 	weld.Parent = part;
 	part.Parent = model;
+}
+
+export interface CueShot {
+	/** Where the white ball lies in the world, and which way it is going to go. */
+	readonly white: Vector3;
+	readonly way: Vector3;
+	readonly middle: Vector3;
+}
+
+/** Down over the table for this shot, or upright again. */
+export function aimCue(model: Model, shot: CueShot | undefined): void {
+	const cue = model.FindFirstChild(PROP);
+	if (cue?.GetAttribute("Kind") !== CUE_KIND) return;
+	const line = shot !== undefined ? CFrame.lookAt(shot.white, shot.white.add(shot.way)) : undefined;
+	cue.SetAttribute(CueAttribute.Table, shot?.middle);
+	cue.SetAttribute(CueAttribute.Shot, line);
 }

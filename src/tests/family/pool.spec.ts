@@ -2,7 +2,7 @@ import { describe, expect, it } from "../framework";
 import { CHARACTERS } from "shared/crew/traits";
 import { TraitId } from "shared/family/familyTypes";
 import { linesFor, placeFor } from "shared/family/pool/aim";
-import { calm, errorOf, MINDS, planOf, standFor, Temper } from "shared/family/pool/minds";
+import { calm, errorOf, MINDS, planOf, Temper } from "shared/family/pool/minds";
 import {
 	Ball,
 	EIGHT,
@@ -11,6 +11,7 @@ import {
 	long,
 	minus,
 	POCKETS,
+	OUTER,
 	RADIUS,
 	Result,
 	Roll,
@@ -30,6 +31,7 @@ import {
 	rack,
 	targetsOf,
 } from "shared/family/pool/rules";
+import { gapAt, slopeFor, stanceFor, standFor, STRIKES_AFTER } from "shared/family/pool/stance";
 import { Rng } from "shared/rng";
 
 const ALL = new Array<TraitId>();
@@ -354,10 +356,33 @@ describe("pool, the people", () => {
 		temper.seenIn = 0;
 		expect(errorOf("copycat", temper, false) > good).toBe(true);
 	});
-	it("stand right behind the white ball, outside the table", () => {
-		const place = standFor({ x: 0, z: 2 }, { x: 0, z: -1 });
-		expect(math.abs(place.x) < 0.01 && place.z > 6).toBe(true);
-		const other = standFor({ x: 0, z: 2 }, { x: 0, z: -1 }, ({ z }) => z < 6);
-		expect(math.abs(other.x) > 4 || math.abs(other.z) > 6).toBe(true);
+	it("stand where they can reach the ball, and never on the table", () => {
+		const rng = new Rng(12);
+		let farthest = 0;
+		for (let i = 0; i < 400; i++) {
+			const white = { x: (rng.nextNumber() - 0.5) * 4, z: (rng.nextNumber() - 0.5) * 8 };
+			const angle = rng.nextNumber() * math.pi * 2;
+			const way = { x: math.cos(angle), z: math.sin(angle) };
+			const place = standFor(white, way);
+			const outside = ({ x, z }: { x: number; z: number }, room: number) =>
+				math.abs(x) >= OUTER.x + room - 0.01 || math.abs(z) >= OUTER.z + room - 0.01;
+			expect(outside(place, 1.5)).toBe(true);
+			// Never in front of the ball.
+			const from = minus(place, white);
+			expect(from.x * way.x + from.z * way.z < 0.5).toBe(true);
+			const { at: hips, turned } = stanceFor(white, way, place);
+			expect(outside(hips, 0.5)).toBe(true);
+			expect(math.abs(turned) < 70).toBe(true);
+			farthest = math.max(farthest, long(minus(hips, white)));
+			expect(slopeFor(white, way) < 0.43).toBe(true);
+		}
+		print(`[pool] nobody stands farther than ${"%.1f".format(farthest)} from the white ball`);
+		expect(farthest < 7).toBe(true);
+	});
+	it("touch the ball exactly when it leaves", () => {
+		expect(gapAt(true, STRIKES_AFTER * 0.55) > 1).toBe(true);
+		expect(math.abs(gapAt(true, STRIKES_AFTER)) < 0.01).toBe(true);
+		expect(gapAt(true, 2) < -0.5).toBe(true);
+		for (let since = 0; since < 4; since += 0.05) expect(gapAt(false, since) > 0.05).toBe(true);
 	});
 });

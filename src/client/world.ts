@@ -6,7 +6,15 @@ import { GunId, WeaponId } from "shared/combat/weapons";
 import { MAX_HEALTH } from "shared/config/balance";
 import { PlanState } from "shared/crew/commands";
 import { AllyOption, LootOption } from "shared/crew/orders";
-import { PlayerAttribute, FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER, LootAttribute, LOOT_TAG } from "shared/tags";
+import {
+	PlayerAttribute,
+	FIGHTER_BODY,
+	FighterAttribute,
+	FIGHTERS_FOLDER,
+	LootAttribute,
+	LOOT_TAG,
+	RESIDENT_TAG,
+} from "shared/tags";
 
 const CollectionService = game.GetService("CollectionService");
 const Players = game.GetService("Players");
@@ -128,6 +136,61 @@ export function allFighters(): Array<FighterView> {
 	}
 	return out;
 }
+
+/** Everybody at home with nothing to do, for whatever draws bodies. They have no name plate and no fight. */
+export function residents(): Array<FighterView> {
+	const out = new Array<FighterView>();
+	for (const model of CollectionService.GetTagged(RESIDENT_TAG)) {
+		if (!model.IsA("Model")) continue;
+		out.push({
+			...NOBODY,
+			id: model.GetFullName(),
+			mood: model.GetAttribute(FighterAttribute.Mood),
+			root: model.FindFirstChild("HumanoidRootPart") as BasePart | undefined,
+			model,
+		});
+	}
+	return out;
+}
+
+const NOBODY: FighterView = {
+	id: "",
+	name: "",
+	team: "",
+	mine: false,
+	slot: 0,
+	health: MAX_HEALTH,
+	maxHealth: MAX_HEALTH,
+	armor: 0,
+	maxArmor: 0,
+	phase: "",
+	blocks: 0,
+	maxBlocks: 0,
+	weapon: "fists",
+	gun: undefined,
+	ammo: 0,
+	reserve: 0,
+	reloading: false,
+	down: false,
+	sittingOut: false,
+	carried: false,
+	encounter: 0,
+	drawn: false,
+	offer: "",
+	progress: undefined,
+	rescueIn: undefined,
+	holding: "",
+	van: undefined,
+	status: "",
+	problem: "",
+	order: undefined,
+	plan: undefined,
+	planState: undefined,
+	pickup: undefined,
+	mood: undefined,
+	root: undefined,
+	model: undefined,
+};
 
 export function flat(position: Vector3): Point {
 	return { x: position.X, z: position.Z };

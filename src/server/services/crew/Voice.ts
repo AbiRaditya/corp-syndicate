@@ -41,6 +41,14 @@ export class Voice {
 		return true;
 	}
 
+	/** Whatever somebody else wants them to say, with a gesture if it calls for one. */
+	public say(body: Body, line: string, mood?: Mood): void {
+		speak(body.model, line);
+		if (mood === undefined) return;
+		this.show(body, mood, MOOD_SECONDS);
+		if (mood === "startled") body.humanoid.Jump = true;
+	}
+
 	/** How they stand from now on, whenever nothing else is going on. */
 	public settle(body: Body, mood: Mood | undefined): void {
 		const { id } = body.setup;

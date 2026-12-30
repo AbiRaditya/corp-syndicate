@@ -78,7 +78,7 @@ const challenges = new ChallengeService(families, raids, community, remotes, {
 const visits = new VisitService(fighters, families, remotes, hands);
 const strip = new StripService(families, challenges, visits, remotes, (userId) => guard.allow(userId, RemoteName.Card));
 new DoorService(fighters, families, remotes, hands);
-const home = new HomeLifeService(fighters, families, remotes, hands);
+const home = new HomeLifeService(fighters, families, crew, remotes, hands);
 families.onChanged = (family) => {
 	noteProgress(family);
 	strip.refresh(family);
@@ -399,6 +399,7 @@ RunService.Heartbeat.Connect((dt) => {
 	challenges.step();
 	hands.step();
 	families.step();
+	home.step();
 });
 
 print("[Ironvale] online");

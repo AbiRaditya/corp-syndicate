@@ -3,6 +3,18 @@
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 
 export type Prop = "cue" | "paper" | "cup" | "pad" | "none";
+/** What a place is good for. "watch" looks at the front door, and "corner" is away from everybody. */
+export type SpotKind =
+	| "table"
+	| "arcade"
+	| "counter"
+	| "portraits"
+	| "till"
+	| "safe"
+	| "bench"
+	| "watch"
+	| "corner"
+	| "pace";
 
 export interface Activity {
 	readonly id: string;
@@ -14,33 +26,56 @@ export interface Activity {
 	readonly prop: Prop;
 }
 
+export interface HallSpot extends Activity {
+	readonly kind: SpotKind;
+}
+
 /** Side by side with a table, a machine or a counter, never in anyone's way. */
-export const ACTIVITIES: ReadonlyArray<Activity> = [
-	{ id: "table near", x: 53, z: -88, facing: -90, prop: "cue" },
-	{ id: "table far", x: 41.2, z: -90.5, facing: 90, prop: "cue" },
-	{ id: "counter", x: 49, z: -130, facing: 0, prop: "cup" },
-	{ id: "arcade", x: 39.4, z: -83.4, facing: 180, prop: "none" },
-	{ id: "portraits", x: 80.6, z: -96, facing: 90, prop: "none" },
+export const HALL_SPOTS: ReadonlyArray<HallSpot> = [
+	{ id: "table near", kind: "table", x: 53, z: -88, facing: -90, prop: "cue" },
+	{ id: "table far", kind: "table", x: 41.2, z: -90.5, facing: 90, prop: "cue" },
+	{ id: "table back", kind: "table", x: 67, z: -88, facing: -90, prop: "cue" },
+	{ id: "table end", kind: "table", x: 61, z: -97, facing: 180, prop: "cue" },
+	{ id: "arcade", kind: "arcade", x: 39.4, z: -83.4, facing: 180, prop: "none" },
+	{ id: "arcade left", kind: "arcade", x: 36, z: -83.4, facing: 180, prop: "none" },
+	{ id: "counter", kind: "counter", x: 49, z: -130, facing: 0, prop: "cup" },
+	{ id: "counter right", kind: "counter", x: 53, z: -130, facing: 0, prop: "cup" },
+	{ id: "portraits", kind: "portraits", x: 80.6, z: -96, facing: -90, prop: "none" },
+	{ id: "portraits left", kind: "portraits", x: 80.6, z: -88, facing: -90, prop: "none" },
+	{ id: "till", kind: "till", x: 46, z: -121, facing: -54, prop: "none" },
+	{ id: "safe", kind: "safe", x: 77, z: -107, facing: 90, prop: "none" },
+	{ id: "watch", kind: "watch", x: 72, z: -113, facing: -101, prop: "none" },
+	{ id: "watch left", kind: "watch", x: 72, z: -101, facing: -83, prop: "none" },
+	{ id: "corner", kind: "corner", x: 80, z: -131, facing: -45, prop: "none" },
+	{ id: "corner left", kind: "corner", x: 81, z: -121, facing: 90, prop: "none" },
+	{ id: "pace one", kind: "pace", x: 58, z: -119, facing: 90, prop: "none" },
+	{ id: "pace two", kind: "pace", x: 72, z: -122, facing: -90, prop: "none" },
 ];
 /** For anyone who should be sitting down. */
-export const BENCH: ReadonlyArray<Activity> = [
-	{ id: "bench left", x: 70, z: -79.9, facing: 0, seated: true, prop: "paper" },
-	{ id: "bench middle", x: 74, z: -79.9, facing: 0, seated: true, prop: "cup" },
-	{ id: "bench right", x: 78, z: -79.9, facing: 0, seated: true, prop: "paper" },
+export const BENCH: ReadonlyArray<HallSpot> = [
+	{ id: "bench left", kind: "bench", x: 70, z: -79.9, facing: 0, seated: true, prop: "paper" },
+	{ id: "bench middle", kind: "bench", x: 74, z: -79.9, facing: 0, seated: true, prop: "cup" },
+	{ id: "bench right", kind: "bench", x: 78, z: -79.9, facing: 0, seated: true, prop: "paper" },
 ];
 /** Two people going through it one more time. */
 export const LESSON: readonly [Activity, Activity] = [
-	{ id: "lesson mentor", x: 66.4, z: -100, facing: 90, prop: "pad" },
-	{ id: "lesson rookie", x: 71, z: -100, facing: -90, prop: "none" },
+	{ id: "lesson mentor", x: 66.4, z: -104, facing: 90, prop: "pad" },
+	{ id: "lesson rookie", x: 71, z: -104, facing: -90, prop: "none" },
 ];
+/** The room itself, from wall to wall. */
+export const HALL = { x0: 32, x1: 84, z0: -135, z1: -78 };
+/** Just inside the front door. */
+export const ENTRANCE = { x: 34, z: -106 };
 export const MOST_AT_HOME = 7;
+const MOST_FREE = 5;
 
 export interface Placed {
 	readonly recruit: Recruit;
-	readonly at: Activity;
+	/** Where they have to be. Missing for whoever may choose. */
+	readonly at?: Activity;
 }
 
-/** Who is about, and where. Anyone on duty is at their post, and nobody stands in for someone who has fallen. */
+/** Who is about. Anyone on duty is at their post, and nobody stands in for someone who has fallen. */
 export function whoIsAbout(state: FamilyState): Array<Placed> {
 	const out = new Array<Placed>();
 	const about = state.recruits.filter((each) => each.fellAt === undefined);
@@ -56,8 +91,7 @@ export function whoIsAbout(state: FamilyState): Array<Placed> {
 	});
 	const free = about.filter((each) => each.injury === 0 && each.assignment === "reserve");
 	free.forEach((recruit, index) => {
-		const at = ACTIVITIES[index];
-		if (at !== undefined && out.size() < MOST_AT_HOME) out.push({ recruit, at });
+		if (index < MOST_FREE && out.size() < MOST_AT_HOME) out.push({ recruit });
 	});
 	return out;
 }

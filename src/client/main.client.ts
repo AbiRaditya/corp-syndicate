@@ -13,7 +13,7 @@ import { OrderController } from "client/controllers/OrderController";
 import { RaidController } from "client/controllers/RaidController";
 import { WaypointController } from "client/controllers/WaypointController";
 import { Hud } from "client/ui/Hud";
-import { allFighters, colorPlates } from "client/world";
+import { allFighters, colorPlates, residents } from "client/world";
 
 const RunService = game.GetService("RunService");
 const REFRESH_SECONDS = 0.05;
@@ -41,7 +41,7 @@ RunService.Heartbeat.Connect((dt) => {
 	hands.refresh(fighters);
 	combat.refresh(fighters);
 	orders.refresh(fighters);
-	poser.refresh(fighters);
+	poser.refresh([...fighters, ...residents()]);
 	impact.refresh(fighters);
 	falls.refresh(fighters);
 	marks.refresh(fighters);

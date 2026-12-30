@@ -13,8 +13,9 @@ The whole loop can be played alone or with others:
 - **Fighting:** light and heavy strikes, combos, guard, parry and a sidestep, with joints that give way
   when somebody is hit. Whoever is knocked down is thrown a few steps and sits up where help can reach them. Guns come from Nell's market, one per crew, with bought ammunition.
 - **Crew:** recruits share the work by themselves. The Boss starts something, one fetches the case, the other covers.
-  Trait, specialty and learned habit decide who does what, and a little of how they fight. A wheel gives orders that
-  always come first, now or together on a signal.
+  Specialty, learned habit and one of fourteen traits decide who does what. A trait also shows in how they guard your
+  block and what they do in the pool hall when nobody needs them. A wheel gives orders that always come first, now or
+  together on a signal.
 - **People:** every recruit is generated once with a face, a past, ten attributes, a talent to discover, friends,
   arguments and a goal that leaves something behind in the pool hall. A dressing room gives them three looks. The work
   leaves habits, healed scars and at most one lasting injury.
@@ -75,7 +76,8 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/shared/jobs/`: every job, what opens it, which version comes next, and each version's map and rules.
 - `src/server/jobs/`: one file per playable version. `JobService` does what all jobs share.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions. `crew/choose.ts` says who
-  does what, and `src/server/services/crew/TeamMind.ts` feeds it.
+  does what, `crew/traits.ts` holds what each trait likes, and `src/server/services/crew/TeamMind.ts` feeds both.
+- `src/shared/family/home/freeTime.ts`: who does what with a free afternoon. `HomeLifeService.ts` acts it out.
 - `src/shared/campaign/`, `src/server/campaign/`: the four chapters, their scenes and fights, and what to do next.
 - `src/shared/sim/`: driving and the sidestep, worked out on the player's screen and the server alike.
 - `src/shared/defense/`, `raid/`, `family/`: defense plans, raids and what they change, and the family.

@@ -4,6 +4,7 @@ import { CarryService } from "server/services/CarryService";
 import { CombatService } from "server/services/CombatService";
 import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
+import { findWay } from "server/world/Walkways";
 import { createCrewModel, Dress } from "server/world/CrewModels";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 import { canHurt, isUp, roundsLeft } from "shared/combat/combatRules";
@@ -17,6 +18,7 @@ import {
 	WALK_SPEED,
 } from "shared/config/balance";
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
+import { Mood } from "shared/combat/moods";
 import { placesRound, Probe, standAt, Stands } from "shared/crew/guardSpots";
 import { DuelMind, newMind, sizeUp, think } from "shared/crew/meleeBrain";
 import { Mate, TeamMind } from "server/services/crew/TeamMind";
@@ -40,7 +42,6 @@ import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attribut
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
 import { DRIVE_TOP } from "shared/sim/driving";
 
-const PathfindingService = game.GetService("PathfindingService");
 const Workspace = game.GetService("Workspace");
 
 const FLAT = new Vector3(1, 0, 1);
@@ -59,6 +60,8 @@ const FIGHTING_REACH = 9;
 /** They close in this long before their next strike. */
 const STEP_IN_SECONDS = 0.45;
 const CIRCLING_SPEED = 9;
+const STROLLING_SPEED = 8;
+const SNEAKING_SPEED = 4.5;
 const REFUSED_SECONDS = 2.5;
 /** This near to where they wait, they are ready. */
 const IN_PLACE = 3;
@@ -122,6 +125,8 @@ interface Member extends Mate {
 	stand:
 		| { readonly post: Point; readonly probes: ReadonlyArray<Probe>; readonly at: Point; readonly again: number }
 		| undefined;
+	/** What they do at home with nothing to do. */
+	rest: Leisure | undefined;
 	/** An order that waits for the signal, and how far they are with getting into place. */
 	plan: { readonly order: CrewOrder; readonly spot: CrewOrder; state: PlanState } | undefined;
 	/** The errand they have already chosen the safest way for. */
@@ -195,6 +200,15 @@ export interface CrewSetup {
 	readonly patience?: number;
 	/** Draws back very slowly the first time, so a new Boss can learn to guard. */
 	readonly teaches?: boolean;
+}
+
+/** Somewhere to be, and how to be there. */
+export interface Leisure {
+	readonly at: Point;
+	/** Degrees, as for a place in the pool hall. Missing to look wherever they like. */
+	readonly facing?: number;
+	readonly mood?: Mood;
+	readonly sneaks: boolean;
 }
 
 /** A guard's post in world coordinates. */
@@ -279,6 +293,7 @@ export class CrewService {
 			givenUp: new Map<string, number>(),
 			spot: undefined,
 			stand: undefined,
+			rest: undefined,
 			plan: undefined,
 			sheltered: undefined,
 			refused: undefined,
@@ -472,6 +487,53 @@ export class CrewService {
 		this.setOrder(member, { kind: "collect", point: at, lootId });
 	}
 
+	// ── Off duty ───────────────────────────────────────────────────────────
+
+	/** At home, and nobody has told them to do anything. */
+	public isFree(id: string): boolean {
+		const member = this.members.get(id);
+		if (member === undefined || member.given !== undefined || member.heard !== undefined) return false;
+		return member.standing.kind === "regroup" && member.body.fighter.encounter === 0 && isUp(member.body.fighter);
+	}
+
+	/** Stroll over somewhere and be themselves, until there is work to do. */
+	public relax(id: string, rest: Leisure): void {
+		const member = this.members.get(id);
+		if (member === undefined || !this.isFree(id)) return;
+		this.begin(member, { kind: "hold", point: rest.at });
+		member.rest = rest;
+	}
+
+	public isRelaxing(id: string): boolean {
+		return this.members.get(id)?.rest !== undefined;
+	}
+
+	/** They are where they were going. */
+	public hasSettled(id: string): boolean {
+		const member = this.members.get(id);
+		if (member?.rest === undefined) return false;
+		return distance(this.fighters.pointOf(member.body), member.rest.at) < IN_PLACE;
+	}
+
+	/** Back beside the Boss. */
+	public wake(id: string): void {
+		const member = this.members.get(id);
+		if (member?.rest !== undefined) this.setOrder(member, member.standing);
+	}
+
+	public speak(id: string, line: string, mood?: Mood): void {
+		const member = this.members.get(id);
+		if (member !== undefined) this.voice.say(member.body, line, mood);
+	}
+
+	public turnTo(id: string, at: Point): void {
+		const member = this.members.get(id);
+		if (member?.rest === undefined) return;
+		const here = this.fighters.pointOf(member.body);
+		this.combat.face(member.body, new Vector3(at.x - here.x, 0, at.z - here.z));
+		member.rest = { ...member.rest, facing: undefined };
+	}
+
 	/** Go to a place and stay there, unless already told to. */
 	public goHold(id: string, at: Point): void {
 		const member = this.members.get(id);
@@ -532,7 +594,9 @@ export class CrewService {
 			const decision = decide(view);
 			this.useHands(member, decision);
 			if (decision.turn === true) this.turnRound(member);
-			this.voice.settle(member.body, decision.mood);
+			const { rest } = member;
+			const settled = rest !== undefined && this.hasSettled(member.body.setup.id);
+			this.voice.settle(member.body, settled || rest?.sneaks === true ? rest?.mood : decision.mood);
 
 			this.fight(member, decision.attackId, now);
 			const saving = decision.goal !== view.self && this.isGoingToSave(member, decision);
@@ -541,7 +605,8 @@ export class CrewService {
 			const own = member.given !== undefined && member.given === member.order && member.given.kind !== "regroup";
 			const plain = own ? `${decision.status} · your order` : decision.status;
 			const waits = member.plan !== undefined ? this.planLine(member.plan) : this.explain(member, plain);
-			const status = leader !== undefined ? this.rallyLine(leader, member.body) : waits;
+			const busy = rest === undefined ? waits : `Off duty · ${this.traitOf(member)}`;
+			const status = leader !== undefined ? this.rallyLine(leader, member.body) : busy;
 			const refused = member.refused !== undefined && now < member.refused.till ? member.refused.why : undefined;
 			if (member.body.setup.owner !== 0) this.report(member, status, refused ?? decision.problem ?? "");
 			if (decision.finished === true) {
@@ -554,6 +619,10 @@ export class CrewService {
 				member.misses = 0;
 			}
 		}
+	}
+
+	private traitOf({ body }: Member): string {
+		return TRAITS[body.stats.nature?.trait ?? "steady"].title;
 	}
 
 	/** What they are doing, and that it is just like them, when it is. */
@@ -747,6 +816,7 @@ export class CrewService {
 			this.showPlan(member);
 		}
 		member.thinkAt = 0;
+		member.rest = undefined;
 		member.order = order;
 		member.misses = 0;
 		member.stuck = 0;
@@ -1190,9 +1260,12 @@ export class CrewService {
 		}
 		const stuck = now - member.movedAt > body.stats.rerouteSeconds;
 		const boost = leader !== undefined ? rallyOf(leader.stats.leadership) : 0;
-		const running = gap > 14 || leader !== undefined;
+		const { rest } = member;
+		const running = rest === undefined && (gap > 14 || leader !== undefined);
 		body.hurrying = running && humanoid.AutoRotate;
-		const pace = !humanoid.AutoRotate ? CIRCLING_SPEED : running ? body.stats.sprint : WALK_SPEED + 2;
+		const usual = running ? body.stats.sprint : WALK_SPEED + 2;
+		const strolls = rest !== undefined ? (rest.sneaks ? SNEAKING_SPEED : STROLLING_SPEED) : usual;
+		const pace = !humanoid.AutoRotate ? CIRCLING_SPEED : strolls;
 		if (pace !== body.pace || boost !== body.boost) {
 			body.pace = pace;
 			body.boost = boost;
@@ -1227,7 +1300,12 @@ export class CrewService {
 
 	/** With nothing to do, they keep an eye on the side the Boss is not looking at. */
 	private lookAround(member: Member, now: number): void {
-		const { body, order } = member;
+		const { body, order, rest } = member;
+		if (rest?.facing !== undefined) {
+			const angle = math.rad(rest.facing);
+			this.combat.face(body, new Vector3(math.sin(angle), 0, -math.cos(angle)));
+			return;
+		}
 		if (order.kind !== "regroup" || member.spot === undefined || now - member.foughtAt < 2) return;
 		const boss = this.fighters.get(bossId(body.setup.owner));
 		if (boss === undefined || boss.root.AssemblyLinearVelocity.Magnitude > 1) return;
@@ -1296,7 +1374,7 @@ export class CrewService {
 			// Once for each errand. Thinking about it again halfway only sends them back and forth.
 			const looks = this.isCareful(member) && member.sheltered !== member.order;
 			member.sheltered = member.order;
-			const route = looks ? this.roundabout(member, from, to) : this.wayTo(from, to);
+			const route = looks ? this.roundabout(member, from, to) : findWay(from, to);
 			member.thinking = false;
 			// A newer order makes this answer meaningless.
 			if (member.order !== order) return;
@@ -1314,16 +1392,9 @@ export class CrewService {
 		});
 	}
 
-	private wayTo(from: Vector3, to: Vector3): Array<Vector3> | undefined {
-		const path = PathfindingService.CreatePath({ AgentRadius: 2, AgentHeight: 5, AgentCanJump: false });
-		const [ok] = pcall(() => path.ComputeAsync(from, to));
-		if (!ok || path.Status !== Enum.PathStatus.Success) return undefined;
-		return path.GetWaypoints().map((waypoint) => waypoint.Position);
-	}
-
 	/** Straight there, or round by either side: whichever shows them least, or keeps them to themselves. */
 	private roundabout(member: Member, from: Vector3, to: Vector3): Array<Vector3> | undefined {
-		const straight = this.wayTo(from, to);
+		const straight = findWay(from, to);
 		if (straight === undefined) return undefined;
 		const middle = from.add(to).div(2);
 		const along = to.sub(from).mul(FLAT);
@@ -1332,8 +1403,8 @@ export class CrewService {
 		const ways = [straight];
 		for (const way of [1, -1]) {
 			const corner = middle.add(aside.mul(way));
-			const first = this.wayTo(from, corner);
-			const second = first !== undefined ? this.wayTo(corner, to) : undefined;
+			const first = findWay(from, corner);
+			const second = first !== undefined ? findWay(corner, to) : undefined;
 			if (first !== undefined && second !== undefined) ways.push([...first, ...second]);
 		}
 		const flat = ways.map((way) => way.map((step) => ({ x: step.X, z: step.Z })));

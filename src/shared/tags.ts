@@ -57,6 +57,9 @@ export const FIGHTERS_FOLDER = "Fighters";
 /** ObjectValue inside each record that points at the character. */
 export const FIGHTER_BODY = "Body";
 
+/** Somebody at home with nothing to do. They have a mood too, but no fight. */
+export const RESIDENT_TAG = "Resident";
+
 export const enum FighterAttribute {
 	/** UserId of the Boss this fighter works for, or 0 for a rival. */
 	Owner = "Owner",

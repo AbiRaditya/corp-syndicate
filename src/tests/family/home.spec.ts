@@ -216,7 +216,9 @@ describe("At the pool hall", () => {
 		lou.injury = 1;
 		const about = whoIsAbout(state);
 		expect(about.map(({ recruit }) => recruit.name)).toEqual(["Lou Kowal", "Frankie Marino"]);
-		expect(about[0].at.seated).toBe(true);
+		expect(about[0].at?.seated).toBe(true);
+		// Whoever is free decides for themselves where to be.
+		expect(about[1].at).toBeUndefined();
 		lou.fellAt = 5;
 		expect(whoIsAbout(state).map(({ recruit }) => recruit.name)).toEqual(["Frankie Marino"]);
 	});

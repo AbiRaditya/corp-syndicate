@@ -1,6 +1,6 @@
 /** What somebody says when the Boss stops to talk. One thing at a time, the one that matters most first. */
 
-import { FamilyState, Recruit } from "shared/family/familyTypes";
+import { FamilyState, Recruit, TraitId } from "shared/family/familyTypes";
 import { bondLine, bondOf, closestTo } from "shared/family/home/bonds";
 import { isReady, offerOf, settleGoal } from "shared/family/home/goals";
 import { Answer, answerConcern, openConcern } from "shared/family/home/trust";
@@ -62,6 +62,38 @@ const DUTY: Record<Recruit["assignment"], ReadonlyArray<string>> = {
 		"I had a plan for today and then I sat down.",
 		"Say the word. Or don't, there's still half a pie.",
 	],
+};
+/** What gives them away, whatever they are doing. */
+const LIKE_THEM: Record<TraitId, ReadonlyArray<string>> = {
+	cautious: [
+		"I like this seat. You can see both doors from it.",
+		"Somebody left a window open. I closed it. Then I checked it.",
+	],
+	quick: [
+		"I've played, I've lost, I've won. What else is there to do here?",
+		"Sit still? I tried that once. Tuesday, I think.",
+	],
+	steady: ["This is my spot. It was my spot yesterday, too.", "Nothing new. That's how I like it."],
+	hothead: ["Did you see that shot? I want a rematch. With everybody.", "I'm calm. This IS me being calm."],
+	loyal: ["You need anything? No? I'll stand here, then.", "Where you go, I go. Within reason. I checked: no limit."],
+	copycat: ["Funny, I was just about to say that.", "I wasn't copying you. I was standing here first, just later."],
+	loner: ["It's quiet over here. It was, anyway.", "Nothing against people. I just like them over there."],
+	grudge: [
+		"I'm not angry. I'm keeping a list. It's a different thing.",
+		"Somebody took my chair in March. I know who. They know I know.",
+	],
+	greedy: ["Just looking at the safe. Looking is free.", "I counted the till. Twice. For fun."],
+	showoff: [
+		"This is my good side. The other one is also my good side.",
+		"Stand there. The light's better on me from there.",
+	],
+	scaredy: ["What was that? Did you hear that? It was the fridge.", "I'm not hiding. I'm standing behind things."],
+	prankster: [
+		"Don't sit on that chair. No reason.",
+		"If somebody asks who put the cue ball in the coffee pot, it was the cat.",
+	],
+	chatterbox: ["So I'm at the bakery, right, and who walks in? Guess. No, guess.", "Quick story. Well. A story."],
+	sleepyhead: ["Mmf. Five more minutes.", "I wasn't asleep. I was resting my whole head."],
 };
 const RESTING: ReadonlyArray<string> = [
 	"It only hurts when I laugh, so be boring for a minute.",
@@ -125,6 +157,7 @@ export function talkTo(state: FamilyState, recruit: Recruit, rng: Rng): Conversa
 	if (tie !== undefined) lines.push(tie);
 	lines.push(story.voice);
 	for (const line of recruit.injury > 0 ? RESTING : DUTY[recruit.assignment]) lines.push(line);
+	for (const line of LIKE_THEM[recruit.trait]) lines.push(line);
 	if (recruit.goalDone === undefined) lines.push(`One day I'm going to ${story.wants}. You'll see.`);
 	return about(pickFresh(state, lines, rng), "nothing");
 }

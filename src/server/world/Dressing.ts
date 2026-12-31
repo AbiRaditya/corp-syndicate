@@ -62,7 +62,7 @@ const FINISHES: Record<Paint, Finish> = {
 	concrete: finish(158, 154, 148, M.Concrete),
 	concreteDark: finish(98, 96, 98, M.Concrete),
 	pavement: finish(162, 158, 156, M.Pavement),
-	asphalt: finish(124, 124, 136, M.Asphalt, { reflectance: 0.06 }),
+	asphalt: finish(124, 124, 136, M.Asphalt, { reflectance: 0.1 }),
 	trim: finish(74, 70, 74, M.Concrete),
 	steel: finish(118, 124, 132, M.DiamondPlate),
 	iron: finish(48, 48, 54, M.Metal),
@@ -84,8 +84,8 @@ const FINISHES: Record<Paint, Finish> = {
 	canvas: finish(150, 134, 112, M.Fabric),
 	toolRed: finish(160, 48, 44, M.SmoothPlastic),
 	ivory: finish(232, 224, 204, M.SmoothPlastic),
-	roadPaint: finish(206, 204, 196, M.SmoothPlastic),
-	roadYellow: finish(218, 168, 62, M.SmoothPlastic),
+	roadPaint: finish(190, 188, 180, M.Asphalt),
+	roadYellow: finish(200, 156, 66, M.Asphalt),
 	puddle: finish(58, 62, 84, M.SmoothPlastic, { reflectance: 0.5, transparency: 0.45 }),
 	glassDark: finish(34, 42, 54, M.SmoothPlastic, { reflectance: 0.16 }),
 	litWarm: finish(152, 106, 66, M.Neon),
@@ -111,6 +111,7 @@ const LAMP_COLORS: Partial<Record<Paint, Color3>> = {
 	neonAmber: Color3.fromRGB(255, 176, 92),
 	litCool: Color3.fromRGB(206, 228, 236),
 	litWarm: Color3.fromRGB(255, 206, 140),
+	felt: Color3.fromRGB(255, 226, 178),
 };
 
 /** Each family's cars, and the stripe on the van parked at their gate. */
@@ -310,22 +311,22 @@ export function dressFactory(index: number, folder: Instance): void {
 }
 
 /**
- * The sun on the horizon: a pink west, a blue east, and lamps that matter.
- * Ambient light stays high so a phone screen outdoors can still read the
- * streets. LightingStyle keeps its default, Soft: it is the cheaper one, and
+ * Just after sunset: a dark blue sky, the last pink in the clouds, and lamps
+ * that do the work. Ambient light stays high enough for a phone screen
+ * outdoors to read the streets. LightingStyle keeps its default, Soft: it is the cheaper one, and
  * only Studio may change it, not scripts.
  */
 function lightCity(): void {
-	Lighting.ClockTime = 17.65;
+	Lighting.ClockTime = 18.05;
 	Lighting.GeographicLatitude = 32;
-	Lighting.Brightness = 2.2;
+	Lighting.Brightness = 1.7;
 	Lighting.GlobalShadows = true;
-	Lighting.Ambient = Color3.fromRGB(158, 146, 160);
-	Lighting.OutdoorAmbient = Color3.fromRGB(180, 168, 186);
-	Lighting.ColorShift_Top = Color3.fromRGB(60, 30, 0);
-	Lighting.EnvironmentDiffuseScale = 0.4;
-	Lighting.EnvironmentSpecularScale = 0.6;
-	Lighting.ExposureCompensation = 0.35;
+	Lighting.Ambient = Color3.fromRGB(108, 100, 118);
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 122, 148);
+	Lighting.ColorShift_Top = Color3.fromRGB(40, 20, 8);
+	Lighting.EnvironmentDiffuseScale = 0.6;
+	Lighting.EnvironmentSpecularScale = 1;
+	Lighting.ExposureCompensation = 0.2;
 	const sky = new Instance("Sky");
 	sky.SunAngularSize = 14;
 	// The stock moon fills half the sky opposite the sunset.
@@ -334,29 +335,30 @@ function lightCity(): void {
 	sky.Parent = Lighting;
 
 	const air = new Instance("Atmosphere");
-	air.Density = 0.33;
+	air.Density = 0.36;
 	air.Offset = 0.08;
-	air.Color = Color3.fromRGB(236, 170, 138);
-	air.Decay = Color3.fromRGB(192, 126, 156);
-	air.Glare = 0.7;
-	air.Haze = 2.8;
+	air.Color = Color3.fromRGB(150, 132, 150);
+	air.Decay = Color3.fromRGB(86, 72, 104);
+	air.Glare = 0.3;
+	air.Haze = 2.2;
 	air.Parent = Lighting;
 
 	const bloom = new Instance("BloomEffect");
-	bloom.Intensity = 0.3;
-	bloom.Size = 14;
-	bloom.Threshold = 1.8;
+	bloom.Intensity = 0.45;
+	bloom.Size = 22;
+	bloom.Threshold = 1.5;
 	bloom.Parent = Lighting;
 
 	const grade = new Instance("ColorCorrectionEffect");
-	grade.Contrast = 0.06;
-	grade.Saturation = 0.05;
+	grade.Contrast = 0.12;
+	grade.Saturation = -0.03;
+	grade.TintColor = Color3.fromRGB(255, 246, 236);
 	grade.Parent = Lighting;
 
 	const clouds = new Instance("Clouds");
-	clouds.Cover = 0.58;
+	clouds.Cover = 0.66;
 	clouds.Density = 0.45;
-	clouds.Color = Color3.fromRGB(236, 176, 176);
+	clouds.Color = Color3.fromRGB(150, 118, 138);
 	clouds.Parent = Workspace.Terrain;
 }
 

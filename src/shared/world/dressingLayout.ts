@@ -292,10 +292,11 @@ function wallLamp(x: number, z: number, y: number, reach: number, light: Lamp): 
 }
 wallLamp(-30, -34, 14.6, 5, { range: 42, brightness: 3.5, toward: "down" });
 wallLamp(30, -51, 14.6, -5, { range: 42, brightness: 3.5, toward: "down" });
+wallLamp(-24, -80, 14.6, 5, { range: 42, brightness: 3.5, toward: "down" });
 
 // ── Striped pillars: yellow comes from the block, the black bands from here ─
 for (const block of DISTRICT_BLOCKS) {
-	const isPillar = block.look === "stripe" && block.name !== "LookoutLeg";
+	const isPillar = block.look === "stripe" && block.name.find("Pillar")[0] !== undefined;
 	if (!isPillar) continue;
 	for (const y of [2.6, 6.6, 10.6]) {
 		s.put(
@@ -400,9 +401,16 @@ const RACK: ReadonlyArray<readonly [number, number, Paint]> = [
 ];
 for (const [row, across, paint] of RACK) {
 	// Set at an angle, so the triangle shows both from the road and from the van.
-	roofSign.ball("RackBall", paint, 34 + across * 1.2, 27.4 - row * 2.9, -106 + across * 1.2, 3.1);
+	roofSign.ball("RackBall", paint, 34 + across * 1.2, 27.4 - row * 2.9, -106 + across * 1.2, 3.1, {
+		unless: "street/sign rack",
+	});
 }
-roofSign.put("RackCue", "wood", [35.2, 35.6], [-117, -96], [24, 24.5], { shape: "tubeZ", turn: [24, 45, 0] });
+roofSign.put("RackCue", "wood", [35.2, 35.6], [-117, -96], [24, 24.5], {
+	shape: "tubeZ",
+	turn: [24, 45, 0],
+	unless: "street/sign rack",
+});
+roofSign.stand("street/sign rack", "W", [32.4, 34.6], [-114.5, -97.5], [19.6, 31.4]);
 
 s.put("PoolFloor", "woodDark", [32, 84], [-135, -78], [0, 0.08]);
 s.panel("Wainscot", "wood", "N", -78, [32, 84], [0, 5.5]);
@@ -419,7 +427,10 @@ for (const slate of DISTRICT_BLOCKS) {
 	const unless = "hall/lamp";
 	s.put("TableShade", "felt", [x - 1.4, x + 1.4], [z - 3.6, z + 3.6], [9.4, 10.2], { unless });
 	s.put("TableLamp", "litWarm", [x - 1.1, x + 1.1], [z - 3.3, z + 3.3], [9.2, 9.4], { unless });
-	s.stand(unless, "S", [x - 1.1, x + 1.1], [z - 3.7, z + 3.7], [9.2, 17.9]);
+	s.stand(unless, "S", [x - 1.1, x + 1.1], [z - 3.7, z + 3.7], [9.2, 17.9], {
+		paint: "felt",
+		light: { range: 17, brightness: 1.3, toward: "down" },
+	});
 }
 s.put("TubeLight", "litCool", [40, 76], [-106.4, -105.6], [17.3, 17.7], {
 	light: { range: 50, brightness: 2.6, toward: "down" },

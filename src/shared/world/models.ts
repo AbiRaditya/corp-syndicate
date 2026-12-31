@@ -14,6 +14,7 @@ export type ModelId =
 	| "street/pallet"
 	| "street/drum"
 	| "street/sign hall"
+	| "street/sign rack"
 	| "building/window"
 	| "building/hall door"
 	| "building/cornice"
@@ -61,6 +62,7 @@ export const MODELS: Record<ModelId, Credit> = {
 	"street/pallet": OWN,
 	"street/drum": OWN,
 	"street/sign hall": OWN,
+	"street/sign rack": OWN,
 	"building/window": OWN,
 	"building/hall door": OWN,
 	"building/cornice": OWN,

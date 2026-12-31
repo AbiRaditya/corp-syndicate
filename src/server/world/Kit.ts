@@ -107,7 +107,7 @@ export function modelFor(piece: Piece, at: CFrame, color?: Color3): BasePart | M
 	if (hung === true) {
 		const own = sizeOf(kind);
 		const depth = own.Z * (size.Y / own.Y);
-		frame = frame.mul(new CFrame(0, 0, (depth - size.Z) / 2 - depth * 0.2));
+		frame = frame.mul(new CFrame(0, 0, (depth - size.Z) / 2));
 		size = new Vector3(size.X, size.Y, depth);
 	}
 	const made = fromKit(model, size, frame, color);

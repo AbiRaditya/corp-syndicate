@@ -8,6 +8,8 @@ import {
 	AIR_GRAVITY,
 	bump,
 	drive,
+	FeelName,
+	FEELS,
 	flightPitch,
 	headingOf,
 	landing,
@@ -25,6 +27,8 @@ const Workspace = game.GetService("Workspace");
 
 /** Set by the server while somebody is at the wheel: the fastest it goes, in studs a second. */
 export const DRIVE_TOP = "DriveTop";
+/** Whose handling it has. Without one it drives like anything else on wheels. */
+export const DRIVE_FEEL = "DriveFeel";
 /** Which way it points, in radians, how fast, how far it slides and where the wheels point. Both screens keep these in step. */
 export const DRIVE_YAW = "DriveYaw";
 export const DRIVE_SPEED = "DriveSpeed";
@@ -46,6 +50,7 @@ export const DRIVE_FALL = "DriveFall";
 /** Everything there is to wipe when somebody gets out. */
 export const DRIVE_MARKS = [
 	DRIVE_TOP,
+	DRIVE_FEEL,
 	DRIVE_YAW,
 	DRIVE_SPEED,
 	DRIVE_SLIDE,
@@ -96,7 +101,7 @@ export function isHeld(player: Player, pedal: Pedal): boolean {
 
 const STEP = 1 / 60;
 const FLAT = new Vector3(1, 0, 1);
-const FEELS = 9;
+const REACHES = 9;
 /** The middle of whoever drives, above the ground, and how far the wheels reach below that. */
 const RIDE = 3;
 const SPRING = 1;
@@ -118,10 +123,6 @@ below.FilterType = Enum.RaycastFilterType.Exclude;
 
 /** A thumb resting on the stick is not steering yet. */
 const DEAD = 0.14;
-/** Up to five degrees out of a corner, three forward under braking and a little back when pulling away. */
-const LEANS = 0.087;
-const DIPS = 0.055;
-const SQUATS = 0.022;
 /** An impact rocks it too, and pitches the nose. */
 const ROCKS = 0.3;
 const NODS = 0.06;
@@ -146,7 +147,7 @@ function slopeUnder(root: BasePart, middle: number): { readonly steep: number; r
 	const look = root.CFrame.LookVector;
 	const under = (way: number) => {
 		const from = root.Position.add(look.mul(way * AXLE)).add(new Vector3(0, LOOKS_FROM, 0));
-		const hit = Workspace.Raycast(from, new Vector3(0, -FEELS - LOOKS_FROM, 0), below);
+		const hit = Workspace.Raycast(from, new Vector3(0, -REACHES - LOOKS_FROM, 0), below);
 		if (hit === undefined || hit.Normal.Y < STEEPEST) return undefined;
 		return math.abs(hit.Position.Y - middle) < AXLE * STEPS ? hit.Position.Y : undefined;
 	};
@@ -185,6 +186,7 @@ function simulate(player: Player): void {
 		brake: isHeld(player, "Brake"),
 		hand: isHeld(player, "Hand"),
 	};
+	const feel = FEELS[(root.GetAttribute(DRIVE_FEEL) as FeelName | undefined) ?? "plain"];
 	const velocity = root.AssemblyLinearVelocity;
 	const flat = velocity.mul(FLAT);
 	const off = flat.Magnitude > 0.5 ? wrapAngle(yawTowards(flat) - before.yaw) : 0;
@@ -192,12 +194,12 @@ function simulate(player: Player): void {
 	const falls = root.GetAttribute(DRIVE_SLOPE) as Vector3 | undefined;
 	const slope = falls !== undefined ? math.max(0, falls.Dot(headingOf(before.yaw))) : undefined;
 	below.FilterDescendantsInstances = [character];
-	const ground = Workspace.Raycast(root.Position, new Vector3(0, -FEELS, 0), below);
+	const ground = Workspace.Raycast(root.Position, new Vector3(0, -REACHES, 0), below);
 	const solid = ground !== undefined && ground.Normal.Y > STEEPEST;
 	const near = solid && ground.Distance < RIDE + SPRING;
 	// In the air it goes on the way it left, whatever the pedals do.
 	const flying = !near && math.abs(velocity.Y) > 2 && slope === undefined;
-	const after = flying ? { ...motion, braking: pedals.brake } : drive(motion, pedals, { top, slope }, STEP);
+	const after = flying ? { ...motion, braking: pedals.brake } : drive(motion, pedals, { top, slope, feel }, STEP);
 	root.SetAttribute(DRIVE_YAW, after.yaw);
 	root.SetAttribute(DRIVE_SPEED, after.speed);
 	root.SetAttribute(DRIVE_SLIDE, after.slide);
@@ -235,7 +237,7 @@ function simulate(player: Player): void {
 	}
 	if (grounded) kick += landing(fell);
 	fell = grounded ? 0 : math.max(fell, -velocity.Y);
-	const body = springs({ sag, pace }, kick, STEP);
+	const body = springs({ sag, pace }, kick, STEP, feel);
 	sag = body.sag;
 	pace = body.pace;
 	if (grounded) {
@@ -251,8 +253,8 @@ function simulate(player: Player): void {
 	const quick = math.clamp(after.speed / top, -1, 1);
 	// The body leans out of a corner, and the nose dips under braking.
 	const braking = grounded && (pedals.brake || pedals.hand) && quick > 0.08;
-	const nose = braking ? -DIPS : grounded && pedals.gas && quick > 0.02 && quick < 0.7 ? SQUATS : 0;
-	const sway = CFrame.Angles(nose - sag * NODS, 0, grounded ? after.wheel * quick * LEANS : 0);
+	const nose = braking ? -feel.dips : grounded && pedals.gas && quick > 0.02 && quick < 0.7 ? feel.squats : 0;
+	const sway = CFrame.Angles(nose - sag * NODS, 0, grounded ? after.wheel * quick * feel.leans : 0);
 	const wanted = CFrame.fromMatrix(new Vector3(), along.Cross(normal), normal, along.mul(-1)).mul(sway);
 	const [axis, angle] = wanted.mul(root.CFrame.Rotation.Inverse()).ToAxisAngle();
 	root.AssemblyAngularVelocity = axis.mul(math.clamp(angle * (grounded ? TILTS : AIR_TILTS), -TURN_MOST, TURN_MOST));

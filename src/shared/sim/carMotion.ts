@@ -2,22 +2,13 @@
 
 /** Quick enough to fly right over the scrap in the tow yard. */
 export const LAUNCH_SPEED = 30;
-const SPEEDS_UP = 26;
-const BRAKES = 46;
 const HANDBRAKES = 20;
 /** While the tail is out the tires slip more than they stop, and gas keeps it going. */
 const SLIDE_BRAKES = 9;
 const SLIDE_GAS = 4;
-const ROLLS_OUT = 9;
 const REVERSE = -13;
 /** Below this it stands, and a fresh press on the brake backs up. */
 export const AT_REST = 1.2;
-/** Radius of the tightest turn, and how much wider every bit of speed makes it. */
-const TIGHTEST = 7;
-const WIDENS = 0.012;
-/** How quickly the wheels follow a key or a thumb, and straighten again. */
-const WHEEL_TURNS = 7;
-const WHEEL_RETURNS = 11;
 /** The back only steps out above this speed, this fast and this far. */
 export const SLIDE_SPEED = 13;
 const STEPS_OUT = 1.5;
@@ -26,6 +17,61 @@ const MOST_SLIDE = 0.62;
 const GRIP = 6;
 /** Sideways tires cost speed. */
 const SCRUBS = 7;
+
+/** What sets one car apart from another. */
+export interface Feel {
+	readonly speedsUp: number;
+	readonly brakes: number;
+	readonly rollsOut: number;
+	/** Radius of the tightest turn, and how much wider every bit of speed makes it. */
+	readonly tightest: number;
+	readonly widens: number;
+	/** How quickly the wheels follow a key or a thumb, and straighten again. */
+	readonly wheelTurns: number;
+	readonly wheelReturns: number;
+	/** How stiff the suspension is, and how soon it is still again. */
+	readonly springs: number;
+	readonly damps: number;
+	/** In radians: out of a corner, forward under braking, and back when pulling away. */
+	readonly leans: number;
+	readonly dips: number;
+	readonly squats: number;
+}
+
+/** Anything on wheels, unless it has a feel of its own. */
+export const PLAIN: Feel = {
+	speedsUp: 26,
+	brakes: 46,
+	rollsOut: 9,
+	tightest: 7,
+	widens: 0.012,
+	wheelTurns: 7,
+	wheelReturns: 11,
+	springs: 190,
+	damps: 13,
+	leans: 0.087,
+	dips: 0.055,
+	squats: 0.022,
+};
+
+/** Two tons of saloon on soft springs. Just as fast, and in no hurry to get there. */
+export const ALDERMAN: Feel = {
+	speedsUp: 19,
+	brakes: 40,
+	rollsOut: 6.5,
+	tightest: 7.8,
+	widens: 0.0135,
+	wheelTurns: 5,
+	wheelReturns: 8,
+	springs: 88,
+	damps: 6.4,
+	leans: 0.125,
+	dips: 0.08,
+	squats: 0.045,
+};
+
+export type FeelName = "plain" | "alderman";
+export const FEELS: Record<FeelName, Feel> = { plain: PLAIN, alderman: ALDERMAN };
 
 export function wrapAngle(angle: number): number {
 	return math.atan2(math.sin(angle), math.cos(angle));
@@ -76,6 +122,7 @@ export interface Tune {
 	readonly top: number;
 	/** Without an engine only the floor moves it: this much, along its nose. */
 	readonly slope?: number;
+	readonly feel?: Feel;
 }
 
 function towards(from: number, to: number, by: number): number {
@@ -83,39 +130,41 @@ function towards(from: number, to: number, by: number): number {
 }
 
 /** Radians a second at this speed with the wheel hard over. Tight when slow, steadier when fast. */
-export function turnRate(speed: number): number {
-	return speed / (TIGHTEST + WIDENS * speed * speed);
+export function turnRate(speed: number, feel = PLAIN): number {
+	return speed / (feel.tightest + feel.widens * speed * speed);
 }
 
-function nextSpeed(motion: Motion, pedals: Pedals, backing: boolean, { top, slope }: Tune, seconds: number): number {
+function nextSpeed(motion: Motion, pedals: Pedals, backing: boolean, tune: Tune, seconds: number): number {
 	const { speed, slide } = motion;
+	const { top, slope, feel = PLAIN } = tune;
 	const rolls = slope !== undefined;
-	if (backing) return towards(speed, REVERSE, SPEEDS_UP * seconds);
-	if (pedals.brake) return towards(speed, 0, BRAKES * seconds);
+	if (backing) return towards(speed, REVERSE, feel.speedsUp * seconds);
+	if (pedals.brake) return towards(speed, 0, feel.brakes * seconds);
 	if (pedals.hand) {
 		const out = math.abs(slide) > 0.05 || (speed > SLIDE_SPEED && math.abs(motion.wheel) > 0.2);
 		return towards(speed, 0, (out ? (pedals.gas && !rolls ? SLIDE_GAS : SLIDE_BRAKES) : HANDBRAKES) * seconds);
 	}
 	const scrubbed = towards(speed, 0, math.abs(slide) * SCRUBS * seconds);
 	if (rolls) return math.min(top, scrubbed + slope * seconds);
-	if (!pedals.gas) return towards(scrubbed, 0, ROLLS_OUT * seconds);
+	if (!pedals.gas) return towards(scrubbed, 0, feel.rollsOut * seconds);
 	// Decisive from a standstill, and gentler near the top.
-	if (scrubbed < 0) return towards(scrubbed, 0, BRAKES * seconds);
-	return towards(scrubbed, top, SPEEDS_UP * (1 - 0.45 * math.clamp(scrubbed / top, 0, 1)) * seconds);
+	if (scrubbed < 0) return towards(scrubbed, 0, feel.brakes * seconds);
+	return towards(scrubbed, top, feel.speedsUp * (1 - 0.45 * math.clamp(scrubbed / top, 0, 1)) * seconds);
 }
 
 /** One step of driving. */
 export function drive(motion: Motion, pedals: Pedals, tune: Tune, seconds: number): Motion {
+	const { feel = PLAIN } = tune;
 	const powered = tune.slope === undefined;
 	const pressed = pedals.brake && !motion.braking;
 	const parked = motion.parked && !(motion.braking && !pedals.brake);
 	const resting = math.abs(motion.speed) < AT_REST;
 	const backing = powered && pedals.brake && (motion.backing || (pressed && (resting || motion.speed < 0)));
-	const easing = math.abs(pedals.steer) < math.abs(motion.wheel) ? WHEEL_RETURNS : WHEEL_TURNS;
+	const easing = math.abs(pedals.steer) < math.abs(motion.wheel) ? feel.wheelReturns : feel.wheelTurns;
 	const wheel = towards(motion.wheel, math.clamp(pedals.steer, -1, 1), easing * seconds);
 	if (parked) return { ...motion, speed: 0, slide: 0, wheel, braking: pedals.brake, backing: false, parked };
 	const speed = nextSpeed(motion, pedals, backing, tune, seconds);
-	let turn = -wheel * turnRate(speed) * seconds;
+	let turn = -wheel * turnRate(speed, feel) * seconds;
 	let { slide } = motion;
 	if (pedals.hand && speed > SLIDE_SPEED && math.abs(wheel) > 0.2) {
 		// The nose swings in while the car keeps going the way it went.
@@ -183,8 +232,6 @@ export function flightPitch(rising: number, speed: number): number {
 
 // ── Suspension ─────────────────────────────────────────────────────────────
 
-const SPRINGS = 190;
-const DAMPS = 13;
 const MOST_SAG = 0.9;
 
 export interface Springs {
@@ -194,8 +241,8 @@ export interface Springs {
 }
 
 /** It gives way, comes back a little too far, and is still again. */
-export function springs({ sag, pace }: Springs, kick: number, seconds: number): Springs {
-	const quick = pace + kick + (-SPRINGS * sag - DAMPS * (pace + kick)) * seconds;
+export function springs({ sag, pace }: Springs, kick: number, seconds: number, feel = PLAIN): Springs {
+	const quick = pace + kick + (-feel.springs * sag - feel.damps * (pace + kick)) * seconds;
 	const after = math.clamp(sag + quick * seconds, -MOST_SAG / 2, MOST_SAG);
 	if (math.abs(after) < 0.004 && math.abs(quick) < 0.06) return { sag: 0, pace: 0 };
 	return { sag: after, pace: quick };

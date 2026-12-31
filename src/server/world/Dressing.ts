@@ -317,16 +317,16 @@ export function dressFactory(index: number, folder: Instance): void {
  * only Studio may change it, not scripts.
  */
 function lightCity(): void {
-	Lighting.ClockTime = 18.05;
+	Lighting.ClockTime = 17.95;
 	Lighting.GeographicLatitude = 32;
-	Lighting.Brightness = 1.7;
+	Lighting.Brightness = 2;
 	Lighting.GlobalShadows = true;
-	Lighting.Ambient = Color3.fromRGB(108, 100, 118);
-	Lighting.OutdoorAmbient = Color3.fromRGB(128, 122, 148);
+	Lighting.Ambient = Color3.fromRGB(134, 126, 146);
+	Lighting.OutdoorAmbient = Color3.fromRGB(172, 164, 194);
 	Lighting.ColorShift_Top = Color3.fromRGB(40, 20, 8);
 	Lighting.EnvironmentDiffuseScale = 0.6;
 	Lighting.EnvironmentSpecularScale = 1;
-	Lighting.ExposureCompensation = 0.2;
+	Lighting.ExposureCompensation = 0.35;
 	const sky = new Instance("Sky");
 	sky.SunAngularSize = 14;
 	// The stock moon fills half the sky opposite the sunset.

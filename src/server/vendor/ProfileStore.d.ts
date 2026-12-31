@@ -39,6 +39,8 @@ declare namespace ProfileStore {
 	/** "Access" means saves are real. In an unpublished place they last until the server closes. */
 	const DataStoreState: "NotReady" | "NoInternet" | "NoAccess" | "Access";
 	const OnError: Signal<[message: string, storeName: string, profileKey: string]>;
+	/** True after several failures in a short time, false once they stop. */
+	const OnCriticalToggle: Signal<[isCritical: boolean]>;
 	function New<T extends object>(name: string, template: T): Store<T>;
 }
 

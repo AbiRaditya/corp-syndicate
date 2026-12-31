@@ -13,7 +13,6 @@ import {
 	LAST_SEATS,
 	Pay,
 	priceTag,
-	SAVE_VERSION,
 	SEATS,
 	titleCase,
 } from "shared/family/familyRules";
@@ -257,15 +256,4 @@ export function connect(state: FamilyState, line: Agreement | undefined): string
 	works.line = line;
 	works.moved = true;
 	return undefined;
-}
-
-/** Bring an older save up to date. Nothing that was already earned has to be earned again. */
-export function bringUpToDate(state: FamilyState): void {
-	const old = state as Partial<Pick<FamilyState, "works" | "chapters">> & FamilyState;
-	if (old.chapters === undefined) state.chapters = {};
-	if (old.works !== undefined) return;
-	state.version = SAVE_VERSION;
-	state.works = newWorks();
-	// Rosa had already left them the token, so she keeps her word.
-	if (state.metNell === true || tokenNeeds(state).size() === 0) state.works.agreements.introduction = true;
 }

@@ -1,19 +1,11 @@
 import { beforeEach, describe, expect, it } from "../framework";
 import { build, knownFamily, plainFace } from "../people";
-import { assign, capacity, Cost, findRecruit, hire, SAVE_VERSION, treat } from "shared/family/familyRules";
+import { bringUpToDate, STEP_COUNT } from "shared/family/saves";
+import { assign, blankFamily, capacity, Cost, findRecruit, hire, SAVE_VERSION, treat } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
 import { canMeetNell } from "shared/family/gear";
 import { applyOutcome, lineupOf, Outcome } from "shared/family/operations";
-import {
-	bringUpToDate,
-	connect,
-	leadTo,
-	pinProject,
-	projectNeeds,
-	startProject,
-	workAhead,
-	workOf,
-} from "shared/family/projects";
+import { connect, leadTo, pinProject, projectNeeds, startProject, workAhead, workOf } from "shared/family/projects";
 import { Rng } from "shared/rng";
 
 let state: FamilyState;
@@ -231,11 +223,46 @@ describe("Older saves", () => {
 	});
 
 	it("keep the token they were already given", () => {
+		state.version = 1;
 		(state as unknown as { works?: unknown }).works = undefined;
 		bringUpToDate(state);
 		expect(canMeetNell(state)).toBe(true);
 		const works = state.works;
 		bringUpToDate(state);
 		expect(state.works === works).toBe(true);
+	});
+
+	it("have a step for every version there has been", () => {
+		expect(STEP_COUNT).toBe(SAVE_VERSION - 1);
+	});
+
+	it("get every field that was added since, and keep the rest", () => {
+		const before = state.recruits[0].name;
+		const save = state as unknown as Record<string, unknown>;
+		const recruit = state.recruits[0] as unknown as Record<string, unknown>;
+		state.cash = 1234;
+		for (const [key] of pairs(blankFamily("Test") as unknown as Record<string, unknown>)) {
+			if (!["cash", "recruits", "name"].includes(key as string)) save[key as string] = undefined;
+		}
+		save.version = 2;
+		recruit.deeds = undefined;
+		recruit.trust = undefined;
+		bringUpToDate(state);
+		for (const [key] of pairs(blankFamily("Test") as unknown as Record<string, unknown>)) {
+			if (save[key as string] === undefined) throw `${key} is missing`;
+		}
+		expect(state.cash).toBe(1234);
+		expect(state.recruits[0].name).toBe(before);
+		expect(state.recruits[0].deeds.shifts).toBe(0);
+		expect(state.version).toBe(SAVE_VERSION);
+	});
+
+	it("never share what they were given", () => {
+		const other = blankFamily("Other");
+		(state as unknown as { jewelry?: unknown }).jewelry = undefined;
+		(other as unknown as { jewelry?: unknown }).jewelry = undefined;
+		bringUpToDate(state);
+		bringUpToDate(other);
+		expect(state.jewelry === other.jewelry).toBe(false);
 	});
 });

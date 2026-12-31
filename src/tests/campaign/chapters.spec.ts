@@ -14,7 +14,7 @@ import { leadAfter } from "shared/campaign/next";
 import { hire } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
 import { applyOutcome, lineupOf, Outcome } from "shared/family/operations";
-import { bringUpToDate } from "shared/family/projects";
+import { bringUpToDate } from "shared/family/saves";
 import { Rng } from "shared/rng";
 import { MOST_TEXT } from "shared/tags";
 

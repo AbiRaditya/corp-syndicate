@@ -19,7 +19,7 @@ import { JobService } from "server/services/JobService";
 import { RaidService } from "server/services/RaidService";
 import { readAsk } from "shared/family/pool/view";
 import { RemoteGuard } from "server/services/RemoteGuard";
-import { openSave } from "server/services/SaveService";
+import { onSavingTrouble, openSave } from "server/services/SaveService";
 import { ShopService } from "server/services/ShopService";
 import { StageService } from "server/services/StageService";
 import { VisitService } from "server/services/VisitService";
@@ -393,6 +393,12 @@ for (const player of Players.GetPlayers()) {
 Players.PlayerAdded.Connect(onJoin);
 Players.PlayerRemoving.Connect(onLeave);
 for (const player of Players.GetPlayers()) task.spawn(onJoin, player);
+onSavingTrouble((failing) => {
+	const news = failing
+		? "Roblox has trouble saving right now. Stay a little longer, or your latest progress may be lost"
+		: "Saving works again";
+	for (const family of families.all()) tell(family, news);
+});
 
 let elapsed = 0;
 RunService.Heartbeat.Connect((dt) => {

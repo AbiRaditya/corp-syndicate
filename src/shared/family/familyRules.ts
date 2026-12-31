@@ -35,7 +35,7 @@ import { newRecord } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
 import { Business } from "shared/world/districtLayout";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const MAX_LEVEL = 7;
 export const VETERAN_LEVEL = 4;
 export const HIRE_COST = 300;
@@ -120,30 +120,37 @@ const FIRST_WEAPON: Record<Specialty, MeleeId> = {
 	fixer: "crowbar",
 };
 
-function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
-	const recruit: Recruit = {
-		...face,
-		id: state.nextId,
-		hiredAt: now,
+/** What everybody starts with on the day they join. */
+export function freshStart() {
+	return {
 		points: 0,
 		discovered: 0,
 		melee: 0,
 		firearms: 0,
-		weapon: FIRST_WEAPON[face.specialty],
-		assignment: "reserve",
+		assignment: "reserve" as Assignment,
 		level: 1,
 		managed: 0,
-		perks: [],
+		perks: new Array<string>(),
 		invested: 0,
-		kit: { owned: [] },
+		kit: { owned: [] } as Recruit["kit"],
 		injury: 0,
 		jobs: 0,
 		raids: 0,
 		rescues: 0,
 		earned: 0,
-		memories: [],
-		trust: {},
-		deeds: { contracts: [], shifts: 0, garageShifts: 0, won: 0 },
+		memories: [] as Recruit["memories"],
+		trust: {} as Recruit["trust"],
+		deeds: { contracts: [], shifts: 0, garageShifts: 0, won: 0 } as Recruit["deeds"],
+	};
+}
+
+function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
+	const recruit: Recruit = {
+		...face,
+		...freshStart(),
+		id: state.nextId,
+		hiredAt: now,
+		weapon: FIRST_WEAPON[face.specialty],
 	};
 	remember(recruit, { kind: "hired", text: "Joined the family", at: now });
 	state.nextId += 1;
@@ -162,9 +169,9 @@ function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
 	return recruit;
 }
 
-/** A new family: two people who already know each other, and a pool hall. Two more join after the first job. */
-export function newFamily(name: string, now: number, rng: Rng): FamilyState {
-	const state: FamilyState = {
+/** A family with nobody in it yet, and every field a save has to have. */
+export function blankFamily(name: string): FamilyState {
+	return {
 		version: SAVE_VERSION,
 		name,
 		cash: STARTING_CASH,
@@ -212,6 +219,11 @@ export function newFamily(name: string, now: number, rng: Rng): FamilyState {
 		paid: [],
 		rescueLesson: false,
 	};
+}
+
+/** A new family: two people who already know each other, and a pool hall. Two more join after the first job. */
+export function newFamily(name: string, now: number, rng: Rng): FamilyState {
+	const state = blankFamily(name);
 	const { pair, memory } = firstPair(state, rng);
 	for (const face of pair) enlist(state, face, now).assignment = "field";
 	state.sharedMemory = memory;

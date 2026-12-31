@@ -7,7 +7,7 @@
 import ProfileStore from "server/vendor/ProfileStore";
 import { FamilyState } from "shared/family/familyTypes";
 import { newFamily, SAVE_VERSION } from "shared/family/familyRules";
-import { bringUpToDate } from "shared/family/projects";
+import { bringUpToDate } from "shared/family/saves";
 import { SAVE_ROUND } from "shared/family/testRound";
 import { Rng } from "shared/rng";
 import { RaidOutcome } from "shared/raid/settlement";
@@ -57,6 +57,11 @@ export function savesAreReal(): boolean {
 	return ProfileStore.DataStoreState === "Access";
 }
 
+/** Hear when Roblox stops storing saves for a while, and when it does again. */
+export function onSavingTrouble(tell: (failing: boolean) => void): void {
+	ProfileStore.OnCriticalToggle.Connect(tell);
+}
+
 /** Yields. Undefined when the family could not be opened, so the player must not play. */
 export function openSave(player: Player): OpenSave | undefined {
 	waitForStore();
@@ -72,7 +77,14 @@ export function openSave(player: Player): OpenSave | undefined {
 	if (player.UserId > 0) profile.AddUserId(player.UserId);
 	const now = Workspace.GetServerTimeNow();
 	const state = profile.Data.family ?? newFamily(player.DisplayName, now, new Rng(os.clock() * 1e6 + player.UserId));
-	bringUpToDate(state);
+	const [ready, problem] = pcall(() => bringUpToDate(state));
+	if (!ready) {
+		// Put back exactly what was loaded, so a fixed version of the game can still open it.
+		warn(`[Save] ${keyOf(player.UserId)} could not be brought up to date: ${problem}`);
+		profile.Data.family = profile.LastSavedData.family;
+		profile.EndSession();
+		return undefined;
+	}
 	profile.Data.family = state;
 	let closing = false;
 	profile.OnSessionEnd.Connect(() => {
@@ -108,8 +120,8 @@ export function peek(id: number): FamilyState | "online" | undefined {
 	const profile = store.GetAsync(keyOf(id));
 	if (profile?.Data.family === undefined || profile.Data.family.version > SAVE_VERSION) return undefined;
 	if (profile.Session !== undefined) return "online";
-	bringUpToDate(profile.Data.family);
-	return profile.Data.family;
+	const { family } = profile.Data;
+	return pcall(() => bringUpToDate(family))[0] ? family : undefined;
 }
 
 /** Try something with Roblox's services a few times. Yields. */

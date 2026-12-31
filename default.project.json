@@ -16,6 +16,11 @@
 			"$className": "ServerStorage",
 			"TSTests": {
 				"$path": "out/tests"
+			},
+			"Kit": {
+				"$path": {
+					"optional": "assets/kit.rbxm"
+				}
 			}
 		},
 		"ReplicatedStorage": {
@@ -58,6 +63,14 @@
 				"SignalBehavior": "Deferred",
 				"AuthorityMode": {
 					"Enum": 0
+				}
+			}
+		},
+		"MaterialService": {
+			"$className": "MaterialService",
+			"Ironvale": {
+				"$path": {
+					"optional": "assets/materials.rbxm"
 				}
 			}
 		},

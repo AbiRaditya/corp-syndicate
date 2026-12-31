@@ -1,10 +1,12 @@
 /** Stand-in bodies and weapons, built from parts until there is real art. */
 
+import { partsOf, wear } from "server/world/Kit";
 import { WeaponId } from "shared/combat/weapons";
 import { dressBody } from "shared/family/wardrobe/dress";
 import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 import { drawOutfit, Outfit } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
+import { ModelId } from "shared/world/models";
 
 const Players = game.GetService("Players");
 const PhysicsService = game.GetService("PhysicsService");
@@ -92,6 +94,14 @@ const PIECES: Record<WeaponId, ReadonlyArray<Piece>> = {
 	],
 };
 
+/** [model, size, offset from the grip], for weapons that have a finished one. */
+const LOOKS: Partial<Record<WeaponId, readonly [ModelId, Vector3, Vector3]>> = {
+	bat: ["weapon/bat", new Vector3(0.36, 3.4, 0.36), new Vector3(0, 1.3, 0)],
+	crowbar: ["weapon/crowbar", new Vector3(0.24, 2.9, 0.75), new Vector3(0, 1.15, -0.2)],
+	pistol: ["weapon/pistol", new Vector3(0.26, 0.95, 1.4), new Vector3(0, 0.12, -0.35)],
+	shotgun: ["weapon/shotgun", new Vector3(0.32, 0.8, 4.2), new Vector3(0, 0.05, -0.5)],
+};
+
 /** Weld a weapon into the right hand, replacing whatever was there. */
 export function showWeapon(character: Model, weapon: WeaponId, visible: boolean): void {
 	character.FindFirstChild("Weapon")?.Destroy();
@@ -101,7 +111,13 @@ export function showWeapon(character: Model, weapon: WeaponId, visible: boolean)
 	const at = hand.CFrame.mul(grip?.CFrame ?? CFrame.Angles(math.rad(-90), 0, 0));
 	const model = new Instance("Model");
 	model.Name = "Weapon";
-	for (const [size, offset, color] of PIECES[weapon]) {
+	const look = LOOKS[weapon];
+	const made =
+		look !== undefined
+			? wear(look[0], look[1], hand, hand.CFrame.ToObjectSpace(at).mul(new CFrame(look[2])))
+			: undefined;
+	if (made !== undefined) for (const part of partsOf(made)) part.Parent = model;
+	for (const [size, offset, color] of made === undefined ? PIECES[weapon] : []) {
 		const part = new Instance("Part");
 		part.Size = size;
 		part.Color = color;

@@ -1,6 +1,7 @@
 /** Turns the sketches of the freight yard and the railway into parts. Nothing made here can be bumped into. */
 
 import { drawCar } from "server/world/Dressing";
+import { isReplaced, middleOf, modelFor, partsOf } from "server/world/Kit";
 import { buildBlock, buildSign } from "server/world/WorldBuilder";
 import { Board, isYardPaint, YardPaint } from "shared/jobs/yardPaints";
 import { Lamp, Piece, Shape, Side } from "shared/world/dressingLayout";
@@ -103,7 +104,16 @@ function addLamp(part: BasePart, { range, brightness, toward }: Lamp): void {
 
 /** Pieces around `origin`, as loose parts. */
 export function drawPieces(pieces: ReadonlyArray<Piece>, origin: CFrame): Array<BasePart> {
-	return pieces.map((piece) => {
+	const parts = new Array<BasePart>();
+	for (const piece of pieces) {
+		if (isReplaced(piece)) continue;
+		const made = modelFor(piece, origin.mul(middleOf(piece)));
+		if (made !== undefined) {
+			const all = partsOf(made);
+			if (piece.light !== undefined && all.size() > 0) addLamp(all[0], piece.light);
+			for (const part of all) parts.push(part);
+			continue;
+		}
 		const part = piece.shape.sub(1, 5) === "wedge" ? new Instance("WedgePart") : new Instance("Part");
 		if (part.IsA("Part")) {
 			if (piece.shape === "ball") part.Shape = Enum.PartType.Ball;
@@ -124,8 +134,9 @@ export function drawPieces(pieces: ReadonlyArray<Piece>, origin: CFrame): Array<
 		part.Size = sizeOf(piece);
 		part.CFrame = origin.mul(frameOf(piece));
 		if (piece.light !== undefined) addLamp(part, piece.light);
-		return part;
-	});
+		parts.push(part);
+	}
+	return parts;
 }
 
 /** The same, kept together so they move as one about `origin`. */

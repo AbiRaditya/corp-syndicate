@@ -2,6 +2,7 @@
 
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
+import { partsOf, wear } from "server/world/Kit";
 import { ActionResult, distance, LootBoard, LootItem, LootKind, Point } from "shared/carry/carryRules";
 import { PICKUP_REACH } from "shared/config/balance";
 import { Shutter } from "shared/crew/tasks";
@@ -11,6 +12,7 @@ import { dollars } from "shared/family/familyRules";
 import { CRATE_VALUE, JEWELRY_VALUE } from "shared/raid/raidEconomy";
 import { LootPile, LootPlace } from "shared/raid/raidRules";
 import { FighterAttribute, LootAttribute, LOOT_TAG } from "shared/tags";
+import { ModelId } from "shared/world/models";
 import { JEWELRY_SPOT, SAFE_SPOTS, Spot, TILL_SPOTS, VAN_DROP } from "shared/world/districtLayout";
 import { SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
@@ -39,6 +41,8 @@ const HOLD: Record<LootKind, CFrame> = {
 	crate: new CFrame(0, 0.2, -2.6),
 	jewel: new CFrame(0, 0.2, -1.8),
 };
+/** What each looks like once it has a model. The part itself stays, unseen, to be found and carried. */
+const LOOKS: Partial<Record<LootKind, ModelId>> = { cash: "loot/cash", crate: "loot/crate" };
 const LOCKED = "locked";
 /** What a guard counts as theirs to look after. */
 const DEAR_WITHIN = 45;
@@ -357,6 +361,9 @@ export class CarryService {
 		part.SetAttribute(LootAttribute.Kind, pile.kind);
 		part.SetAttribute(LootAttribute.Amount, pile.amount);
 		part.SetAttribute(LootAttribute.Title, title);
+		const id = LOOKS[pile.kind];
+		const made = id !== undefined ? wear(id, part.Size, part) : undefined;
+		if (made !== undefined) made.Parent = part;
 		part.Parent = this.folder;
 		CollectionService.AddTag(part, LOOT_TAG);
 		return part;
@@ -411,7 +418,10 @@ export class CarryService {
 		if (part === undefined) return;
 		part.FindFirstChildOfClass("WeldConstraint")?.Destroy();
 		part.SetAttribute(LootAttribute.State, item.state);
-		part.Transparency = item.state === "delivered" ? 1 : 0;
+		const seen = item.state === "delivered" ? 1 : 0;
+		const looks = partsOf(part).filter((each) => each !== part);
+		part.Transparency = looks.isEmpty() ? seen : 1;
+		for (const each of looks) each.Transparency = seen;
 		if (item.state === "carried" && carrierRoot !== undefined) {
 			part.CFrame = carrierRoot.CFrame.mul(HOLD[item.kind as LootKind]);
 			const weld = new Instance("WeldConstraint");

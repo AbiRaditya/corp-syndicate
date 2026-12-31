@@ -7,6 +7,7 @@
 
 import { FACTORY_BLOCKS } from "shared/world/factoryLayout";
 import { Block, DISTRICT_BLOCKS, POOL_HALL_FLOORS, Rect, ROUTE_AREAS, Spot } from "shared/world/districtLayout";
+import { ModelId } from "shared/world/models";
 import { CAR_SIZE } from "shared/world/stripLayout";
 
 export type Paint =
@@ -94,9 +95,13 @@ export interface Piece extends Rect {
 	readonly lettering?: Lettering;
 	/** Only for big things; small ones would cost phones for nothing. */
 	readonly shadow?: boolean;
+	/** The finished model that fills these bounds. Without it, the plain shape is drawn. */
+	readonly model?: ModelId;
+	/** Only drawn while this model is missing: the other shapes it stands in for. */
+	readonly unless?: ModelId;
 }
 
-export type Extras = Partial<Pick<Piece, "shape" | "turn" | "light" | "lettering" | "shadow">>;
+export type Extras = Partial<Pick<Piece, "shape" | "turn" | "light" | "lettering" | "shadow" | "model" | "unless">>;
 export type Span = readonly [number, number];
 
 /** Collects pieces, so district and city scenery are written the same way. */

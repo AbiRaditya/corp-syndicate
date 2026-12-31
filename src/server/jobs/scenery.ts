@@ -1,8 +1,9 @@
 /** Turns a job's plain-data map into parts: solid blocks with paint on them, and scenery nobody can bump into. */
 
+import { isReplaced, middleOf, modelFor, partsOf } from "server/world/Kit";
 import { buildBlock } from "server/world/WorldBuilder";
 import { Block } from "shared/world/districtLayout";
-import { Paint, Piece, Side } from "shared/world/dressingLayout";
+import { Lamp, Paint, Piece, Side } from "shared/world/dressingLayout";
 import { Placement } from "shared/world/worldMap";
 import { DECOR, HIDES } from "shared/sim/sight";
 
@@ -120,8 +121,26 @@ export function letter(part: BasePart, side: Side, text: string, color: Color3):
 const UPRIGHT = CFrame.Angles(0, 0, math.rad(90));
 const ALONG_Z = CFrame.Angles(0, math.rad(90), 0);
 
+function addLamp(part: BasePart, light: Lamp, paint: Paint): void {
+	const lamp = new Instance("PointLight");
+	lamp.Range = light.range;
+	lamp.Brightness = light.brightness;
+	lamp.Color = LIGHT_COLORS[paint] ?? WARM;
+	lamp.Shadows = false;
+	lamp.Parent = part;
+}
+
 function buildPiece(piece: Piece, { originX, originZ }: Placement, parent: Instance): void {
 	const { shape, light, lettering } = piece;
+	if (isReplaced(piece)) return;
+	const made = modelFor(piece, new CFrame(originX, 0, originZ).mul(middleOf(piece)));
+	if (made !== undefined) {
+		const parts = partsOf(made);
+		if (light !== undefined && parts.size() > 0) addLamp(parts[0], light, piece.paint);
+		for (const each of parts) if (math.max(each.Size.X, each.Size.Y, each.Size.Z) > HIDES) each.AddTag(DECOR);
+		made.Parent = parent;
+		return;
+	}
 	const [x, y, z] = [piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0];
 	const part = new Instance("Part");
 	part.Name = piece.name;
@@ -151,14 +170,7 @@ function buildPiece(piece: Piece, { originX, originZ }: Placement, parent: Insta
 	part.Size = size;
 	part.CFrame = frame;
 	apply(part, FINISHES[piece.paint] ?? PLAIN);
-	if (light !== undefined) {
-		const lamp = new Instance("PointLight");
-		lamp.Range = light.range;
-		lamp.Brightness = light.brightness;
-		lamp.Color = LIGHT_COLORS[piece.paint] ?? WARM;
-		lamp.Shadows = false;
-		lamp.Parent = part;
-	}
+	if (light !== undefined) addLamp(part, light, piece.paint);
 	if (lettering !== undefined) {
 		letter(part, lettering.side, lettering.text, colorOf(lettering.color ?? "ivory"));
 	}

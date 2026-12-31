@@ -20,7 +20,7 @@ export function toColor([r, g, b]: Rgb): Color3 {
 export function parkCar(home: number, color: Color3): Model {
 	const { car, nose } = BAYS[home];
 	const at = new CFrame(car.x, GROUND, car.z).mul(CFrame.Angles(0, nose === 1 ? 0 : math.rad(180), 0));
-	const model = drawCar(at, color);
+	const model = drawCar(at, color, "car/alderman");
 	// Roblox's camera only stops at parts that are both visible and solid, so no part is both.
 	const solid = new Instance("Part");
 	solid.Name = "CarSolid";

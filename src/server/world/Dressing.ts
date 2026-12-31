@@ -6,6 +6,7 @@
  * is data in dressingLayout and cityLayout; this file only turns it into parts.
  */
 
+import { fromKit, hasModel, isReplaced, middleOf, modelFor, PAINTED, partsOf } from "server/world/Kit";
 import { CITY_DRESSING } from "shared/world/cityLayout";
 import {
 	DISTRICT_DRESSING,
@@ -25,6 +26,8 @@ import {
 	Side,
 } from "shared/world/dressingLayout";
 import { FACTORY_PLACEMENTS } from "shared/world/factoryLayout";
+import { ModelId } from "shared/world/models";
+import { CAR_SIZE } from "shared/world/stripLayout";
 import { Placement } from "shared/world/worldMap";
 
 const Lighting = game.GetService("Lighting");
@@ -194,6 +197,15 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 	model.Name = name;
 	const colors = FAMILY_COLORS[family % FAMILY_COLORS.size()];
 	for (const piece of pieces) {
+		if (isReplaced(piece)) continue;
+		const made = modelFor(piece, origin.mul(middleOf(piece)), colors.accent);
+		if (made !== undefined) {
+			const lamp = partsOf(made)[0];
+			if (piece.light !== undefined && lamp !== undefined)
+				addLamp(lamp, piece.light, LAMP_COLORS[piece.paint] ?? FINISHES[piece.paint].color);
+			made.Parent = model;
+			continue;
+		}
 		const part = piece.shape.sub(1, 5) === "wedge" ? new Instance("WedgePart") : new Instance("Part");
 		if (part.IsA("Part")) {
 			if (piece.shape === "ball") part.Shape = Enum.PartType.Ball;
@@ -220,16 +232,23 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 	return model;
 }
 
-/** A saloon standing at `at`, nose towards its +z. */
-export function drawCar(at: CFrame, color: Color3): Model {
+const CAR_HEIGHT = 5.6;
+
+/** A saloon standing at `at`, nose towards its +z. With a model, that car instead of a plain one. */
+export function drawCar(at: CFrame, color: Color3, id?: ModelId): Model {
+	if (id !== undefined && hasModel(id)) {
+		const size = new Vector3(CAR_SIZE.width, CAR_HEIGHT, CAR_SIZE.length);
+		const made = fromKit(id, size, at.mul(new CFrame(0, CAR_HEIGHT / 2, 0)), color);
+		if (made?.IsA("Model") === true) return made;
+	}
 	const car = build("ParkedCar", PARKED_CAR, at, 0);
 	paintCar(car, color);
 	return car;
 }
 
 export function paintCar(car: Model, color: Color3): void {
-	for (const part of car.GetChildren()) {
-		if (part.IsA("BasePart") && (part.Name === "CarBody" || part.Name === "CarRoof")) part.Color = color;
+	for (const part of partsOf(car)) {
+		if (part.Name === "CarBody" || part.Name === "CarRoof" || part.Name === PAINTED) part.Color = color;
 	}
 }
 
@@ -341,6 +360,14 @@ function lightCity(): void {
 	clouds.Parent = Workspace.Terrain;
 }
 
+/** Our own textures replace Roblox's, wherever that material is used. Without them, Roblox's stay. */
+function useOwnTextures(): void {
+	const MaterialService = game.GetService("MaterialService");
+	for (const each of MaterialService.GetDescendants()) {
+		if (each.IsA("MaterialVariant")) MaterialService.SetBaseMaterialOverride(each.BaseMaterial, each.Name);
+	}
+}
+
 /** What the Strip's own blocks are made of. */
 const STRIP_FINISHES: ReadonlyArray<readonly [string, Paint]> = [
 	["StripLot", "asphalt"],
@@ -358,6 +385,7 @@ const STRIP_FINISHES: ReadonlyArray<readonly [string, Paint]> = [
 
 /** Light and sky, the Strip's finishes, the expressway and the skyline. */
 export function dressCity(strip: Instance): void {
+	useOwnTextures();
 	lightCity();
 	for (const block of strip.GetChildren()) {
 		if (!block.IsA("BasePart")) continue;

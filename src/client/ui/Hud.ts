@@ -151,6 +151,9 @@ export class Hud {
 	private readonly ammo = words(this.status, "Ammo", 15, FIGURES, BRASS);
 	private readonly pips = new Array<Frame>();
 	private readonly struck = new Instance("Frame");
+	private readonly threat = new Instance("Frame");
+	private threatFrom: Vector3 | undefined;
+	private threatUntil = 0;
 	private struckFrom: Vector3 | undefined;
 	private struckAt = 0;
 	private gunOut = false;
@@ -261,6 +264,23 @@ export class Hud {
 		edge.BorderSizePixel = 0;
 		edge.Parent = this.struck;
 		round(edge, new UDim(0.5, 0));
+		this.threat.Name = "Threat";
+		this.threat.Size = UDim2.fromOffset(300, 300);
+		this.threat.Position = UDim2.fromScale(0.5, 0.5);
+		this.threat.AnchorPoint = new Vector2(0.5, 0.5);
+		this.threat.BackgroundTransparency = 1;
+		this.threat.Visible = false;
+		this.threat.Parent = this.gui;
+		const arrow = new Instance("TextLabel");
+		arrow.AnchorPoint = new Vector2(0.5, 0);
+		arrow.Position = UDim2.fromScale(0.5, 0);
+		arrow.Size = UDim2.fromOffset(44, 40);
+		arrow.BackgroundTransparency = 1;
+		arrow.Text = "▲";
+		arrow.TextSize = 38;
+		arrow.TextColor3 = Color3.fromRGB(255, 96, 72);
+		arrow.TextStrokeTransparency = 0.3;
+		arrow.Parent = this.threat;
 		RunService.RenderStepped.Connect(() => this.turnStruck());
 
 		this.crew.Name = "Crew";
@@ -376,7 +396,23 @@ export class Hud {
 		edge.Size = UDim2.fromOffset(heavy ? 96 : 62, heavy ? 10 : 7);
 	}
 
+	/** Somebody behind you is about to strike. */
+	public warnFrom(from: Vector3, seconds: number): void {
+		this.threatFrom = from;
+		this.threatUntil = os.clock() + seconds;
+	}
+
+	private turnThreat(): void {
+		const camera = Workspace.CurrentCamera;
+		const { threat, threatFrom } = this;
+		threat.Visible = threatFrom !== undefined && os.clock() < this.threatUntil && camera !== undefined;
+		if (!threat.Visible) return;
+		const way = camera!.CFrame.VectorToObjectSpace(threatFrom!);
+		threat.Rotation = math.deg(math.atan2(way.X, -way.Z));
+	}
+
 	private turnStruck(): void {
+		this.turnThreat();
 		const age = os.clock() - this.struckAt;
 		const camera = Workspace.CurrentCamera;
 		this.struck.Visible = this.struckFrom !== undefined && age < STRUCK_SECONDS && camera !== undefined;

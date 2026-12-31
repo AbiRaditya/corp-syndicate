@@ -248,6 +248,64 @@ const CHOP: Swing = {
 		LeftElbow: [26, 0, 0],
 	},
 };
+/** Hooked down across them, from high on the right. The end of the bar leads. */
+const RAKE: Swing = {
+	back: {
+		RightWrist: [24, 0, 0],
+		Waist: [-10, -48, 8],
+		Neck: [0, 24, 0],
+		RightShoulder: [142, 0, 52],
+		RightElbow: [72, 0, 0],
+		LeftShoulder: [58, 0, -18],
+		LeftElbow: [76, 0, 0],
+	},
+	hit: {
+		RightWrist: [-64, 0, 0],
+		Waist: [14, 16, -6],
+		RightShoulder: [88, 0, -12],
+		RightElbow: [10, 0, 0],
+		LeftShoulder: [30, 0, -14],
+		LeftElbow: [80, 0, 0],
+	},
+	through: {
+		RightWrist: [-74, 0, 0],
+		Waist: [24, 52, -10],
+		Neck: [0, -18, 0],
+		RightShoulder: [44, 0, -48],
+		RightElbow: [20, 0, 0],
+		LeftShoulder: [16, 0, -26],
+		LeftElbow: [70, 0, 0],
+	},
+};
+/** And ripped back up, from low on the left. */
+const RIP: Swing = {
+	back: {
+		RightWrist: [-10, 0, 0],
+		Waist: [22, 56, -8],
+		Neck: [0, -24, 0],
+		RightShoulder: [34, 0, -56],
+		RightElbow: [48, 0, 0],
+		LeftShoulder: [30, 0, 10],
+		LeftElbow: [84, 0, 0],
+	},
+	hit: {
+		RightWrist: [-60, 0, 0],
+		Waist: [4, -4, 4],
+		RightShoulder: [88, 0, 4],
+		RightElbow: [8, 0, 0],
+		LeftShoulder: [26, 0, -16],
+		LeftElbow: [70, 0, 0],
+	},
+	through: {
+		RightWrist: [-30, 0, 0],
+		Waist: [-12, -44, 10],
+		Neck: [0, 18, 0],
+		RightShoulder: [140, 0, 52],
+		RightElbow: [26, 0, 0],
+		LeftShoulder: [14, 0, -28],
+		LeftElbow: [54, 0, 0],
+	},
+};
 /** The one you see coming: all the way round, and everything behind it. */
 const BIG_SWING: Swing = {
 	back: {
@@ -281,12 +339,28 @@ const BIG_SWING: Swing = {
 const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
 	fists: [LEFT_HOOK, HOOK, LEFT_HOOK],
 	bat: [FOREHAND, BACKHAND, CHOP],
-	crowbar: [FOREHAND, BACKHAND, CHOP],
+	crowbar: [RAKE, RIP, CHOP],
+};
+/** Where each of them comes from, as whoever throws it sees it. */
+export type Side = "left" | "right" | "above";
+const SIDES: Record<MeleeId, ReadonlyArray<Side>> = {
+	fists: ["left", "right", "left"],
+	bat: ["right", "left", "above"],
+	crowbar: ["right", "left", "above"],
 };
 const HEAVIES: Record<MeleeId, Swing> = { fists: HAYMAKER, bat: BIG_SWING, crowbar: CHOP };
 
 export function swingOf(weapon: MeleeId, strike: Strike, step: number): Swing {
 	return strike === "heavy" ? HEAVIES[weapon] : LIGHTS[weapon][step % LIGHTS[weapon].size()];
+}
+
+export function sideOf(weapon: MeleeId, step: number): Side {
+	return SIDES[weapon][step % SIDES[weapon].size()];
+}
+
+/** The light strike that answers a parried one. Theirs came at one side of them, so it goes in on the other. */
+export function answerTo(theirs: Side, weapon: MeleeId): number {
+	return math.max(0, SIDES[weapon].indexOf(theirs));
 }
 
 /** Which hand does the work. Weapons are always held in the right one. */

@@ -35,6 +35,9 @@ const BRASS_SHELL = Color3.fromRGB(214, 164, 84);
 const TOUCHES = 3.5;
 /** Coming down faster than this, in studs a second, ends in a thud. */
 const FALLS = -9;
+/** This long before it lands, a swing shows that now is the time. */
+const GLINT_SECONDS = 0.24;
+const GLINT = Color3.fromRGB(236, 246, 255);
 
 type Contact = Extract<FightEvent, { kind: "contact" }>;
 
@@ -122,6 +125,8 @@ export class Impact {
 	public onStruck: (from: Vector3, heavy: boolean) => void = () => {};
 	/** The player's own strike was stopped by a guard, or did something else worth a word. */
 	public onWord: (id: string, word: string) => void = () => {};
+	/** Somebody out of sight has begun to swing at this player. */
+	public onThreat: (from: Vector3, seconds: number) => void = () => {};
 
 	constructor() {
 		loadSounds();
@@ -147,9 +152,10 @@ export class Impact {
 			const who = this.fighters.get(event.id);
 			const at = who?.root?.Position;
 			if (who === undefined || at === undefined) return;
-			if (event.kind === "strike" && !this.isMe(event.id))
+			if (event.kind === "strike" && !this.isMe(event.id)) {
 				this.swing(who, event.weapon, event.strike, event.seconds, event.step);
-			else if (event.kind === "reload") {
+				if (event.at !== undefined && this.isMe(event.at)) this.warn(who, event);
+			} else if (event.kind === "reload") {
 				playAt(event.gun === "pistol" ? "reload pistol" : "reload shotgun", at);
 				task.delay(event.seconds * 0.7, () => playAt("reload pistol", at, 1, 1.25));
 				this.showRound(who, event.gun === "shotgun", event.seconds);
@@ -163,6 +169,30 @@ export class Impact {
 	private isMe(id: string): boolean {
 		const who = this.fighters.get(id);
 		return who !== undefined && who.mine && who.slot === 0;
+	}
+
+	/** Coming for you: a glint on what they hold the moment to answer it, and an arrow when you cannot see them. */
+	private warn(who: FighterView, { seconds, strike, weapon, step }: Extract<FightEvent, { kind: "strike" }>): void {
+		const { model, root } = who;
+		const camera = Workspace.CurrentCamera;
+		if (model === undefined || root === undefined || camera === undefined) return;
+		const [, onScreen] = camera.WorldToViewportPoint(root.Position);
+		if (!onScreen) this.onThreat(root.Position.sub(camera.Focus.Position), seconds);
+		task.delay(math.max(0, seconds - GLINT_SECONDS), () => {
+			if (root.Parent === undefined) return;
+			const held = model.FindFirstChild("Weapon")?.FindFirstChildWhichIsA("BasePart");
+			const hand = held ?? model.FindFirstChild(handOf(weapon, strike, step));
+			if (hand === undefined || !hand.IsA("BasePart")) return;
+			const tip = held !== undefined ? hand.CFrame.mul(new Vector3(0, hand.Size.Y / 2, 0)) : hand.Position;
+			// Red for what a guard does not stop.
+			const color = strike === "heavy" ? DANGER : GLINT;
+			puff(tip, Vector3.zero, {
+				...sparks(1, color),
+				size: strike === "heavy" ? 2.6 : 1.8,
+				speed: 0,
+				seconds: 0.2,
+			});
+		});
 	}
 
 	/** The whoosh and the streak behind a swing. Your own is drawn the moment you press. */
@@ -224,6 +254,11 @@ export class Impact {
 			if (mine || byMe) this.onWord(id, "Guard broken");
 		} else {
 			this.hitSound(event, at);
+			if (event.ends === true) {
+				playAt("break", at, 1, 0.8);
+				puff(at, push, sparks(18));
+				if (byMe) this.onWord(id, "Finished");
+			} else if (event.stops === true && (byMe || mine)) this.onWord(id, "Interrupted");
 			puff(at, push, dust(heavy ? 11 : 6, heavy ? 0.9 : 0.55));
 			if (heavy) puff(at, push, sparks(6, CHALK));
 			if (stripped) {
@@ -233,6 +268,7 @@ export class Impact {
 			} else if (armored && byMe) this.onWord(id, "Vest");
 			this.flash(id);
 		}
+		if (event.reels === true && byMe) this.onWord(id, "Off balance!");
 		if (down) {
 			const root = this.fighters.get(id)?.root;
 			if (root !== undefined) task.spawn(() => this.watchLanding(root, mine));

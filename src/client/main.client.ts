@@ -1,5 +1,6 @@
 /** Client entry point: controls, screen and effects. The server owns every rule. */
 
+import { BalanceRings } from "client/combat/BalanceRings";
 import { BodyPoser } from "client/combat/BodyPoser";
 import { Impact } from "client/combat/Impact";
 import { startCinematics } from "client/controllers/CinematicController";
@@ -23,6 +24,7 @@ const REFRESH_SECONDS = 0.05;
 
 const hud = new Hud();
 const poser = new BodyPoser();
+const rings = new BalanceRings();
 const impact = new Impact();
 const combat = new CombatController(hud, poser, impact);
 const orders = new OrderController(hud, combat);
@@ -49,6 +51,7 @@ RunService.Heartbeat.Connect((dt) => {
 	orders.refresh(fighters);
 	poser.refresh([...fighters, ...residents()]);
 	impact.refresh(fighters);
+	rings.refresh(fighters);
 	falls.refresh(fighters);
 	marks.refresh(fighters);
 	waypoints.refresh(fighters);

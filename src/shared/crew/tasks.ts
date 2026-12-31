@@ -91,6 +91,8 @@ export interface Situation {
 		readonly holding: boolean;
 		/** Who they are fighting right now. */
 		readonly fighting?: string;
+		/** Badly enough to need a hand with it. */
+		readonly hurt?: boolean;
 	};
 	readonly threats: ReadonlyArray<Threat>;
 	/** Free, and the Boss has opened the way to it. */

@@ -76,6 +76,8 @@ export const enum FighterAttribute {
 	/** Light strikes their guard can still stop, and how many a rested one stops. */
 	Blocks = "Blocks",
 	MaxBlocks = "MaxBlocks",
+	/** Rivals only: what is left of their balance, as a share. */
+	Balance = "Balance",
 	Weapon = "Weapon",
 	Ammo = "Ammo",
 	/** Rounds that are not loaded. */

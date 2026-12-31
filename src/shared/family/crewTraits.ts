@@ -91,6 +91,9 @@ export interface CrewStats {
 	parrySeconds: number;
 	/** Light strikes a guard stops before the next one breaks it. */
 	blocks: number;
+	/** How much it takes before they lose their balance to a Boss, and whether light strikes hold them up at all. */
+	balance?: number;
+	sturdy?: boolean;
 	stepStuds: number;
 	/** Half the angle their shots land in, and what a fresh hit adds to it. */
 	aimDegrees: number;
@@ -134,6 +137,7 @@ export const NORMAL_STATS: CrewStats = {
 	armor: 0,
 	wears: undefined,
 	...PLAIN_SKILL,
+	balance: 50,
 	stepStuds: STEP_STUDS,
 	aimDegrees: CREW_AIM_DEGREES,
 	flinchDegrees: CREW_FLINCH_DEGREES,

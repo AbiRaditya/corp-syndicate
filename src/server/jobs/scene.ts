@@ -80,6 +80,8 @@ export interface Services {
 
 /** On a first job, rivals leave more time between attacks. */
 const EASY_PATIENCE = 1.8;
+/** With this many parts of town in hand, rivals come two at a time sooner. */
+const TOUGH_FROM = 3;
 
 export interface Rival {
 	readonly name: string;
@@ -212,6 +214,7 @@ export class Scene {
 					patience: this.easy ? EASY_PATIENCE : 1,
 					// Whoever is nearest on the first job teaches the guard.
 					teaches: this.tutorial,
+					tough: !this.easy && this.holds() >= TOUGH_FROM,
 				},
 				{
 					rescueAt: van !== undefined ? this.world(van) : post,
@@ -223,6 +226,12 @@ export class Scene {
 				},
 			);
 		}
+	}
+
+	private holds(): number {
+		let held = 0;
+		for (const [, mine] of pairs(this.family.state.areas)) if (mine) held += 1;
+		return held;
 	}
 
 	private weaken(id: string, health: number): void {

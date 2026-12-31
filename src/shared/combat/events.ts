@@ -15,6 +15,8 @@ export type FightEvent =
 			readonly seconds: number;
 			/** The first punch anyone ever throws at a new Boss: slow, and worth a hint. */
 			readonly lesson?: boolean;
+			/** Who it is meant for. */
+			readonly at?: string;
 	  }
 	/** A strike or a shot reached somebody. */
 	| {
@@ -35,6 +37,14 @@ export type FightEvent =
 			readonly down: boolean;
 			/** Their joints already give way for real, so no screen has to draw it. */
 			readonly gives: boolean;
+			/** It ended a swing of theirs before it landed. */
+			readonly stops?: boolean;
+			/** They have lost their balance with this. */
+			readonly reels?: boolean;
+			/** The blow that ends it for somebody who was reeling. */
+			readonly ends?: boolean;
+			/** After a parry: which light strike answers it. */
+			readonly answer?: number;
 	  }
 	| {
 			readonly kind: "shot";

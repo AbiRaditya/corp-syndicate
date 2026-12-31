@@ -1,5 +1,6 @@
 import { describe, expect, it } from "../framework";
 import { DuelMove, DuelView, Manner, newMind, PLAIN_MANNER, sizeUp, think } from "shared/crew/meleeBrain";
+import { Kind, kindOf, KINDS } from "shared/crew/kinds";
 import { MANNERS } from "shared/family/crewTraits";
 import {
 	finishStrike,
@@ -10,6 +11,7 @@ import {
 	settle,
 	startStrike,
 	trySidestep,
+	wear,
 } from "shared/combat/melee";
 import { strikeDamage } from "shared/combat/weapons";
 import { Rng } from "shared/rng";
@@ -135,7 +137,7 @@ describe("A rival up close", () => {
 		// Between them: one strike every second or two each, both kinds, and some of it stopped.
 		expect(tally.light).toBeGreaterThan(40);
 		expect(tally.light).toBeLessThan(150);
-		expect(tally.heavy).toBeGreaterThan(8);
+		expect(tally.heavy).toBeGreaterThan(5);
 		expect(tally.hit).toBeGreaterThan(25);
 		expect(tally.blocked + tally.broken).toBeGreaterThan(3);
 		expect(tally.busy).toBe(0);
@@ -188,6 +190,88 @@ function fight(manners: readonly [Manner, Manner], seed: number) {
 	}
 	return { winner: health[0] >= health[1] ? 0 : 1, guards, longest };
 }
+
+describe("Rivals who have to wait for their turn", () => {
+	it("never strike, but still defend themselves", () => {
+		const mind = newMind();
+		const them = newStance();
+		for (let now = 0; now < 10; now += 0.1) {
+			const move = think(mind, view({ now, them, turn: false, roll: () => 0 }));
+			expect(move.strike).toBeUndefined();
+		}
+		startStrike(them, "bat", "light", 10, 1);
+		think(mind, view({ now: 10, them, turn: false }));
+		expect(think(mind, view({ now: 10 + REACTION + 0.01, them, turn: false })).guard).toBe(true);
+	});
+
+	it("strike soon after it has come", () => {
+		const mind = newMind();
+		think(mind, view({ now: 5, turn: false }));
+		expect(think(mind, view({ now: 5.1 })).strike).toBeUndefined();
+		expect(think(mind, view({ now: 5.4 })).strike).toBeDefined();
+	});
+});
+
+describe("Kinds of rivals", () => {
+	it("each ask for something else", () => {
+		const { blocker, brawler, bruiser } = KINDS;
+		const rng = new Rng(3);
+		const heavies = (manner: Manner) => {
+			let count = 0;
+			for (let i = 0; i < 300; i++)
+				if (think(newMind(), view({ manner, roll: () => rng.nextNumber() })).strike === "heavy") count += 1;
+			return count / 300;
+		};
+		expect(heavies(bruiser.manner)).toBeGreaterThan(0.6);
+		expect(heavies(brawler.manner)).toBeLessThan(0.35);
+		const waiting = newMind();
+		waiting.nextAt = 99;
+		expect(think(waiting, view({ manner: blocker.manner })).guard).toBe(true);
+		expect(think(waiting, view({ manner: brawler.manner })).guard).toBe(false);
+	});
+
+	it("lose their balance to a parry and one strike back, or to more of the same", () => {
+		const reels = (kind: Kind, blows: ReadonlyArray<"parry" | "light" | "heavy">) => {
+			const them = newStance();
+			const skill = { ...PLAIN_SKILL, ...KINDS[kind] };
+			return blows.map((blow, i) => wear(them, blow, i * 0.4, skill)).pop();
+		};
+		expect(reels("brawler", ["parry", "light"])).toBe(true);
+		expect(reels("blocker", ["parry", "light"])).toBe(false);
+		expect(reels("blocker", ["parry", "heavy"])).toBe(true);
+		expect(reels("bruiser", ["parry", "heavy"])).toBe(false);
+		expect(reels("bruiser", ["parry", "parry", "light"])).toBe(true);
+	});
+
+	it("begin with the one who is easiest to read", () => {
+		expect(kindOf(1)).toBe("brawler");
+		expect(new Set([kindOf(1), kindOf(2), kindOf(3)]).size()).toBe(3);
+	});
+
+	it("learn from somebody who only does one thing", () => {
+		const guards = (times: number) => {
+			const rng = new Rng(11);
+			let count = 0;
+			for (let i = 0; i < 200; i++) {
+				const mind = newMind();
+				mind.nextAt = 999;
+				let now = 0;
+				let last = false;
+				for (let n = 0; n < times; n++) {
+					const them = newStance();
+					think(mind, view({ now, them, roll: () => rng.nextNumber() }));
+					startStrike(them, "bat", "light", now + 0.1, 1);
+					think(mind, view({ now: now + 0.1, them, roll: () => rng.nextNumber() }));
+					last = think(mind, view({ now: now + 0.8, them, roll: () => rng.nextNumber() })).guard;
+					now += 5;
+				}
+				if (last) count += 1;
+			}
+			return count;
+		};
+		expect(guards(6)).toBeGreaterThan(guards(1) + 30);
+	});
+});
 
 describe("Three kinds of people in a fight", () => {
 	const ROUNDS = 400;

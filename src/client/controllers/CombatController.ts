@@ -4,6 +4,7 @@
  */
 
 import { BodyPoser } from "client/combat/BodyPoser";
+import { isCalm } from "client/combat/comfort";
 import { Impact } from "client/combat/Impact";
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
@@ -19,10 +20,12 @@ import {
 	PLAIN_SKILL,
 	settle,
 	startStrike,
+	stun,
 } from "shared/combat/melee";
 import { isGun, MELEE, MeleeId, Strike } from "shared/combat/weapons";
 import { RemoteName, waitForRemote } from "shared/remotes";
-import { FIGHT_CONTEXT, STEP_ACTION } from "shared/sim/sidestep";
+import { FIGHT_CONTEXT, startSidestep, STEP_ACTION } from "shared/sim/sidestep";
+import { startSwings } from "shared/sim/swing";
 import { DRIVE_SLOPE, DRIVE_TOP } from "shared/sim/driving";
 
 const Players = game.GetService("Players");
@@ -35,8 +38,12 @@ const player = Players.LocalPlayer;
 const NORMAL_VIEW = 70;
 const AIM_VIEW = 52;
 const NORMAL_ZOOM = 24;
+const PARRY_CLOSER = 9;
+const PARRY_SECONDS = 0.45;
 const AIM_ZOOM = 9;
 const SHOULDER = 2.2;
+const BESIDE = 2;
+const HIGHER = 1.1;
 /** Thumbs are less precise than a mouse, so a near miss counts as pointing at a rival. */
 const TOUCH_ASSIST_DEGREES = 7;
 /** Firing from the hip on a phone has no dot to go by, so it is more forgiving. */
@@ -44,6 +51,8 @@ const TOUCH_HIP_DEGREES = 22;
 const TOUCH_ASSIST_RANGE = 75;
 /** A press just before the last strike is over still counts. */
 const EARLY_SECONDS = 0.3;
+/** Any distance will do: only the direction counts. */
+const SWINGS_AHEAD = 10;
 /** A rival this near leaves no time to read. */
 const PRESSED_WITHIN = 20;
 /** Close enough for a lesson to be about you. */
@@ -64,6 +73,8 @@ export class CombatController {
 	private readonly guards = waitForRemote(RemoteName.Guard);
 	/** What was in their hands a moment ago, and whether they were giving an order. */
 	private hands = "";
+	private parriedAt = -math.huge;
+	private aside = Vector3.zero;
 	/** While a recruit is selected the attack button confirms the order instead. */
 	public onConfirm: (() => void) | undefined;
 	/** The other mouse button forgets about it. */
@@ -105,16 +116,21 @@ export class CombatController {
 			touch.UIButton = hud.step;
 			touch.Parent = step;
 		});
+		// The same steps the server takes, so that nobody waits for it. It tells the others.
+		startSidestep(() => {});
+		startSwings();
 		hud.weapon.Activated.Connect(() => loadout.FireServer(0));
 		hud.portraits.forEach((portrait, index) =>
 			portrait.weapon.Activated.Connect(() => loadout.FireServer(commandSlots()[index])),
 		);
 		waitForRemote(RemoteName.Fight).OnClientEvent.Connect((event) => {
+			this.feel(event as FightEvent);
 			this.teach(event as FightEvent);
 			poser.tell(event as FightEvent);
 			impact.tell(event as FightEvent);
 		});
 		impact.onStruck = (from, heavy) => hud.showHitFrom(from, heavy);
+		impact.onThreat = (from, seconds) => hud.warnFrom(from, seconds);
 		impact.onWord = (id, word) => hud.sayAbove(this.fighters.find((each) => each.id === id)?.root, word);
 		RunService.RenderStepped.Connect((dt) => {
 			this.moveCamera(dt);
@@ -245,7 +261,7 @@ export class CombatController {
 		const now = os.clock();
 		const lands = startStrike(this.stance, weapon, strike, now);
 		if (lands === undefined) return false;
-		this.strikes.FireServer(strike, this.aimPoint());
+		this.strikes.FireServer(strike, this.swingPoint(me));
 		this.poser.strikeNow(me.id, weapon, strike, chainStep(this.stance), lands - now);
 		this.impact.swing(me, weapon, strike, lands - now, chainStep(this.stance));
 		task.delay(lands - now, () => {
@@ -254,6 +270,15 @@ export class CombatController {
 			settle(this.stance, landed);
 		});
 		return true;
+	}
+
+	/** A swing goes where they walk, or else where they face. Never where the camera happens to look. */
+	private swingPoint({ root, model }: FighterView): Vector3 {
+		if (root === undefined) return Vector3.zero;
+		const walk = model?.FindFirstChildOfClass("Humanoid")?.MoveDirection ?? Vector3.zero;
+		// Behind a guard they step sideways and keep facing ahead.
+		const way = walk.Magnitude > 0.1 && !this.guarding ? walk.Unit : root.CFrame.LookVector;
+		return root.Position.add(way.mul(SWINGS_AHEAD));
 	}
 
 	/** A guess, only to know when the next strike may start. */
@@ -271,6 +296,19 @@ export class CombatController {
 				each.root !== undefined &&
 				inMeleeReach(from, facing, flat(each.root.Position), MELEE[weapon].reach),
 		);
+	}
+
+	/** What a blow does to this player counts on their own screen as well, or it would draw swings that never happen. */
+	private feel(event: FightEvent): void {
+		if (event.kind !== "contact" || event.id !== this.me()?.id) return;
+		if (event.contact === "hit") {
+			stun(this.stance, event.weapon, event.heavy ? "heavy" : "light", os.clock());
+			if (event.stops === true) this.waiting = undefined;
+		} else if (event.contact === "parried") {
+			this.stance.side = event.answer;
+			this.parriedAt = os.clock();
+			this.poser.slowDown();
+		}
 	}
 
 	/** A slow first punch comes with a word about what to do. */
@@ -382,9 +420,22 @@ export class CombatController {
 		// A cinematic has it.
 		if (camera.CameraType === Enum.CameraType.Scriptable) return;
 		const blend = 1 - math.exp(-14 * dt);
-		const view = this.aiming ? AIM_VIEW : NORMAL_VIEW;
+		// A little closer for a moment, to go with everybody else slowing down.
+		const closer = os.clock() - this.parriedAt < PARRY_SECONDS && !isCalm() ? PARRY_CLOSER : 0;
+		const view = (this.aiming ? AIM_VIEW : NORMAL_VIEW) - closer;
 		camera.FieldOfView += (view - camera.FieldOfView) * blend;
-		const offset = this.aiming ? new Vector3(SHOULDER * this.side, 0.6, 0) : Vector3.zero;
-		humanoid.CameraOffset = humanoid.CameraOffset.Lerp(offset, blend);
+		if (this.aiming) {
+			humanoid.CameraOffset = humanoid.CameraOffset.Lerp(new Vector3(SHOULDER * this.side, 0.6, 0), blend);
+			this.aside = Vector3.zero;
+			return;
+		}
+		// Up close, a little to one side and higher: your own back would hide whoever you fight.
+		const root = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+		const right = camera.CFrame.RightVector;
+		const beside = this.isPressed() && !this.hasGunOut();
+		const wanted = beside ? right.mul(BESIDE * this.side).add(new Vector3(0, HIGHER, 0)) : Vector3.zero;
+		this.aside = this.aside.Lerp(wanted, 1 - math.exp(-5 * dt));
+		// It stays where it is on the screen, whichever way they turn.
+		if (root !== undefined) humanoid.CameraOffset = root.CFrame.VectorToObjectSpace(this.aside);
 	}
 }

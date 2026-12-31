@@ -32,6 +32,7 @@ import { planProblem } from "shared/defense/layout";
 import { parsePlan } from "shared/defense/plan";
 import { givePedals, startDriving } from "shared/sim/driving";
 import { giveControls, startSidestep } from "shared/sim/sidestep";
+import { startSwings } from "shared/sim/swing";
 import { createRemotes, RaidRequest, RemoteName } from "shared/remotes";
 import { ChapterService } from "server/campaign/ChapterService";
 import { isTarget } from "shared/campaign/chapters";
@@ -378,6 +379,7 @@ handleHeld(RemoteName.Action, (id, on) => hands.press(id, on));
 
 // Told outside the simulation, where messages may be sent.
 startSidestep((player, way) => task.defer(() => combat.tellStep(bossId(player.UserId), way)));
+startSwings();
 startDriving();
 Players.PlayerAdded.Connect((player) => {
 	giveControls(player);

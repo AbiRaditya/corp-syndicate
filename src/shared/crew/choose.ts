@@ -270,6 +270,8 @@ export function assign(situation: Situation): Map<string, Task> {
 	// One each and no more: somebody always stays free for the rest of the work.
 	for (const threat of threats) {
 		if (handled.has(threat.id) || free.size() === 0) continue;
+		// The Boss's own fight, unless it is the only one or goes badly.
+		if (threat.id === boss.fighting && threats.size() > 1 && boss.hurt !== true) continue;
 		const claim = `stop ${threat.id}`;
 		const slack = isOn(claim) ? LETS_GO : 0;
 		const near = NEAR_US + slack;

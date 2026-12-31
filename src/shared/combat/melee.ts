@@ -4,7 +4,7 @@
  * argument, so every timing can be tested.
  */
 
-import { MeleeId, MELEE, Strike } from "shared/combat/weapons";
+import { MeleeId, MELEE, Strike, WeaponId } from "shared/combat/weapons";
 
 /** Holding the button this long turns a tap into a heavy strike. */
 export const HEAVY_HOLD_SECONDS = 0.4;
@@ -17,11 +17,32 @@ export const CHAIN_LENGTH = 3;
 export const CHAIN_RECOVERY_SECONDS = 0.55;
 /** How long after a light strike the next one still belongs to the same chain. */
 export const CHAIN_WINDOW_SECONDS = 0.6;
-export const BROKEN_SECONDS = 0.5;
-export const OPEN_SECONDS = 0.5;
+/** Long enough for whoever did it to land one more. */
+export const BROKEN_SECONDS = 0.8;
+export const OPEN_SECONDS = 0.8;
+/** Out of balance: long enough for a heavy strike, and that one ends it. */
+export const REELING_SECONDS = 1.7;
+/** A hit holds them up this long, and fists the longest. A heavy one, or a bullet, always does. */
+const STUN: Record<Strike, number> = { light: 0.2, heavy: 0.45 };
+const FISTS_STUN = 0.27;
+/** In the last moment of a heavy strike a light one does not stop it any more. Fists still get in later. */
+const COMMITTED_SECONDS = 0.3;
+const FISTS_COMMITTED_SECONDS = 0.15;
+/** Held up this many times in a row, they stand firm for a while and get their turn. */
+const MOST_STUNS = 3;
+const FIRM_SECONDS = 0.9;
+const STUNS_APART = 1.3;
+/** What wears their balance down, and how soon it comes back. */
+export const WEARS = { light: 10, heavy: 20, parry: 35, guard: 6, broken: 30 };
+const STEADIES_AFTER = 2.5;
+const STEADIES = 15;
 export const STEP_COOLDOWN_SECONDS = 1.25;
+/** This long after a strike has come down a player may already step out of it. Striking again takes the full recovery. */
+const STEPS_AFTER: Record<Strike, number> = { light: 0.2, heavy: 0.35 };
 /** Tapping Guard over and over is not a parry: it has to have been down for a moment. */
 const PARRY_REST_SECONDS = 0.25;
+/** Degrees a body turns into a swing in one step. Half way round takes less than the quickest punch. */
+const MOST_TURN = 25;
 /** How far to the side somebody can stand and still be met by a raised guard: 75 degrees. */
 const FRONT = math.cos(math.rad(75));
 
@@ -44,6 +65,19 @@ export interface Stance {
 	/** Strikes the guard has stopped since it was last rested. */
 	blocks: number;
 	stepReadyAt: number;
+	/** When a player may step out of the strike they are recovering from. */
+	stepsFrom: number;
+	/** What is left of their balance. Only rivals have any to lose. */
+	balance: number;
+	wornAt: number;
+	/** Out of balance: the next heavy strike of a Boss ends it. */
+	reeling: boolean;
+	/** Times they were held up in a row, when that was, and until when nothing holds them up. */
+	stuns: number;
+	stunnedAt: number;
+	firmUntil: number;
+	/** The side the next light strike comes from, when it is not simply the next in line. */
+	side: number | undefined;
 }
 
 /** What training and gear change about a fighter. */
@@ -55,6 +89,10 @@ export interface MeleeSkill {
 	readonly parrySeconds: number;
 	/** Light strikes a guard stops before the next one breaks it. */
 	readonly blocks: number;
+	/** Their balance when nothing has touched it. None for whoever cannot be thrown off it. */
+	readonly balance?: number;
+	/** Light strikes neither stop them nor hold them up. */
+	readonly sturdy?: boolean;
 }
 
 export const PLAIN_SKILL: MeleeSkill = {
@@ -77,12 +115,21 @@ export function newStance(): Stance {
 		fresh: false,
 		blocks: 0,
 		stepReadyAt: 0,
+		stepsFrom: 0,
+		balance: math.huge,
+		wornAt: -math.huge,
+		reeling: false,
+		stuns: 0,
+		stunnedAt: -math.huge,
+		firmUntil: 0,
+		side: undefined,
 	};
 }
 
 /** Back to standing ready, for the start of a fight or after being helped up. */
 export function resetStance(stance: Stance): void {
 	const { guarding } = stance;
+	stance.side = undefined;
 	for (const [key, value] of pairs(newStance() as unknown as Record<string, unknown>)) {
 		(stance as unknown as Record<string, unknown>)[key as string] = value;
 	}
@@ -92,7 +139,10 @@ export function resetStance(stance: Stance): void {
 /** Let time pass. Call this before looking at a stance. */
 export function settle(stance: Stance, now: number): void {
 	const { phase } = stance;
-	if ((phase === "recover" || phase === "broken" || phase === "open") && now >= stance.until) stance.phase = "ready";
+	if ((phase === "recover" || phase === "broken" || phase === "open") && now >= stance.until) {
+		stance.phase = "ready";
+		stance.reeling = false;
+	}
 	if (stance.phase === "ready" && stance.guarding) raise(stance, now);
 }
 
@@ -151,9 +201,9 @@ export function startStrike(
 	return stance.until;
 }
 
-/** Which light strike of the chain is being thrown now: 0, 1 or 2. */
+/** Which light strike is being thrown now: 0, 1 or 2. An answer to a parry comes from its own side. */
 export function chainStep(stance: Stance): number {
-	return stance.chain;
+	return stance.side ?? stance.chain;
 }
 
 /** The strike has come down. Touching a guard counts as contact, and only empty air is a miss. */
@@ -162,6 +212,8 @@ export function finishStrike(stance: Stance, weapon: MeleeId, contact: boolean, 
 	// Someone knocked open in the middle of a swing has nothing left to finish.
 	if (strike !== "light" && strike !== "heavy") return;
 	stance.phase = "recover";
+	stance.side = undefined;
+	stance.stepsFrom = now + STEPS_AFTER[strike];
 	if (strike === "heavy") {
 		stance.chain = 0;
 		stance.until = now + (contact ? HEAVY_RECOVERY_SECONDS : skill.heavyMissSeconds);
@@ -193,14 +245,21 @@ export function isFront(facing: { x: number; z: number }, towards: { x: number; 
 	return facing.x * towards.x + facing.z * towards.z >= FRONT;
 }
 
-/** What a strike does to the one it reaches. Only "hit" hurts. */
-export function meet(stance: Stance, strike: Strike, front: boolean, now: number, skill: MeleeSkill): Contact {
+/** What a strike does to the one it reaches. Only "hit" hurts. A crowbar gets behind a guard twice as fast. */
+export function meet(
+	stance: Stance,
+	strike: Strike,
+	front: boolean,
+	now: number,
+	skill: MeleeSkill,
+	weapon: MeleeId = "bat",
+): Contact {
 	settle(stance, now);
 	if (stance.phase !== "guard" || !front) return "hit";
 	if (strike === "light") {
 		if (stance.fresh && now - stance.raisedAt <= skill.parrySeconds) return "parried";
 		if (stance.blocks < skill.blocks) {
-			stance.blocks += 1;
+			stance.blocks = math.min(skill.blocks, stance.blocks + (weapon === "crowbar" ? 2 : 1));
 			return "blocked";
 		}
 	}
@@ -217,6 +276,76 @@ export function knockOpen(stance: Stance, now: number): void {
 	stance.until = now + OPEN_SECONDS;
 	stance.chain = 0;
 	stance.chainBy = 0;
+	stance.side = undefined;
+}
+
+/**
+ * A hit holds somebody up. Returns whether it stopped a swing that had begun.
+ * Whoever struck first wins, a heavy strike gets through a light one in its last
+ * moment, and nobody can be held up for ever.
+ */
+export function stun(stance: Stance, by: WeaponId, strike: Strike, now: number, sturdy = false): boolean {
+	const gun = by === "pistol" || by === "shotgun";
+	const light = strike === "light" && !gun;
+	const { phase } = stance;
+	if (isExposed(stance) || (light && (sturdy || now < stance.firmUntil))) return false;
+	const committed = by === "fists" ? FISTS_COMMITTED_SECONDS : COMMITTED_SECONDS;
+	if (light && phase === "heavy" && stance.until - now <= committed + 1e-6) return false;
+	stance.stuns = now - stance.stunnedAt <= STUNS_APART ? stance.stuns + 1 : 1;
+	stance.stunnedAt = now;
+	const seconds = light ? (by === "fists" ? FISTS_STUN : STUN.light) : STUN.heavy;
+	if (stance.stuns >= MOST_STUNS) {
+		stance.stuns = 0;
+		stance.firmUntil = now + seconds + FIRM_SECONDS;
+	}
+	const over = phase === "recover" ? math.max(stance.until, now + seconds) : now + seconds;
+	if (phase === "guard") stance.loweredAt = now;
+	stance.phase = "recover";
+	stance.until = over;
+	stance.stepsFrom = math.min(over, now + seconds);
+	stance.chain = 0;
+	stance.chainBy = 0;
+	stance.side = undefined;
+	return phase === "light" || phase === "heavy";
+}
+
+/** What is left of somebody's balance at this moment, as a share. 1 for whoever has none to lose. */
+export function balanceLeft(stance: Stance, now: number, skill: MeleeSkill): number {
+	const full = skill.balance;
+	if (full === undefined) return 1;
+	if (stance.reeling) return 0;
+	const back = math.max(0, now - stance.wornAt - STEADIES_AFTER) * STEADIES;
+	return math.clamp((math.min(stance.balance, full) + back) / full, 0, 1);
+}
+
+/** Wear somebody's balance down. Returns true when that leaves them reeling. */
+export function wear(stance: Stance, by: keyof typeof WEARS, now: number, skill: MeleeSkill): boolean {
+	const full = skill.balance;
+	if (full === undefined || stance.reeling) return false;
+	stance.balance = balanceLeft(stance, now, skill) * full - WEARS[by];
+	stance.wornAt = now;
+	if (stance.balance > 1e-6) return false;
+	stance.balance = full;
+	stance.phase = "broken";
+	stance.until = now + REELING_SECONDS;
+	stance.loweredAt = now;
+	stance.reeling = true;
+	stance.chain = 0;
+	stance.chainBy = 0;
+	stance.side = undefined;
+	return true;
+}
+
+/** The next heading on the way from one to another, the short way round. In degrees. */
+export function turnTowards(from: number, to: number, most = MOST_TURN): number {
+	const gap = ((((to - from + 180) % 360) + 360) % 360) - 180;
+	return from + math.clamp(gap, -most, most);
+}
+
+/** Whether a player may step: from ready or a raised guard, and out of the last part of a recovery. */
+export function maySidestep(stance: Stance, now: number): boolean {
+	if (stance.phase === "recover") return now >= stance.stepsFrom;
+	return stance.phase === "ready" || stance.phase === "guard";
 }
 
 /** Step aside. Allowed from a raised guard, never in the middle of a swing. */

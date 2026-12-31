@@ -15,11 +15,13 @@ import {
 	CREW_FLINCH_SECONDS,
 	CREW_WARNING_SECONDS,
 	LEADER_REACH,
+	UNSEEN_WARNING_SECONDS,
 	VAN_REACH,
 	WALK_SPEED,
 } from "shared/config/balance";
 import { CrewDecision, CrewView, decide } from "shared/crew/crewBrain";
 import { placesRound, Probe, standAt, Stands } from "shared/crew/guardSpots";
+import { Kind, kindOf, KINDS } from "shared/crew/kinds";
 import { DuelMind, newMind, sizeUp, think } from "shared/crew/meleeBrain";
 import { Mate, TeamMind } from "server/services/crew/TeamMind";
 import { Voice } from "server/services/crew/Voice";
@@ -36,12 +38,15 @@ import { apart, sheltered } from "shared/crew/routes";
 import { aroundTarget, keepApart } from "shared/crew/spots";
 import { Task, Threat } from "shared/crew/tasks";
 import { CHARACTERS } from "shared/crew/traits";
+import { Foe, Turns, turnsFor } from "shared/crew/turns";
+import { isExposed } from "shared/combat/melee";
 import { AllyOption, CrewOrder, describeOrder, LootOption, sameOrder } from "shared/crew/orders";
 import { CrewStats, NORMAL_STATS, TRAITS } from "shared/family/crewTraits";
 import { MIDDLE, orderDelayBeside, rallyOf } from "shared/family/people/attributes";
 import { FighterAttribute, MOST_TEXT } from "shared/tags";
 import { DRIVE_TOP } from "shared/sim/driving";
 
+const Players = game.GetService("Players");
 const Workspace = game.GetService("Workspace");
 
 const FLAT = new Vector3(1, 0, 1);
@@ -100,8 +105,41 @@ const NEARBY = 90;
 /** At most this share of everyone in one frame. */
 const TURN_SHARE = 0.2;
 const ALARM_REACH = 8;
+/** Whose turn it is gets looked at this often. */
+const TURNS_SECONDS = 0.1;
+/** Whoever has to wait stands about here, and still counts as in the fight this far away. */
+const WAITS_AT = 9.5;
+const WAITS_WITHIN = 15;
+const WAITING_FRIENDS = 14;
+/** Hit by the Boss, or hitting them, this short a time ago: that is the Boss's own fight. */
+const BOSS_FIGHT_SECONDS = 4;
+/** With less of their health left than this, a Boss could do with some help. */
+const BOSS_HURT = 0.35;
+/** A rival somebody is on already counts as this much farther away. The Boss is always a little closer. */
+const TAKEN_STUDS = 7;
+const BOSS_STUDS = 3;
+/** Within this of straight ahead, somebody is in view: 55 degrees. */
+const IN_VIEW = math.cos(math.rad(55));
+const TAUNTS_EVERY = 5;
+/** This far to either side of straight behind a player is where their camera is. */
+const BEHIND = math.rad(70);
+/** A crew fighting this near to their Boss takes it somewhere else. */
+const MAKES_ROOM = 13;
+
+/** What the server knows about where a player looks. */
+interface Onlooker {
+	GetCameraState(): { readonly CFrame: CFrame };
+}
 
 interface Member extends Mate {
+	/** Who they are after, even while they wait for their turn. */
+	prey: string | undefined;
+	/** Whether it is their turn to attack. */
+	hasTurn: boolean;
+	/** One of several around the same target. */
+	shares: boolean;
+	tauntsAt: number;
+	readonly tough: boolean;
 	readonly side: number;
 	/** What they do when nobody has told them anything: follow, or guard a post. */
 	standing: CrewOrder;
@@ -198,6 +236,10 @@ export interface CrewSetup {
 	readonly patience?: number;
 	/** Draws back very slowly the first time, so a new Boss can learn to guard. */
 	readonly teaches?: boolean;
+	/** Rivals only. Otherwise it depends on which place they have. */
+	readonly kind?: Kind;
+	/** More of them may attack at once. */
+	readonly tough?: boolean;
 }
 
 /** Somewhere to be, and how to be there. */
@@ -237,6 +279,9 @@ export class CrewService {
 	private readonly folder: Folder;
 	private readonly mind: TeamMind;
 	private readonly voice: Voice;
+	/** By whoever is being attacked. */
+	private readonly turns = new Map<string, Turns>();
+	private turnsAt = 0;
 	/** Lets a place give its own meaning to a spot. Returns what the recruit answers, or nothing. */
 	public onPointed: (body: Body, point: Point) => string | undefined = () => undefined;
 	/** The Boss has told somebody something. */
@@ -268,6 +313,12 @@ export class CrewService {
 			return;
 		}
 		const model = result as Model;
+		// Rivals are nobody's recruits, so what they are like comes from what kind they are.
+		const kind =
+			setup.owner === 0
+				? KINDS[setup.kind ?? (setup.teaches === true ? "brawler" : kindOf(setup.slot))]
+				: undefined;
+		if (kind !== undefined && kind.size !== 1) model.ScaleTo(kind.size);
 		// Their Boss may have left while the body was loading.
 		if (this.wanted.get(setup.id) !== setup) {
 			model.Destroy();
@@ -278,7 +329,11 @@ export class CrewService {
 		model.Parent = this.folder;
 		const body = this.fighters.add({ ...setup, isPlayer: false }, model);
 		if (body === undefined) return;
-		body.stats = setup.stats ?? NORMAL_STATS;
+		body.stats = { ...(setup.stats ?? NORMAL_STATS) };
+		if (kind !== undefined) {
+			const { balance, blocks, manner, sturdy } = kind;
+			body.stats = { ...body.stats, balance, blocks: blocks ?? body.stats.blocks, manner, sturdy };
+		}
 		body.record.SetAttribute(FighterAttribute.Manner, setup.manner);
 		const standing = usualOrder(setup.at, setup.post, setup.patrolTo);
 		this.members.set(setup.id, {
@@ -313,6 +368,11 @@ export class CrewService {
 			nextAttackAt: 0,
 			aimSince: undefined,
 			mind: newMind(),
+			prey: undefined,
+			hasTurn: true,
+			shares: false,
+			tauntsAt: 0,
+			tough: setup.tough ?? false,
 			heard: undefined,
 			misses: 0,
 			circling: 1,
@@ -579,6 +639,7 @@ export class CrewService {
 	public step(): void {
 		const now = os.clock();
 		this.shareWork(now);
+		this.giveTurns(now);
 		const most = this.members.size() * TURN_SHARE + 2;
 		let turns = 0;
 		for (const [, member] of this.members) {
@@ -609,7 +670,7 @@ export class CrewService {
 			const settled = rest !== undefined && this.hasSettled(member.body.setup.id);
 			this.voice.settle(member.body, settled || rest?.sneaks === true ? rest?.mood : decision.mood);
 
-			this.fight(member, decision.attackId, now);
+			this.fight(member, this.opponentFor(member, view, decision), now);
 			const saving = decision.goal !== view.self && this.isGoingToSave(member, decision);
 			const leader = saving ? this.leaderNear(member.body, true) : undefined;
 			this.walk(member, this.footwork(member, decision, now), now, leader);
@@ -630,6 +691,134 @@ export class CrewService {
 				member.misses = 0;
 			}
 		}
+	}
+
+	// ── Whose turn it is ───────────────────────────────────────────────────
+
+	/** Everybody after the same target takes turns. */
+	private giveTurns(now: number): void {
+		if (now < this.turnsAt) return;
+		this.turnsAt = now + TURNS_SECONDS;
+		const groups = new Map<string, Array<Member>>();
+		for (const [, member] of this.members) {
+			const { body, prey } = member;
+			const after = prey !== undefined && isUp(body.fighter) ? this.fighters.get(prey) : undefined;
+			if (after === undefined || !canHurt(body.fighter, after.fighter)) {
+				member.hasTurn = true;
+				member.shares = false;
+				continue;
+			}
+			const group = groups.get(prey!);
+			if (group === undefined) groups.set(prey!, [member]);
+			else group.push(member);
+		}
+		for (const [id] of this.turns) if (!groups.has(id)) this.turns.delete(id);
+		for (const [id, group] of groups) {
+			const target = this.fighters.get(id)!;
+			const turns = this.turns.get(id) ?? new Turns();
+			this.turns.set(id, turns);
+			const foes = group.map((member) => this.foeFrom(member, target, now));
+			const most = turnsFor(
+				foes.size(),
+				group.some(({ tough }) => tough),
+			);
+			turns.update(now, foes, most, now - target.struckAt);
+			for (const member of group) {
+				member.hasTurn = turns.has(member.body.setup.id);
+				member.shares = group.size() > 1;
+			}
+		}
+	}
+
+	private foeFrom({ body, mind, aimSince }: Member, target: Body, now: number): Foe {
+		const { stance, weapon } = body.fighter;
+		const swings = stance.phase === "light" || stance.phase === "heavy";
+		return {
+			id: body.setup.id,
+			gap: distance(this.fighters.pointOf(body), this.fighters.pointOf(target)),
+			able: !isExposed(stance) && now - body.struckAt > 0.5,
+			attacks: swings || aimSince !== undefined || (!isGun(weapon) && mind.chainLeft > 0),
+			heavy: stance.phase === "heavy",
+			seen: this.isInView(body, target),
+		};
+	}
+
+	/** Where a player looks from. Nothing for anybody else. */
+	private cameraOf({ setup }: Body): CFrame | undefined {
+		if (!setup.isPlayer) return undefined;
+		const player = Players.GetPlayerByUserId(setup.owner) as unknown as Onlooker | undefined;
+		if (player === undefined) return undefined;
+		const [ok, camera] = pcall(() => player.GetCameraState().CFrame);
+		return ok ? (camera as CFrame) : undefined;
+	}
+
+	/** Whether a player has this one on their screen. Anybody else is taken to see everything. */
+	private isInView(body: Body, target: Body): boolean {
+		const camera = this.cameraOf(target);
+		if (camera === undefined) return true;
+		const way = body.root.Position.sub(camera.Position).mul(FLAT);
+		const look = camera.LookVector.mul(FLAT);
+		return way.Magnitude < 1 || look.Magnitude < 0.1 || look.Unit.Dot(way.Unit) >= IN_VIEW;
+	}
+
+	/** Who they fight, or keep an eye on while somebody else has their turn. */
+	private opponentFor(member: Member, view: CrewView, { attackId, goal, hands }: CrewDecision): string | undefined {
+		const comes = view.rivals.find(
+			(rival) => distance(rival.position, goal) < 3 && distance(rival.position, view.self) <= WAITS_WITHIN,
+		);
+		const waits = !member.hasTurn && member.prey !== undefined && view.rivals.find(({ id }) => id === member.prey);
+		const still = waits && distance(waits.position, view.self) <= WAITS_WITHIN ? waits.id : undefined;
+		const busy = view.holding !== "nothing" || hands !== undefined;
+		const prey = busy ? undefined : (attackId ?? still ?? comes?.id);
+		if (prey !== member.prey) {
+			// A turn with one of them is no turn with another. The next look decides, unless nobody else is there.
+			member.prey = prey;
+			member.hasTurn = prey === undefined || !this.turns.has(prey);
+		}
+		return attackId ?? (member.hasTurn ? undefined : prey);
+	}
+
+	/** Whoever the Boss is fighting right now, or whoever is coming for them. */
+	private foeOf(boss: Body, now: number): string | undefined {
+		const { opponent } = boss;
+		const last = opponent !== undefined && now - opponent.at < BOSS_FIGHT_SECONDS ? opponent.id : undefined;
+		const still = last !== undefined ? this.fighters.get(last) : undefined;
+		if (still !== undefined && isUp(still.fighter)) return last;
+		return this.turns.get(boss.setup.id)?.first();
+	}
+
+	/**
+	 * Which rival comes first for them. A crew pairs off: the one their Boss is on
+	 * is left alone as long as there is another, and rivals spread out as well.
+	 */
+	private inOrder<T extends { readonly id: string; readonly position: Point }>(
+		member: Member,
+		rivals: Array<T>,
+		now: number,
+	): Array<T> {
+		if (rivals.size() < 2 && this.members.size() < 2) return rivals;
+		const { body, order } = member;
+		const here = this.fighters.pointOf(body);
+		let left = rivals;
+		if (this.isMate(member)) {
+			const boss = this.fighters.get(bossId(body.setup.owner));
+			const foe = boss !== undefined && isUp(boss.fighter) ? this.foeOf(boss, now) : undefined;
+			const fine = boss !== undefined && boss.fighter.health > boss.fighter.maxHealth * BOSS_HURT;
+			if (foe !== undefined && fine && order.targetId !== foe && rivals.size() > 1)
+				left = rivals.filter(({ id }) => id !== foe);
+		}
+		const farther = new Map<string, number>();
+		for (const { id, position } of left) {
+			let studs = distance(here, position);
+			for (const [, other] of this.members)
+				if (other !== member && other.prey === id && other.body.setup.team === body.setup.team)
+					studs += TAKEN_STUDS;
+			if (this.fighters.get(id)?.setup.isPlayer === true) studs -= BOSS_STUDS;
+			if (id === member.targetId) studs -= BOSS_STUDS;
+			farther.set(id, studs);
+		}
+		left.sort((a, b) => farther.get(a.id)! < farther.get(b.id)!);
+		return left;
 	}
 
 	private traitOf({ body }: Member): string {
@@ -890,15 +1079,17 @@ export class CrewService {
 
 	private look(member: Member): CrewView {
 		const { body, order } = member;
+		const now = os.clock();
 		const here = this.fighters.pointOf(body);
 		const eyes = body.root.Position.add(EYES);
-		const rivals = this.fighters
+		const inSight = this.fighters
 			.inFightWith(body)
 			.filter((other) => canHurt(body.fighter, other.fighter))
 			.map((other) => ({ id: other.setup.id, position: this.fighters.pointOf(other), other }))
 			.filter((seen) => distance(here, seen.position) <= body.stats.sight)
 			.filter((seen) => this.combat.clearLine(eyes, seen.other.root.Position.add(EYES)));
-		rivals.sort((a, b) => distance(here, a.position) < distance(here, b.position));
+		inSight.sort((a, b) => distance(here, a.position) < distance(here, b.position));
+		const rivals = this.inOrder(member, [...inSight], now);
 
 		if (body.stats.markSeconds > 0) {
 			const markedUntil = Workspace.GetServerTimeNow() + body.stats.markSeconds;
@@ -910,10 +1101,9 @@ export class CrewService {
 			}
 		}
 
-		const now = os.clock();
 		const surprised = rivals.size() > 0 && now - member.sawAt > FORGETS_SECONDS;
 		if (rivals.size() > 0) member.sawAt = now;
-		member.seen = rivals.map((rival) => ({ id: rival.id, at: rival.position }));
+		member.seen = inSight.map((rival) => ({ id: rival.id, at: rival.position }));
 		const style = body.stats.nature !== undefined ? CHARACTERS[body.stats.nature.trait].guard : undefined;
 		const guards = member.defending && order === member.standing;
 		if (surprised && body.fighter.encounter !== 0) {
@@ -1104,12 +1294,12 @@ export class CrewService {
 	}
 
 	/** Where the others on this side stand, near a certain place. */
-	private friendsNear({ body }: Member, near: Point): Array<Point> {
+	private friendsNear({ body }: Member, near: Point, reach = NEAR_FRIENDS): Array<Point> {
 		const out = new Array<Point>();
 		for (const other of this.fighters.alongside(body)) {
 			if (other === body || !isUp(other.fighter)) continue;
 			const at = this.fighters.pointOf(other);
-			if (distance(at, near) < NEAR_FRIENDS) out.push(at);
+			if (distance(at, near) < reach) out.push(at);
 		}
 		return out;
 	}
@@ -1147,6 +1337,8 @@ export class CrewService {
 			member.nextAttackAt = now + 0.4;
 			return;
 		}
+		// Two guns going off together leave nobody a chance.
+		if (member.aimSince === undefined && !member.hasTurn && body.setup.owner === 0) return;
 		if (member.aimSince === undefined) {
 			member.aimSince = now;
 			this.combat.takeAim(body, target.root.Position, AIM_CUE_SECONDS);
@@ -1184,16 +1376,20 @@ export class CrewService {
 		const theirs = target.fighter.weapon;
 		const reach = MELEE[fighter.melee].reach;
 		const resting = now < mind.nextAt - STEP_IN_SECONDS;
-		const range = resting && !isGun(theirs) ? MELEE[theirs].reach + 0.8 : reach * 0.7;
+		// Whoever has to wait keeps their distance, and keeps moving.
+		const waits = member.shares && !member.hasTurn;
+		const close = resting && !isGun(theirs) ? MELEE[theirs].reach + 0.8 : reach * 0.7;
+		const range = waits ? WAITS_AT : close;
 		const gap = math.max(0.5, distance(here, there));
 		if (gap > range + 4) return goal;
 		if (now >= member.turnsAt) {
 			member.circling = math.random() < 0.5 ? 1 : -1;
 			member.turnsAt = now + 1.2 + math.random() * 1.6;
 		}
-		const angle = math.atan2(here.z - there.z, here.x - there.x) + member.circling * (resting ? 0.35 : 0.1);
+		const angle =
+			math.atan2(here.z - there.z, here.x - there.x) + member.circling * (resting || waits ? 0.35 : 0.1);
 		// Everyone comes from a side of their own, and nobody ends up inside a friend.
-		const friends = this.friendsNear(member, there);
+		const friends = this.friendsNear(member, there, waits ? WAITING_FRIENDS : NEAR_FRIENDS);
 		const { nature } = body.stats;
 		if (nature !== undefined && CHARACTERS[nature.trait].flanks === true) {
 			// Round to where they are not looking, step by step.
@@ -1204,8 +1400,36 @@ export class CrewService {
 			const round = math.clamp(short, -ROUND_AT_ONCE, ROUND_AT_ONCE);
 			return keepApart(aroundTarget(there, here, range, friends, round), here, friends);
 		}
+		const aside = waits ? this.outOfTheWay(target, here, there) : this.awayFromBoss(member, there);
+		if (aside !== undefined) {
+			// Round to the far side and a step back, so that their fight moves away from the Boss's.
+			const mine = math.atan2(here.z - there.z, here.x - there.x);
+			const short = math.atan2(math.sin(aside - mine), math.cos(aside - mine));
+			const round = math.clamp(short, -ROUND_AT_ONCE, ROUND_AT_ONCE);
+			return keepApart(aroundTarget(there, here, resting ? range + 2 : range, friends, round), here, friends);
+		}
 		const turn = angle - math.atan2(here.z - there.z, here.x - there.x);
 		return keepApart(aroundTarget(there, here, range, friends, turn), here, friends);
+	}
+
+	/** Whoever waits does not do it between a player and their camera. They go round to where they can be seen. */
+	private outOfTheWay(target: Body, here: Point, there: Point): number | undefined {
+		const look = this.cameraOf(target)?.LookVector;
+		if (look === undefined || math.abs(look.X) + math.abs(look.Z) < 0.1) return undefined;
+		const back = math.atan2(-look.Z, -look.X);
+		const off = math.atan2(here.z - there.z, here.x - there.x) - back;
+		const gap = math.atan2(math.sin(off), math.cos(off));
+		return math.abs(gap) < BEHIND ? back + (gap >= 0 ? BEHIND : -BEHIND) * 1.3 : undefined;
+	}
+
+	/** For a crew fighting close to their Boss: which way is away from them. */
+	private awayFromBoss(member: Member, there: Point): number | undefined {
+		if (!this.isMate(member)) return undefined;
+		const boss = this.fighters.get(bossId(member.body.setup.owner));
+		if (boss === undefined || !isUp(boss.fighter) || this.foeOf(boss, os.clock()) === member.targetId)
+			return undefined;
+		const at = this.fighters.pointOf(boss);
+		return distance(at, there) <= MAKES_ROOM ? math.atan2(there.z - at.z, there.x - at.x) : undefined;
 	}
 
 	private duel(member: Member, target: Body, now: number): void {
@@ -1226,9 +1450,15 @@ export class CrewService {
 			struckAgo: now - body.struckAt,
 			patience: member.patience,
 			manner: stats.manner,
+			turn: member.hasTurn,
 			roll: () => math.random(),
 		});
 		if (move.guard !== fighter.stance.guarding) this.combat.guard(setup.id, move.guard);
+		if (member.shares && !member.hasTurn && !move.guard && now >= member.tauntsAt) {
+			// Nobody just stands there and waits.
+			if (member.tauntsAt > 0) this.voice.show(body, "posing", 1.1);
+			member.tauntsAt = now + TAUNTS_EVERY * (0.7 + math.random());
+		}
 		if (move.step === true) {
 			// To one side, and a little back.
 			const side = away.Unit.Cross(Vector3.yAxis).mul(math.random() < 0.5 ? 1 : -1);
@@ -1238,12 +1468,14 @@ export class CrewService {
 			if (member.lessons > 0 && (body.metAt > member.lessonAt || member.lessons >= MOST_LESSONS))
 				member.teaches = false;
 			const teaches = member.teaches && target.setup.isPlayer;
-			const warning = teaches ? LESSON_SECONDS : CREW_WARNING_SECONDS;
+			const usual = CREW_WARNING_SECONDS + (this.isInView(body, target) ? 0 : UNSEEN_WARNING_SECONDS);
+			const warning = teaches ? LESSON_SECONDS : usual;
 			const verdict = this.combat.strike(
 				setup.id,
 				teaches ? "light" : move.strike,
 				warning,
 				teaches || undefined,
+				target.setup.id,
 			);
 			if (teaches && verdict === "ok") {
 				member.lessons += 1;

@@ -19,6 +19,10 @@ export interface Manner {
 	readonly run: number;
 	/** How long they wait between attacks. 1 is normal, less is sooner. */
 	readonly rest: number;
+	/** How often they go for a heavy strike. */
+	readonly heavies?: number;
+	/** Stays behind a raised guard whenever they are not striking. */
+	readonly turtles?: boolean;
 }
 
 export const PLAIN_MANNER: Manner = { opens: 0, guards: 0.65, enough: 2, run: 3, rest: 1 };
@@ -40,6 +44,8 @@ export interface DuelView {
 	/** 1 is normal. Higher takes longer breaks between attacks. */
 	readonly patience: number;
 	readonly manner?: Manner;
+	/** Whether it is their turn to attack. Defending themselves never has to wait. */
+	readonly turn?: boolean;
 	/** 0 up to 1. */
 	readonly roll: () => number;
 }
@@ -56,6 +62,9 @@ export interface DuelMind {
 	/** Blows taken without an answer, and when the last one landed. */
 	taken: number;
 	struckAt: number;
+	/** What the other side did last, and how many times running. */
+	habit: string;
+	habits: number;
 }
 
 export interface DuelMove {
@@ -74,6 +83,8 @@ export function newMind(): DuelMind {
 		guardUntil: 0,
 		taken: 0,
 		struckAt: -math.huge,
+		habit: "",
+		habits: 0,
 	};
 }
 
@@ -88,7 +99,13 @@ export function sizeUp(mind: DuelMind, now: number, manner: Manner): void {
 const GUARD_SECONDS = 1.05;
 /** Covering up lasts this long, and then they come back swinging. */
 const COVER_SECONDS = 1.25;
+/** Once it is their turn they need a moment to step in. */
+const TURN_SECONDS = 0.25;
 const FORGETS_AFTER = 3;
+/** The same thing more often than this in a row, and they know what is coming. */
+const LEARNS_AFTER = 3;
+const LEARNS = 0.12;
+const HEAVIES = 0.22;
 const BREAK_SECONDS = 0.9;
 const BREAK_VARIES = 1.1;
 
@@ -107,7 +124,12 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 		mind.seen = seen;
 		mind.seenAt = now;
 		mind.answered = false;
+		if (them?.phase === "light" || them?.phase === "heavy") {
+			mind.habits = mind.habit === them.phase ? mind.habits + 1 : 1;
+			mind.habit = them.phase;
+		}
 	}
+	const expects = math.max(0, mind.habits - LEARNS_AFTER) * LEARNS;
 	const noticed = now - mind.seenAt >= view.reaction;
 	const threatened = view.facingMe && view.gap <= view.theirReach + 1;
 	const close = view.gap <= view.reach;
@@ -117,8 +139,8 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 		if (them.phase === "heavy") {
 			// A guard only gets broken by it.
 			mind.guardUntil = 0;
-			if (now >= me.stepReadyAt && roll() < 0.6) return { guard: false, step: true };
-		} else if (them.phase === "light" && roll() < manner.guards) mind.guardUntil = now + GUARD_SECONDS;
+			if (now >= me.stepReadyAt && roll() < 0.6 + expects) return { guard: false, step: true };
+		} else if (them.phase === "light" && roll() < manner.guards + expects) mind.guardUntil = now + GUARD_SECONDS;
 	}
 	const hitAt = now - view.struckAgo;
 	if (view.struckAgo < 0.5 && hitAt > mind.struckAt + 0.15) {
@@ -139,7 +161,15 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 		mind.chainLeft = 0;
 	}
 	if (now < mind.guardUntil && me.phase !== "light" && me.phase !== "heavy") return { guard: true };
-	if (!close || (me.phase !== "ready" && me.phase !== "guard")) return { guard: false };
+	const free = me.phase === "ready" || me.phase === "guard";
+	/** With nothing better to do, some keep their guard up and look over it. */
+	const waits: DuelMove = { guard: manner.turtles === true && free && view.gap <= view.theirReach + 4 };
+	if (view.turn === false) {
+		mind.chainLeft = 0;
+		mind.nextAt = math.max(mind.nextAt, now + TURN_SECONDS);
+		return waits;
+	}
+	if (!close || !free) return waits;
 
 	const wideOpen =
 		them !== undefined &&
@@ -148,14 +178,14 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 		mind.chainLeft = math.min(2, manner.run);
 		mind.nextAt = now;
 	}
-	if (now < mind.nextAt) return { guard: false };
+	if (now < mind.nextAt) return waits;
 	if (mind.chainLeft > 0) {
 		mind.chainLeft -= 1;
 		if (mind.chainLeft === 0) rest(mind, view);
 		return { guard: false, strike: "light" };
 	}
 	const guarded = them?.phase === "guard" && noticed;
-	if (roll() < (guarded ? 0.7 : 0.22)) {
+	if (roll() < (guarded ? 0.7 : (manner.heavies ?? HEAVIES))) {
 		rest(mind, view);
 		return { guard: false, strike: "heavy" };
 	}

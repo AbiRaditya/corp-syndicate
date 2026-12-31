@@ -9,7 +9,7 @@ import { Doing } from "shared/family/people/history";
 import { fallReach, Hit, reactionTo } from "shared/combat/bodyRules";
 import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "shared/combat/combatRules";
 import { seenPhase } from "shared/combat/events";
-import { blocksLeft, isExposed } from "shared/combat/melee";
+import { blocksLeft, isExposed, maySidestep } from "shared/combat/melee";
 import { BROKEN, FightPose, GUARDS, PISTOL_LOW, SHOTGUN_LOW, STANCES } from "shared/combat/poses";
 import { GunId, MeleeId, WeaponId } from "shared/combat/weapons";
 import { EXPOSED_SPEED, GUARD_SPEED, NATIVE_FALLS, WALK_SPEED } from "shared/config/balance";
@@ -20,6 +20,7 @@ import { Fired } from "shared/family/operations";
 import { HOME, HOME_RESCUE } from "shared/world/districtLayout";
 import { showArmor } from "shared/family/wardrobe/dress";
 import { CAN_STEP, STEP_REACH } from "shared/sim/sidestep";
+import { SWING_WAY } from "shared/sim/swing";
 import { homeSite, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
 import { FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
@@ -441,8 +442,11 @@ export class FighterService {
 		// What the player's own screen may start without asking first.
 		if (body.setup.isPlayer) {
 			const free = up && !holding && !this.rooted.has(id) && fighter.encounter !== 0;
-			body.root.SetAttribute(CAN_STEP, free && (stance.phase === "ready" || stance.phase === "guard"));
+			body.root.SetAttribute(CAN_STEP, free && maySidestep(stance, os.clock()));
 			body.root.SetAttribute(STEP_REACH, stats.stepStuds);
+			// Over, or cut short: they turn as they walk again.
+			if (!up || (stance.phase !== "light" && stance.phase !== "heavy"))
+				body.root.SetAttribute(SWING_WAY, undefined);
 		}
 		humanoid.JumpHeight = up && !this.rooted.has(id) ? JUMP_HEIGHT : 0;
 		this.hold(body);

@@ -94,6 +94,15 @@ export function strikeDamage(weapon: MeleeId, strike: Strike, strength = 100): n
 	return math.floor((MELEE[weapon][strike] * strength) / 100 + 0.5);
 }
 
+/** Somebody whose guard is gone, or who was parried, takes this much more from a Boss. */
+export const PUNISH = 1.5;
+/** What a heavy strike does besides hurting: how far it pushes, and whether it reaches everybody in front. */
+export const HEAVY_WAY: Record<MeleeId, { readonly shove: number; readonly sweeps: boolean }> = {
+	fists: { shove: 2, sweeps: false },
+	bat: { shove: 5, sweeps: true },
+	crowbar: { shove: 2.5, sweeps: false },
+};
+
 /** Damage of one pellet after travelling this far. */
 export function pelletDamageAt(gun: GunWeapon, range: number): number {
 	if (range <= gun.fullRange) return gun.pelletDamage;

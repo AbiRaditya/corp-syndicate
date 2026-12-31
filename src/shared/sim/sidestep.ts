@@ -14,6 +14,7 @@ const RunService = game.GetService("RunService");
 export const CAN_STEP = "CanStep";
 export const STEP_REACH = "StepReach";
 const HELD = "StepHeld";
+const WANTED = "StepWanted";
 const READY_AT = "StepReadyAt";
 const ENDS_AT = "StepEndsAt";
 const WAY = "StepWay";
@@ -21,6 +22,8 @@ const WAY = "StepWay";
 /** One context under each player, made by the server, or their button would never reach it. */
 export const FIGHT_CONTEXT = "FightInput";
 export const STEP_ACTION = "StepAction";
+/** Pressed this much too early, it still happens as soon as it can. */
+const EARLY_SECONDS = 0.25;
 const FLAT = new Vector3(1, 0, 1);
 
 /** Server only. */
@@ -48,11 +51,14 @@ function simulate(player: Player, stepped: (player: Player, way: Vector3) => voi
 	const held = (action.GetState() as unknown) === true;
 	const pressed = held && root.GetAttribute(HELD) !== true;
 	if (root.GetAttribute(HELD) !== held) root.SetAttribute(HELD, held);
+	if (pressed) root.SetAttribute(WANTED, now + EARLY_SECONDS);
+	const wanted = now <= ((root.GetAttribute(WANTED) as number | undefined) ?? -1);
 	const readyAt = (root.GetAttribute(READY_AT) as number | undefined) ?? 0;
-	if (pressed && root.GetAttribute(CAN_STEP) === true && now >= readyAt) {
+	if (wanted && root.GetAttribute(CAN_STEP) === true && now >= readyAt) {
 		// With no direction pushed, back away from what is in front.
 		const pushed = humanoid.MoveDirection.mul(FLAT);
 		const way = pushed.Magnitude > 0.1 ? pushed.Unit : root.CFrame.LookVector.mul(FLAT).Unit.mul(-1);
+		root.SetAttribute(WANTED, -1);
 		root.SetAttribute(READY_AT, now + STEP_COOLDOWN_SECONDS);
 		root.SetAttribute(ENDS_AT, now + STEP_SECONDS);
 		root.SetAttribute(WAY, way);

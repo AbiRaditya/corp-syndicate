@@ -19,6 +19,8 @@ import { Cargo, Casualty, Helper, lootClaim, personClaim, Situation, Task, Threa
 import { CHARACTERS } from "shared/crew/traits";
 import { FighterAttribute } from "shared/tags";
 
+/** With less of their health left than this, a Boss could do with some help. */
+const HURT = 0.35;
 const Workspace = game.GetService("Workspace");
 
 /** How often a crew looks at the whole situation. In between, everyone carries on. */
@@ -264,6 +266,7 @@ export class TeamMind {
 				up: isUp(boss.fighter),
 				holding: this.fighters.isHolding(boss.setup.id),
 				fighting: this.opponentOf(boss),
+				hurt: boss.fighter.health <= boss.fighter.maxHealth * HURT,
 			},
 			threats: [...threats].map(([, threat]) => ({
 				...threat,

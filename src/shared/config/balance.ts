@@ -66,7 +66,7 @@ export const GUARD_SPEED = 8;
 export const STEP_STUDS = 3;
 export const STEP_SECONDS = 0.18;
 /** A guard raised this late on a slow connection still counts, because that is what the player saw. */
-export const MOST_LAG_SECONDS = 0.1;
+export const MOST_LAG_SECONDS = 0.2;
 /** How fast each weapon sends someone it knocks down, in studs a second. */
 export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 10, bat: 18, crowbar: 16, pistol: 12, shotgun: 24 };
 /** A heavy strike sends them this much faster. */
@@ -99,6 +99,8 @@ export const CREW_FLINCH_SECONDS = 2;
 /** A gun is pointed at you this long before anyone but a player fires it. */
 export const AIM_CUE_SECONDS = 0.7;
 /** Rivals and recruits draw back this much longer than a player, so you can see it coming. */
-export const CREW_WARNING_SECONDS = 0.28;
+export const CREW_WARNING_SECONDS = 0.34;
+/** And this much more from where the player is not looking. */
+export const UNSEEN_WARNING_SECONDS = 0.35;
 /** Crew with melee weapons step this far out of place to reach a rival, and no further. */
 export const MELEE_LEASH = 14;

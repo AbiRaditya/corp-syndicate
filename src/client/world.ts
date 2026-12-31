@@ -39,6 +39,8 @@ export interface FighterView {
 	/** Light strikes the guard can still stop, of how many. */
 	readonly blocks: number;
 	readonly maxBlocks: number;
+	/** What is left of a rival's balance, as a share. At nothing they are reeling. */
+	readonly balance: number;
 	readonly weapon: WeaponId;
 	/** The gun they carry, drawn or not. */
 	readonly gun: GunId | undefined;
@@ -111,6 +113,7 @@ export function allFighters(): Array<FighterView> {
 			phase: (get(FighterAttribute.Phase) as SeenPhase | undefined) ?? "",
 			blocks: (get(FighterAttribute.Blocks) as number | undefined) ?? 0,
 			maxBlocks: (get(FighterAttribute.MaxBlocks) as number | undefined) ?? 0,
+			balance: (get(FighterAttribute.Balance) as number | undefined) ?? 1,
 			gun: gunFrom(get(FighterAttribute.Gun)),
 			weapon: (get(FighterAttribute.Weapon) as WeaponId | undefined) ?? "fists",
 			ammo: (get(FighterAttribute.Ammo) as number | undefined) ?? 0,
@@ -173,6 +176,7 @@ const NOBODY: FighterView = {
 	phase: "",
 	blocks: 0,
 	maxBlocks: 0,
+	balance: 1,
 	weapon: "fists",
 	gun: undefined,
 	ammo: 0,

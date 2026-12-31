@@ -55,6 +55,9 @@ const HEAVY_PAUSE = 0.1;
 const RELOAD_BEAT = 0.5;
 /** A strike of your own is drawn at once. The server's word on it comes this much later at most. */
 const ECHO_SECONDS = 0.6;
+/** After a parry everybody else moves like this for a moment. Only on this screen: the fight itself goes on. */
+const SLOW = 0.25;
+const SLOW_SECONDS = 0.45;
 const STIFFNESS = 210;
 const DAMPING = 17;
 const MOST_BEND = 58;
@@ -128,6 +131,7 @@ export class BodyPoser {
 	public readonly cues = new Cueing();
 	/** Whether the player is aiming down the sights. */
 	public aiming = false;
+	private slowUntil = 0;
 	/** What a cinematic has somebody do, by their body. It comes before their own mood. */
 	public readonly staged = new Map<Instance, string>();
 
@@ -256,6 +260,11 @@ export class BodyPoser {
 		if (bone !== undefined) bone.speed = bone.speed.add(speed);
 	}
 
+	/** A moment to enjoy, and to use. */
+	public slowDown(): void {
+		this.slowUntil = os.clock() + SLOW_SECONDS;
+	}
+
 	private shake(event: Extract<FightEvent, { kind: "contact" }>, now: number): void {
 		const { armored, contact, gives, heavy, push, weapon } = event;
 		const target = this.dolls.get(event.id);
@@ -277,6 +286,8 @@ export class BodyPoser {
 		}
 		if (target === undefined) return;
 		target.frozenUntil = now + pause;
+		// Whatever they had begun, nothing comes of it.
+		if (event.stops === true || event.reels === true) target.playing = undefined;
 		// Joints that give way are moved by the server, and look the same to everyone.
 		if (gives) return;
 		const way = target.root.CFrame.VectorToObjectSpace(push);
@@ -385,11 +396,13 @@ export class BodyPoser {
 			if (doll.root.Position.sub(eye).Magnitude > FARTHEST || doll.animator?.EvaluationThrottled === true)
 				continue;
 			const frozen = now < doll.frozenUntil;
+			const own = doll.view.mine && doll.view.slot === 0;
+			const pace = now < this.slowUntil && !own ? SLOW : 1;
 			const wanted = this.poseFor(doll, now);
 			// Looking up or down raises the gun, not the whole body.
 			const pitch = wanted !== undefined && isGun(doll.view.weapon) ? this.pitchOf(doll) : 0;
 			for (const [name, bone] of doll.bones) {
-				if (!frozen) this.move(doll, name, bone, wanted, pitch, now, dt);
+				if (!frozen) this.move(doll, name, bone, wanted, pitch, now, dt * pace);
 				const settled = bone.weight < 0.01 && bone.bend.Magnitude < 0.2;
 				if (settled) continue;
 				const { joint } = bone;

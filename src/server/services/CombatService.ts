@@ -21,6 +21,7 @@ import {
 } from "shared/combat/combatRules";
 import { FightEvent } from "shared/combat/events";
 import {
+	balanceLeft,
 	chainStep,
 	Contact,
 	dropStrike,
@@ -32,23 +33,31 @@ import {
 	setGuard,
 	settle,
 	startStrike,
+	stun,
 	trySidestep,
+	wear,
+	WEARS,
 } from "shared/combat/melee";
 import {
 	GUNS,
 	GunWeapon,
 	isGun,
 	MELEE,
+	HEAVY_WAY,
 	pelletDamageAt,
+	PUNISH,
 	Strike,
 	strikeDamage,
 	pelletPaths,
 } from "shared/combat/weapons";
 import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS } from "shared/config/balance";
+import { answerTo, sideOf } from "shared/combat/poses";
 import { Rng } from "shared/rng";
 import { ROOF_FOOT } from "shared/defense/layout";
 import { LOOKOUT_FOOT } from "shared/world/districtLayout";
+import { SWING_WAY } from "shared/sim/swing";
 import { fightAllowed, isDistrict, SITES } from "shared/world/sites";
+import { FighterAttribute } from "shared/tags";
 import { toWorld } from "shared/world/worldMap";
 
 const Debris = game.GetService("Debris");
@@ -61,6 +70,10 @@ const FLAT = new Vector3(1, 0, 1);
 const ROOF_HEIGHT = 22;
 /** A strike pressed this much before the last one is over still counts. */
 const EARLY_SECONDS = 0.2;
+/** The blow that ends it for somebody who was reeling takes this much, vest and all. */
+const ENDS_DAMAGE = 120;
+const SHOVE_SECONDS = 0.16;
+const DEEP = 8;
 
 function flat(v: Vector3): Point {
 	return { x: v.X, z: v.Z };
@@ -73,6 +86,14 @@ interface Blow {
 	readonly at: Vector3;
 	/** The part of the body it reached. */
 	readonly part?: BasePart;
+	/** They were reeling, and this is the end of it. */
+	readonly ends?: boolean;
+}
+
+interface Tells {
+	readonly stops?: boolean;
+	readonly reels?: boolean;
+	readonly answer?: number;
 }
 
 export class CombatService {
@@ -110,7 +131,7 @@ export class CombatService {
 			return;
 		}
 		if (this.strike(id, strike) !== "ok") return;
-		this.face(body, this.towards(body, aim));
+		body.root.SetAttribute(SWING_WAY, this.towards(body, aim));
 	}
 
 	/** Which way a strike goes: at a rival close to where they point, so nobody swings past someone's ear. */
@@ -131,7 +152,7 @@ export class CombatService {
 	}
 
 	/** `warning` is extra time to see it coming, which everyone but a player gives. */
-	public strike(id: string, strike: Strike, warning = 0, lesson?: boolean): AttackVerdict {
+	public strike(id: string, strike: Strike, warning = 0, lesson?: boolean, at?: string): AttackVerdict {
 		const body = this.fighters.get(id);
 		if (body === undefined) return "down";
 		const { fighter } = body;
@@ -143,22 +164,27 @@ export class CombatService {
 		const now = os.clock();
 		const lands = startStrike(fighter.stance, fighter.melee, strike, now, warning);
 		if (lands === undefined) return "busy";
+		// Nobody can tell beforehand which side a rival begins from. It shows in how they draw back.
+		if (!body.setup.isPlayer && strike === "light" && fighter.stance.chain === 0)
+			fighter.stance.side = this.rng.nextInteger(0, 2);
+		const step = chainStep(fighter.stance);
 		this.show({
 			kind: "strike",
 			id,
 			strike,
 			weapon: fighter.melee,
-			step: chainStep(fighter.stance),
+			step,
 			seconds: lands - now,
 			lesson,
+			at,
 		});
 		this.fighters.refresh(id);
-		task.delay(lands - now, () => this.land(body, strike, lands));
+		task.delay(lands - now, () => this.land(body, strike, lands, step));
 		return "ok";
 	}
 
 	/** The end of a swing: whoever is still in front and in reach is met by it. */
-	private land(body: Body, strike: Strike, lands: number): void {
+	private land(body: Body, strike: Strike, lands: number, step: number): void {
 		const { fighter, stats } = body;
 		const { stance } = fighter;
 		// Knocked open, knocked down or replaced since it began.
@@ -169,38 +195,69 @@ export class CombatService {
 			this.fighters.refresh(body.setup.id);
 			return;
 		}
-		const target = this.nearestInFront(body, MELEE[fighter.melee].reach);
+		const inFront = this.inFront(body, MELEE[fighter.melee].reach);
+		// A bat swung with everything behind it takes all of them along.
+		const all = strike === "heavy" && HEAVY_WAY[fighter.melee].sweeps;
+		const targets = inFront.filter((_, index) => index === 0 || all);
 		const now = os.clock();
-		finishStrike(stance, fighter.melee, target !== undefined, now, stats);
-		if (target === undefined) {
-			this.fighters.refresh(body.setup.id);
-			return;
+		finishStrike(stance, fighter.melee, targets.size() > 0, now, stats);
+		// Their own screen has to hear when they may step out of it.
+		if (body.setup.isPlayer) task.delay(stance.stepsFrom - now + 0.01, () => this.fighters.refresh(body.setup.id));
+		this.fighters.refresh(body.setup.id);
+		for (const target of targets) {
+			// What a player saw a moment ago and answered in time should count.
+			const late = target.fighter.stance.phase !== "guard" ? this.lagOf(target) : 0;
+			if (late > 0) task.delay(late, () => this.connect(body, target, strike, now, step));
+			else this.connect(body, target, strike, now, step);
 		}
-		// What a player saw a moment ago and answered in time should count.
-		const late = target.fighter.stance.phase !== "guard" ? this.lagOf(target) : 0;
-		if (late > 0) task.delay(late, () => this.connect(body, target, strike, now));
-		else this.connect(body, target, strike, now);
 	}
 
-	private connect(body: Body, target: Body, strike: Strike, landed: number): void {
+	private connect(body: Body, target: Body, strike: Strike, landed: number, step: number): void {
 		if (!canHurt(body.fighter, target.fighter)) return;
 		const towards = body.root.Position.sub(target.root.Position).mul(FLAT);
 		const from = towards.Magnitude > 0.1 ? towards.Unit : target.root.CFrame.LookVector;
 		const front = isFront(flat(target.root.CFrame.LookVector.mul(FLAT).Unit), flat(from));
 		const holding = this.fighters.isHolding(target.setup.id);
-		const contact: Contact = holding ? "hit" : meet(target.fighter.stance, strike, front, landed, target.stats);
+		const { stance } = target.fighter;
+		const open = isExposed(stance);
+		const { melee } = body.fighter;
+		const contact: Contact = holding ? "hit" : meet(stance, strike, front, landed, target.stats, melee);
 		body.metAt = os.clock();
 		const heavy = strike === "heavy";
 		const at = target.root.Position.add(from.mul(0.9)).add(CHEST.mul(heavy ? 0.6 : 1));
 		(contact === "blocked" || contact === "parried" ? target : body).practiced.add("melee");
 		if (contact === "hit") {
-			const damage = strikeDamage(body.fighter.melee, strike, body.stats.strength);
-			this.hurt(target, damage, { by: body, heavy, at });
+			// Only a Boss makes the most of an opening. That is what they fight for.
+			const ends = heavy && stance.reeling && body.setup.isPlayer;
+			const usual = strikeDamage(melee, strike, body.stats.strength);
+			const damage = math.floor(usual * (open && body.setup.isPlayer ? PUNISH : 1) + 0.5);
+			this.hurt(target, ends ? ENDS_DAMAGE : damage, { by: body, heavy, at, ends });
+			if (heavy && isUp(target.fighter)) this.shove(target, from.mul(-HEAVY_WAY[melee].shove));
 			return;
 		}
-		if (contact === "parried") knockOpen(body.fighter.stance, os.clock());
-		this.tellContact(target, { by: body, heavy, at }, contact, 0, false, false);
+		const now = os.clock();
+		let reels: boolean;
+		let answer: number | undefined;
+		if (contact === "parried") {
+			knockOpen(body.fighter.stance, now);
+			reels = this.wears(target, body, "parry");
+			answer = answerTo(sideOf(melee, step), target.fighter.melee);
+			if (target.setup.isPlayer) stance.side = answer;
+		} else reels = this.wears(body, target, contact === "broken" ? "broken" : "guard");
+		this.tellContact(target, { by: body, heavy, at }, contact, 0, false, false, false, { reels, answer });
 		for (const each of [body, target]) this.watchStance(each);
+	}
+
+	/** A Boss wears down whoever stands up to them. Between everybody else it is only about who is hurt. */
+	private wears(by: Body, on: Body, how: keyof typeof WEARS): boolean {
+		return by.setup.isPlayer && !on.setup.isPlayer && wear(on.fighter.stance, how, os.clock(), on.stats);
+	}
+
+	/** Pushed back on their feet, but never over an edge. */
+	private shove({ root }: Body, way: Vector3): void {
+		const params = this.sceneryOnly();
+		const under = Workspace.Raycast(root.Position.add(way), new Vector3(0, -DEEP, 0), params);
+		if (under !== undefined) this.push(root, way.div(SHOVE_SECONDS), SHOVE_SECONDS);
 	}
 
 	/** Seconds this player's connection is behind, as far as it is allowed to matter. */
@@ -241,11 +298,11 @@ export class CombatService {
 		task.delay(math.max(0, stance.until - os.clock()) + 0.02, () => this.fighters.refresh(body.setup.id));
 	}
 
-	private nearestInFront(body: Body, reach: number): Body | undefined {
+	/** Everybody a strike can reach, nearest first. */
+	private inFront(body: Body, reach: number): Array<Body> {
 		const from = this.fighters.pointOf(body);
 		const facing = flat(body.root.CFrame.LookVector);
-		let best: Body | undefined;
-		let bestGap = math.huge;
+		const found = new Array<{ readonly other: Body; readonly gap: number }>();
 		for (const other of this.fighters.inFightWith(body)) {
 			if (!canHurt(body.fighter, other.fighter)) continue;
 			const to = this.fighters.pointOf(other);
@@ -253,13 +310,10 @@ export class CombatService {
 			if (math.abs(other.root.Position.Y - body.root.Position.Y) > 5) continue;
 			if (!fightAllowed(body.site, from, to)) continue;
 			if (!this.clearLine(body.root.Position, other.root.Position)) continue;
-			const gap = other.root.Position.sub(body.root.Position).Magnitude;
-			if (gap < bestGap) {
-				best = other;
-				bestGap = gap;
-			}
+			found.push({ other, gap: other.root.Position.sub(body.root.Position).Magnitude });
 		}
-		return best;
+		found.sort((a, b) => a.gap < b.gap);
+		return found.map(({ other }) => other);
 	}
 
 	// ── Guns ───────────────────────────────────────────────────────────────
@@ -414,8 +468,16 @@ export class CombatService {
 		this.onInterrupted(target.setup.id);
 		if (blow !== undefined && !target.setup.isPlayer) blow.by.struck.add(target.setup.team);
 		if (blow !== undefined && down) blow.by.felled.add(target.setup.team);
-		if (blow !== undefined)
-			this.tellContact(target, blow, "hit", amount, armored, down, vest && fighter.armor === 0);
+		if (blow !== undefined) {
+			const { by, heavy } = blow;
+			const { weapon } = by.fighter;
+			// Whoever is hit first does not finish what they had begun.
+			const stops =
+				!down && stun(fighter.stance, weapon, heavy ? "heavy" : "light", os.clock(), target.stats.sturdy);
+			const reels = !down && !isGun(weapon) && this.wears(by, target, heavy ? "heavy" : "light");
+			this.tellContact(target, blow, "hit", amount, armored, down, vest && fighter.armor === 0, { stops, reels });
+			if (!down) this.watchStance(target);
+		}
 		if (!down) {
 			this.fighters.refresh(target.setup.id);
 			return;
@@ -453,12 +515,13 @@ export class CombatService {
 
 	private tellContact(
 		target: Body,
-		{ by, heavy, at }: Blow,
+		{ by, heavy, at, ends }: Blow,
 		contact: Contact,
 		damage: number,
 		armored: boolean,
 		down: boolean,
 		stripped = false,
+		more: Tells = {},
 	): void {
 		by.opponent = { id: target.setup.id, at: os.clock() };
 		const gap = target.root.Position.sub(by.root.Position).mul(FLAT);
@@ -479,6 +542,8 @@ export class CombatService {
 			stripped,
 			down,
 			gives,
+			ends,
+			...more,
 		});
 	}
 
@@ -489,6 +554,11 @@ export class CombatService {
 			const { fighter } = body;
 			const { phase } = fighter.stance;
 			settle(fighter.stance, now);
+			if (!body.setup.isPlayer && fighter.encounter !== 0)
+				body.record.SetAttribute(
+					FighterAttribute.Balance,
+					math.round(balanceLeft(fighter.stance, now, body.stats) * 20) / 20,
+				);
 			if (tickReload(fighter, now) || fighter.stance.phase !== phase) this.fighters.refresh(body.setup.id);
 			const since = fighter.downSince;
 			if (body.setup.isPlayer && body.returns && since !== undefined && now - since >= BOSS_RETURN_SECONDS) {

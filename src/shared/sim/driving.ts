@@ -126,6 +126,10 @@ const DEAD = 0.14;
 /** An impact rocks it too, and pitches the nose. */
 const ROCKS = 0.3;
 const NODS = 0.06;
+/** Gravity always pulls the body a little below where it belongs. Ground that is suddenly higher than this is a kerb. */
+const KERB = 0.24;
+/** The most of its speed it loses to one in a single step. */
+const KERB_TAKES = 0.05;
 
 /** Keys and the thumbstick both end up in Roblox's own move action. Only left and right matter here. */
 function steering(player: Player): number {
@@ -199,7 +203,9 @@ function simulate(player: Player): void {
 	const near = solid && ground.Distance < RIDE + SPRING;
 	// In the air it goes on the way it left, whatever the pedals do.
 	const flying = !near && math.abs(velocity.Y) > 2 && slope === undefined;
-	const after = flying ? { ...motion, braking: pedals.brake } : drive(motion, pedals, { top, slope, feel }, STEP);
+	const after = flying
+		? { ...motion, braking: pedals.brake }
+		: drive(motion, pedals, { top, slope, climb: root.CFrame.LookVector.Y, feel }, STEP);
 	root.SetAttribute(DRIVE_YAW, after.yaw);
 	root.SetAttribute(DRIVE_SPEED, after.speed);
 	root.SetAttribute(DRIVE_SLIDE, after.slide);
@@ -234,6 +240,12 @@ function simulate(player: Player): void {
 			across = side;
 			floor = rise.floor;
 		}
+	}
+	const step = grounded ? RIDE - sag - (root.Position.Y - floor) - KERB : 0;
+	// A kerb comes up under the wheels at once, a ramp does not.
+	if (step > 0 && feel.bumps > 0) {
+		kick += step * feel.bumps * STEP;
+		root.SetAttribute(DRIVE_SPEED, after.speed * (1 - math.min(KERB_TAKES, step * 0.25)));
 	}
 	if (grounded) kick += landing(fell);
 	fell = grounded ? 0 : math.max(fell, -velocity.Y);

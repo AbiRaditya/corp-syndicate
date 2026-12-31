@@ -9,7 +9,7 @@ export const RED_REVS = 3900;
 const REACH = [0.32, 0.58, 0.86, 1.22];
 /** It changes up here, and back down well below that, or it would keep changing its mind. */
 const UP = [0.28, 0.53, 0.8];
-const DOWN = [0.16, 0.39, 0.66];
+const DOWN = [0.19, 0.44, 0.71];
 /** Off the gas it is lazy and picks a high gear. So stepping on it again kicks it down a gear. */
 const UP_LAZY = [0.2, 0.4, 0.6];
 const DOWN_LAZY = [0.1, 0.27, 0.46];

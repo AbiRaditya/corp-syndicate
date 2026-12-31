@@ -56,6 +56,29 @@ describe("The Alderman", () => {
 		expect(math.abs(go(ALDERMAN, GAS, 2.5, held).slide)).toBeLessThan(0.02);
 	});
 
+	it("pays for a slide, a tight corner and a hill, and gets it back afterwards", () => {
+		const fast = { ...STANDING, speed: TOP };
+		const out = go(ALDERMAN, { ...GAS, steer: 1, hand: true }, 0.7, fast);
+		const held = go(ALDERMAN, { ...GAS, steer: 1 }, 0.6, out);
+		expect(held.speed).toBeLessThan(TOP * 0.86);
+		expect(held.speed).toBeGreaterThan(TOP * 0.7);
+		expect(go(ALDERMAN, GAS, 2.5, held).speed).toBe(TOP);
+		expect(go(ALDERMAN, { ...GAS, steer: 1 }, 3, fast).speed).toBeCloseTo(TOP * 0.84, 1);
+		let up = fast;
+		for (let t = 0; t < 2; t += STEP) up = drive(up, GAS, { top: TOP, feel: ALDERMAN, climb: 0.25 }, STEP);
+		expect(up.speed).toBeLessThan(TOP * 0.86);
+		expect(up.speed).toBeGreaterThan(TOP * 0.75);
+	});
+
+	it("takes nothing of the kind from anything else on wheels", () => {
+		let plain: Motion = { ...STANDING, speed: TOP };
+		for (let t = 0; t < 2; t += STEP) plain = drive(plain, { ...GAS, steer: 1 }, { top: TOP, climb: 0.3 }, STEP);
+		expect(plain.speed).toBe(TOP);
+		// Faster than it may go, it slows down just as it always did.
+		const over = drive({ ...STANDING, speed: 30 }, GAS, { top: 20 }, STEP);
+		expect(over.speed).toBeCloseTo(30 - 26 * 0.55 * STEP, 6);
+	});
+
 	it("does not hold a slide for anything else on wheels", () => {
 		const out = { ...STANDING, speed: 30, slide: 0.5, wheel: 1 };
 		const on = go(PLAIN, { ...GAS, steer: 1 }, 0.4, out);
@@ -101,9 +124,9 @@ describe("The gearbox", () => {
 	});
 
 	it("kicks down a gear when the gas goes back on", () => {
-		const cruising = run(IDLING, (t) => math.min(0.63, t / 3), false, 4).now;
+		const cruising = run(IDLING, (t) => math.min(0.7, t / 3), false, 4).now;
 		expect(cruising.gear).toBe(4);
-		const pushed = run(cruising, () => 0.63, true, 1);
+		const pushed = run(cruising, () => 0.7, true, 1);
 		expect(pushed.gears).toEqual([4, 3]);
 		expect(pushed.now.revs).toBeGreaterThan(cruising.revs);
 	});
@@ -142,7 +165,7 @@ describe("The voice of the car", () => {
 		const box = { gear: 2, revs: 2300, shifting: 0 };
 		expect(loudness(box, 1)).toBeGreaterThan(loudness(box, 0));
 		expect(loudness({ ...box, revs: 3600 }, 1)).toBeGreaterThan(loudness(box, 1));
-		expect(loudness({ ...box, shifting: 0.1 }, 1)).toBeLessThan(loudness(box, 1) * 0.6);
+		expect(loudness({ ...box, shifting: 0.1 }, 1)).toBeLessThan(loudness(box, 1) * 0.8);
 	});
 
 	it("never stretches a recording too far, and has no hole at any revs", () => {

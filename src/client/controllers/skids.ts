@@ -5,7 +5,7 @@ const WHEELS = [new Vector3(-2.68, -2.92, 4.36), new Vector3(2.68, -2.92, 4.36)]
 const HALF_TIRE = new Vector3(0.34, 0, 0);
 const MARKS = 0.12;
 const LASTS = 5;
-const PUFFS = 46;
+const PUFFS = 40;
 
 interface Skid {
 	readonly line: Trail;
@@ -39,7 +39,7 @@ function make(root: BasePart, at: Vector3): Skid {
 	smoke.Color = new ColorSequence(Color3.fromRGB(214, 214, 216));
 	smoke.Size = new NumberSequence(1.2, 5.5);
 	smoke.Transparency = new NumberSequence(0.62, 1);
-	smoke.Lifetime = new NumberRange(0.6, 1.3);
+	smoke.Lifetime = new NumberRange(0.4, 0.9);
 	smoke.Speed = new NumberRange(1, 4);
 	smoke.SpreadAngle = new Vector2(50, 50);
 	smoke.Acceleration = new Vector3(0, 4, 0);

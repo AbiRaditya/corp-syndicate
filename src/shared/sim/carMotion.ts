@@ -40,6 +40,12 @@ export interface Feel {
 	readonly grip: number;
 	/** How much of that grip is left while the gas and the wheel keep the slide going. */
 	readonly holds: number;
+	/** What it cannot hold of its top speed: with the wheel hard over, for every radian of slide, and for how steep the road climbs. */
+	readonly cornersCost: number;
+	readonly slidesCost: number;
+	readonly hillsCost: number;
+	/** How hard a kerb presses the springs in. Without any it does not slow down for one either. */
+	readonly bumps: number;
 }
 
 /** Anything on wheels, unless it has a feel of its own. */
@@ -60,6 +66,10 @@ export const PLAIN: Feel = {
 	mostSlide: MOST_SLIDE,
 	grip: 6,
 	holds: 1,
+	cornersCost: 0,
+	slidesCost: 0,
+	hillsCost: 0,
+	bumps: 0,
 };
 
 /** Two tons of saloon on soft springs. Just as fast, in no hurry to get there, and happy to go sideways. */
@@ -80,6 +90,10 @@ export const ALDERMAN: Feel = {
 	mostSlide: 0.8,
 	grip: 3.2,
 	holds: 0.15,
+	cornersCost: 0.16,
+	slidesCost: 0.18,
+	hillsCost: 0.9,
+	bumps: 1300,
 };
 
 export type FeelName = "plain" | "alderman";
@@ -134,6 +148,8 @@ export interface Tune {
 	readonly top: number;
 	/** Without an engine only the floor moves it: this much, along its nose. */
 	readonly slope?: number;
+	/** With an engine: how steeply its nose points up. 0 is level, 1 is straight up, and down is negative. */
+	readonly climb?: number;
 	readonly feel?: Feel;
 }
 
@@ -144,6 +160,20 @@ function towards(from: number, to: number, by: number): number {
 /** Radians a second at this speed with the wheel hard over. Tight when slow, steadier when fast. */
 export function turnRate(speed: number, feel = PLAIN): number {
 	return speed / (feel.tightest + feel.widens * speed * speed);
+}
+
+/** How fast it loses what it cannot hold. */
+const STRAINS = 7;
+/** The nose of a big car rises a little when it pulls away. That is not a hill yet. */
+const FLAT_ENOUGH = 0.07;
+
+/** The most it reaches right now, with the gas down. */
+function holdsAt({ wheel, slide }: Motion, { top, climb = 0, feel = PLAIN }: Tune): number {
+	const lost =
+		feel.cornersCost * wheel * wheel +
+		feel.slidesCost * math.abs(slide) +
+		feel.hillsCost * math.max(0, climb - FLAT_ENOUGH);
+	return top * (1 - math.min(0.45, lost));
 }
 
 function nextSpeed(motion: Motion, pedals: Pedals, backing: boolean, tune: Tune, seconds: number): number {
@@ -161,7 +191,9 @@ function nextSpeed(motion: Motion, pedals: Pedals, backing: boolean, tune: Tune,
 	if (!pedals.gas) return towards(scrubbed, 0, feel.rollsOut * seconds);
 	// Decisive from a standstill, and gentler near the top.
 	if (scrubbed < 0) return towards(scrubbed, 0, feel.brakes * seconds);
-	return towards(scrubbed, top, feel.speedsUp * (1 - 0.45 * math.clamp(scrubbed / top, 0, 1)) * seconds);
+	const holds = holdsAt(motion, tune);
+	if (holds < top && scrubbed > holds) return towards(scrubbed, holds, STRAINS * seconds);
+	return towards(scrubbed, holds, feel.speedsUp * (1 - 0.45 * math.clamp(scrubbed / top, 0, 1)) * seconds);
 }
 
 /** One step of driving. */

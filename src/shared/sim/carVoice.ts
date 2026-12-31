@@ -16,7 +16,7 @@ export interface CarVoice {
 }
 
 /** Between two gears the engine lets go for a moment. */
-const SHIFT_DIP = 0.45;
+const SHIFT_DIP = 0.7;
 /** Tires complain from this much slide on. */
 const SQUEALS = 0.1;
 /** Pedals answer at once and an engine does not: it opens up faster than it calms down. */

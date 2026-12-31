@@ -9,12 +9,9 @@ const SLIDE_GAS = 4;
 const REVERSE = -13;
 /** Below this it stands, and a fresh press on the brake backs up. */
 export const AT_REST = 1.2;
-/** The back only steps out above this speed, this fast and this far. */
+/** The back only steps out above this speed. A wall never turns a car further out than this. */
 export const SLIDE_SPEED = 13;
-const STEPS_OUT = 1.5;
 const MOST_SLIDE = 0.62;
-/** What is left of a slide after a second, with the handbrake off. The grip comes back bit by bit. */
-const GRIP = 6;
 /** Sideways tires cost speed. */
 const SCRUBS = 7;
 
@@ -36,6 +33,13 @@ export interface Feel {
 	readonly leans: number;
 	readonly dips: number;
 	readonly squats: number;
+	/** How fast the handbrake swings the back out, and how far it goes. */
+	readonly stepsOut: number;
+	readonly mostSlide: number;
+	/** How quickly the tires bite again once the handbrake is off. */
+	readonly grip: number;
+	/** How much of that grip is left while the gas and the wheel keep the slide going. */
+	readonly holds: number;
 }
 
 /** Anything on wheels, unless it has a feel of its own. */
@@ -52,9 +56,13 @@ export const PLAIN: Feel = {
 	leans: 0.087,
 	dips: 0.055,
 	squats: 0.022,
+	stepsOut: 1.5,
+	mostSlide: MOST_SLIDE,
+	grip: 6,
+	holds: 1,
 };
 
-/** Two tons of saloon on soft springs. Just as fast, and in no hurry to get there. */
+/** Two tons of saloon on soft springs. Just as fast, in no hurry to get there, and happy to go sideways. */
 export const ALDERMAN: Feel = {
 	speedsUp: 19,
 	brakes: 40,
@@ -68,6 +76,10 @@ export const ALDERMAN: Feel = {
 	leans: 0.125,
 	dips: 0.08,
 	squats: 0.045,
+	stepsOut: 1.9,
+	mostSlide: 0.8,
+	grip: 3.2,
+	holds: 0.15,
 };
 
 export type FeelName = "plain" | "alderman";
@@ -168,11 +180,13 @@ export function drive(motion: Motion, pedals: Pedals, tune: Tune, seconds: numbe
 	let { slide } = motion;
 	if (pedals.hand && speed > SLIDE_SPEED && math.abs(wheel) > 0.2) {
 		// The nose swings in while the car keeps going the way it went.
-		const out = math.clamp(slide + wheel * STEPS_OUT * seconds, -MOST_SLIDE, MOST_SLIDE);
+		const out = math.clamp(slide + wheel * feel.stepsOut * seconds, -feel.mostSlide, feel.mostSlide);
 		turn -= out - slide;
 		slide = out;
 	} else if (slide !== 0) {
-		slide *= math.exp(-GRIP * seconds);
+		// Gas and the wheel into the corner keep the tail out. Steering against it catches the car.
+		const held = powered && pedals.gas && pedals.steer * slide > 0;
+		slide *= math.exp(-feel.grip * (held ? feel.holds : 1) * seconds);
 		if (math.abs(slide) < 0.01 || speed <= 0) slide = 0;
 	}
 	return { yaw: wrapAngle(motion.yaw + turn), speed, slide, wheel, braking: pedals.brake, backing, parked };

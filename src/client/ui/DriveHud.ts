@@ -26,6 +26,8 @@ export interface Reading {
 	/** Without an engine there is no gas, and nothing to back up with. */
 	readonly rolls: boolean;
 	readonly stuck: boolean;
+	/** Undefined for anything without gears. */
+	readonly gear: number | undefined;
 }
 
 export class DriveHud {
@@ -113,13 +115,14 @@ export class DriveHud {
 	public show(reading: Reading | undefined): void {
 		openScreen(this.gui, reading !== undefined);
 		if (reading === undefined) return;
-		const { speed, backing, parked, rolls, stuck } = reading;
+		const { speed, backing, parked, rolls, stuck, gear } = reading;
+		const forward = gear !== undefined ? `GEAR ${gear}` : "FORWARD";
 		if (rolls !== this.rolls) {
 			this.rolls = rolls;
 			this.layout();
 		}
 		this.speed.Text = tostring(math.floor(math.abs(speed) + 0.5));
-		this.gear.Text = parked ? "BRAKE ON" : backing || speed < -0.5 ? "REVERSE" : rolls ? "ROLLING" : "FORWARD";
+		this.gear.Text = parked ? "BRAKE ON" : backing || speed < -0.5 ? "REVERSE" : rolls ? "ROLLING" : forward;
 		// Without an engine there is a winch for that.
 		this.recover.button.Visible = stuck && !rolls;
 	}

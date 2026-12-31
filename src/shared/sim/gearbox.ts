@@ -4,12 +4,15 @@
  */
 
 export const IDLE_REVS = 650;
-const RED_REVS = 3900;
+export const RED_REVS = 3900;
 /** The share of its top speed at which each gear would run out of breath. */
 const REACH = [0.32, 0.58, 0.86, 1.22];
 /** It changes up here, and back down well below that, or it would keep changing its mind. */
-const UP = [0.25, 0.48, 0.73];
-const DOWN = [0.15, 0.36, 0.6];
+const UP = [0.28, 0.53, 0.8];
+const DOWN = [0.16, 0.39, 0.66];
+/** Off the gas it is lazy and picks a high gear. So stepping on it again kicks it down a gear. */
+const UP_LAZY = [0.2, 0.4, 0.6];
+const DOWN_LAZY = [0.1, 0.27, 0.46];
 /** Standing on the gas the engine runs ahead of the wheels. */
 const FLARE = 850;
 const SHIFTS_FOR = 0.28;
@@ -31,10 +34,11 @@ export function runGearbox({ gear, revs, shifting }: Gearbox, share: number, gas
 	const pace = math.abs(share);
 	let chosen = gear;
 	let left = math.max(0, shifting - seconds);
+	const [up, down] = gas ? [UP, DOWN] : [UP_LAZY, DOWN_LAZY];
 	if (share < 0) chosen = 1;
 	else if (left === 0) {
-		if (gear < REACH.size() && pace > UP[gear - 1]) chosen = gear + 1;
-		else if (gear > 1 && pace < DOWN[gear - 2]) chosen = gear - 1;
+		if (gear < REACH.size() && pace > up[gear - 1]) chosen = gear + 1;
+		else if (gear > 1 && pace < down[gear - 2]) chosen = gear - 1;
 	}
 	if (chosen > gear) left = SHIFTS_FOR;
 	const slips = gas ? FLARE * (1 - math.clamp(pace / REACH[0], 0, 1)) : 0;

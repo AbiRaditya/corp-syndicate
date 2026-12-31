@@ -6,7 +6,11 @@ import { isCalm } from "client/combat/comfort";
 import { playAt } from "client/combat/sounds";
 import { DriveHud } from "client/ui/DriveHud";
 import { headingOf } from "shared/sim/carMotion";
+import { easeLoad, oneLoopSpeed, voiceFor } from "shared/sim/carVoice";
+import { Gearbox, IDLING, runGearbox } from "shared/sim/gearbox";
+import { drawSkids, dropSkids } from "client/controllers/skids";
 import {
+	DRIVE_FEEL,
 	DRIVE_FLAGS,
 	DRIVE_PACE,
 	DRIVE_SAG,
@@ -34,6 +38,10 @@ const BACK = 21;
 const BACK_FAST = 4;
 const LOOKS_DOWN = math.rad(17);
 const SWINGS = 2.6;
+const LOOKS_ALONG = 0.7;
+/** Degrees wider at full speed, and a little more in a slide. */
+const WIDER = 9;
+const WIDER_SLIDING = 7;
 /** How much of whatever is in the way is taken away, and how quickly. */
 const SEE_THROUGH = 0.85;
 const FADES = 9;
@@ -52,6 +60,8 @@ interface Voice {
 	readonly tires: Sound;
 	readonly horn: Sound;
 	honked: unknown;
+	box: Gearbox;
+	load: number;
 }
 
 const voices = new Map<BasePart, Voice>();
@@ -77,17 +87,25 @@ function voiceOf(root: BasePart): Voice {
 		tires: make("Tires", TIRES, true),
 		horn: make("Horn", HORN, false),
 		honked,
+		box: IDLING,
+		load: 0,
 	};
 	voice.horn.Volume = 0.7;
 	voices.set(root, voice);
 	return voice;
 }
 
+/** The gear your own car is in. Undefined for anything that has none. */
+function gearOf(root: BasePart): number | undefined {
+	return root.GetAttribute(DRIVE_FEEL) !== undefined ? voices.get(root)?.box.gear : undefined;
+}
+
 /** Every car somebody sits in, heard from where it is. */
-function soundCars(): void {
+function soundCars(dt: number): void {
 	for (const [root, { engine, tires, horn }] of voices) {
 		if (root.Parent !== undefined && root.GetAttribute(DRIVE_TOP) !== undefined) continue;
 		for (const each of [engine, tires, horn]) each.Destroy();
+		dropSkids(root);
 		voices.delete(root);
 	}
 	for (const player of Players.GetPlayers()) {
@@ -96,13 +114,34 @@ function soundCars(): void {
 		if (root === undefined || top === undefined) continue;
 		const voice = voiceOf(root);
 		lightBrakes(player, root);
-		const share = math.clamp(math.abs((root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0) / top, 0, 1);
+		const speed = (root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0;
+		const share = math.clamp(math.abs(speed) / top, 0, 1);
 		const slide = math.abs((root.GetAttribute(DRIVE_SLIDE) as number | undefined) ?? 0);
 		const stopping = share > 0.35 && (isHeld(player, "Brake") || isHeld(player, "Hand"));
 		// Without an engine only the tires are left.
 		voice.engine.Volume = root.GetAttribute(DRIVE_SLOPE) !== undefined ? 0 : 0.22 + 0.2 * share;
 		voice.engine.PlaybackSpeed = 0.8 + 1.2 * share + (isHeld(player, "Gas") ? 0.15 : 0);
 		voice.tires.Volume = math.clamp((slide - SQUEALS) * 1.4 + (stopping ? 0.18 : 0), 0, 0.5);
+		if (root.GetAttribute(DRIVE_FEEL) !== undefined) {
+			// A car with gears is heard changing them.
+			const gas = isHeld(player, "Gas");
+			voice.load = easeLoad(voice.load, gas, dt);
+			voice.box = runGearbox(voice.box, speed / top, gas, dt);
+			const { pulling, coasting, squeal } = voiceFor({
+				box: voice.box,
+				load: voice.load,
+				share,
+				slide,
+				stopping,
+			});
+			let loud = 0;
+			for (const { gain } of [...pulling, ...coasting]) loud += gain * gain;
+			voice.engine.Volume = 0.6 * math.sqrt(loud);
+			voice.engine.PlaybackSpeed = oneLoopSpeed(voice.box.revs);
+			voice.tires.Volume = squeal.gain;
+			voice.tires.PlaybackSpeed = squeal.speed;
+			drawSkids(root, slide, stopping);
+		}
 		const honk = player.Character?.FindFirstChild("CarShell")?.GetAttribute("Horn");
 		if (honk !== undefined && honk !== voice.honked) voice.horn.Play();
 		voice.honked = honk;
@@ -227,8 +266,15 @@ class ChaseView {
 	private back = BACK;
 	private height: number | undefined;
 	private pace = 0;
+	/** What the camera had before. */
+	private field: number | undefined;
+	/** Kept here, because the fighting view puts its own back every frame. */
+	private wide: number | undefined;
 
 	public stop(camera: Camera | undefined, dt: number): void {
+		if (camera !== undefined && this.field !== undefined) camera.FieldOfView = this.field;
+		this.field = undefined;
+		this.wide = undefined;
 		this.height = undefined;
 		this.back = BACK;
 		if (camera !== undefined && faded.size() > 0) clearView(camera, camera.CFrame.Position, undefined, dt);
@@ -240,6 +286,13 @@ class ChaseView {
 		const calm = isCalm();
 		const ease = (speed: number) => 1 - math.exp(-speed * dt);
 		this.back += (BACK + (calm ? 0 : BACK_FAST * share) - this.back) * ease(3);
+		if (root.GetAttribute(DRIVE_FEEL) !== undefined && !calm) {
+			this.field ??= camera.FieldOfView;
+			this.wide ??= this.field;
+			const wanted = this.field + WIDER * share * share + WIDER_SLIDING * math.abs(number(DRIVE_SLIDE));
+			this.wide += (wanted - this.wide) * ease(4);
+			camera.FieldOfView = this.wide;
+		}
 		// It follows a jump a little late, so the car is seen to rise and to land.
 		this.height =
 			this.height === undefined ? root.Position.Y : this.height + (root.Position.Y - this.height) * ease(9);
@@ -262,9 +315,9 @@ export function startDriveCamera(): void {
 	const hud = new DriveHud();
 	const player = Players.LocalPlayer;
 	const view = new ChaseView();
-	RunService.RenderStepped.Connect(() => {
+	RunService.RenderStepped.Connect((dt) => {
 		drawTowed();
-		soundCars();
+		soundCars(dt);
 	});
 	/** Missing while nobody sits in a car here. */
 	const seat = () => {
@@ -302,6 +355,7 @@ export function startDriveCamera(): void {
 			parked: bit32.btest(flags, PARKED),
 			rolls,
 			stuck: root.GetAttribute(DRIVE_STUCK) === true,
+			gear: gearOf(root),
 		});
 		// Look where it goes once it is really backing up, not at every tap of the brake.
 		backs = speed < -3 ? backs + dt : 0;
@@ -310,7 +364,12 @@ export function startDriveCamera(): void {
 		// The turntable turns a car that stands still, and the view comes along.
 		if ((!rolls && math.abs(speed) < 3) || (speed < 0 && backs < 0.6)) return;
 		const [, yaw] = root.CFrame.ToOrientation();
-		const flat = headingOf(yaw)
+		// In a slide it looks where the car goes, so you see its flank and the way out.
+		const slide =
+			root.GetAttribute(DRIVE_FEEL) !== undefined
+				? ((root.GetAttribute(DRIVE_SLIDE) as number | undefined) ?? 0)
+				: 0;
+		const flat = headingOf(yaw + slide * LOOKS_ALONG)
 			.mul(speed < -3 ? -1 : 1)
 			.mul(math.cos(LOOKS_DOWN));
 		const wanted = flat.sub(new Vector3(0, math.sin(LOOKS_DOWN), 0));

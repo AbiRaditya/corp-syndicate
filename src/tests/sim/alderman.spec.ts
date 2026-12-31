@@ -1,5 +1,6 @@
 import { describe, expect, it } from "../framework";
 import { ALDERMAN, drive, Feel, Motion, Pedals, PLAIN, springs, STANDING_CAR, turnRate } from "shared/sim/carMotion";
+import { easeLoad, voiceFor } from "shared/sim/carVoice";
 import { blend, Gearbox, IDLE_REVS, IDLING, LOOPS, runGearbox } from "shared/sim/gearbox";
 
 const STEP = 1 / 60;
@@ -42,6 +43,26 @@ describe("The Alderman", () => {
 		}
 	});
 
+	it("keeps its tail out on the gas, and is caught by steering against it", () => {
+		const fast = { ...STANDING, speed: 34 };
+		const out = go(ALDERMAN, { ...GAS, steer: 1, hand: true }, 0.7, fast);
+		expect(out.slide).toBeGreaterThan(0.5);
+		expect(out.slide).toBeLessThanOrEqual(ALDERMAN.mostSlide);
+		const held = go(ALDERMAN, { ...GAS, steer: 1 }, 0.5, out);
+		const caught = go(ALDERMAN, { ...GAS, steer: -1 }, 0.5, out);
+		expect(held.slide).toBeGreaterThan(caught.slide * 2);
+		expect(held.speed).toBeGreaterThan(20);
+		// Nobody is left sideways: it always comes back by itself.
+		expect(math.abs(go(ALDERMAN, GAS, 2.5, held).slide)).toBeLessThan(0.02);
+	});
+
+	it("does not hold a slide for anything else on wheels", () => {
+		const out = { ...STANDING, speed: 30, slide: 0.5, wheel: 1 };
+		const on = go(PLAIN, { ...GAS, steer: 1 }, 0.4, out);
+		const off = go(PLAIN, { ...NOTHING, steer: 1 }, 0.4, out);
+		expect(on.slide).toBeCloseTo(off.slide, 6);
+	});
+
 	it("sways after a landing, and is still again within two seconds", () => {
 		let body = springs({ sag: 0, pace: 0 }, 8, STEP, ALDERMAN);
 		let deepest = 0;
@@ -79,6 +100,14 @@ describe("The gearbox", () => {
 		expect(down.least).toBe(IDLE_REVS);
 	});
 
+	it("kicks down a gear when the gas goes back on", () => {
+		const cruising = run(IDLING, (t) => math.min(0.63, t / 3), false, 4).now;
+		expect(cruising.gear).toBe(4);
+		const pushed = run(cruising, () => 0.63, true, 1);
+		expect(pushed.gears).toEqual([4, 3]);
+		expect(pushed.now.revs).toBeGreaterThan(cruising.revs);
+	});
+
 	it("never flickers when the speed hangs around a change", () => {
 		for (let middle = 0.05; middle < 1; middle += 0.01) {
 			const settled = run(IDLING, (t) => middle * math.min(1, t), true, 3).now;
@@ -97,5 +126,42 @@ describe("The gearbox", () => {
 			expect(math.abs(sum - 1)).toBeLessThan(1e-6);
 			expect(shares.filter((share) => share > 0).size()).toBeLessThanOrEqual(2);
 		}
+	});
+});
+
+describe("The voice of the car", () => {
+	const doing = { box: IDLING, load: 0, share: 0, slide: 0, stopping: false };
+	const loudness = (box: Gearbox, load: number) => {
+		const { pulling, coasting } = voiceFor({ ...doing, box, load });
+		let sum = 0;
+		for (const { gain } of [...pulling, ...coasting]) sum += gain * gain;
+		return math.sqrt(sum);
+	};
+
+	it("is louder on the gas, louder with revs, and lets go between gears", () => {
+		const box = { gear: 2, revs: 2300, shifting: 0 };
+		expect(loudness(box, 1)).toBeGreaterThan(loudness(box, 0));
+		expect(loudness({ ...box, revs: 3600 }, 1)).toBeGreaterThan(loudness(box, 1));
+		expect(loudness({ ...box, shifting: 0.1 }, 1)).toBeLessThan(loudness(box, 1) * 0.6);
+	});
+
+	it("never stretches a recording too far, and has no hole at any revs", () => {
+		for (let revs = IDLE_REVS; revs < 4700; revs += 40) {
+			const { pulling } = voiceFor({ ...doing, box: { gear: 1, revs, shifting: 0 }, load: 1 });
+			let sum = 0;
+			for (const { gain, speed } of pulling) {
+				if (gain > 0) sum += gain;
+				expect(speed).toBeGreaterThanOrEqual(0.7);
+				expect(speed).toBeLessThanOrEqual(1.35);
+			}
+			expect(sum).toBeGreaterThan(0.4);
+		}
+	});
+
+	it("only squeals when the tires slip, and opens up faster than it calms down", () => {
+		const quick = { ...doing, share: 0.8 };
+		expect(voiceFor(quick).squeal.gain).toBe(0);
+		expect(voiceFor({ ...quick, slide: -0.5 }).squeal.gain).toBeGreaterThan(0.4);
+		expect(easeLoad(0, true, 0.1)).toBeGreaterThan(1 - easeLoad(1, false, 0.1));
 	});
 });

@@ -59,10 +59,14 @@ describe("Dressing budget", () => {
 	it("stays small enough for phones", () => {
 		let floors = 0;
 		for (const floor of FLOOR_DRESSING) floors += floor.size();
-		const most = DISTRICT_DRESSING.size() + LOOKOUT_DRESSING.size() + math.max(ROOF_SIGN.size(), floors);
+		const withModels = DISTRICT_DRESSING.filter((piece) => piece.unless === undefined).size();
+		const without = DISTRICT_DRESSING.filter((piece) => piece.modelOnly !== true).size();
+		if (withModels > MAX_DISTRICT_PARTS) throw `${withModels} parts with every model`;
+		const most = without + LOOKOUT_DRESSING.size() + math.max(ROOF_SIGN.size(), floors);
 		if (most > MAX_DISTRICT_PARTS + 60) throw `${most} parts in a finished district`;
-		if (DISTRICT_DRESSING.size() > MAX_DISTRICT_PARTS) throw `${DISTRICT_DRESSING.size()} parts in a district`;
-		if (lampCount(DISTRICT_DRESSING) > MAX_LIGHTS) throw `${lampCount(DISTRICT_DRESSING)} lights in a district`;
+		if (without > MAX_DISTRICT_PARTS) throw `${without} parts in a district`;
+		const lamps = lampCount(DISTRICT_DRESSING.filter((piece) => piece.modelOnly !== true));
+		if (lamps > MAX_LIGHTS) throw `${lamps} lights in a district`;
 	});
 
 	it("has no inside-out or paper-thin parts", () => {
@@ -76,7 +80,7 @@ describe("Dressing budget", () => {
 describe("Dressing and cover", () => {
 	it("never looks like cover where nothing is solid", () => {
 		for (const piece of DISTRICT_DRESSING) {
-			if (!looksSolid(piece, 0)) continue;
+			if (!looksSolid(piece, 0) || piece.round === true) continue;
 			const slender = piece.x1 - piece.x0 <= SLENDER && piece.z1 - piece.z0 <= SLENDER;
 			const onSolid = solids.some((block) => block.y0 < HEAD_HEIGHT && contains(grow(block, 1), piece));
 			// Loose props lean on a wall that is taller than they are.
@@ -84,6 +88,14 @@ describe("Dressing and cover", () => {
 				(block) => block.y0 === 0 && block.y1 >= piece.y1 - 1 && contains(grow(block, PROP_DEPTH), piece),
 			);
 			if (!slender && !onSolid && !byWall) throw `${describePiece(piece)} looks solid but is not`;
+		}
+	});
+
+	it("only goes round a real way through, and over people's heads", () => {
+		for (const piece of DISTRICT_DRESSING) {
+			if (piece.round !== true) continue;
+			const way = PASSAGES.find((passage) => overlaps(grow(passage, 1), piece));
+			if (way === undefined || piece.y1 < way.height) throw `${describePiece(piece)} goes round nothing`;
 		}
 	});
 

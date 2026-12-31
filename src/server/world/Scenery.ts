@@ -1,7 +1,7 @@
 /** Turns the sketches of the freight yard and the railway into parts. Nothing made here can be bumped into. */
 
 import { drawCar } from "server/world/Dressing";
-import { isReplaced, middleOf, modelFor, partsOf } from "server/world/Kit";
+import { isReplaced, lampOf, middleOf, modelFor, partsOf } from "server/world/Kit";
 import { buildBlock, buildSign } from "server/world/WorldBuilder";
 import { Board, isYardPaint, YardPaint } from "shared/jobs/yardPaints";
 import { Lamp, Piece, Shape, Side } from "shared/world/dressingLayout";
@@ -110,7 +110,8 @@ export function drawPieces(pieces: ReadonlyArray<Piece>, origin: CFrame): Array<
 		const made = modelFor(piece, origin.mul(middleOf(piece)));
 		if (made !== undefined) {
 			const all = partsOf(made);
-			if (piece.light !== undefined && all.size() > 0) addLamp(all[0], piece.light);
+			const lamp = lampOf(made);
+			if (piece.light !== undefined && lamp !== undefined) addLamp(lamp, piece.light);
 			for (const part of all) parts.push(part);
 			continue;
 		}

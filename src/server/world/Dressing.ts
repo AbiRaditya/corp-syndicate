@@ -6,7 +6,7 @@
  * is data in dressingLayout and cityLayout; this file only turns it into parts.
  */
 
-import { fromKit, hasModel, isReplaced, middleOf, modelFor, PAINTED, partsOf } from "server/world/Kit";
+import { fromKit, hasModel, isReplaced, lampOf, middleOf, modelFor, PAINTED, partsOf } from "server/world/Kit";
 import { CITY_DRESSING } from "shared/world/cityLayout";
 import {
 	DISTRICT_DRESSING,
@@ -198,9 +198,9 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 	const colors = FAMILY_COLORS[family % FAMILY_COLORS.size()];
 	for (const piece of pieces) {
 		if (isReplaced(piece)) continue;
-		const made = modelFor(piece, origin.mul(middleOf(piece)), colors.accent);
+		const made = modelFor(piece, origin.mul(middleOf(piece)), piece.paint === "car" ? colors.car : colors.accent);
 		if (made !== undefined) {
-			const lamp = partsOf(made)[0];
+			const lamp = lampOf(made);
 			if (piece.light !== undefined && lamp !== undefined)
 				addLamp(lamp, piece.light, LAMP_COLORS[piece.paint] ?? FINISHES[piece.paint].color);
 			made.Parent = model;

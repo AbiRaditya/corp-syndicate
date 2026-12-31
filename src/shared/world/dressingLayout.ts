@@ -97,12 +97,41 @@ export interface Piece extends Rect {
 	readonly shadow?: boolean;
 	/** The finished model that fills these bounds. Without it, the plain shape is drawn. */
 	readonly model?: ModelId;
+	/** The side the model looks to. It is made looking S. */
+	readonly face?: Side;
+	/** Flat against a wall: the model stands out from it as far as it is deep, whatever these bounds say. */
+	readonly hung?: boolean;
+	/** There is no plain shape for this: without the model, nothing is drawn. */
+	readonly modelOnly?: boolean;
+	/** Goes round a way through, and leaves it open. */
+	readonly round?: boolean;
 	/** Only drawn while this model is missing: the other shapes it stands in for. */
 	readonly unless?: ModelId;
 }
 
-export type Extras = Partial<Pick<Piece, "shape" | "turn" | "light" | "lettering" | "shadow" | "model" | "unless">>;
+export type Extras = Partial<
+	Pick<
+		Piece,
+		| "shape"
+		| "turn"
+		| "light"
+		| "lettering"
+		| "shadow"
+		| "model"
+		| "face"
+		| "hung"
+		| "modelOnly"
+		| "round"
+		| "unless"
+		| "paint"
+	>
+>;
 export type Span = readonly [number, number];
+
+/** "street/wall lamp" becomes "wall lamp". */
+function titleOf(model: ModelId): string {
+	return model.split("/")[1];
+}
 
 /** Collects pieces, so district and city scenery are written the same way. */
 export class Sketch {
@@ -153,11 +182,18 @@ export class Sketch {
 
 	/** A framed pane, with one glazing bar when the window is wide. */
 	public window(side: Side, at: number, along: Span, y: Span, pane: Paint, bars = false): void {
-		this.panel("WindowFrame", "trim", side, at, [along[0] - 0.5, along[1] + 0.5], [y[0] - 0.5, y[1] + 0.5], 0.25);
+		const frame: Extras = { model: "building/window", face: side, hung: true };
+		const around = [along[0] - 0.5, along[1] + 0.5] as const;
+		this.panel("WindowFrame", "trim", side, at, around, [y[0] - 0.5, y[1] + 0.5], 0.25, frame);
 		this.panel("Window", pane, side, at, along, y, 0.35);
 		if (!bars) return;
 		const middle = (along[0] + along[1]) / 2;
-		this.panel("WindowBar", "trim", side, at, [middle - 0.2, middle + 0.2], y, 0.5);
+		this.panel("WindowBar", "trim", side, at, [middle - 0.2, middle + 0.2], y, 0.5, { unless: "building/window" });
+	}
+
+	/** A finished model in these bounds, looking to one side. Nothing takes its place when it is missing. */
+	public stand(model: ModelId, face: Side, x: Span, z: Span, y: Span, extras: Extras = {}): void {
+		this.put(titleOf(model), "iron", x, z, y, { model, face, modelOnly: true, ...extras });
 	}
 }
 
@@ -245,8 +281,14 @@ s.window("S", -14, [62, 74], [2.6, 8], "litWarm", true);
 /** Lamps hang from walls: a post in the street would look like something to hide behind. */
 function wallLamp(x: number, z: number, y: number, reach: number, light: Lamp): void {
 	const head = x + reach;
-	s.put("LampArm", "iron", [math.min(x, head), math.max(x, head)], [z - 0.2, z + 0.2], [y + 0.6, y + 1]);
-	s.put("LampHead", "neonAmber", [head - 1.2, head + 1.2], [z - 0.7, z + 0.7], [y, y + 0.6], { light });
+	const unless = "street/lamp";
+	const arm: Span = [math.min(x, head), math.max(x, head)];
+	s.put("LampArm", "iron", arm, [z - 0.2, z + 0.2], [y + 0.6, y + 1], { unless });
+	s.put("LampHead", "neonAmber", [head - 1.2, head + 1.2], [z - 0.7, z + 0.7], [y, y + 0.6], { light, unless });
+	s.stand(unless, reach > 0 ? "E" : "W", arm, [z - 1.06, z + 1.06], [y - 0.4, y + 1.4], {
+		light,
+		paint: "neonAmber",
+	});
 }
 wallLamp(-30, -34, 14.6, 5, { range: 42, brightness: 3.5, toward: "down" });
 wallLamp(30, -51, 14.6, -5, { range: 42, brightness: 3.5, toward: "down" });
@@ -292,7 +334,7 @@ s.panel("ToolBoard", "wood", "E", -74, [-114, -94], [5, 9.5]);
 for (const z of [-108, -100]) s.panel("Tool", "steel", "E", -73.8, [z, z + 0.6], [5.8, 8.6], 0.2);
 s.put("ToolChest", "toolRed", [-74, -71.6], [-90, -85], [0, 4.4]);
 for (const y of [0, 1.1]) s.post("Tyre", "rubber", -27.7, -122.8, 3.2, [y, y + 1]);
-s.post("Drum", "toolRed", -27.4, -81, 2.4, [0, 3.4]);
+s.post("Drum", "toolRed", -27.4, -81, 2.4, [0, 3.4], { model: "street/drum" });
 s.put("CashDesk", "steel", [-28.4, -26], [-104, -96], [0, 3.4]);
 
 // ── Service lane ───────────────────────────────────────────────────────────
@@ -306,12 +348,16 @@ s.put("LaneLamp", "neonAmber", [-77.4, -76], [-127.5, -125.5], [12, 12.8], {
 });
 s.put("Cable", "black", [-98, -76], [-90.1, -89.9], [14.6, 14.8], { turn: [0, 0, 5] });
 s.put("Cable", "black", [-98, -76], [-119.1, -118.9], [14.6, 14.8], { turn: [0, 4, 5] });
-for (const z of [-80, -83]) s.put("Bin", "tealDark", [-98, -95.8], [z - 1.2, z + 1.2], [0, 3.8]);
+for (const z of [-80, -83])
+	s.put("Bin", "tealDark", [-98, -95.8], [z - 1.2, z + 1.2], [0, 3.8], { unless: "street/bin" });
+s.stand("street/bin", "E", [-97.9, -95], [-84.4, -79.3], [0, 4]);
 
 // ── Pool hall ──────────────────────────────────────────────────────────────
 s.put("PoolCornice", "trim", [29.3, 31.2], [-137.4, -75.6], [18, 20], { shadow: true });
 s.put("PoolCornice", "trim", [31.2, 86.4], [-77.2, -75.6], [18, 20]);
-for (const y of [13, 16.8]) s.panel("SignTube", "neonRed", "W", 30, [-118.4, -93.6], [y, y + 0.35], 0.7);
+for (const y of [13, 16.8]) {
+	s.panel("SignTube", "neonRed", "W", 30, [-118.4, -93.6], [y, y + 0.35], 0.7, { unless: "street/sign hall" });
+}
 for (const [at, side] of [
 	[30, "W"],
 	[-137, "N"],
@@ -325,6 +371,24 @@ for (const [at, side] of [
 }
 s.window("W", 30, [-133, -118], [3, 10.5], "litWarm", true);
 s.window("W", 30, [-94.5, -86], [3, 10.5], "litWarm");
+// What only models can show: a real front with a door that looks like one, and a street that is lived in.
+s.stand("building/hall door", "W", [28.1, 30.04], [-116.65, -95.35], [0, 13.9], { round: true, shadow: true });
+s.stand("street/sign hall", "W", [28.75, 30.2], [-119.2, -92.8], [13.95, 19.6]);
+for (let i = 0; i < 8; i++) {
+	s.stand("building/cornice", "W", [28.4, 30.05], [-137.4 + i * 7.725, -129.675 + i * 7.725], [17.6, 20.3], {
+		shadow: true,
+	});
+}
+s.stand("building/awning", "W", [26.4, 30], [-134, -117.4], [10.5, 13.2], { shadow: true });
+s.stand("building/awning", "W", [26.4, 30], [-95.2, -85.2], [10.5, 13.2], { shadow: true });
+s.stand("building/pipe", "W", [28.9, 30], [-136.9, -135.7], [0.1, 17.7]);
+s.stand("building/fan", "S", [44, 47.2], [-76, -74.5], [9, 12.3]);
+s.stand("building/fan", "S", [54, 57.2], [-76, -74.5], [9, 12.3]);
+s.stand("street/phone", "W", [27.9, 30], [-54.4, -52], [1.7, 6.1]);
+s.stand("street/hydrant", "W", [21.4, 22.7], [-71.3, -70], [0, 2.3]);
+s.stand("street/crates", "E", [-23.9, -21.7], [-91.4, -87.2], [0, 2.5]);
+s.stand("street/pallet", "S", [-57, -53.4], [-194.9, -191.5], [0, 0.95]);
+s.stand("street/bench", "W", [28, 30], [-44, -37.6], [0, 2.55]);
 // A racked triangle and a cue over the door: the hall's outline from anywhere on the road.
 const RACK: ReadonlyArray<readonly [number, number, Paint]> = [
 	[0, 0, "neonAmber"],
@@ -352,8 +416,10 @@ for (const slate of DISTRICT_BLOCKS) {
 	const { x0, x1, z0, z1 } = slate;
 	const x = (x0 + x1) / 2;
 	const z = (z0 + z1) / 2;
-	s.put("TableShade", "felt", [x - 1.4, x + 1.4], [z - 3.6, z + 3.6], [9.4, 10.2]);
-	s.put("TableLamp", "litWarm", [x - 1.1, x + 1.1], [z - 3.3, z + 3.3], [9.2, 9.4]);
+	const unless = "hall/lamp";
+	s.put("TableShade", "felt", [x - 1.4, x + 1.4], [z - 3.6, z + 3.6], [9.4, 10.2], { unless });
+	s.put("TableLamp", "litWarm", [x - 1.1, x + 1.1], [z - 3.3, z + 3.3], [9.2, 9.4], { unless });
+	s.stand(unless, "S", [x - 1.1, x + 1.1], [z - 3.7, z + 3.7], [9.2, 17.9]);
 }
 s.put("TubeLight", "litCool", [40, 76], [-106.4, -105.6], [17.3, 17.7], {
 	light: { range: 50, brightness: 2.6, toward: "down" },
@@ -370,7 +436,8 @@ for (const x of [36, 39.4]) {
 	s.put("Arcade", "black", [x - 1.4, x + 1.4], [-80.6, -78], [0, 6.6]);
 	s.put("ArcadeScreen", "neonBlue", [x - 1, x + 1], [-80.7, -80.6], [3.8, 5.6]);
 }
-s.put("Bench", "toolRed", [66, 82], [-80, -78], [0, 1.7]);
+s.put("Bench", "toolRed", [66, 82], [-80, -78], [0, 1.7], { unless: "street/bench" });
+for (const x of [66.6, 75]) s.stand("street/bench", "N", [x, x + 6.4], [-80, -78], [0, 2.55]);
 // The safe the cash bags sit in front of.
 s.put("Safe", "steel", [81, 84], [-111, -103], [0, 7]);
 s.put("SafeDoor", "iron", [80.8, 81], [-110.2, -103.8], [0.8, 6.2]);
@@ -408,7 +475,7 @@ for (const x of [-10, 30]) {
 	s.put("RackCrate", "crate", [x + 4, x + 10], [-237.8, -235.4], [9.6, 12.4]);
 }
 s.put("BarrierBand", "hazard", [-8.1, 8.1], [-172.1, -167.9], [2.2, 3.2]);
-for (const z of [-158]) s.post("Drum", "rust", 84.6, z, 2.4, [0, 3.4]);
+for (const z of [-158]) s.post("Drum", "rust", 84.6, z, 2.4, [0, 3.4], { model: "street/drum" });
 
 // ── Lookout post ───────────────────────────────────────────────────────────
 for (const z of [-94.2, -83.8]) lookout.put("LookoutEdge", "hazard", [-24, 24], [z - 0.1, z + 0.1], [13, 14]);

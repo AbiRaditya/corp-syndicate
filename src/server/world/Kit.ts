@@ -3,7 +3,7 @@
  * called Kit. When one is missing, callers draw what they always drew.
  */
 
-import { Piece } from "shared/world/dressingLayout";
+import { Piece, Side } from "shared/world/dressingLayout";
 import { ModelId } from "shared/world/models";
 
 const ServerStorage = game.GetService("ServerStorage");
@@ -15,6 +15,13 @@ export const PAINTED = "Paint";
 function kept(id: ModelId): BasePart | Model | undefined {
 	const found = kit?.FindFirstChild(id);
 	return found !== undefined && (found.IsA("BasePart") || found.IsA("Model")) ? found : undefined;
+}
+
+/** Models carry their own size, because their parts may be turned or missing. */
+function sizeOf(made: BasePart | Model): Vector3 {
+	const known = made.GetAttribute("Size");
+	if (typeIs(known, "Vector3")) return known;
+	return made.IsA("BasePart") ? made.Size : made.GetBoundingBox()[1];
 }
 
 export function hasModel(id: ModelId): boolean {
@@ -48,9 +55,14 @@ export function fromKit(id: ModelId, size: Vector3, at: CFrame, color?: Color3):
 		made.CFrame = at;
 		return made;
 	}
-	const [, was] = made.GetBoundingBox();
-	made.ScaleTo(made.GetScale() * (size.Y / was.Y));
-	made.PivotTo(at);
+	// Each part sits about the middle of the whole, so all of them can be stretched the same way.
+	const stretch = size.div(sizeOf(made));
+	const middle = made.GetPivot();
+	for (const part of partsOf(made)) {
+		const offset = middle.ToObjectSpace(part.CFrame);
+		part.Size = part.Size.mul(stretch);
+		part.CFrame = at.mul(new CFrame(offset.Position.mul(stretch)).mul(offset.Rotation));
+	}
 	return made;
 }
 
@@ -74,20 +86,41 @@ export function wear(
 	return made;
 }
 
-/** Whether a finished model already shows what this shape is for. */
-export function isReplaced({ unless }: Piece): boolean {
-	return unless !== undefined && hasModel(unless);
+/** Whether there is nothing plain to draw: a model shows it already, or only a model can. */
+export function isReplaced({ unless, model, modelOnly }: Piece): boolean {
+	if (unless !== undefined && hasModel(unless)) return true;
+	return modelOnly === true && (model === undefined || !hasModel(model));
 }
+
+/** Models are made looking S. */
+const FACING: Record<Side, number> = { S: 0, E: 90, N: 180, W: -90 };
 
 /** The finished model for this shape, where `at` is the middle of its bounds, already turned. */
 export function modelFor(piece: Piece, at: CFrame, color?: Color3): BasePart | Model | undefined {
-	if (piece.model === undefined) return undefined;
-	const size = new Vector3(piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0);
-	const made = fromKit(piece.model, size, at, color);
+	const { model, face = "S", hung } = piece;
+	const kind = model !== undefined ? kept(model) : undefined;
+	if (model === undefined || kind === undefined) return undefined;
+	const bounds = new Vector3(piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0);
+	const aside = face === "E" || face === "W";
+	let size = aside ? new Vector3(bounds.Z, bounds.Y, bounds.X) : bounds;
+	let frame = at.mul(CFrame.Angles(0, math.rad(FACING[face]), 0));
+	if (hung === true) {
+		const own = sizeOf(kind);
+		const depth = own.Z * (size.Y / own.Y);
+		frame = frame.mul(new CFrame(0, 0, (depth - size.Z) / 2 - depth * 0.2));
+		size = new Vector3(size.X, size.Y, depth);
+	}
+	const made = fromKit(model, size, frame, color);
 	if (made === undefined) return undefined;
 	made.Name = piece.name;
 	for (const part of partsOf(made)) part.CastShadow = piece.shadow === true;
 	return made;
+}
+
+/** The part of a model a lamp shines from. */
+export function lampOf(made: BasePart | Model): BasePart | undefined {
+	const parts = partsOf(made);
+	return parts.find((part) => part.Name === "Glow") ?? parts[0];
 }
 
 /** The place to stand a model in, before the turns that only plain cylinders and wedges need. */

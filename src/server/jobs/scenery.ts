@@ -1,6 +1,6 @@
 /** Turns a job's plain-data map into parts: solid blocks with paint on them, and scenery nobody can bump into. */
 
-import { isReplaced, middleOf, modelFor, partsOf } from "server/world/Kit";
+import { isReplaced, lampOf, middleOf, modelFor, partsOf } from "server/world/Kit";
 import { buildBlock } from "server/world/WorldBuilder";
 import { Block } from "shared/world/districtLayout";
 import { Lamp, Paint, Piece, Side } from "shared/world/dressingLayout";
@@ -136,7 +136,8 @@ function buildPiece(piece: Piece, { originX, originZ }: Placement, parent: Insta
 	const made = modelFor(piece, new CFrame(originX, 0, originZ).mul(middleOf(piece)));
 	if (made !== undefined) {
 		const parts = partsOf(made);
-		if (light !== undefined && parts.size() > 0) addLamp(parts[0], light, piece.paint);
+		const lamp = lampOf(made);
+		if (light !== undefined && lamp !== undefined) addLamp(lamp, light, piece.paint);
 		for (const each of parts) if (math.max(each.Size.X, each.Size.Y, each.Size.Z) > HIDES) each.AddTag(DECOR);
 		made.Parent = parent;
 		return;

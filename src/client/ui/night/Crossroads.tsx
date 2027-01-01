@@ -48,7 +48,7 @@ function wayTo({ stop, dangers, take }: Offer, index: number): Way {
 		lines:
 			dangers.size() > 0
 				? dangers.map((id) => ({ icon: DANGER_SIGNS[id], title: DANGERS[id].title }))
-				: [{ icon: "tick", title: "A quiet night" }],
+				: [{ icon: "tick", title: "No trouble expected" }],
 		request: { kind: "stop", offer: index },
 	};
 }

@@ -5,7 +5,7 @@ import { BusinessTab } from "client/ui/family/BusinessTab";
 import { ClinicTab } from "client/ui/family/ClinicTab";
 import { ClubTab } from "client/ui/family/ClubTab";
 import { DefenseTab } from "client/ui/family/DefenseTab";
-import { Desk, DeskContext, Place, Question, TabId } from "client/ui/family/desk";
+import { Desk, DeskContext, Place, Question, TabId, useDesk } from "client/ui/family/desk";
 import { DistrictTab } from "client/ui/family/DistrictTab";
 import { FamilyCardScreen } from "client/ui/family/FamilyCardScreen";
 import { FamilyTab } from "client/ui/family/FamilyTab";
@@ -17,6 +17,7 @@ import { HouseTab } from "client/ui/family/HouseTab";
 import { InvitePrompt } from "client/ui/family/InvitePrompt";
 import { Button, Dialog, Pair, Text } from "client/ui/family/kit";
 import { MemorialTab } from "client/ui/family/MemorialTab";
+import { JobsTab } from "client/ui/family/JobsTab";
 import { NavBar } from "client/ui/family/NavBar";
 import { NightScreen } from "client/ui/night/NightScreen";
 import { NightTab } from "client/ui/night/NightTab";
@@ -46,6 +47,7 @@ import {
 	RescuePrompt,
 } from "shared/family/messages";
 import { NightRequest } from "shared/night/requests";
+import { hasBeenOut } from "shared/ui/nightText";
 import { RaidBoard, RaidRequest } from "shared/remotes";
 
 export interface AppProps {
@@ -84,6 +86,11 @@ export interface AppProps {
 	readonly onRoad: boolean;
 }
 
+/** Whoever picks up the phone wants to go out. The old jobs are only for a family that has not had its first night. */
+function Phone() {
+	return hasBeenOut(useDesk().view.state) ? <NightTab /> : <JobsTab />;
+}
+
 const PAGES: Record<TabId, () => React.Element> = {
 	home: HomeTab,
 	family: FamilyTab,
@@ -93,8 +100,7 @@ const PAGES: Record<TabId, () => React.Element> = {
 	history: HistoryTab,
 	memorial: MemorialTab,
 	person: PersonTab,
-	// Whoever picks up the phone wants to go out.
-	jobs: NightTab,
+	jobs: Phone,
 	night: NightTab,
 	district: DistrictTab,
 	plan: PlanTab,

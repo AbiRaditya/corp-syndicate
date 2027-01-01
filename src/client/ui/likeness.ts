@@ -8,11 +8,13 @@ import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 export interface Pictured extends Person {
 	/** Their past, for the one thing they always have on them. */
 	readonly story?: string;
+	/** The color they are known by, whatever they would have put on. */
+	readonly jacket?: Color3;
 }
 
 /** Stand somebody in the frame, whole or from the shoulders up. Destroy what comes back to take them out again. */
 export function pose(frame: ViewportFrame, person: Pictured, whole = false): Model {
-	const figure = buildFigure(person, whole);
+	const figure = buildFigure(person, whole, undefined, person.jacket);
 	if (person.story !== undefined) showKeepsake(figure, person.story);
 	figure.Name = "Figure";
 	figure.Parent = frame;

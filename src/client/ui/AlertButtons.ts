@@ -4,6 +4,7 @@ import { BODY, STRONG } from "client/ui/family/theme";
 import { isTouch, Stage } from "client/ui/field/Stage";
 import { arrive } from "client/ui/motion";
 import { capsule, fins, plate, words } from "client/ui/plates";
+import { piecesOf } from "shared/ui/speech";
 
 const NOTICE_SECONDS = 4;
 /** Long enough for a slow reader on a small screen. */
@@ -16,6 +17,16 @@ const MOST_HUSHED_SECONDS = 10;
 const NAME_COLOR = "#f6bf55";
 /** Room at both ends of a capsule. */
 const PAD = 24;
+
+/** One breath of what somebody says. */
+interface Piece {
+	readonly text: string;
+	/** More of the same. It waits until the one before has been read. */
+	readonly goesOn: boolean;
+}
+
+/** As many letters as two lines have room for. */
+const TWO_LINES = { small: 56, large: 118 };
 
 /** A capsule that is as large as the words in it. */
 class Sign {
@@ -80,7 +91,7 @@ export class AlertButtons {
 	private noticeId = 0;
 	private readonly caption = new Sign(this.speech, "Caption");
 	/** Lines still to be shown, so nobody is cut off by the next one. */
-	private readonly lines = new Array<string>();
+	private readonly lines = new Array<Piece>();
 	private speaking = false;
 	/** In the middle of a fight on a small screen, talk can wait. */
 	private hushed = false;
@@ -142,7 +153,7 @@ export class AlertButtons {
 	private place(): void {
 		const { small, size } = this.stage;
 		this.notice.place(new UDim2(0.5, 0, 0, small ? 112 : 132), math.min(size.X - 40, 560), small ? 15 : 19, !small);
-		if (small) this.caption.place(new UDim2(0.385, 0, 1, -8), 250, 17, false);
+		if (small) this.caption.place(new UDim2(0.385, 0, 1, -8), 256, 17, false);
 		// Over the line with the dial and the keys, as low as it goes without lying on them.
 		else this.caption.place(new UDim2(isTouch() ? 0.42 : 0.5, 0, 1, -114), isTouch() ? 420 : 600, 21, true);
 	}
@@ -159,21 +170,29 @@ export class AlertButtons {
 
 	/** Someone speaks. Lines wait their turn. */
 	public showCaption(who: string, line: string): void {
-		this.lines.push(`<font color="${NAME_COLOR}">${who}:</font> ${line}`);
+		const most = this.stage.small ? TWO_LINES.small : TWO_LINES.large;
+		// The name takes room as well, and is only said once.
+		piecesOf(`${who}: ${line}`, most).forEach((piece, index) =>
+			this.lines.push({
+				text: index === 0 ? piece.gsub("^(.-:)", `<font color="${NAME_COLOR}">%1</font>`)[0] : piece,
+				goesOn: index > 0,
+			}),
+		);
 		if (this.speaking) return;
 		this.speaking = true;
 		task.spawn(() => {
 			while (this.lines.size() > 0) {
 				const waitedFrom = os.clock();
 				while (this.hushed && os.clock() - waitedFrom < MOST_HUSHED_SECONDS) task.wait(0.1);
-				const text = this.lines.remove(0);
-				if (text === undefined) break;
+				const piece = this.lines.remove(0);
+				if (piece === undefined) break;
+				const { text } = piece;
 				this.caption.say(text);
 				const since = os.clock();
 				const enough = math.min(READ_SECONDS + text.size() * READ_PER_LETTER, 7);
 				// Something new to say cuts an old line short, but never before it can be glanced at.
-				while (os.clock() - since < (this.lines.size() > 0 ? math.min(enough, GLANCE_SECONDS) : enough))
-					task.wait();
+				const hurried = () => this.lines.size() > 0 && !this.lines[0].goesOn;
+				while (os.clock() - since < (hurried() ? math.min(enough, GLANCE_SECONDS) : enough)) task.wait();
 			}
 			this.caption.frame.Visible = false;
 			this.speaking = false;

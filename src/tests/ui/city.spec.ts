@@ -1,6 +1,7 @@
 import { describe, expect, it } from "../framework";
+import { JOB_ORDER } from "shared/jobs/catalog";
 import { curbOf, dotsAlong, LANDMARKS, PLACES, routeThrough, Spot } from "shared/ui/city";
-import { nextAt, Pin, pinsToShow } from "shared/ui/pins";
+import { JOB_PLACES, nextAt, Pin, pinsToShow } from "shared/ui/pins";
 
 const same = (a: Spot, b: Spot) => math.abs(a.x - b.x) + math.abs(a.y - b.y) < 1e-6;
 const last = <T>(list: ReadonlyArray<T>): T => list[list.size() - 1];
@@ -56,6 +57,10 @@ describe("pins", () => {
 		{ id: "b", place: "diner", title: "B" },
 		{ id: "c", place: "harbor", title: "C" },
 	];
+
+	it("knows a place for every job", () => {
+		for (const job of JOB_ORDER) expect(PLACES[JOB_PLACES[job]] !== undefined).toBe(true);
+	});
 
 	it("shows one pin for a place, and prefers what is picked or open", () => {
 		expect(pinsToShow(pins, undefined).map((each) => each.id)).toEqual(["b", "c"]);

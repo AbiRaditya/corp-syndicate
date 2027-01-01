@@ -10,12 +10,19 @@ import { unfold } from "client/ui/motion";
 import { IconName } from "client/ui/pictures";
 import { playTune } from "client/ui/tunes";
 import { money } from "client/world";
+import { hasBeenOut } from "shared/ui/nightText";
 
-const STATIONS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly inside: ReadonlyArray<TabId> }> = [
+const STATIONS: ReadonlyArray<{
+	readonly id: TabId;
+	readonly title: string;
+	readonly inside: ReadonlyArray<TabId>;
+	readonly old?: boolean;
+}> = [
 	{ id: "home", title: "Home", inside: [] },
 	{ id: "family", title: "Family", inside: ["hire", "business", "clinic", "history", "memorial", "person"] },
 	{ id: "night", title: "Tonight", inside: ["jobs"] },
-	{ id: "district", title: "Block", inside: ["plan", "defense", "gear", "raid"] },
+	{ id: "district", title: "Block", inside: ["plan", "defense", "gear"] },
+	{ id: "raid", title: "Raids", inside: [], old: true },
 	{ id: "strip", title: "The Strip", inside: ["style", "house", "club", "offers"] },
 ];
 
@@ -102,6 +109,9 @@ function Count({ text, icon, order }: { readonly text: string; readonly icon?: I
 export function NavBar() {
 	const { place, start, goTo, close, view } = useDesk();
 	const { margin, menu, band, compact, body, screen } = useSizes();
+	const out = hasBeenOut(view.state);
+	const stations = STATIONS.filter(({ old = false }) => !(old && out));
+	const crowded = stations.size() > 5;
 	const bar = React.useRef<Frame>();
 	React.useEffect(() => {
 		if (bar.current !== undefined) unfold(bar.current);
@@ -153,13 +163,13 @@ export function NavBar() {
 						VerticalAlignment={Enum.VerticalAlignment.Center}
 					/>
 					{inOrder(
-						STATIONS.map(({ id, title, inside }, index) => [
+						stations.map(({ id, title, inside }, index) => [
 							index > 0 && !compact && <Divider key={`Before ${title}`} />,
 							<Tab
 								key={title}
 								view={{ id, title }}
-								size={compact ? body - 3 : body + 1}
-								side={compact ? 6 : 17}
+								size={(compact ? body - 3 : body + 1) - (crowded ? 3 : 0)}
+								side={(compact ? 6 : 17) - (crowded ? (compact ? 1 : 5) : 0)}
 								tall={compact ? 32 : 42}
 								on={place.tab === id || inside.includes(place.tab)}
 								onPress={() => start(id)}

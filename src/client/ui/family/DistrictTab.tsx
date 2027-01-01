@@ -11,6 +11,7 @@ import { StreetsView } from "client/ui/family/StreetsView";
 import { FamilyState } from "shared/family/familyTypes";
 import { hasToken, canMeetNell } from "shared/family/gear";
 import { streetsOf } from "shared/family/leads";
+import { hasBeenOut } from "shared/ui/nightText";
 import { isAgreement, isProject } from "shared/family/projects";
 
 type BoardView = "streets" | "facilities" | "people" | "contacts" | "next";
@@ -32,7 +33,15 @@ function viewsOf(state: FamilyState): ReadonlyArray<View> {
 			mark: canMeetNell(state) || (hasToken(state) && state.works.contacts === undefined),
 		},
 		{ id: "next", title: "Plans" },
-		{ id: "streets", title: "Streets", mark: streetsOf(state).some((street) => street.phase === "prepare") },
+		...(hasBeenOut(state)
+			? []
+			: [
+					{
+						id: "streets",
+						title: "Streets",
+						mark: streetsOf(state).some((street) => street.phase === "prepare"),
+					},
+				]),
 	];
 }
 

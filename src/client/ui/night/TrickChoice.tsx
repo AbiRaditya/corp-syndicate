@@ -4,7 +4,7 @@ import React from "@rbxts/react";
 import { Icon, Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
 import { Button, Scroll, Text } from "client/ui/family/kit";
 import { BRASS, useSizes } from "client/ui/family/theme";
-import { Boot } from "client/ui/night/Car";
+import { Trunk } from "client/ui/night/Car";
 import { NightFrame } from "client/ui/night/Frame";
 import { TRICK_SIGNS } from "client/ui/night/signs";
 import { Night } from "shared/night/night";
@@ -91,7 +91,7 @@ export function TrickChoice({ night, found, onAsk }: TrickChoiceProps) {
 	// No taller than what is in it, and in the middle of what is left.
 	const tall = 540;
 	return (
-		<NightFrame title={found.size() > 1 ? "One of them fits in the boot" : "This turned up"}>
+		<NightFrame title={found.size() > 1 ? "One of them fits in the trunk" : "This turned up"}>
 			{found.map((trick, index) => (
 				<frame
 					key={trick}
@@ -106,13 +106,13 @@ export function TrickChoice({ night, found, onAsk }: TrickChoiceProps) {
 			))}
 			{foot > 0 && (
 				<frame
-					key="Boot"
+					key="Trunk"
 					AnchorPoint={new Vector2(0, 1)}
 					Position={new UDim2(0, 8, 1, 0)}
 					Size={new UDim2(0.5, 0, 0, foot - 14)}
 					BackgroundTransparency={1}
 				>
-					<Boot night={night} />
+					<Trunk night={night} />
 				</frame>
 			)}
 		</NightFrame>

@@ -12,6 +12,11 @@ import { distance, LootKind, Point } from "shared/carry/carryRules";
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
 const Workspace = game.GetService("Workspace");
+/** This many have words and a distance beside their arrow. */
+const WITH_WORDS = 2;
+const SMALL = 0.62;
+/** Somebody who is down, the goal and the way out come before any loot, however near that is. */
+const FIRST = 100_000;
 /** Close up, the thing itself is easier to see than its label. */
 const HIDE_WITHIN = 14;
 /** Share of the screen kept free on each side: left, right, top, bottom. The HUD lives there. */
@@ -34,6 +39,7 @@ interface Waypoint {
 	readonly label: TextLabel;
 	/** Points down at the place, or towards it from the edge of the screen. */
 	readonly arrow: Frame;
+	readonly size: UIScale;
 	target: Vector3;
 }
 
@@ -51,13 +57,13 @@ export class WaypointController {
 	}
 
 	public refresh(fighters: ReadonlyArray<FighterView>): void {
-		const shown = new Set<string>();
+		const shown = new Map<string, number>();
 		const me = fighters.find((each) => each.mine && each.slot === 0);
 		const raid = myRaid();
-		const show = (id: string, text: string, at: Point, height: number) => {
+		const show = (id: string, text: string, at: Point, height: number, urgent = false) => {
 			const gap = distance(flat(me!.root!.Position), at);
 			if (gap < HIDE_WITHIN) return;
-			shown.add(id);
+			shown.set(id, urgent ? gap - FIRST : gap);
 			const waypoint = this.waypointFor(id);
 			waypoint.target = new Vector3(at.x, height, at.z);
 			waypoint.label.Text = `${text}  ${math.floor(gap / 3)} m`;
@@ -65,7 +71,7 @@ export class WaypointController {
 		if (me?.root !== undefined && raid?.phase === "raid") {
 			for (const each of fighters) {
 				if (!each.mine || each.slot === 0 || !each.down || each.carried || each.root === undefined) continue;
-				if (each.encounter === me.encounter) show(each.id, each.name, flat(each.root.Position), 6);
+				if (each.encounter === me.encounter) show(each.id, each.name, flat(each.root.Position), 6, true);
 			}
 		}
 		if (me?.root !== undefined && raid?.phase === "raid" && isGuarding(raid.role)) {
@@ -86,14 +92,25 @@ export class WaypointController {
 			// On a job there may be nothing to take yet, and then the car is not the place to go.
 			const heading = me.holding !== "" || (raid.role === "job" ? loaded : free.size() === 0 || (job && loaded));
 			const place = raid.role === "takeover" ? "Here" : job ? "Car" : "Van";
-			if (raid.goal !== undefined) show("goal", raid.goal.label, raid.goal.at, (raid.goal.height ?? 0) + 8);
-			else if (raid.car !== undefined && heading) show("car", place, raid.car, 8);
+			if (raid.goal !== undefined) show("goal", raid.goal.label, raid.goal.at, (raid.goal.height ?? 0) + 8, true);
+			else if (raid.car !== undefined && heading) show("car", place, raid.car, 8, true);
 		}
 		for (const [id, waypoint] of this.waypoints) {
 			if (shown.has(id)) continue;
 			waypoint.holder.Destroy();
 			this.waypoints.delete(id);
 		}
+		// Too many words in the air hide the street. The nearest two have theirs, and the rest only point.
+		const order = new Array<[id: string, gap: number]>();
+		for (const [id, gap] of shown) order.push([id, gap]);
+		order.sort(([, a], [, b]) => a < b);
+		order.forEach(([id], index) => {
+			const waypoint = this.waypoints.get(id);
+			if (waypoint === undefined) return;
+			const named = index < WITH_WORDS;
+			waypoint.label.Visible = named;
+			waypoint.size.Scale = named ? 1 : SMALL;
+		});
 	}
 
 	private follow(): void {
@@ -147,9 +164,11 @@ export class WaypointController {
 				outline(stroke, NIGHT, 1.5);
 				stroke.Parent = arrow;
 			}
+		const size = new Instance("UIScale");
+		size.Parent = arrow;
 		arrow.Parent = holder;
 		holder.Parent = this.gui;
-		const waypoint: Waypoint = { holder, label, arrow, target: Vector3.zero };
+		const waypoint: Waypoint = { holder, label, arrow, size, target: Vector3.zero };
 		this.waypoints.set(id, waypoint);
 		return waypoint;
 	}

@@ -2,13 +2,15 @@
 
 import React from "@rbxts/react";
 import { Divider, Icon, Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
-import { inOrder, Kicker, Quote, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Beside, Heading, inOrder, Kicker, Quote, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Face } from "client/ui/family/portrait";
 import { Pick } from "client/ui/family/Pick";
 import { Row } from "client/ui/family/facts";
 import { Sign } from "client/ui/family/Sign";
 import { BRASS, useSizes } from "client/ui/family/theme";
 import { TRICK_SIGNS } from "client/ui/night/signs";
 import { crateCount, money } from "client/world";
+import { bossOf } from "shared/night/bosses";
 import { RivalRecords, rivalLock } from "shared/night/night";
 import { haulOf, RIVAL_IDS, RivalId, RIVALS } from "shared/night/rivals";
 import { TRICK_IDS, TRICKS } from "shared/night/tricks";
@@ -68,7 +70,17 @@ export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 			>
 				<Scroll keep={`rival ${rival}`} gap={compact ? 6 : 10}>
 					{lock !== undefined && <Text text={`${lock}.`} face="strong" tone="bad" />}
-					<Quote text={text} />
+					<Beside
+						sideWidth={compact ? 84 : 138}
+						side={
+							<Face name={boss} look={0} person={bossOf(rival)} size={compact ? 80 : 132} rim={BRASS} />
+						}
+					>
+						<Stack gap={compact ? 1 : 4}>
+							<Heading text={boss} size={compact ? 17 : 26} tone="accent" />
+							<Quote text={text} size={compact ? "small" : "body"} />
+						</Stack>
+					</Beside>
 					{record !== undefined && (
 						<Text
 							face="strong"
@@ -100,13 +112,15 @@ export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 						})}
 					<Stack gap={compact ? 4 : 6}>
 						<Kicker text="Worth carrying out" />
-						{prizes.map((prize) => (
-							<Row
-								key={prize.id}
-								label={prize.title}
-								value={prize.kind === "cash" ? money(prize.amount) : crateCount(prize.amount)}
-							/>
-						))}
+						{prizes
+							.filter((_, index) => index < 2)
+							.map((prize) => (
+								<Row
+									key={prize.id}
+									label={prize.title}
+									value={prize.kind === "cash" ? money(prize.amount) : crateCount(prize.amount)}
+								/>
+							))}
 					</Stack>
 					{!first && (
 						<Stack gap={compact ? 4 : 7}>

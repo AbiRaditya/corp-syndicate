@@ -2,11 +2,17 @@
 
 import { MAX_HEALTH } from "shared/config/balance";
 import { dollars } from "shared/family/familyRules";
+import { FamilyState } from "shared/family/familyTypes";
 import { afterCaught, Night } from "shared/night/night";
-import { RIVALS } from "shared/night/rivals";
+import { RIVAL_IDS, RIVALS } from "shared/night/rivals";
 import { STOPS } from "shared/night/stops";
 import { Goods } from "shared/raid/raidRules";
 import { Landmark } from "shared/ui/city";
+
+/** Once a family has been out for a night, the old chapters and raids are out of their way. */
+export function hasBeenOut({ night, rivals }: Pick<FamilyState, "night" | "rivals">): boolean {
+	return night !== undefined || RIVAL_IDS.some((id) => rivals[id] !== undefined);
+}
 
 /** "$640 and 3 crates", or whatever part of it there is. */
 export function goodsText({ cash, crates }: Goods, nothing = "nothing yet"): string {

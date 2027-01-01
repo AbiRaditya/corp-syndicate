@@ -1,20 +1,22 @@
 /** How it went: what the town reads, what came in, each kind by itself, who got hurt, and one button on. */
 
 import React from "@rbxts/react";
+import { Sign } from "client/ui/family/Sign";
 import { Place, useDesk } from "client/ui/family/desk";
-import { Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
-import { Cutting, Fact } from "client/ui/family/facts";
-import { Amount, Beside, Button, Note, Placed, Rule, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Divider, Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
+import { Cutting } from "client/ui/family/facts";
+import { Beside, Button, Heading, inOrder, Note, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
 import { useDeskArea } from "client/ui/family/Page";
 import { Face, picture } from "client/ui/family/portrait";
-import { BRASS, IGNITION, PETROL, PRINT, useSizes } from "client/ui/family/theme";
+import { ALERT, BRASS, IGNITION, IVORY, PETROL, PRINT, useSizes } from "client/ui/family/theme";
+import { useNow } from "client/ui/family/time";
 import { strike } from "client/ui/motion";
 import { SHEETS } from "client/ui/pictures";
 import { playTune } from "client/ui/tunes";
 import { crateCount, money } from "client/world";
 import { NextStep } from "shared/campaign/next";
 import { treat } from "shared/family/familyRules";
-import { firstName, waitingPromotions, whyNot } from "shared/family/familyText";
+import { countdown, firstName, reviveSecondsLeft, waitingPromotions, whyNot } from "shared/family/familyText";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import { placeOf } from "shared/family/leads";
 import { OperationReport } from "shared/family/messages";
@@ -28,33 +30,65 @@ function about(state: FamilyState, line: ReportLine): Recruit | undefined {
 	return state.recruits.find((each) => line.text.find(each.name, 1, true)[0] !== undefined);
 }
 
-/** One line about somebody or something that happened. */
-function Told({ line, order }: { readonly line: ReportLine } & Placed) {
-	const { state } = useDesk().view;
-	const { compact } = useSizes();
-	const who = about(state, line);
-	const size = compact ? 38 : 62;
-	const words = (
-		<Text
-			size={compact ? "small" : "body"}
-			face="strong"
-			tone={line.good ? "text" : "bad"}
-			text={`${line.text}.`}
+/** Whoever is in trouble first, then everybody else with a name, then the small news. */
+function ranked(state: FamilyState, lines: ReadonlyArray<ReportLine>): ReadonlyArray<ReportLine> {
+	const weight = (line: ReportLine) => (line.good ? 1 : 0) + (about(state, line) === undefined ? 2 : 0);
+	return lines
+		.map((line, index) => ({ line, rank: weight(line) * 100 + index }))
+		.sort((a, b) => a.rank < b.rank)
+		.map(({ line }) => line);
+}
+
+/** Somebody who did not come home, and how long there still is to change that. */
+function Left({ who, order }: { readonly who: Recruit } & Placed) {
+	const now = useNow(true);
+	const left = reviveSecondsLeft(who, now);
+	return (
+		<Told
+			order={order}
+			line={{
+				text: `${who.name} was left behind. ${left !== undefined ? countdown(left) : "Hours"} to bring them home`,
+				good: false,
+			}}
 		/>
 	);
+}
+
+/** What happened to somebody: their face, their name, and the rest of the line. Nothing on this page matters more. */
+function Told({ line, order }: { readonly line: ReportLine } & Placed) {
+	const { state } = useDesk().view;
+	const { compact, body, heading } = useSizes();
+	const who = about(state, line);
+	const size = compact ? 54 : 88;
+	const tone = line.good ? "text" : "bad";
+	if (who === undefined) return <Text order={order} text={`${line.text}.`} size="small" tone="faded" />;
+	// Their name stands over it, and need not be said twice.
+	const [rest, cut] = line.text.gsub(`^${who.name.gsub("%p", "%%%0")[0]} `, "");
 	return (
-		<Stack order={order} gap={compact ? 5 : 8}>
-			<Rule />
-			{who !== undefined ? (
-				<Beside
-					sideWidth={size + (compact ? 6 : 10)}
-					side={<Face name={who.name} look={who.look} person={picture(who)} size={size} />}
-				>
-					{words}
-				</Beside>
-			) : (
-				words
-			)}
+		<Stack order={order} gap={0}>
+			<Beside
+				sideWidth={size + (compact ? 4 : 8)}
+				side={
+					<Face
+						name={who.name}
+						look={who.look}
+						person={picture(who)}
+						size={size}
+						grey={who.fellAt !== undefined}
+						rim={line.good ? IVORY : ALERT}
+					/>
+				}
+			>
+				<Stack gap={compact ? 0 : 2}>
+					<Heading text={firstName(who.name)} size={compact ? body : heading} />
+					<Text
+						text={cut > 0 ? `${rest.sub(1, 1).upper()}${rest.sub(2)}.` : `${line.text}.`}
+						size={compact ? "small" : "body"}
+						face="strong"
+						tone={tone}
+					/>
+				</Stack>
+			</Beside>
 		</Stack>
 	);
 }
@@ -260,10 +294,9 @@ export function ReportScreen({ report }: ReportProps) {
 	const wide = math.min(area.wide, 1120);
 	const half = compact ? 0.45 : 0.49;
 	const tall = compact ? tap + 2 : 64;
-	const change = compact ? 96 : 170;
-	const figure = (text: string, good = false) => (
-		<Amount text={text} size={compact ? "figure" : 29} right={true} tone={good ? "good" : "text"} />
-	);
+	const coins = compact ? 48 : 92;
+	// The money is one line. Everything under it belongs to the people.
+	const above = plaqueHeight(heading) + (compact ? 14 : 36) + (paid ? coins : 0);
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
 			<frame key="Rays" Size={new UDim2(1, 0, 0, top)} BackgroundTransparency={1}>
@@ -312,61 +345,37 @@ export function ReportScreen({ report }: ReportProps) {
 					>
 						<Plaque text={title} size={heading} />
 					</frame>
+					{paid && (
+						<frame
+							key="Money"
+							Position={UDim2.fromOffset(edge, plaqueHeight(heading) + (compact ? 8 : 20))}
+							Size={new UDim2(1, -edge * 2, 0, coins)}
+							BackgroundTransparency={1}
+						>
+							<uilistlayout
+								FillDirection={Enum.FillDirection.Horizontal}
+								VerticalAlignment={Enum.VerticalAlignment.Center}
+								SortOrder={Enum.SortOrder.LayoutOrder}
+							/>
+							{inOrder([
+								<Sign key="Cash" icon="cash" text={money(pay.cash)} />,
+								<Divider key="One" tall={0.8} />,
+								<Sign key="Crates" icon="crate" text={crateCount(pay.crates)} />,
+								<Divider key="Two" tall={0.8} />,
+								<Sign key="Pocket" icon="people" text={`You ${money(wallet)}`} />,
+								<Divider key="Three" tall={0.8} />,
+								<Sign key="Shops" icon="shop" text={`+${money(income)}`} />,
+							])}
+						</frame>
+					)}
 					<frame
 						key="Lines"
-						Position={UDim2.fromOffset(edge, plaqueHeight(heading) + (compact ? 7 : 20))}
-						Size={new UDim2(1, -edge - 8, 1, -plaqueHeight(heading) - tall - edge - (compact ? 16 : 40))}
+						Position={UDim2.fromOffset(edge, above)}
+						Size={new UDim2(1, -edge - 8, 1, -above - tall - edge - (compact ? 6 : 14))}
 						BackgroundTransparency={1}
 					>
-						<Scroll gap={0} keep="account">
-							{paid ? (
-								[
-									<Fact
-										key="Take"
-										icon="cash"
-										label={night !== undefined ? "The car" : "Job take"}
-										sideWidth={change}
-										side={figure(money(pay.cash))}
-									/>,
-									<Fact
-										key="Supplies"
-										icon="crate"
-										label="Supplies"
-										sideWidth={change}
-										side={figure(pay.crates > 0 ? crateCount(pay.crates) : "None")}
-									/>,
-									missing.cash + missing.crates > 0 && (
-										<Fact
-											key="Missing"
-											icon="alarm"
-											label="Taken from you"
-											sideWidth={change + 60}
-											side={
-												<Amount
-													text={goodsText(missing)}
-													size={compact ? "figure" : 29}
-													right={true}
-													tone="bad"
-												/>
-											}
-										/>
-									),
-									<Fact
-										key="Cut"
-										icon="cash"
-										label="Your pocket"
-										sideWidth={change}
-										side={figure(wallet > 0 ? money(wallet) : "Nothing")}
-									/>,
-									<Fact
-										key="Income"
-										icon="shop"
-										label="Businesses"
-										sideWidth={change}
-										side={figure(income > 0 ? `+${money(income)}` : "Nobody earning", income > 0)}
-									/>,
-								]
-							) : (
+						<Scroll gap={compact ? 4 : 10} keep="account">
+							{!paid && (
 								<Text
 									text={
 										success
@@ -375,13 +384,18 @@ export function ReportScreen({ report }: ReportProps) {
 									}
 								/>
 							)}
-							<frame Size={UDim2.fromOffset(0, compact ? 6 : 12)} BackgroundTransparency={1} />
+							{missing.cash + missing.crates > 0 && (
+								<Heading text={`They took ${goodsText(missing)}`} size={compact ? 16 : 24} tone="bad" />
+							)}
 							<Stack gap={compact ? 6 : 10}>
-								{[...lines.filter((line) => !line.good), ...lines.filter((line) => line.good)].map(
-									(line, index) => (
-										<Told key={`Line${index}`} line={line} />
-									),
-								)}
+								{state.recruits
+									.filter((each) => each.fellAt !== undefined)
+									.map((each) => (
+										<Left key={`Left${each.id}`} who={each} />
+									))}
+								{ranked(state, lines).map((line, index) => (
+									<Told key={`Line${index}`} line={line} />
+								))}
 								<Care key="Care" />
 							</Stack>
 						</Scroll>

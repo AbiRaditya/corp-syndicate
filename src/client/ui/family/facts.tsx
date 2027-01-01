@@ -3,43 +3,69 @@
 import React from "@rbxts/react";
 import { Icon } from "client/ui/family/enamel";
 import { inOrder, Items, On, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
-import { BODY, BRASS, GAUGE, NEWSPRINT, PRINT, STRONG, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import {
+	BODY,
+	BRASS,
+	GAUGE,
+	NEWSPRINT,
+	PETROL,
+	PRINT,
+	STRONG,
+	Tone,
+	useSizes,
+	useSurface,
+} from "client/ui/family/theme";
 import { arrive } from "client/ui/motion";
 import { IconName } from "client/ui/pictures";
 import { Figure } from "shared/raid/raidText";
 
-/** How many scraps stick out along the long and the short edges. */
-const SCRAPS = { across: 30, down: 22 };
+/** How much is missing at the torn corner, and the scraps along the tear: how far along it, how large, and how turned. */
+const TORN = { compact: 30, large: 58 };
+const SCRAPS: ReadonlyArray<readonly [along: number, size: number, turn: number]> = [
+	...([
+		[0.02, 0.2, 12],
+		[0.14, 0.3, 70],
+		[0.29, 0.2, 35],
+		[0.4, 0.38, 20],
+	] as const),
+	...([
+		[0.58, 0.24, 62],
+		[0.7, 0.34, 8],
+		[0.86, 0.22, 50],
+		[0.97, 0.26, 28],
+	] as const),
+];
 
-/** Nobody cuts with scissors: small corners of the same paper along every edge, each of another size. */
-const Torn = React.memo(() => {
-	const scraps = new Array<React.Element>();
-	const add = (key: string, x: number, y: number, size: number) =>
-		scraps.push(
+/** Cut out along a ruler, and then somebody was in a hurry: the upper left corner is torn off. */
+function Torn() {
+	const { compact } = useSizes();
+	const size = compact ? TORN.compact : TORN.large;
+	return (
+		<React.Fragment>
 			<frame
-				key={key}
+				key="Gone"
 				AnchorPoint={new Vector2(0.5, 0.5)}
-				Position={UDim2.fromScale(x, y)}
-				Size={UDim2.fromOffset(size, size)}
-				Rotation={(size * 37) % 90}
-				BackgroundColor3={NEWSPRINT}
+				Size={UDim2.fromOffset(size * math.sqrt(2), size * math.sqrt(2))}
+				Rotation={45}
+				BackgroundColor3={PETROL}
 				BorderSizePixel={0}
-			/>,
-		);
-	// Always the same sheet: a new one every time would flicker. Where it tore deep, the next scrap is a long one.
-	const dice = new Random(11);
-	const along = (count: number, place: (at: number, size: number, index: number) => void) => {
-		for (let index = 0; index <= count; index++) {
-			const at = math.clamp((index + dice.NextNumber(-0.4, 0.4)) / count, 0, 1);
-			place(at, dice.NextInteger(1, 5) === 1 ? dice.NextInteger(16, 24) : dice.NextInteger(3, 11), index);
-		}
-	};
-	along(SCRAPS.across, (at, size, index) => add(`Top${index}`, at, 0, size));
-	along(SCRAPS.across, (at, size, index) => add(`Bottom${index}`, at, 1, size));
-	along(SCRAPS.down, (at, size, index) => add(`Left${index}`, 0, at, size));
-	along(SCRAPS.down, (at, size, index) => add(`Right${index}`, 1, at, size));
-	return <React.Fragment>{scraps}</React.Fragment>;
-});
+			/>
+			{SCRAPS.map(([along, share, turn], index) => (
+				<frame
+					key={`Scrap${index}`}
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={UDim2.fromOffset(along * size + 3, (1 - along) * size + 3)}
+					Size={UDim2.fromOffset(share * size, share * size)}
+					Rotation={turn}
+					BackgroundColor3={NEWSPRINT}
+					BorderSizePixel={0}
+				>
+					<uicorner CornerRadius={new UDim(0.25, 0)} />
+				</frame>
+			))}
+		</React.Fragment>
+	);
+}
 
 interface CuttingProps extends Placed {
 	readonly children?: Items;

@@ -1,4 +1,4 @@
-/** The car on the way: what is in it, what half of that is, who sits in it and how they are, and the tricks in the boot. */
+/** The car on the way: what is in it, what half of that is, who sits in it and how they are, and the tricks in the trunk. */
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
@@ -138,7 +138,7 @@ function Row({ night, order }: { readonly night: Night } & Placed) {
 }
 
 /** Three places for three tricks. An empty one is as easy to see as a full one. */
-export function Boot({ night, order }: { readonly night: Night } & Placed) {
+export function Trunk({ night, order }: { readonly night: Night } & Placed) {
 	const { compact } = useSizes();
 	const size = compact ? 34 : 46;
 	const places = new Array<number>();
@@ -239,7 +239,7 @@ export function Car({ night }: { readonly night: Night }) {
 					)}
 					{compact && <Row night={night} />}
 					{!compact && standings(night).map((each) => <Rider key={`Rider${each.id}`} standing={each} />)}
-					<Boot night={night} />
+					<Trunk night={night} />
 				</Scroll>
 			</frame>
 		</Panel>

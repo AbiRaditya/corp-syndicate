@@ -1,8 +1,9 @@
 /**
- * What the pins on the city map stand for. The map itself knows nothing about a night: it gets a list of pins, and
- * any list will do, such as its stops or the families that can be raided.
+ * What the pins on the city map stand for. The map itself knows nothing about jobs: it gets a list of pins, and any
+ * list will do, such as the stops of one night or the families that can be raided.
  */
 
+import { JobId } from "shared/jobs/catalog";
 import { Landmark } from "shared/ui/city";
 
 export interface Pin {
@@ -12,6 +13,24 @@ export interface Pin {
 	/** What has to happen first. Missing for whatever can be done now. */
 	readonly locked?: string;
 }
+
+/** Where each of today's jobs takes place. */
+export const JOB_PLACES: Record<JobId, Landmark> = {
+	payroll: "steelworks",
+	"tow yard": "tow yard",
+	"double cross": "crown garage",
+	tuesday: "diner",
+	"last fare": "market square",
+	"house cut": "market square",
+	"seat for sal": "diner",
+	"short weight": "freight yard",
+	"night whistle": "freight yard",
+	"familiar voice": "exchange",
+	"empty chair": "crown garage",
+	"paid in full": "market square",
+	pickup: "harbor",
+	"two cars": "harbor",
+};
 
 /** One pin for every place: the picked one if it is there, or else the first that can be done now. */
 export function pinsToShow(pins: ReadonlyArray<Pin>, picked: string | undefined): ReadonlyArray<Pin> {

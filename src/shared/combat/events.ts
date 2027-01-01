@@ -2,6 +2,7 @@
 
 import { Contact, Phase } from "shared/combat/melee";
 import { GunId, MeleeId, Strike, WeaponId } from "shared/combat/weapons";
+import { ThingId } from "shared/props/kinds";
 
 export type FightEvent =
 	/** Someone has started a strike that lands after this many seconds. */
@@ -45,6 +46,12 @@ export type FightEvent =
 			readonly ends?: boolean;
 			/** After a parry: which light strike answers it. */
 			readonly answer?: number;
+			/** Something from the room did it, and not what somebody holds. */
+			readonly thing?: ThingId;
+			/** Head over heels. */
+			readonly tumbles?: boolean;
+			/** And now it sits on their head. */
+			readonly caps?: boolean;
 	  }
 	| {
 			readonly kind: "shot";

@@ -4,6 +4,8 @@
  * share, from the crew to the pay, stays with the service.
  */
 
+import { RoomSetup } from "server/props/Room";
+import { PropService } from "server/props/PropService";
 import { CarryService } from "server/services/CarryService";
 import { CinematicService } from "server/services/CinematicService";
 import { CombatService } from "server/services/CombatService";
@@ -23,6 +25,7 @@ import { WatchPlan } from "shared/watch/plan";
 import { Rng } from "shared/rng";
 import { Aftermath } from "shared/jobs/deeds";
 import { High } from "shared/places/place";
+import { Placed } from "shared/props/kinds";
 import { Post, Rect, Spot } from "shared/world/districtLayout";
 import { SITES } from "shared/world/sites";
 import { ModelId } from "shared/world/models";
@@ -106,6 +109,7 @@ export interface Services {
 	readonly remotes: Map<RemoteName, RemoteEvent>;
 	readonly cinematics: CinematicService;
 	readonly watches: WatchService;
+	readonly props: PropService;
 }
 
 /** On a first job, rivals leave more time between attacks. */
@@ -218,6 +222,23 @@ export class Scene {
 
 	public isCalm(): boolean {
 		return this.calm;
+	}
+
+	/** Everything a fight can use here. Call it once the place stands, and after the watch if there is one. */
+	public furnish(things: ReadonlyArray<Placed>, more: Pick<RoomSetup, "clear" | "pipes"> = {}): void {
+		const { placement, site, stage } = this;
+		if (stage.place === undefined) return;
+		this.on.props.open({
+			...more,
+			site,
+			placement,
+			things,
+			level: stage.place,
+			isOver: () => stage.closed,
+			hears: (kind, at) => this.watch?.noise(kind, at),
+			bumps: (id) => this.watch?.bump(id),
+			isQuiet: () => this.watch?.isLoud() === false,
+		});
 	}
 
 	/** From now on people here walk their rounds, and it stays quiet until one of them raises the alarm. */

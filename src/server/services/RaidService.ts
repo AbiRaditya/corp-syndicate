@@ -25,6 +25,8 @@ import {
 	unlockDistrict,
 } from "server/services/SaveService";
 import { Stage, StageService } from "server/services/StageService";
+import { PropService } from "server/props/PropService";
+import { STREET_THINGS, streetClear } from "shared/raid/streetThings";
 import { arrange, buildDistrict, lightBay } from "server/world/WorldBuilder";
 import { distance, Point } from "shared/carry/carryRules";
 import { HabitId } from "shared/crew/tasks";
@@ -147,6 +149,7 @@ export class RaidService {
 		private readonly remotes: Map<RemoteName, RemoteEvent>,
 		hands: HandsService,
 		combat: CombatService,
+		private readonly props: PropService,
 	) {
 		hands.offer((body) => this.driveOff(body.setup.id));
 		combat.onDown = (body) => this.onDown(body.setup.id);
@@ -386,6 +389,14 @@ export class RaidService {
 			leaving: false,
 		};
 		this.raids.set(raid.id, raid);
+		this.props.open({
+			site,
+			placement: SITES[site],
+			things: STREET_THINGS,
+			level: stage.place!,
+			clear: streetClear(sheet.plan),
+			isOver: () => stage.closed,
+		});
 		this.carry.stock(site, sheet.piles, sheet.plan);
 		this.carry.watch(site, {
 			delivered: (_, pile) => this.onDelivered(raid, pile),

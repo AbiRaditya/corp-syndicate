@@ -94,6 +94,14 @@ export class Watch {
 		this.hear({ kind, at: world, cause: kind === "fight" ? "fight" : kind === "shot" ? "shot" : "noise" });
 	}
 
+	/** Something has flown or rolled into somebody who had no idea. Now he has one. */
+	public bump(id: string): void {
+		const guard = this.guards.find((each) => each.id === id);
+		const body = guard?.body();
+		if (guard === undefined || body === undefined || this.alarm.loud || !guard.isAwake()) return;
+		this.feel(guard, [{ adds: 1, at: footing(body), cause: "poke", sure: true }], 0);
+	}
+
 	/** Everybody knows, for a reason only the job knows. */
 	public raise(why = "everybody knows"): void {
 		this.alarm.goLoud(undefined, why, true);

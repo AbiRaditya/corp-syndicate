@@ -1,7 +1,8 @@
 /** Stand-in bodies and weapons, built from parts until there is real art. */
 
+import { drawThing, gripOf } from "server/props/draw";
 import { partsOf, wear } from "server/world/Kit";
-import { WeaponId } from "shared/combat/weapons";
+import { isImprovised, WeaponId } from "shared/combat/weapons";
 import { dressBody } from "shared/family/wardrobe/dress";
 import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 import { Person } from "shared/family/wardrobe/finished";
@@ -9,6 +10,7 @@ import { FACES } from "shared/family/wardrobe/items";
 import { drawOutfit } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
 import { PERSON_TAG } from "shared/tags";
+import { HeldId } from "shared/props/held";
 import { ModelId } from "shared/world/models";
 
 const Players = game.GetService("Players");
@@ -83,7 +85,7 @@ const BRASS = Color3.fromRGB(185, 137, 72);
 
 /** [size, offset from the grip, colour]. Barrels point along -Z, bats along +Y. */
 type Piece = readonly [Vector3, Vector3, Color3];
-const PIECES: Record<WeaponId, ReadonlyArray<Piece>> = {
+const PIECES: Record<Exclude<WeaponId, HeldId>, ReadonlyArray<Piece>> = {
 	fists: [],
 	knuckles: [[new Vector3(0.9, 0.3, 0.2), new Vector3(0, 0, -0.45), BRASS]],
 	revolver: [
@@ -125,7 +127,7 @@ const KNUCKLES_TURN = CFrame.Angles(0, math.pi, 0);
 /** Weld a weapon into the right hand, replacing whatever was there. Brass knuckles go on both. */
 export function showWeapon(character: Model, weapon: WeaponId, visible: boolean): void {
 	character.FindFirstChild("Weapon")?.Destroy();
-	if (!visible || PIECES[weapon].size() === 0) return;
+	if (!visible || (!isImprovised(weapon) && PIECES[weapon].size() === 0)) return;
 	const model = new Instance("Model");
 	model.Name = "Weapon";
 	holdIn(character, "Right", weapon, model);
@@ -138,6 +140,10 @@ function holdIn(character: Model, side: "Left" | "Right", weapon: WeaponId, mode
 	if (hand === undefined) return;
 	const grip = hand.FindFirstChild(`${side}GripAttachment`) as Attachment | undefined;
 	const held = hand.CFrame.mul(grip?.CFrame ?? CFrame.Angles(math.rad(-90), 0, 0));
+	if (isImprovised(weapon)) {
+		for (const part of drawThing(weapon, held.mul(gripOf(weapon)))) fix(part, hand, model);
+		return;
+	}
 	const look = LOOKS[weapon];
 	const at = look !== undefined && weapon === "knuckles" ? held.mul(KNUCKLES_TURN) : held;
 	const made =
@@ -153,12 +159,17 @@ function holdIn(character: Model, side: "Left" | "Right", weapon: WeaponId, mode
 		part.CanCollide = false;
 		part.CanQuery = false;
 		part.CanTouch = false;
-		part.Massless = true;
 		part.CFrame = at.mul(new CFrame(offset));
-		const weld = new Instance("WeldConstraint");
-		weld.Part0 = hand;
-		weld.Part1 = part;
-		weld.Parent = part;
-		part.Parent = model;
+		fix(part, hand, model);
 	}
+}
+
+function fix(part: BasePart, hand: BasePart, model: Model): void {
+	part.Anchored = false;
+	part.Massless = true;
+	const weld = new Instance("WeldConstraint");
+	weld.Part0 = hand;
+	weld.Part1 = part;
+	weld.Parent = part;
+	part.Parent = model;
 }

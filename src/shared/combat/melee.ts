@@ -76,6 +76,8 @@ export interface Stance {
 	stuns: number;
 	stunnedAt: number;
 	firmUntil: number;
+	/** Until when nothing from the room holds them up again. */
+	steadyUntil: number;
 	/** The side the next light strike comes from, when it is not simply the next in line. */
 	side: number | undefined;
 }
@@ -122,6 +124,7 @@ export function newStance(): Stance {
 		stuns: 0,
 		stunnedAt: -math.huge,
 		firmUntil: 0,
+		steadyUntil: 0,
 		side: undefined,
 	};
 }
@@ -308,6 +311,51 @@ export function stun(stance: Stance, by: WeaponId, strike: Strike, now: number, 
 	stance.chainBy = 0;
 	stance.side = undefined;
 	return phase === "light" || phase === "heavy";
+}
+
+/** After something from the room has held them up, nothing like it does for this long. */
+const JOLT_FIRM_SECONDS = 1.6;
+/** However hard it was. */
+export const MOST_JOLT = 1;
+
+/**
+ * Something flew, rolled or fell into them, or they into it. Returns whether it
+ * holds them up. It never adds to what already does, and afterwards they stand
+ * firm: a room full of chairs is no way to keep somebody from ever moving again.
+ */
+export function jolt(stance: Stance, seconds: number, now: number): boolean {
+	settle(stance, now);
+	if (isExposed(stance) || now < stance.steadyUntil || seconds <= 0) return false;
+	const over = now + math.min(seconds, MOST_JOLT);
+	if (stance.phase === "guard") stance.loweredAt = now;
+	stance.until = stance.phase === "recover" ? math.max(stance.until, over) : over;
+	stance.phase = "recover";
+	stance.stepsFrom = over;
+	stance.steadyUntil = over + JOLT_FIRM_SECONDS;
+	stance.firmUntil = math.max(stance.firmUntil, over + FIRM_SECONDS);
+	stance.chain = 0;
+	stance.chainBy = 0;
+	stance.side = undefined;
+	return true;
+}
+
+/** Behind a bin lid nothing from the front gets through, not even a heavy blow. Only the lid does not last. */
+export function meetShield(stance: Stance, strike: Strike, now: number, skill: MeleeSkill): Contact {
+	settle(stance, now);
+	return strike === "light" && stance.fresh && now - stance.raisedAt <= skill.parrySeconds ? "parried" : "blocked";
+}
+
+/** Draw back and throw. Returns when it leaves the hand, or undefined when they are busy. */
+export function startHurl(stance: Stance, now: number, windup: number, recovers: number): number | undefined {
+	settle(stance, now);
+	lower(stance, now);
+	if (stance.phase !== "ready") return undefined;
+	stance.phase = "recover";
+	stance.until = now + windup + recovers;
+	stance.stepsFrom = stance.until;
+	stance.chain = 0;
+	stance.chainBy = 0;
+	return now + windup;
 }
 
 /** What is left of somebody's balance at this moment, as a share. 1 for whoever has none to lose. */

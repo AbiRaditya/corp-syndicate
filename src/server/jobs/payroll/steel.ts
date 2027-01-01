@@ -65,6 +65,7 @@ import {
 } from "shared/places/steelworks";
 import { STEEL_LAMPS, STEEL_MODELS } from "shared/places/steelworksModels";
 import { STEEL_PIECES } from "shared/places/steelworksPieces";
+import { STEEL_CLEAR, STEEL_THINGS } from "shared/places/steelworksThings";
 import { GuardPlan } from "shared/watch/plan";
 import { Spot } from "shared/world/districtLayout";
 
@@ -234,6 +235,7 @@ export class SteelJob extends StagedJob<Stage> {
 			onLoud: () => this.soundSiren(),
 		});
 		this.watch = watch;
+		scene.furnish(STEEL_THINGS, { clear: STEEL_CLEAR, pipes: this.steam });
 		this.crane = new CraneWalk(scene, watch, (at) => {
 			this.putCase(at);
 			this.go("grab");

@@ -28,10 +28,13 @@ import {
 	finishStrike,
 	isExposed,
 	isFront,
+	jolt,
 	knockOpen,
 	meet,
+	meetShield,
 	setGuard,
 	settle,
+	startHurl,
 	startStrike,
 	stun,
 	trySidestep,
@@ -43,15 +46,19 @@ import {
 	GunWeapon,
 	isGun,
 	MELEE,
+	MeleeId,
 	HEAVY_WAY,
 	pelletDamageAt,
 	PUNISH,
 	Strike,
 	strikeDamage,
 	pelletPaths,
+	WeaponId,
 } from "shared/combat/weapons";
 import { BOSS_RETURN_SECONDS, MOST_LAG_SECONDS, STEP_SECONDS } from "shared/config/balance";
 import { answerTo, sideOf } from "shared/combat/poses";
+import { HeldId } from "shared/props/held";
+import { ThingId } from "shared/props/kinds";
 import { Rng } from "shared/rng";
 import { ROOF_FOOT } from "shared/defense/layout";
 import { LOOKOUT_FOOT } from "shared/world/districtLayout";
@@ -75,6 +82,8 @@ const EARLY_SECONDS = 0.2;
 /** The blow that ends it for somebody who was reeling takes this much, vest and all. */
 const ENDS_DAMAGE = 120;
 const SHOVE_SECONDS = 0.16;
+/** Seconds of a fall in which somebody can still take something along. */
+const FALLS_ON = 0.4;
 const DEEP = 8;
 
 function flat(v: Vector3): Point {
@@ -93,10 +102,33 @@ interface Blow {
 	readonly part?: BasePart;
 	/** They were reeling, and this is the end of it. */
 	readonly ends?: boolean;
+	/** What it was done with, when that is no longer in their hands. */
+	readonly weapon?: WeaponId;
+	/** Something from the room did it. */
+	readonly thing?: ThingBlow;
+}
+
+/** What a chair, a barrel or a falling shelf does to whoever it meets. */
+export interface ThingBlow {
+	readonly id: ThingId;
+	/** It sounds and throws people like this one does in somebody's hands. */
+	readonly feels: HeldId;
+	readonly hurts: number;
+	readonly holds: number;
+	readonly shoves: number;
+	readonly way: Vector3;
+	readonly at: Vector3;
+	/** A raised guard stops it. */
+	readonly guarded?: boolean;
+	readonly tumbles?: boolean;
+	/** It ends up on their head. */
+	readonly caps?: boolean;
 }
 
 interface Tells {
 	readonly stops?: boolean;
+	/** Something from the room has them stagger. */
+	readonly held?: boolean;
 	readonly reels?: boolean;
 	readonly answer?: number;
 }
@@ -111,6 +143,16 @@ export class CombatService {
 	public onDown: (body: Body) => void = () => {};
 	/** Somebody has been knocked down by somebody else. */
 	public onFelled: (by: Body, target: Body) => void = () => {};
+	/** A swing is over: with what, and how many it has touched. */
+	public onLanded: (by: Body, strike: Strike, touched: number) => void = () => {};
+	/** A blow sends somebody this way, and they may not get far. */
+	public onShoved: (target: Body, way: Vector3, by: Body) => void = () => {};
+	/** A lid has stopped something worth so many blows. */
+	public onShielded: (holder: Body, blows: number) => void = () => {};
+	/** They want to do something for which they need both hands. */
+	public onHandsNeeded: (body: Body) => void = () => {};
+	/** Whether the lamps are out there. */
+	public isDark: (at: Vector3) => boolean = () => false;
 	/** Something that others nearby can hear. */
 	public onSound: (by: Body, kind: "swing" | "fight" | "shot") => void = () => {};
 
@@ -194,7 +236,7 @@ export class CombatService {
 	/** The end of a swing: whoever is still in front and in reach is met by it. */
 	private land(body: Body, strike: Strike, lands: number, step: number): void {
 		const { fighter, stats } = body;
-		const { stance } = fighter;
+		const { stance, melee } = fighter;
 		// Knocked open, knocked down or replaced since it began.
 		if (stance.phase !== strike || stance.until !== lands || this.fighters.get(body.setup.id) !== body) return;
 		if (!isUp(fighter)) return;
@@ -215,12 +257,21 @@ export class CombatService {
 		for (const target of targets) {
 			// What a player saw a moment ago and answered in time should count.
 			const late = target.fighter.stance.phase !== "guard" ? this.lagOf(target) : 0;
-			if (late > 0) task.delay(late, () => this.connect(body, target, strike, now, step));
-			else this.connect(body, target, strike, now, step);
+			if (late > 0) task.delay(late, () => this.connect(body, target, strike, now, step, melee));
+			else this.connect(body, target, strike, now, step, melee);
 		}
+		this.onLanded(body, strike, targets.size());
 	}
 
-	private connect(body: Body, target: Body, strike: Strike, landed: number, step: number): void {
+	private connect(
+		body: Body,
+		target: Body,
+		strike: Strike,
+		landed: number,
+		step: number,
+		/** What they held then. It may be in pieces by now. */
+		melee: MeleeId,
+	): void {
 		if (!canHurt(body.fighter, target.fighter)) return;
 		const towards = body.root.Position.sub(target.root.Position).mul(FLAT);
 		const from = towards.Magnitude > 0.1 ? towards.Unit : target.root.CFrame.LookVector;
@@ -228,8 +279,7 @@ export class CombatService {
 		const holding = this.fighters.isHolding(target.setup.id);
 		const { stance } = target.fighter;
 		const open = isExposed(stance);
-		const { melee } = body.fighter;
-		const contact: Contact = holding ? "hit" : meet(stance, strike, front, landed, target.stats, melee);
+		const contact: Contact = holding ? "hit" : this.meets(target, strike, front, landed, melee);
 		body.metAt = os.clock();
 		this.onSound(body, "fight");
 		const heavy = strike === "heavy";
@@ -240,8 +290,8 @@ export class CombatService {
 			const ends = heavy && stance.reeling && body.setup.isPlayer;
 			const usual = strikeDamage(melee, strike, body.stats.strength);
 			const damage = math.floor(usual * (open && body.setup.isPlayer ? PUNISH : 1) + 0.5);
-			this.hurt(target, ends ? ENDS_DAMAGE : damage, { by: body, heavy, at, ends });
-			if (heavy && isUp(target.fighter)) this.shove(target, from.mul(-HEAVY_WAY[melee].shove));
+			this.hurt(target, ends ? ENDS_DAMAGE : damage, { by: body, heavy, at, ends, weapon: melee });
+			if (heavy && isUp(target.fighter)) this.shove(target, from.mul(-HEAVY_WAY[melee].shove), body);
 			return;
 		}
 		const now = os.clock();
@@ -253,7 +303,10 @@ export class CombatService {
 			answer = answerTo(sideOf(melee, step), target.fighter.melee);
 			if (target.setup.isPlayer) stance.side = answer;
 		} else reels = this.wears(body, target, contact === "broken" ? "broken" : "guard");
-		this.tellContact(target, { by: body, heavy, at }, contact, 0, false, false, false, { reels, answer });
+		this.tellContact(target, { by: body, heavy, at, weapon: melee }, contact, 0, false, false, false, {
+			reels,
+			answer,
+		});
 		for (const each of [body, target]) this.watchStance(each);
 	}
 
@@ -262,15 +315,90 @@ export class CombatService {
 		return by.setup.isPlayer && !on.setup.isPlayer && wear(on.fighter.stance, how, os.clock(), on.stats);
 	}
 
+	/** What comes of a blow for whoever it reaches. A lid in front of them stops all of it, for as long as it lasts. */
+	private meets(target: Body, strike: Strike, front: boolean, now: number, weapon: MeleeId): Contact {
+		const { stance } = target.fighter;
+		if (!this.isShielded(target, front)) return meet(stance, strike, front, now, target.stats, weapon);
+		const contact = meetShield(stance, strike, now, target.stats);
+		if (contact === "blocked") this.onShielded(target, 1);
+		return contact;
+	}
+
+	private isShielded({ fighter }: Body, front: boolean): boolean {
+		return front && fighter.weapon === "lid" && fighter.stance.phase === "guard";
+	}
+
 	/** Pushed back on their feet, but never over an edge. */
-	private shove({ root }: Body, way: Vector3): void {
+	public shove(target: Body, way: Vector3, by: Body): void {
+		const { root } = target;
+		if (way.Magnitude < 0.1) return;
 		const params = this.sceneryOnly();
 		const under = Workspace.Raycast(root.Position.add(way), new Vector3(0, -DEEP, 0), params);
 		if (under !== undefined) this.push(root, way.div(SHOVE_SECONDS), SHOVE_SECONDS);
+		this.onShoved(target, way, by);
+	}
+
+	// ── Things from the room ───────────────────────────────────────────────
+
+	/** Whether something this person has set off or thrown does anything to them. */
+	public opposes(by: Body, { fighter, setup }: Body): boolean {
+		return fighter.encounter !== 0 && fighter.encounter === by.fighter.encounter && setup.team !== by.setup.team;
+	}
+
+	/** It reaches them. A guard stops what flies, and a good one catches it. Nothing when they have nothing to do with it. */
+	public hitWith(by: Body, target: Body, blow: ThingBlow): Contact | undefined {
+		if (!this.opposes(by, target) || !isUp(target.fighter)) return undefined;
+		if (!fightAllowed(target.site, flat(by.root.Position), flat(target.root.Position))) return undefined;
+		const { at, feels, guarded, holds, hurts, shoves, way } = blow;
+		const back = way.mul(-1).mul(FLAT);
+		const from = back.Magnitude > 0.1 ? back.Unit : target.root.CFrame.LookVector;
+		const front = isFront(flat(target.root.CFrame.LookVector.mul(FLAT).Unit), flat(from));
+		const meetsIt = guarded === true && !this.fighters.isHolding(target.setup.id);
+		const contact = meetsIt ? this.meets(target, "light", front, os.clock(), feels) : "hit";
+		this.onSound(by, "fight");
+		const told: Blow = { by, heavy: holds > 0.6, at, weapon: feels, thing: blow };
+		if (contact === "hit") {
+			this.hurt(target, hurts, told);
+			if (isUp(target.fighter)) this.shove(target, from.mul(-shoves), by);
+			return contact;
+		}
+		this.tellContact(target, told, contact, 0, false, false);
+		this.watchStance(target);
+		return contact;
+	}
+
+	/** Held up by something that does not hurt by itself, or that they were thrown against. It never puts anybody down. */
+	public stagger(target: Body, seconds: number, hurts = 0): boolean {
+		const { fighter } = target;
+		if (!isUp(fighter)) return false;
+		const bearable = math.min(hurts, fighter.health + fighter.armor - 1);
+		if (bearable > 0) this.hurt(target, bearable);
+		const held = jolt(fighter.stance, seconds, os.clock());
+		if (held) this.onInterrupted(target.setup.id);
+		this.watchStance(target);
+		return held;
+	}
+
+	/** Carried along by a jet of water, step by step. */
+	public carryAlong(target: Body, way: Vector3, seconds: number): void {
+		const under = Workspace.Raycast(
+			target.root.Position.add(way.mul(seconds * 1.5)),
+			new Vector3(0, -DEEP, 0),
+			this.sceneryOnly(),
+		);
+		if (under !== undefined) this.push(target.root, way, seconds);
+	}
+
+	/** Draw back to throw. Returns when it leaves their hand, or nothing when they are busy. */
+	public hurl(body: Body, windup: number, recovers: number): number | undefined {
+		if (!isUp(body.fighter) || this.fighters.isHolding(body.setup.id)) return undefined;
+		const leaves = startHurl(body.fighter.stance, os.clock(), windup, recovers);
+		this.fighters.refresh(body.setup.id);
+		return leaves;
 	}
 
 	/** Seconds this player's connection is behind, as far as it is allowed to matter. */
-	private lagOf(body: Body): number {
+	public lagOf(body: Body): number {
 		if (!body.setup.isPlayer) return 0;
 		const player = Players.GetPlayerByUserId(body.setup.owner);
 		return player !== undefined ? math.min(MOST_LAG_SECONDS, player.GetNetworkPing()) : 0;
@@ -335,6 +463,7 @@ export class CombatService {
 		// A swing that has begun is finished first, with what it began with.
 		if (fighter.stance.phase === "light" || fighter.stance.phase === "heavy") return;
 		setGuard(fighter.stance, false, os.clock(), stats);
+		if (fighter.spare !== undefined && fighter.gun !== undefined) this.onHandsNeeded(body);
 		draw(fighter, out ?? !isGun(fighter.weapon));
 		this.fighters.refresh(id);
 	}
@@ -420,6 +549,7 @@ export class CombatService {
 		const muzzle = chest.add(direction.mul(0.8));
 		const params = this.targetsOf(body);
 		const damage = new Map<Body, { amount: number; pellets: number; at: Vector3; part: BasePart; near: boolean }>();
+		const pings = new Set<Body>();
 		const ends = new Array<Vector3>();
 		const solid = new Array<boolean>();
 		// A recruit who aims badly moves the whole pattern. The pattern itself never changes.
@@ -434,6 +564,7 @@ export class CombatService {
 			solid.push(hit !== undefined && target === undefined);
 			if (hit === undefined || target === undefined || !canHurt(body.fighter, target.fighter)) continue;
 			if (!fightAllowed(body.site, flat(muzzle), flat(hit.Position))) continue;
+			if (this.stopsAtLid(target, direction, pings)) continue;
 			const known = damage.get(target) ?? {
 				amount: 0,
 				pellets: 0,
@@ -463,6 +594,17 @@ export class CombatService {
 				part,
 			});
 		}
+	}
+
+	/** One shot is as much as a lid takes, and it takes all of it. */
+	private stopsAtLid(target: Body, direction: Vector3, pings: Set<Body>): boolean {
+		if (pings.has(target)) return true;
+		const facing = flat(target.root.CFrame.LookVector.mul(FLAT).Unit);
+		const from = direction.mul(-1).mul(FLAT);
+		if (from.Magnitude < 0.1 || !this.isShielded(target, isFront(facing, flat(from.Unit)))) return false;
+		pings.add(target);
+		this.onShielded(target, 3);
+		return true;
 	}
 
 	private scatter(direction: Vector3, degrees: number): Vector3 {
@@ -501,13 +643,22 @@ export class CombatService {
 		if (blow !== undefined && !target.setup.isPlayer) blow.by.struck.add(target.setup.team);
 		if (blow !== undefined && down) blow.by.felled.add(target.setup.team);
 		if (blow !== undefined) {
-			const { by, heavy } = blow;
-			const { weapon } = by.fighter;
+			const { by, heavy, thing } = blow;
+			const weapon = blow.weapon ?? by.fighter.weapon;
+			const now = os.clock();
+			const swings = fighter.stance.phase === "light" || fighter.stance.phase === "heavy";
 			// Whoever is hit first does not finish what they had begun.
+			const held = !down && thing !== undefined && jolt(fighter.stance, thing.holds, now);
 			const stops =
-				!down && stun(fighter.stance, weapon, heavy ? "heavy" : "light", os.clock(), target.stats.sturdy);
+				thing !== undefined
+					? held && swings
+					: !down && stun(fighter.stance, weapon, heavy ? "heavy" : "light", now, target.stats.sturdy);
 			const reels = !down && !isGun(weapon) && this.wears(by, target, heavy ? "heavy" : "light");
-			this.tellContact(target, blow, "hit", amount, armored, down, vest && fighter.armor === 0, { stops, reels });
+			this.tellContact(target, blow, "hit", amount, armored, down, vest && fighter.armor === 0, {
+				stops,
+				reels,
+				held,
+			});
 			if (!down) this.watchStance(target);
 		}
 		if (!down) {
@@ -524,11 +675,16 @@ export class CombatService {
 		let velocity = Vector3.zero;
 		let strength = 0;
 		if (blow !== undefined) {
-			const { weapon } = blow.by.fighter;
-			const [from, to] = [this.fighters.pointOf(blow.by), this.fighters.pointOf(target)];
+			const weapon = blow.weapon ?? blow.by.fighter.weapon;
+			const to = this.fighters.pointOf(target);
+			const from =
+				blow.thing !== undefined
+					? flat(target.root.Position.sub(blow.thing.way))
+					: this.fighters.pointOf(blow.by);
 			const { x, y, z } = fallVelocity(weapon, blow.heavy, from, to);
 			strength = new Vector3(x, 0, z).Magnitude;
 			velocity = this.fighters.dropAt(target.setup.id, new Vector3(x, y, z), weapon, blow.heavy);
+			if (velocity.mul(FLAT).Magnitude > 1) this.onShoved(target, velocity.mul(FLAT).mul(FALLS_ON), blow.by);
 		} else this.fighters.dropAt(target.setup.id, velocity);
 		if (target.setup.savable === true) {
 			this.carry.addPerson(target);
@@ -554,7 +710,7 @@ export class CombatService {
 
 	private tellContact(
 		target: Body,
-		{ by, heavy, at, ends }: Blow,
+		{ by, heavy, at, ends, thing, weapon = by.fighter.weapon }: Blow,
 		contact: Contact,
 		damage: number,
 		armored: boolean,
@@ -563,9 +719,8 @@ export class CombatService {
 		more: Tells = {},
 	): void {
 		by.opponent = { id: target.setup.id, at: os.clock() };
-		const gap = target.root.Position.sub(by.root.Position).mul(FLAT);
+		const gap = (thing?.way ?? target.root.Position.sub(by.root.Position)).mul(FLAT);
 		const push = gap.Magnitude > 0.1 ? gap.Unit : by.root.CFrame.LookVector;
-		const { weapon } = by.fighter;
 		const gives = !down && this.fighters.react(target.setup.id, { contact, weapon, heavy, armored }, at, push);
 		this.show({
 			kind: "contact",
@@ -582,7 +737,12 @@ export class CombatService {
 			down,
 			gives,
 			ends,
-			...more,
+			thing: thing?.id,
+			tumbles: thing?.tumbles === true && contact === "hit" && !down && more.held === true ? true : undefined,
+			caps: thing?.caps === true && contact === "hit" ? true : undefined,
+			stops: more.stops,
+			reels: more.reels,
+			answer: more.answer,
 		});
 	}
 

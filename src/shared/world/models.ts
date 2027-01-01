@@ -5,6 +5,7 @@
  */
 
 import { SteelId } from "shared/places/steelworksModels";
+import { ThingId } from "shared/props/kinds";
 
 type OwnId =
 	| "street/lamp"
@@ -75,7 +76,9 @@ type OwnId =
 	| "hall/lamp";
 
 /** Models of a whole place come as one list, from the workshop. */
-export type ModelId = OwnId | SteelId;
+export type ModelId = OwnId | SteelId | PropModelId;
+/** One for everything a fight can use. Until it is there, looks.ts has something plain. */
+export type PropModelId = `prop/${ThingId}`;
 
 export interface Credit {
 	/** Who made it. */

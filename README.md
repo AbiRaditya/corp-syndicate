@@ -64,6 +64,8 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Manage the family                            | `B`                                                                   | Back room                                 |
 | Choose a raid                                | `T`                                                                   | Raids                                     |
 | Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                       |
+| Grab, flip, roll or slam what stands about   | `E`                                                                   | Red button                                |
+| Throw what you hold                          | `E` in a fight, `Z` while nobody knows                                | Red button, Toss                          |
 | Put down                                     | `E`                                                                   | Red button                                |
 | Run                                          | Hold `Shift`                                                          | Run                                       |
 | Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel  |
@@ -82,6 +84,9 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
   the base for a job told in stages.
 - `src/shared/places/`: whole places as plain data, with their crowds and sounds. `src/server/places/` puts them up and
   `src/client/places/` draws the people, steam and hooks on every screen.
+- `src/shared/props/`, `src/server/props/`, `src/client/props/`: chairs, barrels, doors and everything else in a room that a
+  fight can use. A place lists its own in a few lines (`places/steelworksThings.ts`, `raid/streetThings.ts`) and a job calls
+  `scene.furnish(...)` once. `held.ts` and `kinds.ts` hold the numbers, `tastes.ts` who likes what.
 - `src/shared/watch/`, `src/server/watch/`: people on watch who see, hear, search and raise the alarm.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions. `crew/choose.ts` says who
   does what, `crew/traits.ts` holds what each trait likes, and `src/server/services/crew/TeamMind.ts` feeds both.

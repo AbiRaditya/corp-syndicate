@@ -16,14 +16,17 @@ import {
 	RELOADING_BELT,
 	SHOTGUN_LOW,
 	SHOTGUN_UP,
+	SPRAWLS,
 	STANCES,
 	Swing,
 	swingOf,
+	throwOf,
 } from "shared/combat/poses";
 import { Cueing } from "client/combat/Cueing";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
-import { GunId, isGun, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
+import { GunId, isGun, isImprovised, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
+import { HELD, HeldId } from "shared/props/held";
 import { FacePlayer } from "client/face/FacePlayer";
 import { ExpressionId } from "shared/face/expressions";
 import { feelingInFight, feelingOf, feelingOnWatch } from "shared/face/feelings";
@@ -61,6 +64,11 @@ const ECHO_SECONDS = 0.6;
 /** After a parry everybody else moves like this for a moment. Only on this screen: the fight itself goes on. */
 const SLOW = 0.25;
 const SLOW_SECONDS = 0.45;
+/** Off their feet for a moment: down, lying there, and up. Only what one sees of a stagger that is as long. */
+const TUMBLE_SECONDS = 1.05;
+const TUMBLE_FALLS = 0.2;
+const TUMBLE_LIES = 0.62;
+const LYING_DEEP = 2;
 const STIFFNESS = 210;
 const DAMPING = 17;
 const MOST_BEND = 58;
@@ -128,6 +136,9 @@ interface Doll {
 	/** Until when something hurts, and until when they enjoy having put somebody down. */
 	hurtUntil: number;
 	gloatsUntil: number;
+	/** When something has last swept them off their feet, and which way. */
+	tumbledAt: number;
+	tumblesTo: Vector3;
 	/** The last strike that was drawn before the server confirmed it. */
 	ownStrikeAt: number;
 }
@@ -208,6 +219,8 @@ export class BodyPoser {
 			lean: 0,
 			frozenUntil: 0,
 			ownStrikeAt: -math.huge,
+			tumbledAt: -math.huge,
+			tumblesTo: Vector3.zero,
 		};
 		this.dolls.set(fighter.id, doll);
 		return doll;
@@ -223,6 +236,15 @@ export class BodyPoser {
 		doll.ownStrikeAt = now;
 		doll.chargeSince = undefined;
 		doll.playing = { swing: swingOf(weapon, strike, step), strike, startedAt: now, landsAt: now + seconds };
+	}
+
+	/** Somebody draws back to throw. */
+	public hurl(id: string, thing: HeldId, windup: number): void {
+		const doll = this.dolls.get(id);
+		if (doll === undefined) return;
+		const now = os.clock();
+		doll.chargeSince = undefined;
+		doll.playing = { swing: throwOf(thing), strike: "heavy", startedAt: now, landsAt: now + windup };
 	}
 
 	/** Your own shot, the moment you press. */
@@ -297,7 +319,7 @@ export class BodyPoser {
 		const target = this.dolls.get(event.id);
 		const attacker = this.dolls.get(event.by);
 		const pause = heavy ? HEAVY_PAUSE : LIGHT_PAUSE;
-		if (attacker !== undefined && !isGun(weapon)) {
+		if (attacker !== undefined && !isGun(weapon) && event.thing === undefined) {
 			attacker.frozenUntil = now + pause;
 			const { playing } = attacker;
 			if (playing !== undefined) {
@@ -314,6 +336,10 @@ export class BodyPoser {
 		if (event.down && attacker !== undefined) attacker.gloatsUntil = now + GLOATS;
 		if (target === undefined) return;
 		target.frozenUntil = now + pause;
+		if (event.tumbles === true) {
+			target.tumbledAt = now + pause;
+			target.tumblesTo = push;
+		}
 		if (contact === "hit" || contact === "broken") target.hurtUntil = now + (heavy ? HURTS * 1.6 : HURTS);
 		// Whatever they had begun, nothing comes of it.
 		if (event.stops === true || event.reels === true) target.playing = undefined;
@@ -344,6 +370,7 @@ export class BodyPoser {
 
 	private poseFor(doll: Doll, now: number): Wanted | undefined {
 		const { view, playing } = doll;
+		if (now - doll.tumbledAt < TUMBLE_SECONDS) return { pose: SPRAWLS, speed: EASY };
 		if (view.phase === "broken") return { pose: BROKEN, speed: SNAP };
 		if (view.phase === "open") return { pose: OPEN, speed: SNAP };
 		if (playing !== undefined) {
@@ -374,7 +401,8 @@ export class BodyPoser {
 			return { pose: up ? SHOTGUN_UP : SHOTGUN_LOW, speed: up ? SNAP : EASY };
 		}
 		// At ease on the move, ready when somebody could swing at them.
-		return view.encounter !== 0 ? { pose: STANCES[view.weapon], speed: EASY } : undefined;
+		const arms = isImprovised(view.weapon) && HELD[view.weapon].big;
+		return view.encounter !== 0 || arms ? { pose: STANCES[view.weapon], speed: EASY } : undefined;
 	}
 
 	/** Whatever they do with themselves when there is nothing to fight. */
@@ -483,9 +511,26 @@ export class BodyPoser {
 			doll.low += ((wanted?.low ?? 0) - doll.low) * (1 - math.exp(-EASY * dt));
 			doll.side += ((wanted?.side ?? 0) - doll.side) * (1 - math.exp(-EASY * dt));
 			const up = hopAt(doll.gesture, now - doll.gestureSince) - doll.low;
-			this.shift(doll, up, this.cues.lean(doll, dt));
+			const [drop, turn] = this.tumbling(doll, now);
+			this.shift(doll, up - drop, turn ?? this.cues.lean(doll, dt));
 			this.cues.reach(doll);
 		}
+	}
+
+	/** Flat on their back or their face, and up again. How far down they are, and how the hips are turned. */
+	private tumbling({ root, tumbledAt, tumblesTo }: Doll, now: number): readonly [number, CFrame?] {
+		const since = now - tumbledAt;
+		if (since < 0 || since > TUMBLE_SECONDS) return [0];
+		const falls = math.clamp(since / TUMBLE_FALLS, 0, 1);
+		const rises = math.clamp((since - TUMBLE_LIES) / (TUMBLE_SECONDS - TUMBLE_LIES), 0, 1);
+		const share = falls * falls * (1 - rises * rises * (3 - 2 * rises));
+		const way = root.CFrame.VectorToObjectSpace(tumblesTo).mul(FLAT);
+		if (way.Magnitude < 0.1) return [0];
+		// Legs go the other way first, and it bounces once.
+		const bounce =
+			falls >= 1 ? math.abs(math.sin((since - TUMBLE_FALLS) * 16)) * math.exp(-9 * (since - TUMBLE_FALLS)) : 0;
+		const axis = Vector3.yAxis.Cross(way.Unit);
+		return [share * LYING_DEEP - bounce * 0.9, CFrame.fromAxisAngle(axis, math.rad(86) * share)];
 	}
 
 	/** Lifts, lowers or moves the whole body, on top of whatever Roblox's own animation does with it. */

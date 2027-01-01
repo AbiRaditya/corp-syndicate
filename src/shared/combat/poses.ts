@@ -5,7 +5,8 @@
  * eases from one to the next.
  */
 
-import { isBareHanded, MeleeId, Strike } from "shared/combat/weapons";
+import { isBareHanded, MeleeId, OwnMeleeId, Strike } from "shared/combat/weapons";
+import { HELD, HeldId, heldTable } from "shared/props/held";
 
 export type Joint = "Waist" | "Neck" | "RightShoulder" | "RightElbow" | "RightWrist" | "LeftShoulder" | "LeftElbow";
 export const JOINTS: ReadonlyArray<Joint> = [
@@ -21,7 +22,7 @@ type Turn = readonly [number, number, number];
 export type FightPose = Partial<Record<Joint, Turn>>;
 
 /** Ready for a fight, not yet doing anything. */
-const STANCES_OF: Record<Exclude<MeleeId, "knuckles">, FightPose> = {
+const STANCES_OF: Record<Exclude<OwnMeleeId, "knuckles">, FightPose> = {
 	fists: {
 		Waist: [4, -18, 0],
 		RightShoulder: [48, 0, -10],
@@ -44,10 +45,47 @@ const STANCES_OF: Record<Exclude<MeleeId, "knuckles">, FightPose> = {
 		LeftElbow: [70, 0, 0],
 	},
 };
+/** Something big, in both arms in front of them. */
+const HUGS: FightPose = {
+	Waist: [-4, 0, 0],
+	RightShoulder: [34, 0, -6],
+	RightElbow: [54, 0, 0],
+	LeftShoulder: [40, 0, 8],
+	LeftElbow: [48, 0, 0],
+};
+/** The same, pushed out at whoever comes. */
+const FENDS: FightPose = {
+	Waist: [6, 0, 0],
+	Neck: [6, 0, 0],
+	RightShoulder: [74, 0, -8],
+	RightElbow: [22, 0, 0],
+	LeftShoulder: [78, 0, 10],
+	LeftElbow: [18, 0, 0],
+};
+/** Up at arm's length, to hide behind. */
+const SHIELDS: FightPose = {
+	Waist: [6, 18, 0],
+	Neck: [4, -14, 0],
+	RightShoulder: [68, 0, -22],
+	RightElbow: [26, 0, 0],
+	LeftShoulder: [66, 0, 14],
+	LeftElbow: [96, 0, 0],
+};
+const SHIELD_LOW: FightPose = {
+	Waist: [2, 10, 0],
+	RightShoulder: [34, 0, -10],
+	RightElbow: [58, 0, 0],
+	LeftShoulder: [44, 0, 12],
+	LeftElbow: [70, 0, 0],
+};
 /** Brass knuckles are held, and used, like fists. */
-export const STANCES: Record<MeleeId, FightPose> = { ...STANCES_OF, knuckles: STANCES_OF.fists };
+export const STANCES: Record<MeleeId, FightPose> = {
+	...heldTable(({ big }, id) => (id === "lid" ? SHIELD_LOW : big ? HUGS : STANCES_OF.crowbar)),
+	...STANCES_OF,
+	knuckles: STANCES_OF.fists,
+};
 
-const GUARDS_OF: Record<Exclude<MeleeId, "knuckles">, FightPose> = {
+const GUARDS_OF: Record<Exclude<OwnMeleeId, "knuckles">, FightPose> = {
 	fists: {
 		Waist: [12, 0, 0],
 		Neck: [12, 0, 0],
@@ -74,7 +112,11 @@ const GUARDS_OF: Record<Exclude<MeleeId, "knuckles">, FightPose> = {
 	},
 };
 /** Brass knuckles are held, and used, like fists. */
-export const GUARDS: Record<MeleeId, FightPose> = { ...GUARDS_OF, knuckles: GUARDS_OF.fists };
+export const GUARDS: Record<MeleeId, FightPose> = {
+	...heldTable(({ big }, id) => (id === "lid" ? SHIELDS : big ? FENDS : GUARDS_OF.crowbar)),
+	...GUARDS_OF,
+	knuckles: GUARDS_OF.fists,
+};
 
 /** The guard has been knocked aside. */
 export const BROKEN: FightPose = {
@@ -93,6 +135,16 @@ export const OPEN: FightPose = {
 	RightShoulder: [118, 0, 74],
 	RightElbow: [34, 0, 0],
 	LeftShoulder: [20, 0, -36],
+	LeftElbow: [30, 0, 0],
+};
+
+/** All four of them in the air. */
+export const SPRAWLS: FightPose = {
+	Waist: [-16, 0, 0],
+	Neck: [-10, 0, 0],
+	RightShoulder: [142, 0, 62],
+	RightElbow: [30, 0, 0],
+	LeftShoulder: [142, 0, -62],
 	LeftElbow: [30, 0, 0],
 };
 
@@ -340,7 +392,69 @@ const BIG_SWING: Swing = {
 	},
 };
 
+/** With a whole arm behind it, over the shoulder. */
+const HURL: Swing = {
+	back: {
+		RightWrist: [30, 0, 0],
+		Waist: [-10, -46, 0],
+		Neck: [0, 34, 0],
+		RightShoulder: [136, 0, 44],
+		RightElbow: [98, 0, 0],
+		LeftShoulder: [84, 0, 6],
+		LeftElbow: [14, 0, 0],
+	},
+	hit: {
+		RightWrist: [-30, 0, 0],
+		Waist: [14, 30, 0],
+		RightShoulder: [112, 0, 0],
+		RightElbow: [8, 0, 0],
+		LeftShoulder: [20, 0, -24],
+		LeftElbow: [50, 0, 0],
+	},
+	through: {
+		RightWrist: [-40, 0, 0],
+		Waist: [26, 58, 0],
+		Neck: [0, -24, 0],
+		RightShoulder: [44, 0, -46],
+		RightElbow: [20, 0, 0],
+		LeftShoulder: [6, 0, -34],
+		LeftElbow: [46, 0, 0],
+	},
+};
+/** Right over their head, and away with it. */
+const HEAVE: Swing = {
+	back: {
+		Waist: [-18, 0, 0],
+		Neck: [10, 0, 0],
+		RightShoulder: [172, 0, -8],
+		RightElbow: [44, 0, 0],
+		LeftShoulder: [172, 0, 8],
+		LeftElbow: [44, 0, 0],
+	},
+	hit: {
+		Waist: [14, 0, 0],
+		RightShoulder: [118, 0, -6],
+		RightElbow: [4, 0, 0],
+		LeftShoulder: [118, 0, 6],
+		LeftElbow: [4, 0, 0],
+	},
+	through: {
+		Waist: [32, 0, 0],
+		Neck: [-14, 0, 0],
+		RightShoulder: [56, 0, -8],
+		RightElbow: [6, 0, 0],
+		LeftShoulder: [56, 0, 8],
+		LeftElbow: [6, 0, 0],
+	},
+};
+export function throwOf(thing: HeldId): Swing {
+	// A lid goes off from across the chest, like a plate.
+	if (thing === "lid") return BACKHAND;
+	return HELD[thing].big ? HEAVE : HURL;
+}
+
 const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
+	...heldTable(({ big }) => (big ? [FOREHAND, BACKHAND, CHOP] : [RAKE, RIP, CHOP])),
 	fists: [LEFT_HOOK, HOOK, LEFT_HOOK],
 	knuckles: [LEFT_HOOK, HOOK, LEFT_HOOK],
 	bat: [FOREHAND, BACKHAND, CHOP],
@@ -349,12 +463,14 @@ const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
 /** Where each of them comes from, as whoever throws it sees it. */
 export type Side = "left" | "right" | "above";
 const SIDES: Record<MeleeId, ReadonlyArray<Side>> = {
+	...heldTable((): ReadonlyArray<Side> => ["right", "left", "above"]),
 	fists: ["left", "right", "left"],
 	knuckles: ["left", "right", "left"],
 	bat: ["right", "left", "above"],
 	crowbar: ["right", "left", "above"],
 };
 const HEAVIES: Record<MeleeId, Swing> = {
+	...heldTable(({ big }) => (big ? BIG_SWING : CHOP)),
 	fists: HAYMAKER,
 	knuckles: HAYMAKER,
 	bat: BIG_SWING,

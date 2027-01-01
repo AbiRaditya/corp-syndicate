@@ -16,6 +16,7 @@ import { HandsService } from "server/services/HandsService";
 import { noteProgress } from "server/services/InsightService";
 import { HomeLifeService } from "server/services/HomeLifeService";
 import { JobService } from "server/services/JobService";
+import { PropService } from "server/props/PropService";
 import { RaidService } from "server/services/RaidService";
 import { readAsk } from "shared/family/pool/view";
 import { RemoteGuard } from "server/services/RemoteGuard";
@@ -57,14 +58,15 @@ const hands = new HandsService(fighters);
 hands.offer((body) => carry.choreFor(body));
 combat.onInterrupted = (id) => hands.interrupt(id);
 const crew = new CrewService(fighters, carry, combat, hands);
+const props = new PropService(fighters, carry, combat, crew, remotes.get(RemoteName.Things)!);
 const families = new FamilyService(fighters, crew, districts, remotes);
 const stages = new StageService(fighters, carry, crew, families);
-const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
+const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat, props);
 const guard = new RemoteGuard();
 const cinematics = new CinematicService(remotes, guard);
 // Before the jobs, so that hiding or a sleeping guard comes before whatever else is there.
 const watches = new WatchService({ fighters, carry, crew, combat, hands });
-const services = { fighters, carry, combat, crew, families, stages, remotes, cinematics, watches };
+const services = { fighters, carry, combat, crew, families, stages, remotes, cinematics, watches, props };
 const jobs = new JobService(services, hands);
 const chapters = new ChapterService(services, hands);
 const campaign = new CampaignService(services, hands);
@@ -86,6 +88,8 @@ const challenges = new ChallengeService(families, raids, community, remotes, {
 const visits = new VisitService(fighters, families, remotes, hands);
 const strip = new StripService(families, challenges, visits, remotes, (userId) => guard.allow(userId, RemoteName.Card));
 new DoorService(fighters, families, remotes, hands);
+// After everything a job or the hall has for their hands.
+props.offerTo(hands);
 const home = new HomeLifeService(fighters, families, crew, remotes, hands);
 families.onChanged = (family) => {
 	noteProgress(family);
@@ -290,7 +294,7 @@ handle(RemoteName.Shoot, (_, boss, aim, at) => {
 });
 handle(RemoteName.Watch, (_, boss, aim) => {
 	const point = readPoint(aim);
-	if (point !== undefined) watches.toss(boss, point);
+	if (point !== undefined && !props.toss(boss, point)) watches.toss(boss, point);
 });
 handle(RemoteName.Draw, (_, boss) => combat.draw(boss.setup.id));
 handle(RemoteName.Reload, (_, boss) => combat.reload(boss.setup.id));
@@ -421,6 +425,7 @@ RunService.Heartbeat.Connect((dt) => {
 	raids.step();
 	jobs.step();
 	watches.step();
+	props.step();
 	coop.step();
 	community.step();
 	campaign.step();

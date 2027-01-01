@@ -46,6 +46,8 @@ export interface DuelView {
 	readonly manner?: Manner;
 	/** Whether it is their turn to attack. Defending themselves never has to wait. */
 	readonly turn?: boolean;
+	/** Behind a bin lid, where not even a heavy strike gets through. */
+	readonly shielded?: boolean;
 	/** 0 up to 1. */
 	readonly roll: () => number;
 }
@@ -136,7 +138,8 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 
 	if (them !== undefined && noticed && !mind.answered && threatened) {
 		mind.answered = true;
-		if (them.phase === "heavy") {
+		if (view.shielded === true) mind.guardUntil = now + GUARD_SECONDS;
+		else if (them.phase === "heavy") {
 			// A guard only gets broken by it.
 			mind.guardUntil = 0;
 			if (now >= me.stepReadyAt && roll() < 0.6 + expects) return { guard: false, step: true };
@@ -163,7 +166,9 @@ export function think(mind: DuelMind, view: DuelView): DuelMove {
 	if (now < mind.guardUntil && me.phase !== "light" && me.phase !== "heavy") return { guard: true };
 	const free = me.phase === "ready" || me.phase === "guard";
 	/** With nothing better to do, some keep their guard up and look over it. */
-	const waits: DuelMove = { guard: manner.turtles === true && free && view.gap <= view.theirReach + 4 };
+	const waits: DuelMove = {
+		guard: (manner.turtles === true || view.shielded === true) && free && view.gap <= view.theirReach + 4,
+	};
 	if (view.turn === false) {
 		mind.chainLeft = 0;
 		mind.nextAt = math.max(mind.nextAt, now + TURN_SECONDS);

@@ -4,6 +4,7 @@ import { FALL_LIFT, FALL_LIFT_SHARE, FALL_SPEEDS, HEAVY_FALL, MAX_HEALTH } from 
 import { distance, Point } from "shared/carry/carryRules";
 import { isExposed, newStance, resetStance, settle, Stance } from "shared/combat/melee";
 import { GunId, GUNS, isGun, MeleeId, WeaponId } from "shared/combat/weapons";
+import { HeldId } from "shared/props/held";
 
 export interface Fighter {
 	readonly id: string;
@@ -17,6 +18,8 @@ export interface Fighter {
 	armor: number;
 	maxArmor: number;
 	melee: MeleeId;
+	/** Their own weapon, while they hold something they have picked up. */
+	spare: MeleeId | undefined;
 	/** The one gun they were issued, if any. */
 	gun: GunId | undefined;
 	/** What is in their hands: the gun while it is drawn, otherwise the melee weapon. */
@@ -54,6 +57,7 @@ export function createFighter(id: string, name: string, team: string, encounter:
 		armor: 0,
 		maxArmor: 0,
 		melee: isGun(weapon) ? "bat" : weapon,
+		spare: undefined,
 		gun: undefined,
 		weapon: isGun(weapon) ? "bat" : weapon,
 		ammo: 0,
@@ -115,8 +119,28 @@ export function issue(fighter: Fighter, gun: GunId | undefined, rounds: number):
 }
 
 export function equip(fighter: Fighter, melee: MeleeId): void {
+	if (fighter.spare !== undefined) {
+		fighter.spare = melee;
+		return;
+	}
 	fighter.melee = melee;
 	if (!isGun(fighter.weapon)) fighter.weapon = melee;
+}
+
+/** Something from the room instead of what they came with. A gun goes away for it. */
+export function pickUp(fighter: Fighter, thing: HeldId): void {
+	fighter.spare = fighter.spare ?? fighter.melee;
+	fighter.melee = thing;
+	fighter.weapon = thing;
+	fighter.reloadEndsAt = undefined;
+}
+
+/** It is gone, and they have their own weapon again. */
+export function letGo(fighter: Fighter): void {
+	if (fighter.spare === undefined) return;
+	fighter.melee = fighter.spare;
+	fighter.spare = undefined;
+	if (!isGun(fighter.weapon)) fighter.weapon = fighter.melee;
 }
 
 export function roundsLeft(fighter: Fighter): number {

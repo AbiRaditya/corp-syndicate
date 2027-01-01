@@ -216,6 +216,7 @@ export function blankFamily(name: string): FamilyState {
 		social: newSocial(),
 		purse: newPurse(),
 		graves: [],
+		rivals: {},
 		alumni: [],
 		raid: newRecord(),
 		reports: [],

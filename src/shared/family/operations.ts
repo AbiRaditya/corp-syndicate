@@ -109,6 +109,8 @@ export interface Outcome {
 	readonly proofs?: ReadonlyArray<Proof>;
 	/** What it left behind, when it was a paid contract. */
 	readonly aftermath?: Aftermath;
+	/** Everything done on the way, when it was a whole night. */
+	readonly stops?: ReadonlyArray<{ readonly job: JobId; readonly aftermath?: Aftermath }>;
 	/** Rounds the field crew fired. They stay spent, whatever the result. */
 	readonly fired?: Fired;
 	readonly now: number;
@@ -306,6 +308,12 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 		keepCutting(state.cuttings, aftermath?.clipping ?? plainClipping(counts, hurt));
 	}
 	if (paid && job !== undefined && aftermath?.deed !== undefined) state.deeds[job] = aftermath.deed;
+	for (const stop of outcome.stops ?? []) {
+		state.cleared[stop.job] = true;
+		const clipping = stop.aftermath?.clipping;
+		if (clipping !== undefined) keepCutting(state.cuttings, clipping);
+		if (stop.aftermath?.deed !== undefined) state.deeds[stop.job] = stop.aftermath.deed;
+	}
 	if (paid) {
 		state.raid.paidJobs += 1;
 		// One for the job and one for the first time. A favor only has a first time.

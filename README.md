@@ -50,28 +50,28 @@ rojo build -o mafia-districts.rbxlx
 
 Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 
-| Action                                       | PC                                                                    | Phone                                         |
-| -------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| Light strike, heavy strike                   | Click, hold click                                                     | Tap Strike, hold Strike                       |
-| Guard, or parry just in time                 | Hold right click                                                      | Hold Guard                                    |
-| Sidestep                                     | `F` and a direction                                                   | Step                                          |
-| Toss something, while nobody knows           | `Z`                                                                   | Toss                                          |
-| Draw or holster a gun, reload                | `V`, `R`                                                              | Tap the gun                                   |
-| Steer, gas                                   | `A` `D`, `W`                                                          | The stick, Gas                                |
-| Brake, then press again to reverse           | `S`                                                                   | Brake                                         |
-| Handbrake, horn, lights                      | `Space`, `H`, `L`                                                     | Their buttons                                 |
-| Put a stuck car back                         | Hold `R`                                                              | Hold Recover                                  |
-| Manage the family                            | `B`                                                                   | Back room                                     |
-| Choose a raid                                | `T`                                                                   | Raids                                         |
-| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                           |
-| Put down                                     | `E`                                                                   | Red button                                    |
-| Run                                          | Hold `Shift`                                                          | Run                                           |
-| Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel      |
-| Send everyone who is ready                   | `C`                                                                   | Go                                            |
-| Call everyone back                           | `G`                                                                   | Regroup                                       |
-| Change weapon                                | Click its name                                                        | Tap its name                                  |
-| Skip a cinematic                             | `X`                                                                   | Skip                                          |
-| Play pool                                    | Point to aim, hold, pull back and let go. `V` looks along the cue     | Drag to aim, pull the cue down and let go     |
+| Action                                       | PC                                                                    | Phone                                     |
+| -------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- |
+| Light strike, heavy strike                   | Click, hold click                                                     | Tap Strike, hold Strike                   |
+| Guard, or parry just in time                 | Hold right click                                                      | Hold Guard                                |
+| Sidestep                                     | `F` and a direction                                                   | Step                                      |
+| Toss something, while nobody knows           | `Z`                                                                   | Toss                                      |
+| Draw or holster a gun, reload                | `V`, `R`                                                              | Tap the gun                               |
+| Steer, gas                                   | `A` `D`, `W`                                                          | The stick, Gas                            |
+| Brake, then press again to reverse           | `S`                                                                   | Brake                                     |
+| Handbrake, horn, lights                      | `Space`, `H`, `L`                                                     | Their buttons                             |
+| Put a stuck car back                         | Hold `R`                                                              | Hold Recover                              |
+| Manage the family                            | `B`                                                                   | Back room                                 |
+| Choose a raid                                | `T`                                                                   | Raids                                     |
+| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                       |
+| Put down                                     | `E`                                                                   | Red button                                |
+| Run                                          | Hold `Shift`                                                          | Run                                       |
+| Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel  |
+| Send everyone who is ready                   | `C`                                                                   | Go                                        |
+| Call everyone back                           | `G`                                                                   | Regroup                                   |
+| Change weapon                                | Click its name                                                        | Tap its name                              |
+| Skip a cinematic                             | `X`                                                                   | Skip                                      |
+| Play pool                                    | Point to aim, hold, pull back and let go. `V` looks along the cue     | Drag to aim, pull the cue down and let go |
 
 ## Where things are
 

@@ -35,7 +35,7 @@ export class CraneWalk {
 	) {}
 
 	private guard(): Guard | undefined {
-		return this.watch.guards.find(({ plan }) => plan === FOREMAN);
+		return this.watch.guards.find(({ plan }) => plan.name === FOREMAN.name);
 	}
 
 	private body(): Body | undefined {

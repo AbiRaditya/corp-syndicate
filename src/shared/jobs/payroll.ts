@@ -93,7 +93,7 @@ export const DOCK: ReadonlyArray<GuardPlan> = [
 ];
 
 /** Who has the night off when somebody does their very first job here. */
-export const NOT_THE_FIRST_TIME: ReadonlyArray<string> = ["Driver"];
+export const NOT_THE_FIRST_TIME: ReadonlyArray<string> = ["Driver", "Gallery watch"];
 
 /** Where it is hard to see anybody. */
 export const DARK: ReadonlyArray<DarkCorner> = [

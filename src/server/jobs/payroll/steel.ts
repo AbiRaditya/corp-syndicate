@@ -64,6 +64,7 @@ import {
 } from "shared/places/steelworks";
 import { STEEL_LAMPS, STEEL_MODELS } from "shared/places/steelworksModels";
 import { STEEL_PIECES } from "shared/places/steelworksPieces";
+import { GuardPlan } from "shared/watch/plan";
 import { Spot } from "shared/world/districtLayout";
 
 const Workspace = game.GetService("Workspace");
@@ -221,9 +222,7 @@ export class SteelJob extends StagedJob<Stage> {
 		const { scene } = this;
 		// Everybody does their work, until somebody gives them a reason not to.
 		const watch = scene.watchOver({
-			guards: [GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK].filter(
-				({ name }) => !scene.tutorial || !NOT_THE_FIRST_TIME.includes(name),
-			),
+			guards: this.guards(),
 			dark: DARK,
 			hiding: HIDING,
 			alarms: ALARMS,
@@ -239,6 +238,15 @@ export class SteelJob extends StagedJob<Stage> {
 			this.go("grab");
 		});
 		this.go("in");
+	}
+
+	/** Whoever is alone here on their very first job meets two of them, and a foreman who would rather watch. */
+	private guards(): ReadonlyArray<GuardPlan> {
+		const all = [GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK];
+		if (!this.scene.tutorial) return all;
+		return all
+			.filter(({ name }) => !NOT_THE_FIRST_TIME.includes(name))
+			.map((each) => (each === FOREMAN ? { ...each, harmless: true } : each));
 	}
 
 	public overture(over: () => void): void {

@@ -288,7 +288,9 @@ export class FamilyController {
 		this.plays = plays;
 		this.hud.setShown(!plays && this.closeUp.target() === undefined, "close up");
 		const playing = Players.LocalPlayer.GetAttribute(PlayerAttribute.RaidRole) !== undefined;
-		this.onRoad = this.view?.state.night !== undefined && !playing;
+		// A choice covers the screen at once: the place behind it is being taken down.
+		const night = this.view?.state.night;
+		this.onRoad = night !== undefined && (night.phase === "choose" || !playing);
 		this.clearTheWay(this.open || this.onRoad || (this.isReading() && !plays));
 		const app = React.createElement(App, {
 			screen: this.gui.AbsoluteSize,

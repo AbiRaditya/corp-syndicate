@@ -73,7 +73,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 	const { compact, narrow, small, body } = useSizes();
 	const surface = useSurface();
 	const sign = icon !== undefined ? (compact ? 26 : 44) : 0;
-	const asks = (compact ? (narrow ? 76 : 88) : 166) + sign;
+	const asks = (compact ? (narrow ? 86 : 92) : 166) + sign;
 	return (
 		<frame
 			LayoutOrder={order}

@@ -62,6 +62,9 @@ export function Pick(props: PickProps) {
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}
 				>
+					{/* A title alone stands in the middle of the smallest row. */}
+					<uisizeconstraint MinSize={new Vector2(0, tap)} />
+					<uilistlayout VerticalAlignment={Enum.VerticalAlignment.Center} />
 					<Pad x={pad} y={compact ? 7 : slim ? 9 : 12} />
 					{side !== undefined ? (
 						<Beside sideWidth={sideWidth} side={side}>

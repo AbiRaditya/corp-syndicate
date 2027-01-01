@@ -186,6 +186,12 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 			<Side on="panel" gap={compact ? 5 : 8}>
 				<Kicker text={recruit.points > 0 ? `Preview / ${score} to ${target}` : `Now ${score}`} />
 				<Heading text={ATTRIBUTE_INFO[picked].title} size="heading" />
+				{recruit.points > 0 && (
+					<Columns count={2} gap={8}>
+						<Button text="Undo" disabled={points === 0} onPress={() => change(-1)} />
+						<Button text="Add" disabled={!canAdd} onPress={() => change(1)} />
+					</Columns>
+				)}
 				<Text size="small" text={ATTRIBUTE_INFO[picked].text} />
 				{recruit.talents.includes(picked) && (
 					<Text size="small" tone="good" text="A hidden talent that came out." />
@@ -195,12 +201,6 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 				<Text face="strong" text={now} />
 				{later !== undefined && <Text face="strong" tone="good" text={`Then: ${later}`} />}
 				{note !== undefined && <Text size="small" tone="bad" text={note} />}
-				{recruit.points > 0 && (
-					<Columns count={2} gap={8}>
-						<Button text="Undo" disabled={points === 0} onPress={() => change(-1)} />
-						<Button text="Add" disabled={!canAdd} onPress={() => change(1)} />
-					</Columns>
-				)}
 				{recruit.points > 0 && !canAdd && (
 					<Note
 						text={

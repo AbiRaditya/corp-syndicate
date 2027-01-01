@@ -138,7 +138,7 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
-				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 1 : 4)} />
+				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 1 : 2)} />
 				{inOrder([
 					<Text key="Title" text={title} face="heading" size={letters} />,
 					<Amount
@@ -156,7 +156,7 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 						<uilistlayout
 							FillDirection={rows ? Enum.FillDirection.Vertical : Enum.FillDirection.Horizontal}
 							SortOrder={Enum.SortOrder.LayoutOrder}
-							Padding={new UDim(0, rows ? 0 : compact ? 9 : 16)}
+							Padding={new UDim(0, rows ? 0 : 3)}
 							Wraps={!rows}
 						/>
 						{lines.map(({ icon, title: name }, index) => (
@@ -167,6 +167,8 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 								AutomaticSize={Enum.AutomaticSize.X}
 								BackgroundTransparency={1}
 							>
+								{/* Between two of them in a row, but not between two rows. */}
+								<uipadding PaddingRight={new UDim(0, rows ? 0 : compact ? 6 : 13)} />
 								<Icon name={icon} size={sign} behind={ground} />
 								<textlabel
 									key="Name"
@@ -177,7 +179,7 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 									FontFace={STRONG}
 									Text={name}
 									TextColor3={IVORY}
-									TextSize={compact ? body - 3 : body - 2}
+									TextSize={compact ? body - 3 : rows ? body - 4 : body - 2}
 								/>
 							</frame>
 						))}
@@ -189,7 +191,7 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 }
 
 /** The least room a card needs beside the city. */
-const CARDS = 450;
+const CARDS = 476;
 
 interface CrossroadsProps {
 	readonly night: Night;

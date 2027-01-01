@@ -1,0 +1,123 @@
+import { describe, expect, it } from "../framework";
+import { CARRIER_RADIUS, overlaps, reachable } from "../floorplan";
+import { checkThings, footprint, nearestTo, solidThings } from "../thingChecks";
+import { Walk } from "../walkplan";
+import { BARRIER_SITES, BARRIERS, CORNERS, planBlocks, POSTS, solidBlocks } from "shared/defense/layout";
+import { DefensePlan } from "shared/defense/plan";
+import { CRANE_WALK, DOCK, FOREMAN, GATEKEEPER, INSIDE } from "shared/jobs/payroll";
+import { BRANCHES, LEVERS, PLACES_TO_BE, START, STEELWORKS } from "shared/places/steelworks";
+import { STEEL_CLEAR, STEEL_THINGS } from "shared/places/steelworksThings";
+import { High } from "shared/places/place";
+import { isHeld } from "shared/props/held";
+import { BIG } from "shared/props/kinds";
+import { STREET_THINGS, streetClear } from "shared/raid/streetThings";
+import { ATTACK_START, DISTRICT_BLOCKS, DISTRICT_BOUNDS, DOOR_POST, LANE_START } from "shared/world/districtLayout";
+import { DISTRICT_DRESSING } from "shared/world/dressingLayout";
+
+/** Two steps and an arm. */
+const TWO_STEPS = 12;
+
+describe("Things at Ironvale Steel", () => {
+	it("stand where there is room for them", () => {
+		checkThings(STEELWORKS.bounds, STEELWORKS.solids, STEEL_THINGS, STEEL_CLEAR);
+	});
+
+	it("leave every way open, however they stand", () => {
+		const walk = new Walk(STEELWORKS.bounds, [...STEELWORKS.solids, ...solidThings(STEEL_THINGS)]).from(START);
+		for (const [name, spot] of pairs(PLACES_TO_BE)) if (!walk.canReach(spot)) throw `nobody gets to the ${name}`;
+		for (const [name, spot] of pairs(LEVERS)) if (!walk.canReach(spot)) throw `nobody gets to the ${name} lever`;
+	});
+
+	it("are within two steps of wherever people fight", () => {
+		const fights = new Array<High>();
+		for (const { round } of [GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK]) for (const stop of round) fights.push(stop);
+		for (const { at } of CRANE_WALK) fights.push(at);
+		for (const [, way] of pairs(BRANCHES)) {
+			const last = way[way.size() - 1];
+			fights.push({ x: last.X, z: last.Z });
+		}
+		const far = fights.filter((spot) => nearestTo(spot, STEEL_THINGS) > TWO_STEPS);
+		if (far.size() > 0)
+			throw far
+				.map(({ x, y, z }) => `nothing near (${x}, ${y}, ${z}): ${nearestTo({ x, y, z }, STEEL_THINGS)}`)
+				.join("\n");
+	});
+
+	it("are of every kind somewhere", () => {
+		for (const [id] of pairs(BIG)) expect(STEEL_THINGS.some((each) => each.id === id)).toBe(true);
+	});
+});
+
+const PLANS = new Array<DefensePlan>();
+const guard = { order: { kind: "hold", post: "safe" }, rescues: false } as const;
+for (const gate of ["open", "street", "lane"] as const)
+	for (const bay of ["near", "far"] as const)
+		for (const first of BARRIER_SITES)
+			for (const second of BARRIER_SITES)
+				if (first !== second)
+					PLANS.push({
+						barriers: [first, second],
+						gate,
+						bay,
+						perch: "road",
+						guards: [guard, guard],
+					} as DefensePlan);
+
+describe("Things in a raid", () => {
+	it("stand where there is room for them", () => {
+		const spots = [...streetClear(PLANS[0]), DOOR_POST];
+		for (const [, spot] of pairs(CORNERS)) spots.push(spot);
+		checkThings(DISTRICT_BOUNDS, DISTRICT_BLOCKS, STREET_THINGS, spots);
+	});
+
+	it("do not stand in what the street is dressed with", () => {
+		for (const placed of STREET_THINGS) {
+			if (placed.there === true || placed.y !== undefined) continue;
+			const box = footprint(placed);
+			const hit = DISTRICT_DRESSING.find(
+				(piece) => piece.y0 < 3 && piece.y1 > 0.6 && piece.unless === undefined && overlaps(box, piece),
+			);
+			if (hit !== undefined) throw `${placed.id} at (${placed.x}, ${placed.z}) stands in ${hit.name}`;
+		}
+	});
+
+	it("keep their distance from everything a family can build, and from its posts", () => {
+		for (const plan of PLANS)
+			for (const block of planBlocks(plan))
+				for (const placed of STREET_THINGS) {
+					const { x0, x1, z0, z1 } = footprint(placed);
+					if (overlaps({ x0: x0 - 2, x1: x1 + 2, z0: z0 - 2, z1: z1 + 2 }, block))
+						throw `${placed.id} at (${placed.x}, ${placed.z}) leans on ${block.name}`;
+				}
+		for (const site of BARRIER_SITES) expect(BARRIERS[site]).toBeDefined();
+		for (const [, post] of pairs(POSTS)) expect(nearestTo(post, solidOnly()) > 6).toBe(true);
+	});
+
+	it("leave every target within reach of a loaded carrier, whichever way is blocked", () => {
+		const things = solidThings(STREET_THINGS);
+		for (const plan of [PLANS[0], PLANS[13], PLANS[27], PLANS[50], PLANS[PLANS.size() - 1]]) {
+			for (const start of [ATTACK_START, LANE_START]) {
+				const canReach = reachable(DISTRICT_BOUNDS, [...solidBlocks(plan, false), ...things], start);
+				const could = reachable(DISTRICT_BOUNDS, solidBlocks(plan, false), start);
+				for (const spot of streetClear(plan))
+					if (could(spot) && !canReach(spot)) throw `(${spot.x}, ${spot.z}) is cut off`;
+			}
+		}
+		expect(CARRIER_RADIUS).toBe(2);
+	});
+
+	it("give both sides the same", () => {
+		const yard = STREET_THINGS.filter(({ z }) => z < -160);
+		for (const { id, x, z } of yard)
+			if (!yard.some((other) => other.id === id && other.x === -x && other.z === z)) throw `${id} has no twin`;
+		// Flipped tables would be walls, and walls are for whoever builds them.
+		expect(STREET_THINGS.some(({ id }) => id === "table")).toBe(false);
+		const near = (spot: High) => STREET_THINGS.filter((each) => nearestTo(spot, [each]) < 45).size();
+		const [theirs, ours] = [near({ x: 9, z: -61 }), near(DOOR_POST)];
+		if (math.abs(theirs - ours) > 3) throw `${theirs} by the van and ${ours} by the door`;
+	});
+});
+
+function solidOnly() {
+	return STREET_THINGS.filter(({ id }) => !isHeld(id) && BIG[id].solid);
+}

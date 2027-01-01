@@ -2,7 +2,7 @@
 
 import { fromKit, hasModel, partsOf } from "server/world/Kit";
 import { HELD_IDS, HeldId } from "shared/props/held";
-import { BIG, BigId, sizeOf, ThingId } from "shared/props/kinds";
+import { BIG, BigId, Placed, sizeOf, ThingId } from "shared/props/kinds";
 import { GRIPS, LOOKS } from "shared/props/looks";
 import { partOf, turned } from "shared/props/parts";
 import { THINGS_FOLDER } from "shared/props/events";
@@ -10,14 +10,18 @@ import { THINGS_FOLDER } from "shared/props/events";
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 
 /** Every part of it, with its middle here. Nothing bumps into them, and no ray finds them. */
-export function drawThing(id: ThingId, middle: CFrame): Array<BasePart> {
+export function drawThing(id: ThingId, middle: CFrame, paint?: Placed["paint"]): Array<BasePart> {
 	const { borrowed, frame, lent, shapes } = LOOKS[id];
 	const own = `prop/${id}` as const;
 	const model = hasModel(own) ? own : borrowed;
-	const made = model !== undefined ? fromKit(model, new Vector3(...sizeOf(id)), middle) : undefined;
+	const made =
+		model !== undefined
+			? fromKit(model, new Vector3(...sizeOf(id)), middle, paint && Color3.fromRGB(...paint))
+			: undefined;
 	if (made !== undefined) return partsOf(made);
 	if (lent === undefined || !lent.every((each) => hasModel(each.id)))
-		return shapes.map((shape) => partOf(shape, middle));
+		// The first shape is the one that is painted.
+		return shapes.map((shape, index) => partOf(index === 0 && paint ? { ...shape, color: paint } : shape, middle));
 	const out: Array<BasePart> = shapes
 		.filter((_, index) => index < (frame ?? 0))
 		.map((shape) => partOf(shape, middle));

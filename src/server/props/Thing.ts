@@ -64,7 +64,7 @@ export class Thing implements Reachable {
 		core.Parent = model;
 		model.PrimaryPart = core;
 		this.setSolid(this.isSolid());
-		if (placed?.there !== true) for (const part of drawThing(id, middle)) part.Parent = model;
+		if (placed?.there !== true) for (const part of drawThing(id, middle, placed?.paint)) part.Parent = model;
 		if (id === "hanging") this.hangUp(middle);
 		model.SetAttribute(ThingAttribute.Id, id);
 		model.SetAttribute(ThingAttribute.Label, placed?.label ?? labelOf(id));

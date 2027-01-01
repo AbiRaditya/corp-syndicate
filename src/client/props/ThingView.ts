@@ -7,7 +7,7 @@
 import { BodyPoser } from "client/combat/BodyPoser";
 import { isCalm } from "client/combat/comfort";
 import { dust, Impact, puff, sparks } from "client/combat/Impact";
-import { NoiseName, playAt, playOn } from "client/combat/sounds";
+import { NoiseName, playAt } from "client/combat/sounds";
 import { Glint } from "client/props/Glint";
 import { cloud, fallApart, SEEN_WITHIN } from "client/props/Pieces";
 import { FighterView } from "client/world";
@@ -15,12 +15,23 @@ import { handGoesTo, flyingAt, Reachable, TOUCHED } from "shared/props/choose";
 import { THING_TAG, ThingAttribute, ThingEvent, THINGS_FOLDER } from "shared/props/events";
 import { HELD, HeldId, isHeld } from "shared/props/held";
 import { BIG, sizeOf, stuffOf, ThingId } from "shared/props/kinds";
-import { frameAt, Moving, secondsOf, SPRAY_FAR, SPRAY_SECONDS, TIP_SECONDS, zoneOf } from "shared/props/motion";
+import {
+	frameAt,
+	Moving,
+	ROLL_FAR,
+	rollSeconds,
+	secondsOf,
+	SPRAY_FAR,
+	SPRAY_SECONDS,
+	TIP_SECONDS,
+	zoneOf,
+} from "shared/props/motion";
 import { floorsAlong } from "shared/props/parts";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
 const CollectionService = game.GetService("CollectionService");
 const Debris = game.GetService("Debris");
+const Lighting = game.GetService("Lighting");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const RunService = game.GetService("RunService");
 const TweenService = game.GetService("TweenService");
@@ -32,6 +43,7 @@ const FEET = new Vector3(0, -3, 0);
 /** What lands is drawn until the real one is there. */
 const OVERLAP = 0.12;
 const CAPPED_SECONDS = 1.5;
+const CLANKS_EVERY = 4.6;
 /** A throw that comes down this near to somebody was meant for them. */
 const MEANT_WITHIN = 5;
 const GLINT = Color3.fromRGB(236, 246, 255);
@@ -175,12 +187,12 @@ export class ThingView {
 		for (const part of model.GetChildren())
 			if (part !== core && part.IsA("BasePart")) looks.push([part, core.CFrame.ToObjectSpace(part.CFrame)]);
 		this.going.set(model, { moving, since, over, looks, core: core.CFrame, landed: false });
-		this.begins(moving, core, over - since);
+		this.begins(moving, core);
 		this.follow();
 	}
 
 	/** The warning: always something to hear, and always something to see. */
-	private begins(moving: Moving, core: BasePart, seconds: number): void {
+	private begins(moving: Moving, core: BasePart): void {
 		const { id, way } = moving;
 		const { act, warns } = BIG[id];
 		const at = core.Position;
@@ -190,13 +202,22 @@ export class ThingView {
 			this.shadow(moving, core, warns + TIP_SECONDS);
 		} else if (act === "roll") {
 			playAt("bump", at, 0.7, 1.3);
-			task.delay(warns, () => core.Parent !== undefined && playOn("roll", core, seconds - warns));
+			this.rumbleOn(moving);
 		} else if (act === "flip") {
 			task.delay(warns * 0.7, () => playAt("swing heavy", at));
 		} else if (act === "swing") playAt("chain", at);
 		else if (act === "slam") playAt("creak", at, 0.5, 1.6);
 		else if (act === "dark") task.delay(warns, () => playAt("clunk", at));
 		else if (act === "spray") this.spray(moving, core);
+	}
+
+	/** One clank for every turn, so that an ear alone knows where it is and how fast. */
+	private rumbleOn(moving: Moving): void {
+		const { far } = moving;
+		for (let gone = 0; gone < far; gone += CLANKS_EVERY)
+			task.delay(BIG.barrel.warns + rollSeconds(gone), () =>
+				playAt("drum", moving.from.Position.add(moving.way.mul(gone)), 1 - (0.7 * gone) / ROLL_FAR),
+			);
 	}
 
 	/** Where it is going to lie, darker and darker. */
@@ -456,6 +477,21 @@ export class ThingView {
 
 	// ── The lamps ──────────────────────────────────────────────────────────
 
+	/** Lamps are not all the light there is. Whoever stands there needs a moment until their eyes get used to it. */
+	private dim(at: Vector3, reach: number, seconds: number): void {
+		const me = this.fighters.find((each) => each.mine && each.slot === 0);
+		if (me?.root === undefined || me.root.Position.sub(at).Magnitude > reach) return;
+		const night = new Instance("ColorCorrectionEffect");
+		night.Name = "LampsOut";
+		night.Parent = Lighting;
+		const fade = (time: number, goal: Partial<WritableInstanceProperties<ColorCorrectionEffect>>) =>
+			TweenService.Create(night, new TweenInfo(time), goal).Play();
+		fade(0.16, { Brightness: -0.16, Contrast: 0.08, TintColor: Color3.fromRGB(150, 164, 206) });
+		task.delay(1.4, () => fade(2.5, { Brightness: -0.09 }));
+		task.delay(seconds, () => fade(0.3, { Brightness: 0, Contrast: 0, TintColor: new Color3(1, 1, 1) }));
+		Debris.AddItem(night, seconds + 0.4);
+	}
+
 	private darken({ at, reach, seconds }: Extract<ThingEvent, { kind: "dark" }>): void {
 		let level: Instance | undefined;
 		for (const [, { core, model }] of this.seen)
@@ -467,6 +503,7 @@ export class ThingView {
 			const holder = each.Parent;
 			if (holder?.IsA("BasePart") === true && holder.Position.sub(at).Magnitude <= reach) out.push(each);
 		}
+		this.dim(at, reach, seconds);
 		const set = (on: boolean) => out.forEach((light) => (light.Enabled = on));
 		set(false);
 		if (!isCalm()) {

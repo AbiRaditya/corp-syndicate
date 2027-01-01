@@ -61,7 +61,7 @@ const crew = new CrewService(fighters, carry, combat, hands);
 const props = new PropService(fighters, carry, combat, crew, remotes.get(RemoteName.Things)!);
 const families = new FamilyService(fighters, crew, districts, remotes);
 const stages = new StageService(fighters, carry, crew, families);
-const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
+const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat, props);
 const guard = new RemoteGuard();
 const cinematics = new CinematicService(remotes, guard);
 // Before the jobs, so that hiding or a sleeping guard comes before whatever else is there.

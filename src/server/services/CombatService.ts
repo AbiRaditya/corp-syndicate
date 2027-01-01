@@ -348,6 +348,7 @@ export class CombatService {
 	/** It reaches them. A guard stops what flies, and a good one catches it. Nothing when they have nothing to do with it. */
 	public hitWith(by: Body, target: Body, blow: ThingBlow): Contact | undefined {
 		if (!this.opposes(by, target) || !isUp(target.fighter)) return undefined;
+		if (!fightAllowed(target.site, flat(by.root.Position), flat(target.root.Position))) return undefined;
 		const { at, feels, guarded, holds, hurts, shoves, way } = blow;
 		const back = way.mul(-1).mul(FLAT);
 		const from = back.Magnitude > 0.1 ? back.Unit : target.root.CFrame.LookVector;

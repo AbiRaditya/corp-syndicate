@@ -257,6 +257,8 @@ export interface Placed extends High {
 	readonly hangs?: number;
 	/** A valve: which of the pipes the job has given it belongs to. */
 	readonly works?: number;
+	/** In the color of whatever it belongs to. */
+	readonly paint?: readonly [number, number, number];
 	/** Another word for the button. */
 	readonly label?: string;
 }

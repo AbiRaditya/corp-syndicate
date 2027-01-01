@@ -584,9 +584,9 @@ export class Room {
 		// Not inside anybody, and not in the way of anything.
 		let spot = near.add(new Vector3(0, 0.5, 0));
 		for (let i = 0; i < 4 && (this.isTaken(spot) || !this.mayLieAt(spot.add(FEET))); i++) {
-			const next = spot.add(onward.mul(1.6));
+			const farther = spot.add(onward.mul(1.6));
 			if (Workspace.Raycast(spot, onward.mul(2.4), params) !== undefined) break;
-			spot = next;
+			spot = farther;
 		}
 		const under = Workspace.Raycast(spot, new Vector3(0, -40, 0), params);
 		if (under === undefined || this.leftOver >= MOST_LEFT_OVER) return;

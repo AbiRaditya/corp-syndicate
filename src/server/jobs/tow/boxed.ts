@@ -3,12 +3,10 @@
 import { DriveCar } from "server/jobs/drive/car";
 import { Pursuit } from "server/jobs/drive/pursuit";
 import { Scene } from "server/jobs/scene";
+import { PEN } from "server/jobs/tow/streets";
 import { distance } from "shared/carry/carryRules";
 import { CHASE_WALLS, YARD } from "shared/places/towyard";
 import { Spot } from "shared/world/districtLayout";
-
-/** Where people wait who are not to be seen: in a car, for all anybody knows. */
-export const PEN: Spot = { x: -172, z: -40 };
 
 /** Into the car, whoever's it is. */
 export function tuck(scene: Scene, id: string): void {

@@ -405,9 +405,13 @@ export class CrossJob extends StagedJob<Stage> {
 			})),
 		);
 		this.watch?.raise("the broker sent his own people");
-		this.after(1, () => scene.alert(OUR_MARK));
 		// He has been cheated as well. For tonight that makes two of you.
-		if (this.brought === "money") {
+		const together = this.brought === "money";
+		this.after(1, () => {
+			scene.alert(OUR_MARK);
+			if (together) this.standDown();
+		});
+		if (together) {
 			this.standDown();
 			scene.say(NICO.name, "He sold it to YOU as well? That RAT. Vince, leave them be. Hit the other ones!");
 		}

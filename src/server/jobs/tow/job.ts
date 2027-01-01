@@ -8,10 +8,10 @@
 import { CAR_REACH, DriveCar, saloon } from "server/jobs/drive/car";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
-import { Boxed, PEN, tuck } from "server/jobs/tow/boxed";
+import { Boxed, tuck } from "server/jobs/tow/boxed";
 import { Duchess } from "server/jobs/tow/dog";
 import { Magnet, Where } from "server/jobs/tow/magnet";
-import { inside, Streets } from "server/jobs/tow/streets";
+import { inside, PEN, Streets } from "server/jobs/tow/streets";
 import { WaysOut } from "server/jobs/tow/ways";
 import { Actor } from "server/jobs/tuesday/actor";
 import { raise } from "server/places/raise";

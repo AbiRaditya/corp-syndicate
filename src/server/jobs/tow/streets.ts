@@ -35,6 +35,8 @@ import { RemoteName } from "shared/remotes";
 import { DECOR } from "shared/sim/sight";
 import { Rect, Spot } from "shared/world/districtLayout";
 
+/** Where people wait who are not to be seen: in a car, for all anybody knows. */
+export const PEN: Spot = { x: -172, z: -40 };
 const DOOR = { full: DOOR_HEIGHT, drops: DOOR_DROPS, stays: DOOR_STAYS, rises: DOOR_RISES };
 const DIRT = Color3.fromRGB(116, 86, 60);
 const LOOKS = {
@@ -76,6 +78,8 @@ export class Streets {
 		/** Over the dirt bank, all four wheels off the ground. */
 		private readonly jumped: () => void,
 	) {
+		const pen = box("Pen", new Vector3(24, 2, 24), scene.place(PEN, -1), { color: DIRT, solid: true }, level);
+		pen.Transparency = 1;
 		this.buildBank();
 		for (const door of ["west", "east"] as const) this.buildDoor(door);
 		for (const topple of TOPPLES) this.stacks.set(topple.id, this.stack(topple));

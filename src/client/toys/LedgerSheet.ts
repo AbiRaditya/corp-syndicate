@@ -14,6 +14,8 @@ const SOFT = Color3.fromRGB(96, 84, 66);
 const WALKS = 2.5;
 const COLUMNS = 2;
 const MASTHEAD = 78;
+/** Room for the way out, under the paper. */
+const BELOW = 64;
 
 export class LedgerSheet {
 	private readonly gui = new Instance("ScreenGui");
@@ -78,11 +80,11 @@ export class LedgerSheet {
 		const small = Y < 500;
 		const wide = math.min(small ? 560 : 720, X - 40);
 		const rows = math.ceil(cuttings.size() / COLUMNS);
-		const tall = math.min(small ? 290 : 250 + rows * 130, Y - 90);
+		const tall = math.min(small ? 250 : 130 + rows * 150, Y - BELOW - 12);
 		// Less to say, larger letters.
 		const loud = rows === 1 ? 1.25 : 1;
 		sheet.Size = UDim2.fromOffset(wide, tall);
-		sheet.Position = new UDim2(0.5, 0, 0.5, small ? -26 : -30);
+		sheet.Position = new UDim2(0.5, 0, 0, (Y - BELOW) / 2);
 		cuttings.forEach(({ headline, text }, index) => {
 			const story = new Instance("Frame");
 			story.BackgroundTransparency = 1;
@@ -108,7 +110,7 @@ export class LedgerSheet {
 			down.Parent = story;
 		});
 		const { button } = this.away;
-		button.Position = new UDim2(0.5, 0, 0.5, tall / 2 + (small ? 30 : 32));
+		button.Position = new UDim2(0.5, 0, 0, (Y - BELOW + tall) / 2 + 54);
 		button.Text = this.hud.isTouch() ? "Put it back" : "E  Put it back";
 		this.hud.setShown(false, "ledger");
 		openScreen(gui, true);

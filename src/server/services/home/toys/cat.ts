@@ -16,6 +16,7 @@ import {
 	STAYS_FOR,
 	TROTS,
 } from "shared/family/home/cat";
+import { facingTo } from "shared/family/home/hall";
 import { pick } from "shared/family/home/reactions";
 import { CAT_TAG } from "shared/tags";
 
@@ -29,15 +30,13 @@ const EYES = rgb(206, 178, 70);
 const CHINA = rgb(112, 124, 130);
 const DAY = 86400;
 const JUMPS = 0.45;
-/** Asleep she has her paws under her, and lies this much lower. */
-const CURLED = 0.34;
 
 export type CatMood = "sleeps" | "walks" | "drinks" | "sits";
 
 /** Looks along -Z, with her paws at the bottom. The beginning of a part's name tells the screens what it moves with. */
 function build({ make }: Ground): Model {
 	const cat = make.group("Cat");
-	const { Ball, Block, Cylinder, Wedge } = Enum.PartType;
+	const { Ball, Cylinder, Wedge } = Enum.PartType;
 	const put = (
 		name: string,
 		shape: Enum.PartType,
@@ -53,7 +52,7 @@ function build({ make }: Ground): Model {
 		part.CastShadow = false;
 		return part;
 	};
-	const body = put("Body", Cylinder, [0.72, 0.56, 0.56], [0, 0.6, 0.06], FUR, [0, 90, 0]);
+	put("Body", Cylinder, [0.72, 0.56, 0.56], [0, 0.6, 0.06], FUR, [0, 90, 0]);
 	put("Chest", Ball, [0.58, 0.58, 0.58], [0, 0.62, -0.28], FUR);
 	put("Rump", Ball, [0.6, 0.6, 0.6], [0, 0.6, 0.4], FUR);
 	put("Bib", Ball, [0.38, 0.38, 0.38], [0, 0.58, -0.43], BIB);
@@ -66,11 +65,15 @@ function build({ make }: Ground): Model {
 		put(`LegFront${side}`, Cylinder, [0.46, 0.17, 0.17], [side * 0.15, 0.23, -0.32], SHADE, [0, 0, 90]);
 		put(`LegBack${side}`, Cylinder, [0.46, 0.2, 0.2], [side * 0.17, 0.23, 0.42], SHADE, [0, 0, 90]);
 	}
-	put("Tail", Cylinder, [0.9, 0.13, 0.13], [0, 0.98, 0.92], FUR, [0, 90, 48]);
-	put("TailTip", Ball, [0.16, 0.16, 0.16], [0, 1.31, 1.22], BIB);
-	cat.PrimaryPart = body;
-	// Where her paws are, which is where everybody puts her. The body itself lies on its side.
-	body.PivotOffset = body.CFrame.Inverse();
+	// From where it grows to its white tip.
+	const [root, tip] = [new Vector3(0, 0.74, 0.62), new Vector3(0, 1.3, 1.14)];
+	const tail = put("Tail", Cylinder, [tip.sub(root).Magnitude, 0.13, 0.13], [0, 0, 0], FUR);
+	tail.CFrame = CFrame.lookAt(root.Lerp(tip, 0.5), tip).mul(CFrame.Angles(0, math.rad(90), 0));
+	put("TailTip", Ball, [0.17, 0.17, 0.17], [tip.X, tip.Y, tip.Z], BIB);
+	// Something between her paws that never moves by itself, so that everything else can.
+	const paws = put("Paws", Ball, [0.1, 0.1, 0.1], [0, 0, 0], SHADE);
+	paws.Transparency = 1;
+	cat.PrimaryPart = paws;
 	cat.AddTag(CAT_TAG);
 	return cat;
 }
@@ -97,7 +100,7 @@ export function cat(ground: Ground): ReadonlyArray<Play> {
 	};
 	const lie = (at: Point, y: number, facing: number): CFrame =>
 		new CFrame(make.at([at.x, y, at.z])).mul(CFrame.Angles(0, math.rad(-facing), 0));
-	const bed = lie(nest, nest.y - CURLED, nest.facing);
+	const bed = lie(nest, nest.y, nest.facing);
 	animal.PivotTo(bed);
 	does("sleeps");
 
@@ -132,7 +135,7 @@ export function cat(ground: Ground): ReadonlyArray<Play> {
 		const ground = over(from).Y;
 		return (found ?? [over(from), over(to)]).map(({ X, Z }) => new Vector3(X, ground, Z));
 	};
-	const atSaucer = lie(AT_SAUCER, 0.1, 172);
+	const atSaucer = lie(AT_SAUCER, 0.1, facingTo(AT_SAUCER, SAUCER));
 
 	const comes = () =>
 		task.spawn(() => {
@@ -184,6 +187,12 @@ export function cat(ground: Ground): ReadonlyArray<Play> {
 				// She has to hear about it first.
 				task.delay(1.2, comes);
 			},
+			step: (now) => {
+				if (now > leavesAt) goesHome();
+			},
+			close: () => {
+				trip += 1;
+			},
 		},
 		...[true, false].map(
 			(asleep): Play => ({
@@ -200,16 +209,5 @@ export function cat(ground: Ground): ReadonlyArray<Play> {
 				},
 			}),
 		),
-		{
-			// Nobody uses this one: it is only the clock she goes by.
-			toy: { id: "cat clock", at: { x: 0, z: 500 }, label: "" },
-			label: () => undefined,
-			step: (now) => {
-				if (now > leavesAt) goesHome();
-			},
-			close: () => {
-				trip += 1;
-			},
-		},
 	];
 }

@@ -10,104 +10,129 @@ const SEEN = 70;
 const SELDOM = 4;
 const PURRS = 3.2;
 const STEPS = 15;
-const rad = math.rad;
+const turn = (x: number, y = 0, z = 0) => CFrame.Angles(math.rad(x), math.rad(y), math.rad(z));
+const about = (joint: Vector3, by: CFrame) => new CFrame(joint).mul(by).mul(new CFrame(joint.mul(-1)));
 
+const HIPS = new Vector3(0, 0.4, 0.4);
+const NECK = new Vector3(0, 0.84, -0.42);
+const TAIL = new Vector3(0, 0.74, 0.62);
+/** From the floor to where a leg turns. */
+const LEG = new Vector3(0, 0.34, 0);
+/** Turns the tail from up to straight back. */
+const LEVEL = 47;
+
+type Kind = "trunk" | "head" | "tail" | "left front" | "right front" | "left back" | "right back";
 interface Limb {
 	readonly part: BasePart;
-	/** Where it is on her, and what it turns about. */
+	readonly kind: Kind;
+	/** Where it is on her when she simply stands there. */
 	readonly rest: CFrame;
-	readonly joint: Vector3;
-}
-interface Animal {
-	readonly limbs: ReadonlyArray<Limb>;
 }
 
-const HEAD = new Vector3(0, 0.84, -0.46);
-const TAIL = new Vector3(0, 0.72, 0.6);
-
-function jointOf(name: string, rest: CFrame): Vector3 {
-	if (name.sub(1, 4) === "Head") return HEAD;
-	if (name.sub(1, 4) === "Tail") return TAIL;
-	return name.sub(1, 3) === "Leg" ? rest.Position.add(new Vector3(0, 0.3, 0)) : Vector3.zero;
+/** How everything stands right now, measured from between her paws. */
+interface Stand {
+	readonly trunk: CFrame;
+	readonly neck: CFrame;
+	readonly tail: CFrame;
+	/** Left and right, in front and behind. */
+	readonly front: readonly [CFrame, CFrame];
+	readonly back: readonly [CFrame, CFrame];
 }
 
-function learn(model: Model): Animal | undefined {
+function kindOf(name: string): Kind {
+	if (name.sub(1, 4) === "Head") return "head";
+	if (name.sub(1, 4) === "Tail") return "tail";
+	if (name.sub(1, 3) !== "Leg") return "trunk";
+	const left = name.sub(-2) === "-1";
+	if (name.sub(4, 8) === "Front") return left ? "left front" : "right front";
+	return left ? "left back" : "right back";
+}
+
+function learn(model: Model): ReadonlyArray<Limb> | undefined {
 	const pivot = model.GetPivot();
 	const limbs = new Array<Limb>();
-	for (const part of model.GetChildren()) {
-		if (!part.IsA("BasePart")) continue;
-		const rest = pivot.ToObjectSpace(part.CFrame);
-		limbs.push({ part, rest, joint: jointOf(part.Name, rest) });
-	}
-	return limbs.size() >= 10 ? { limbs } : undefined;
+	for (const part of model.GetChildren())
+		if (part.IsA("BasePart") && part !== model.PrimaryPart)
+			limbs.push({ part, kind: kindOf(part.Name), rest: pivot.ToObjectSpace(part.CFrame) });
+	// She may not be all here yet.
+	return limbs.size() >= 16 ? limbs : undefined;
 }
 
-/** How far everything is turned, and how far all of her sinks. */
-function pose(name: string, does: string, t: number, petted: boolean): readonly [CFrame, number] {
-	const leg = name.sub(1, 3) === "Leg";
+const sink = (low: number) => new CFrame(0, -low, 0);
+
+function standing(does: string, t: number, petted: boolean): Stand {
 	if (does === "walks") {
-		const front = name.sub(4, 8) === "Front";
-		const right = name.sub(-2) !== "-1";
-		const swing = math.sin(t * STEPS + (front === right ? 0 : math.pi));
-		if (leg) return [CFrame.Angles(swing * 0.75, 0, 0), 0];
-		if (name.sub(1, 4) === "Tail") return [CFrame.Angles(rad(22), math.sin(t * 5) * 0.3, 0), 0];
-		return [CFrame.Angles(math.sin(t * STEPS * 2) * 0.03, 0, 0), 0];
+		const swing = math.sin(t * STEPS) * 38;
+		const bob = sink(math.abs(math.sin(t * STEPS)) * 0.04);
+		const [one, other] = [turn(swing), turn(-swing)];
+		return {
+			trunk: bob,
+			neck: turn(-4),
+			tail: turn(14, math.sin(t * 5) * 16),
+			front: [one, other],
+			back: [other, one],
+		};
 	}
 	if (does === "sleeps") {
-		// Curled up: legs tucked in, chin down, tail round her.
-		const breath = math.sin(t * 1.6) * 0.015;
-		if (leg) return [new CFrame(), -0.2];
-		if (name.sub(1, 4) === "Head")
-			return [CFrame.Angles(petted ? rad(6) : rad(-28), rad(petted ? 10 : 24), 0), 0.08 - breath];
-		if (name.sub(1, 4) === "Tail") return [CFrame.Angles(rad(46), rad(64), 0), 0.1];
-		return [new CFrame(), -breath];
+		// Paws in front, chin on them, and her tail around her.
+		const low = sink(0.33 - math.sin(t * 1.6) * 0.012);
+		const paw = sink(0.24).mul(turn(82));
+		const neck = petted ? turn(-4, 12, 8) : turn(-34, 16, 10);
+		return { trunk: low, neck, tail: turn(0, 104).mul(turn(LEVEL + 10)), front: [paw, paw], back: [paw, paw] };
 	}
 	if (does === "drinks") {
-		if (name.sub(1, 4) === "Head") return [CFrame.Angles(rad(-52) + math.sin(t * 14) * 0.05, 0, 0), 0.1];
-		if (name.sub(1, 4) === "Tail") return [CFrame.Angles(0, math.sin(t * 2.2) * 0.5, 0), 0];
-		return [CFrame.Angles(rad(leg ? 0 : -6), 0, 0), 0];
+		const laps = math.sin(t * 14) * 3;
+		const reach = turn(24);
+		return {
+			trunk: about(HIPS, turn(-15)),
+			neck: turn(-44 + laps),
+			tail: turn(6, math.sin(t * 2.2) * 22),
+			front: [reach, reach],
+			back: [new CFrame(), new CFrame()],
+		};
 	}
 	// Sitting, with an eye on everybody.
-	const looks = math.sin(t * 0.7) * 0.5;
-	if (name.sub(1, 4) === "Head")
-		return [CFrame.Angles(petted ? rad(20) : 0, petted ? 0 : looks, petted ? 0.2 : 0), 0];
-	if (name.sub(1, 4) === "Tail") return [CFrame.Angles(rad(38), rad(40) + math.sin(t * 2) * 0.35, 0), 0.34];
-	if (name.sub(1, 7) === "LegBack") return [CFrame.Angles(rad(56), 0, 0), 0.16];
-	return [new CFrame(), leg ? 0 : 0.05];
+	const looks = petted ? 0 : math.sin(t * 0.7) * 34;
+	const folded = new CFrame(0, -0.14, 0.02).mul(turn(74));
+	const up = new CFrame(0, 0, 0.1);
+	return {
+		trunk: sink(0.16).mul(about(HIPS, turn(36))),
+		neck: turn(petted ? -14 : -32, looks, petted ? 12 : 0),
+		tail: turn(0, 70 + math.sin(t * 2) * 24).mul(turn(LEVEL + 34)),
+		front: [up, up],
+		back: [folded, folded],
+	};
+}
+
+function frameOf({ kind, rest }: Limb, { back, front, neck, tail, trunk }: Stand): CFrame {
+	if (kind === "trunk") return trunk.mul(rest);
+	if (kind === "head") return trunk.mul(about(NECK, neck)).mul(rest);
+	if (kind === "tail") return trunk.mul(about(TAIL, tail)).mul(rest);
+	const [left, right] = kind === "left front" || kind === "right front" ? front : back;
+	const joint = new Vector3(rest.X, 0, rest.Z).add(LEG);
+	return about(joint, kind === "left front" || kind === "left back" ? left : right).mul(rest);
 }
 
 export function startCat(): void {
-	const known = new Map<Instance, Animal>();
+	const known = new Map<Instance, ReadonlyArray<Limb>>();
 	let frame = 0;
 	CollectionService.GetInstanceRemovedSignal(CAT_TAG).Connect((each) => known.delete(each));
 	// After everything that moves her as a whole.
 	RunService.BindToRenderStep("Cat", Enum.RenderPriority.Last.Value, () => {
 		frame += 1;
-		const cats = CollectionService.GetTagged(CAT_TAG);
-		if (cats.size() === 0) return;
-		const eye = Workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero;
-		const now = Workspace.GetServerTimeNow();
-		for (const cat of cats) {
+		for (const cat of CollectionService.GetTagged(CAT_TAG)) {
 			if (!cat.IsA("Model") || cat.PrimaryPart === undefined) continue;
-			const pivot = cat.GetPivot();
-			if (pivot.Position.sub(eye).Magnitude > SEEN) continue;
 			const does = (cat.GetAttribute("Does") as string | undefined) ?? "sleeps";
 			if (does === "sleeps" && frame % SELDOM !== 0) continue;
-			const animal = known.get(cat) ?? learn(cat);
-			if (animal === undefined) continue;
-			known.set(cat, animal);
-			const petted = now - ((cat.GetAttribute("Petted") as number | undefined) ?? 0) < PURRS;
-			const t = os.clock();
-			for (const { joint, part, rest } of animal.limbs) {
-				// Her body is what the others are measured from.
-				if (part === cat.PrimaryPart) continue;
-				const [turn, low] = pose(part.Name, does, t, petted);
-				part.CFrame = pivot
-					.mul(new CFrame(joint.sub(new Vector3(0, low, 0))))
-					.mul(turn)
-					.mul(new CFrame(joint.mul(-1)))
-					.mul(rest);
-			}
+			const pivot = cat.GetPivot();
+			const eye = Workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero;
+			if (pivot.Position.sub(eye).Magnitude > SEEN) continue;
+			const limbs = known.get(cat) ?? learn(cat);
+			if (limbs === undefined) continue;
+			known.set(cat, limbs);
+			const petted = (cat.GetAttribute("Petted") as number | undefined) ?? 0;
+			const stand = standing(does, os.clock(), Workspace.GetServerTimeNow() - petted < PURRS);
+			for (const limb of limbs) limb.part.CFrame = pivot.mul(frameOf(limb, stand));
 		}
 	});
 }

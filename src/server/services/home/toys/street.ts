@@ -16,7 +16,8 @@ const CREAM = rgb(232, 224, 200);
 const BRASS = rgb(176, 138, 70);
 const DAY = 86400;
 const SPLASH = "rbxasset://textures/particles/smoke_main.dds";
-const WATER = rgb(206, 226, 236);
+const WATER = rgb(122, 172, 204);
+const FOAM = rgb(206, 228, 238);
 
 function newsBox({ make }: Ground): void {
 	const { x, z } = BOX;
@@ -61,7 +62,7 @@ function newsBox({ make }: Ground): void {
 function emitter(parent: Instance, more: Partial<WritableInstanceProperties<ParticleEmitter>>): ParticleEmitter {
 	const made = new Instance("ParticleEmitter");
 	made.Texture = SPLASH;
-	made.Color = new ColorSequence(WATER);
+	made.Color = new ColorSequence(FOAM);
 	made.LightEmission = 0.25;
 	made.LightInfluence = 0.8;
 	made.Enabled = false;
@@ -71,33 +72,38 @@ function emitter(parent: Instance, more: Partial<WritableInstanceProperties<Part
 }
 
 /** One bow of water, out of the nozzle and down onto the road. */
-function arch(from: BasePart, to: BasePart, thin: number, wide: number, clear: number): Beam {
+function arch(
+	from: BasePart,
+	to: BasePart,
+	color: Color3,
+	[thin, wide]: readonly [number, number],
+	clear: number,
+): Beam {
 	const [start, finish] = [new Instance("Attachment"), new Instance("Attachment")];
 	// Both ends look along the way the water goes there.
 	start.CFrame = CFrame.Angles(0, 0, math.rad(142));
 	start.Parent = from;
-	finish.CFrame = CFrame.Angles(0, 0, math.rad(-112));
+	finish.CFrame = CFrame.Angles(0, 0, math.rad(-118));
 	finish.Parent = to;
 	const beam = new Instance("Beam");
 	beam.Attachment0 = start;
 	beam.Attachment1 = finish;
-	beam.CurveSize0 = 5.5;
-	beam.CurveSize1 = 5;
-	beam.Segments = 16;
+	beam.CurveSize0 = 4.6;
+	beam.CurveSize1 = 3.4;
+	beam.Segments = 18;
 	beam.Width0 = thin;
 	beam.Width1 = wide;
 	beam.FaceCamera = true;
-	beam.Color = new ColorSequence(WATER);
-	beam.Transparency = new NumberSequence(clear, math.min(1, clear + 0.25));
-	beam.LightEmission = 0.1;
-	beam.LightInfluence = 0.7;
+	beam.Color = new ColorSequence(color);
+	beam.Transparency = new NumberSequence(clear, math.min(1, clear + 0.3));
+	beam.LightInfluence = 0.5;
 	beam.Enabled = false;
 	beam.Parent = from;
 	return beam;
 }
 
 export function street(ground: Ground): ReadonlyArray<Play> {
-	const { family, hall, make, noise, tellOne } = ground;
+	const { family, make, noise, tellOne } = ground;
 	newsBox(ground);
 	const { at: nozzle, puddle } = SPRAY;
 	// An arch of water over the gutter, and mist where it comes down.
@@ -105,11 +111,20 @@ export function street(ground: Ground): ReadonlyArray<Play> {
 	mouth.Transparency = 1;
 	const wet = make.block([puddle.wide, 0.1, puddle.long], [puddle.x, 0.3, puddle.z], WATER);
 	wet.Transparency = 1;
-	const jets = [
-		arch(mouth, wet, 0.9, 1.9, 0.18),
-		// A thinner sheet of it beside the first, so that it is round from everywhere.
-		arch(mouth, wet, 1.7, 3.4, 0.62),
-	];
+	// A bright rope of it, and a thinner sheet around that.
+	const jets = [arch(mouth, wet, FOAM, [0.35, 0.8], 0.25), arch(mouth, wet, WATER, [0.8, 2.6], 0.5)];
+	const nose = make.block([0.2, 0.2, 0.2], [nozzle.x, 1.4, nozzle.z], IRON, undefined, [0, 0, 52]);
+	nose.Transparency = 1;
+	const drops = emitter(nose, {
+		Color: new ColorSequence(FOAM),
+		Rate: 70,
+		Lifetime: new NumberRange(0.78, 0.92),
+		Speed: new NumberRange(15, 18),
+		SpreadAngle: new Vector2(7, 7),
+		Acceleration: new Vector3(0, -26.5, 0),
+		Size: new NumberSequence(0.16, 0.5),
+		Transparency: new NumberSequence(0, 0.6),
+	});
 	const mist = emitter(wet, {
 		Rate: 22,
 		Lifetime: new NumberRange(0.4, 0.8),
@@ -119,7 +134,7 @@ export function street(ground: Ground): ReadonlyArray<Play> {
 		Size: new NumberSequence(0.5, 1.5),
 		Transparency: new NumberSequence(0.6, 1),
 	});
-	const pool = make.tube(0.06, puddle.wide, [puddle.x, 0.2, puddle.z], rgb(72, 96, 122), SmoothPlastic, [0, 0, 90]);
+	const pool = make.tube(0.06, puddle.wide, [puddle.x, 0.2, puddle.z], rgb(50, 72, 98), SmoothPlastic, [0, 0, 90]);
 	pool.Reflectance = 0.2;
 	pool.Transparency = 1;
 	pool.AddTag(PUDDLE_TAG);
@@ -127,8 +142,9 @@ export function street(ground: Ground): ReadonlyArray<Play> {
 	let drop: Sound | undefined;
 	const open = (on: boolean) => {
 		for (const jet of jets) jet.Enabled = on;
+		drops.Enabled = on;
 		mist.Enabled = on;
-		pool.Transparency = on ? 0.3 : 1;
+		pool.Transparency = on ? 0.22 : 1;
 		pool.SetAttribute("Wet", on);
 		if (on) drop = noise("water", mouth.Position);
 		else {
@@ -139,7 +155,7 @@ export function street(ground: Ground): ReadonlyArray<Play> {
 	return [
 		{
 			toy: {
-				...{ id: "ledger", at: { x: BOX.x - 1.8, z: BOX.z }, label: "Read the Ironvale Ledger" },
+				...{ id: "ledger", at: { x: BOX.x - 1.8, z: BOX.z }, label: "Read the paper" },
 				...{ reach: 3, rests: 0.6, noise: "page", hands: { gesture: "read", seconds: 2.4, prop: "paper" } },
 			},
 			begin: (by) => {
@@ -166,7 +182,6 @@ export function street(ground: Ground): ReadonlyArray<Play> {
 				task.delay(0.5, () => {
 					if (make.folder.Parent === undefined || mist.Enabled === on) return;
 					open(on);
-					if (on) hall.notice(nozzle, { within: 70, most: 1, says: {} });
 				});
 			},
 			step: (now) => {

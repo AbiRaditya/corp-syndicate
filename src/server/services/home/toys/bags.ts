@@ -172,7 +172,11 @@ export function bags(ground: Ground): ReadonlyArray<Play> {
 					},
 				},
 			},
-			label: () => (hall.isTaken(bag.stand, 2.2) ? undefined : bag.label),
+			label: (by) => {
+				if (fights.has(by)) return "Take the gloves off";
+				return hall.isTaken(bag.stand, 2.2) ? undefined : bag.label;
+			},
+			again: (by) => ground.letGo(by, toy),
 			begin: (by) => {
 				const { id } = by.setup;
 				if (by.fighter.encounter !== 0) return false;

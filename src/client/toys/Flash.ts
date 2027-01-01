@@ -25,7 +25,6 @@ export class Flash {
 		sign.Size = UDim2.fromOffset(120, 70);
 		sign.StudsOffsetWorldSpace = new Vector3(0, 2.6, 0);
 		sign.LightInfluence = 0;
-		sign.AlwaysOnTop = true;
 		sign.Enabled = false;
 		sign.ResetOnSpawn = false;
 		number.Size = UDim2.fromScale(1, 1);

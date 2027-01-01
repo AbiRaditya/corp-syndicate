@@ -175,8 +175,7 @@ export class CombatController {
 			this.hud.setSetting(seat.GetAttribute(DRIVE_SLOPE) !== undefined ? "rolling" : "wheel");
 		else if (raid !== undefined)
 			this.hud.setSetting(raid.peaceful ? "quiet job" : watchMood() === "quiet" ? "sneak" : "fight");
-		// Gloves on, in the yard: the same buttons as in a fight.
-		else if (me.encounter !== 0) this.hud.setSetting("fight");
+		else if (me.encounter !== 0) this.hud.setSetting("bag");
 		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;
 		this.hud.setAttackLabel(ordering ? "Confirm" : gunOut ? "Fire" : "Strike", ordering);

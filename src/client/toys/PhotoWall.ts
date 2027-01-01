@@ -6,12 +6,14 @@ import { EasePose } from "shared/family/home/beats";
 import { GESTURES, isGesture } from "shared/family/home/gestures";
 import { FamilyView } from "shared/family/messages";
 import { Person } from "shared/family/wardrobe/finished";
+import { COMPLEXION_COLORS } from "shared/family/wardrobe/items";
 import { RemoteName, waitForRemote } from "shared/remotes";
 import { PHOTOGRAPH_TAG } from "shared/tags";
 
 const CollectionService = game.GetService("CollectionService");
-const SEPIA = Color3.fromRGB(226, 190, 140);
-const PAPER = Color3.fromRGB(172, 142, 102);
+const Players = game.GetService("Players");
+const SEPIA = Color3.fromRGB(226, 208, 178);
+const PAPER = Color3.fromRGB(150, 130, 102);
 /** Joints as gestures know them, and the limb each of them turns. */
 const LIMBS: ReadonlyArray<readonly [keyof EasePose, string]> = [
 	["Waist", "UpperTorso"],
@@ -42,10 +44,37 @@ function poseFrom(gesture: string): { readonly pose: Pose; readonly low: number 
 	return { pose, low: first?.low ?? 0 };
 }
 
+function ownHead(): BasePart | undefined {
+	const head = Players.LocalPlayer.Character?.FindFirstChild("Head");
+	return head?.IsA("BasePart") === true ? head : undefined;
+}
+
+/** Hair, and whatever else a player brings along above the neck. */
+function wornOn(head: BasePart): Array<BasePart> {
+	const out = new Array<BasePart>();
+	for (const each of head.Parent?.GetChildren() ?? []) {
+		const handle = each.IsA("Accessory") ? each.FindFirstChild("Handle") : undefined;
+		if (handle?.IsA("BasePart") === true && handle.Position.sub(head.Position).Magnitude < 2.5) out.push(handle);
+	}
+	return out;
+}
+
+/** The hands that go with that head, as nearly as we have them. */
+function complexionOf(head: BasePart | undefined): number {
+	if (head === undefined) return 0;
+	const { Color } = head;
+	const far = ([r, g, b]: readonly [number, number, number]) =>
+		math.abs(r / 255 - Color.R) + math.abs(g / 255 - Color.G) + math.abs(b / 255 - Color.B);
+	let best = 0;
+	COMPLEXION_COLORS.forEach((each, index) => {
+		if (far(each) < far(COMPLEXION_COLORS[best])) best = index;
+	});
+	return best;
+}
+
 /** As they looked at home, or as they were last seen. Somebody who is gone is still in the picture. */
 function personOf(state: FamilyState, { id }: Posed): Person | undefined {
-	// Their own head is not one of ours, so here they have a plain one.
-	if (id === 0) return { outfit: state.bossLook, complexion: 0 };
+	if (id === 0) return { outfit: state.bossLook, complexion: complexionOf(ownHead()) };
 	const recruit = state.recruits.find((each) => each.id === id);
 	if (recruit !== undefined) {
 		const { complexion, face, wardrobe } = recruit;
@@ -55,12 +84,12 @@ function personOf(state: FamilyState, { id }: Posed): Person | undefined {
 }
 
 function develop(print: BasePart, state: FamilyState, { who }: FamilyPhotograph): void {
-	print.FindFirstChildOfClass("SurfaceGui")?.Destroy();
 	const gui = new Instance("SurfaceGui");
 	gui.Face = Enum.NormalId.Right;
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud;
 	gui.PixelsPerStud = 90;
-	gui.LightInfluence = 1;
+	// The lamps in the hall are orange enough.
+	gui.LightInfluence = 0.35;
 	gui.MaxDistance = 70;
 	const view = new Instance("ViewportFrame");
 	view.Size = UDim2.fromScale(1, 1);
@@ -77,6 +106,8 @@ function develop(print: BasePart, state: FamilyState, { who }: FamilyPhotograph)
 		const { across, back, pose: gesture } = posed;
 		const { pose, low } = poseFrom(gesture);
 		const figure = new Figure(person, undefined, view);
+		const head = posed.id === 0 ? ownHead() : undefined;
+		if (head !== undefined) figure.wearHead(head, wornOn(head));
 		// They look along -Z, and to the right of the camera is to the left of them.
 		figure.hold(new CFrame(-across, -low, back), pose);
 		widest = math.max(widest, math.abs(across) + 1.4);
@@ -106,7 +137,12 @@ function develop(print: BasePart, state: FamilyState, { who }: FamilyPhotograph)
 	edge.Thickness = 5;
 	edge.Transparency = 0.55;
 	edge.Parent = view;
-	gui.Parent = print;
+	// Roblox only looks into a picture that hangs among the player's own screens.
+	gui.Name = "FamilyPhotograph";
+	gui.ResetOnSpawn = false;
+	gui.Adornee = print;
+	gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
+	print.Destroying.Connect(() => gui.Destroy());
 }
 
 /** Call it whenever something is hung up, or the family has changed. */

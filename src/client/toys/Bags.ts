@@ -45,7 +45,7 @@ export class Bags {
 		sign.Name = "Streak";
 		sign.Size = UDim2.fromOffset(160, 66);
 		sign.LightInfluence = 0;
-		sign.AlwaysOnTop = true;
+		sign.MaxDistance = FARTHEST;
 		sign.Enabled = false;
 		sign.ResetOnSpawn = false;
 		for (const [label, y, tall] of [

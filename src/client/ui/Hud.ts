@@ -32,9 +32,9 @@ const SWIFT = new TweenInfo(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 
 /**
  * Where the Boss is, as far as the controls go. A quiet job is one without fighting, and sneaking is what comes before
- * a fight that nobody has to start.
+ * a fight that nobody has to start. At the bag there is somebody to hit, and nobody to be afraid of.
  */
-export type Setting = "fight" | "sneak" | "quiet job" | "home" | "strip" | "wheel" | "rolling";
+export type Setting = "fight" | "sneak" | "quiet job" | "home" | "bag" | "strip" | "wheel" | "rolling";
 type Hint = readonly [string, string];
 const ORDERS: Hint = ["1 2", "Give orders"];
 const RUN: Hint = ["Shift", "Run"];
@@ -50,6 +50,10 @@ const KEYS: Record<Setting | "gun" | "order", ReadonlyArray<Hint>> = {
 	],
 	"quiet job": [RUN, ORDERS, ["G", "Call everyone back"]],
 	home: [["T", "Raids"], RUN, ORDERS],
+	bag: [
+		["Click", "Strike, hold for a heavy one"],
+		["F", "Sidestep"],
+	],
 	strip: [["T", "Raids"], RUN],
 	wheel: [
 		["W", "Gas"],
@@ -728,7 +732,7 @@ export class Hud {
 		const touch = this.isTouch();
 		const small = this.isSmall();
 		const { ordering, wheelOpen, setting } = this;
-		const calm = setting === "home" || setting === "strip";
+		const calm = setting === "home" || setting === "strip" || setting === "bag";
 		const driving = setting === "wheel" || setting === "rolling";
 		this.status.Visible = !driving && !(calm && small) && !(wheelOpen && small);
 		// Unhurt and at home, only what is in hand is worth a word.
@@ -745,7 +749,7 @@ export class Hud {
 		this.task.Visible = said && !(wheelOpen && touch && small);
 		this.room.Visible = this.menus && !wheelOpen;
 		const sneaks = setting === "sneak";
-		const attack = touch && (sneaks || setting === "fight") && !this.carrying && !ordering;
+		const attack = touch && (sneaks || setting === "fight" || setting === "bag") && !this.carrying && !ordering;
 		this.fire.Visible = !wheelOpen && (attack || (touch && ordering));
 		this.cancel.Visible = touch && ordering && !wheelOpen;
 		// Nobody swings at somebody they have not seen, so there is nothing to step out of.

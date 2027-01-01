@@ -50,28 +50,29 @@ rojo build -o mafia-districts.rbxlx
 
 Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 
-| Action                                       | PC                                                                    | Phone                                         |
-| -------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| Light strike, heavy strike                   | Click, hold click                                                     | Tap Strike, hold Strike                       |
-| Guard, or parry just in time                 | Hold right click                                                      | Hold Guard                                    |
-| Sidestep                                     | `F` and a direction                                                   | Step                                          |
-| Toss something, while nobody knows           | `Z`                                                                   | Toss                                          |
-| Draw or holster a gun, reload                | `V`, `R`                                                              | Tap the gun                                   |
-| Steer, gas                                   | `A` `D`, `W`                                                          | The stick, Gas                                |
-| Brake, then press again to reverse           | `S`                                                                   | Brake                                         |
-| Handbrake, horn, lights                      | `Space`, `H`, `L`                                                     | Their buttons                                 |
-| Put a stuck car back                         | Hold `R`                                                              | Hold Recover                                  |
-| Manage the family                            | `B`                                                                   | Back room                                     |
-| Choose a raid                                | `T`                                                                   | Raids                                         |
-| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                           |
-| Put down                                     | `E`                                                                   | Red button                                    |
-| Run                                          | Hold `Shift`                                                          | Run                                           |
-| Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel      |
-| Send everyone who is ready                   | `C`                                                                   | Go                                            |
-| Call everyone back                           | `G`                                                                   | Regroup                                       |
-| Change weapon                                | Click its name                                                        | Tap its name                                  |
-| Skip a cinematic                             | `X`                                                                   | Skip                                          |
-| Play pool                                    | Point to aim, hold, pull back and let go. `V` looks along the cue     | Drag to aim, pull the cue down and let go     |
+| Action                                       | PC                                                                    | Phone                                     |
+| -------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- |
+| Light strike, heavy strike                   | Click, hold click                                                     | Tap Strike, hold Strike                   |
+| Guard, or parry just in time                 | Hold right click                                                      | Hold Guard                                |
+| Sidestep                                     | `F` and a direction                                                   | Step                                      |
+| Toss something, while nobody knows           | `Z`                                                                   | Toss                                      |
+| Draw or holster a gun, reload                | `V`, `R`                                                              | Tap the gun                               |
+| Steer, gas                                   | `A` `D`, `W`                                                          | The stick, Gas                            |
+| Brake, then press again to reverse           | `S`                                                                   | Brake                                     |
+| Handbrake, horn, lights                      | `Space`, `H`, `L`                                                     | Their buttons                             |
+| Put a stuck car back                         | Hold `R`                                                              | Hold Recover                              |
+| Manage the family                            | `B`                                                                   | Back room                                 |
+| Choose a raid                                | `T`                                                                   | Raids                                     |
+| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                       |
+| Put down                                     | `E`                                                                   | Red button                                |
+| Run                                          | Hold `Shift`                                                          | Run                                       |
+| Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel  |
+| Send everyone who is ready                   | `C`                                                                   | Go                                        |
+| Call everyone back                           | `G`                                                                   | Regroup                                   |
+| Change weapon                                | Click its name                                                        | Tap its name                              |
+| Skip a cinematic                             | `X`                                                                   | Skip                                      |
+| Play pool                                    | Point to aim, hold, pull back and let go. `V` looks along the cue     | Drag to aim, pull the cue down and let go |
+| Play the piano                               | `1` to `8`. `T` shows a tune, `E` gets up                             | Tap the keys                              |
 
 ## Where things are
 
@@ -89,6 +90,10 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
   `solo.ts` what every trait does alone, `scenes.ts` what a few of them do together, `games.ts` darts and "Which hand?"
   with the Boss, and `freeTime.ts` who goes where. What hands and bodies do is in `gestures.ts`, `antics.ts` and `tells.ts`. `people/pasts.ts` holds everybody's object and old habit.
   `src/server/services/home/Hall.ts` acts it all out. None of it is saved, and none of it pays.
+- `src/shared/family/home/toys.ts`: everything at home that answers when it is touched, from the piano to the cat. One play
+  each in `src/server/services/home/toys/`, and what only a screen can do in `src/client/toys/`. To add one: a `Toy` with a
+  place, a label, a noise and who has something to say about it, returned from a maker that is on the list in `ToyBox.ts`.
+  They stand at home and nowhere else, so raids and jobs never meet them.
 - `src/shared/family/pool/`: eight-ball, for the Boss and for people among themselves. `physics.ts` slides, rolls and
   spins the balls the same way on the server and on every screen, `rules.ts` follows the World Pool-Billiard Association,
   `aim.ts` finds shots, `stance.ts` is where and how to stand for one, `minds.ts` is how well each trait plays, and `style.ts` what that looks like.

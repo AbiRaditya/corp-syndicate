@@ -17,6 +17,8 @@ interface Bone {
 	readonly joint: Vector3;
 	readonly on?: string;
 }
+/** Where the middle of a head is, on somebody who stands at zero. */
+const HEAD_MIDDLE = new Vector3(0, 4.62, 0);
 /** Every one comes after the one it hangs on. */
 const BONES: ReadonlyArray<readonly [string, Bone]> = [
 	["LowerTorso", { joint: new Vector3(0, 2, 0) }],
@@ -207,6 +209,25 @@ export class Figure {
 			parts.push(part);
 			frames.push(frame);
 		});
+	}
+
+	/** Somebody else's head and whatever is on it, in place of their own. */
+	public wearHead(head: BasePart, worn: ReadonlyArray<BasePart>): void {
+		const own = this.parts.filter(({ bone }) => bone === "Head");
+		for (const { part } of own) part.Destroy();
+		const kept = this.parts.filter(({ bone }) => bone !== "Head");
+		this.parts.clear();
+		for (const each of kept) this.parts.push(each);
+		const middle = new CFrame(HEAD_MIDDLE);
+		for (const each of [head, ...worn]) {
+			const part = each.Clone();
+			for (const inside of part.GetChildren())
+				if (!inside.IsA("DataModelMesh") && !inside.IsA("Decal") && !inside.IsA("SurfaceAppearance"))
+					inside.Destroy();
+			part.Anchored = true;
+			part.Parent = this.model;
+			this.parts.push({ part, bone: "Head", rest: middle.mul(head.CFrame.ToObjectSpace(each.CFrame)) });
+		}
 	}
 
 	/** Once, for a picture. */

@@ -183,11 +183,11 @@ export const STEEL_MODELS: ReadonlyArray<Standing<SteelId>> = [
 
 export const STEEL_LAMPS: ReadonlyArray<PlaceLamp> = [
 	// Gate sign.
-	{ at: [-23, 20.5, -23.5], to: [-23, 8, -34], angle: 125, range: 44, color: [255, 207, 168], brightness: 1.61 },
+	{ at: [-23, 20.5, -23.5], to: [-23, 8, -34], angle: 125, range: 44, color: [255, 207, 168], brightness: 1.15 },
 	// Gatehouse window.
 	{ at: [4, 8.2, -28.6], range: 22, color: [255, 207, 168], brightness: 0.45 },
 	// Hall door.
-	{ at: [-22, 25, -72], to: [-22, 0, -66], angle: 110, range: 44, color: [255, 207, 168], brightness: 1.28 },
+	{ at: [-22, 25, -72], to: [-22, 0, -66], angle: 110, range: 44, color: [255, 207, 168], brightness: 0.91 },
 	// Furnace mouth.
 	{ at: [-5, 7.5, -164], range: 60, color: [255, 178, 138], brightness: 1.15 },
 	// Hall middle.
@@ -201,9 +201,9 @@ export const STEEL_LAMPS: ReadonlyArray<PlaceLamp> = [
 	// Pay office.
 	{ at: [35, 24.4, -90], range: 24, color: [255, 217, 181], brightness: 0.44 },
 	// Dock door.
-	{ at: [57.5, 18.5, -120], to: [66, 0, -120], angle: 125, range: 48, color: [255, 207, 168], brightness: 1.67 },
+	{ at: [57.5, 18.5, -120], to: [66, 0, -120], angle: 125, range: 48, color: [255, 207, 168], brightness: 1.19 },
 	// Crane lamp.
-	{ at: [98, 21, -96], to: [92, 0, -100], angle: 130, range: 56, color: [255, 207, 168], brightness: 1.73 },
+	{ at: [98, 21, -96], to: [92, 0, -100], angle: 130, range: 56, color: [255, 207, 168], brightness: 1.23 },
 	// Canteen.
 	{ at: [-64, 9.8, -61], range: 32, color: [255, 207, 168], brightness: 0.57 },
 	// Boiler grates.

@@ -40,13 +40,7 @@ const HINTS: Record<Setting | "gun" | "order", ReadonlyArray<Hint>> = {
 	home: [RUN, ORDERS, RAIDS],
 	bag: [STRIKE, STEP],
 	strip: [RUN, RAIDS],
-	wheel: [
-		["W", "Gas", KeyCode.W],
-		["S", "Brake, reverse", KeyCode.S],
-		STEER,
-		HAND,
-		["H L", "Horn, lights", KeyCode.H, KeyCode.L],
-	],
+	wheel: [["W", "Gas", KeyCode.W], ["S", "Brake", KeyCode.S], STEER, HAND, ["H L", "Horn", KeyCode.H, KeyCode.L]],
 	/** A car without an engine has no gas, and nothing to back up with. */
 	rolling: [["S", "Brake", KeyCode.S], STEER, HAND],
 	/** Fighting waits while an order is being aimed, so its keys are not shown either. */

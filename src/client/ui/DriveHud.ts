@@ -30,7 +30,7 @@ export interface Reading {
 }
 
 export class DriveHud {
-	private readonly stage = new Stage("DriveHud");
+	private readonly stage = new Stage("DriveHud", -1);
 	private readonly pedals = new Map<Pedal, Plate>();
 	/** Beside health, where the weapon is on foot. */
 	private readonly plate = capsule(this.stage.frame, "Speed", false, 16);
@@ -88,13 +88,14 @@ export class DriveHud {
 		holder.Size = size;
 		const left = BESIDE_DIAL;
 		number.TextXAlignment = Enum.TextXAlignment.Center;
-		number.TextSize = small ? 22 : 34;
-		number.Position = UDim2.fromOffset(left, small ? 3 : 8);
-		number.Size = new UDim2(1, -left, 0, small ? 24 : 38);
+		number.RichText = true;
+		number.TextSize = small ? 32 : 54;
+		number.Position = UDim2.fromOffset(left, 0);
+		number.Size = new UDim2(1, -left, 1, 0);
 		line.TextXAlignment = Enum.TextXAlignment.Center;
 		line.TextSize = small ? 12 : 15;
-		line.Position = new UDim2(0, left, 1, small ? -18 : -30);
-		line.Size = new UDim2(1, -left, 0, small ? 14 : 20);
+		line.Position = new UDim2(0, left, 1, small ? -15 : -22);
+		line.Size = new UDim2(1, -left, 0, small ? 13 : 18);
 		this.recover.button.Text = touch ? "Hold to get free" : "Hold R to get free";
 	}
 
@@ -108,9 +109,11 @@ export class DriveHud {
 			this.layout();
 		}
 		const { line, number } = this;
-		number.Text = `${math.floor(math.abs(speed) + 0.5)} MPH`;
-		const forward = gear !== undefined ? `Gear ${gear}` : "Forward";
+		number.Text = `${math.floor(math.abs(speed) + 0.5)}<font size="${this.stage.small ? 14 : 22}"> MPH</font>`;
+		// Going forward is what cars do. Only what is different has to be said.
+		const forward = gear !== undefined ? `Gear ${gear}` : "";
 		line.Text = parked ? "Brake on" : backing || speed < -0.5 ? "Reverse" : rolls ? "Rolling" : forward;
+		number.Position = UDim2.fromOffset(BESIDE_DIAL, line.Text !== "" ? (this.stage.small ? -5 : -8) : 0);
 		// Without an engine there is a winch for that.
 		this.recover.button.Visible = stuck && !rolls;
 	}

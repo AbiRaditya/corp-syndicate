@@ -374,7 +374,7 @@ export class Hud {
 		objective.layout(470);
 		// The mirror has the middle during a chase.
 		objective.frame.AnchorPoint = new Vector2(driving ? 1 : 0.5, 0);
-		objective.frame.Position = driving ? new UDim2(1, -edge, 0, 12) : new UDim2(0.5, 0, 0, 12);
+		objective.frame.Position = driving ? new UDim2(1, -edge - 38, 0, 12) : new UDim2(0.5, 0, 0, 12);
 		crew.frame.AnchorPoint = Vector2.zero;
 		crew.frame.Position = UDim2.fromOffset(edge, top);
 		const under = top + crew.size().Y + 14;
@@ -384,11 +384,11 @@ export class Hud {
 		vitals.frame.AnchorPoint = anchor;
 		vitals.frame.Position = at;
 		regroup.AnchorPoint = Vector2.zero;
-		regroup.Size = UDim2.fromOffset(touch ? 132 : 148, touch ? 46 : 38);
+		regroup.Size = UDim2.fromOffset(touch ? 146 : 166, touch ? 48 : 42);
 		regroup.Position = UDim2.fromOffset(edge, under);
 		this.regroupKey.Visible = !touch;
 		regroup.Text = touch ? "REGROUP" : "    REGROUP";
-		regroup.TextSize = 17;
+		regroup.TextSize = 20;
 		room.AnchorPoint = new Vector2(0, touch ? 0 : 1);
 		room.Size = UDim2.fromOffset(touch ? 148 : 176, 46);
 		room.Position = touch ? UDim2.fromOffset(edge, under) : new UDim2(0, edge, 1, -edge - vitals.size().Y - 14);

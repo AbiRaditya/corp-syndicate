@@ -4,7 +4,7 @@
  * word mean he is coming, a question mark means he has lost sight of you.
  */
 
-import { ALERT, BRASS, GAUGE, isCompact, IVORY, NIGHT, PETROL } from "client/ui/family/theme";
+import { ALERT, BRASS, GAUGE, IGNITION, isCompact, IVORY, NIGHT, PETROL } from "client/ui/family/theme";
 import { openScreen } from "client/ui/curtain";
 import { edged, fins, outline, rim as frameRim, round, words } from "client/ui/plates";
 import { Sign } from "shared/chase/wire";
@@ -24,7 +24,7 @@ export interface Follower {
 const MOST_NERVE = 4;
 /** A car this near fills the glass. */
 const FILLS = 17;
-const LEAST = 0.3;
+const LEAST = 0.5;
 /** How far to the side the glass still shows, as a share of how far behind. */
 const WIDE = 0.55;
 const SINKS = 6;
@@ -66,7 +66,16 @@ function block(parent: Instance, color: Color3, x: number, y: number, width: num
 	return frame;
 }
 
-const DARK_LAMP = Color3.fromRGB(150, 138, 112);
+const DARK_LAMP = Color3.fromRGB(226, 172, 92);
+/** What stands beside the road behind you: where, how wide and how high, as shares of the glass. */
+const HOUSES: ReadonlyArray<readonly [x: number, wide: number, tall: number]> = [
+	[0, 0.16, 0.34],
+	[0.17, 0.1, 0.22],
+	[0.7, 0.11, 0.24],
+	[0.82, 0.18, 0.36],
+];
+/** On a screen of this size it is as large as it was drawn. */
+const DRAWN_FOR = new Vector2(1120, 630);
 const LIT_LAMP = Color3.fromRGB(255, 244, 196);
 
 export class MirrorHud {
@@ -75,6 +84,7 @@ export class MirrorHud {
 	private readonly rim = new Instance("Frame");
 	private readonly faces = new Map<number, Face>();
 	private shown: ReadonlyArray<Follower> = [];
+	private zoom = 1;
 
 	constructor() {
 		const { gui, glass, rim } = this;
@@ -100,7 +110,18 @@ export class MirrorHud {
 		// The road behind, running together in the distance.
 		const road = block(glass, NIGHT, 0, 0.42, 1, 0.58);
 		road.Name = "Road";
-		block(glass, Color3.fromRGB(96, 148, 140), 0, 0.4, 1, 0.03).Name = "Horizon";
+		for (const [x, wide, tall] of HOUSES) {
+			const house = block(glass, PETROL, x, 0.42 - tall, wide, tall);
+			house.Name = "House";
+			for (const at of [0.2, 0.6]) block(house, BRASS, at, 0.3, 0.2, 0.22);
+		}
+		block(glass, Color3.fromRGB(96, 148, 140), 0, 0.41, 1, 0.015).Name = "Horizon";
+		for (const [y, tall] of [
+			[0.5, 0.06],
+			[0.64, 0.09],
+			[0.83, 0.14],
+		])
+			block(road, BRASS, 0.5 - tall / 10, (y - 0.42) / 0.58, tall / 5, tall).Name = "Dash";
 		this.layout();
 		gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.layout());
 		gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
@@ -108,8 +129,12 @@ export class MirrorHud {
 
 	private layout(): void {
 		const small = isCompact(this.gui.AbsoluteSize);
-		this.rim.Size = small ? UDim2.fromOffset(216, 64) : UDim2.fromOffset(360, 104);
-		this.rim.Position = new UDim2(0.5, 0, 0, small ? 62 : 14);
+		const { X, Y } = this.gui.AbsoluteSize;
+		this.zoom = small ? 1 : math.clamp(math.min(X / DRAWN_FOR.X, Y / DRAWN_FOR.Y), 0.82, 1.8);
+		const { zoom } = this;
+		this.rim.Size = small ? UDim2.fromOffset(224, 74) : UDim2.fromOffset(330 * zoom, 116 * zoom);
+		// A little to the right, clear of the crew.
+		this.rim.Position = new UDim2(small ? 0.5 : 0.53, 0, 0, small ? 62 : 14 * zoom);
 	}
 
 	private faceOf({ id, color }: Follower): Face {
@@ -124,10 +149,12 @@ export class MirrorHud {
 		shape.AspectRatio = 1.35;
 		shape.Parent = frame;
 		const roof = block(frame, color, 0.2, 0.08, 0.6, 0.4);
-		const pane = block(frame, Color3.fromRGB(150, 164, 176), 0.27, 0.16, 0.46, 0.24);
+		const pane = block(frame, Color3.fromRGB(34, 62, 74), 0.27, 0.16, 0.46, 0.24);
 		const hood = block(frame, color, 0.04, 0.42, 0.92, 0.42);
 		const grille = block(frame, Color3.fromRGB(196, 190, 178), 0.36, 0.5, 0.28, 0.26);
 		const bumper = block(frame, Color3.fromRGB(206, 200, 188), 0, 0.8, 1, 0.1);
+		const beacon = block(frame, IGNITION, 0.42, 0, 0.16, 0.1);
+		round(beacon, new UDim(0.5, 0));
 		const tires = [block(frame, PETROL, 0.08, 0.88, 0.16, 0.12), block(frame, PETROL, 0.76, 0.88, 0.16, 0.12)];
 		round(roof, 4);
 		round(hood, 4);
@@ -148,14 +175,14 @@ export class MirrorHud {
 		row.Name = "Nerve";
 		row.BackgroundTransparency = 1;
 		row.AnchorPoint = new Vector2(0.5, 0);
-		row.Position = UDim2.fromScale(0.5, -0.16);
+		row.Position = UDim2.fromScale(0.5, -0.2);
 		row.Size = UDim2.fromScale(1, 0.1);
 		row.Parent = frame;
 		const pips = new Array<Frame>();
 		for (let i = 0; i < MOST_NERVE; i++) pips.push(block(row, BRASS, i * 0.26, 0, 0.2, 1));
 		const face: Face = {
 			frame,
-			body: [roof, pane, hood, grille, bumper, ...tires],
+			body: [beacon, roof, pane, hood, grille, bumper, ...tires],
 			lamps,
 			word,
 			pips,
@@ -245,7 +272,7 @@ export class MirrorHud {
 		const other = this.beside(follower, face);
 		if (other && WORDS[sign] === undefined) face.word.Text = "";
 		face.word.TextColor3 = coming || sign === "blocks" ? ALERT : IVORY;
-		face.word.TextSize = coming ? 20 : 15;
+		face.word.TextSize = (coming ? 24 : 20) * (this.zoom < 1 ? 1 : this.zoom);
 		face.word.Position = new UDim2(face.x, 0, 1, 2);
 		return since < 3;
 	}

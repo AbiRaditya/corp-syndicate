@@ -32,6 +32,9 @@ export const INSET = 5;
 const FAMILIES = "rbxasset://fonts/families/";
 /** Station names and tabs: the geometric letters on shop fronts of the time. Always capitals. */
 export const HEADING = new Font(`${FAMILIES}JosefinSans.json`, Enum.FontWeight.Bold);
+/** Only in the paper: its name, and whatever happened last night. */
+export const MASTHEAD = new Font(`${FAMILIES}Merriweather.json`, Enum.FontWeight.Bold);
+export const HEADLINE = new Font(`${FAMILIES}Oswald.json`, Enum.FontWeight.Bold);
 /** Gauges, ammunition, amounts and short commands. */
 export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold);
 /** One word shouted in a fight. */

@@ -10,8 +10,10 @@ import {
 	ENAMEL,
 	GAUGE,
 	HEADING,
+	HEADLINE,
 	IGNITION,
 	IVORY,
+	MASTHEAD,
 	NIGHT,
 	PANEL,
 	PETROL,
@@ -19,8 +21,8 @@ import {
 	STRONG,
 	Surface,
 	SurfaceContext,
-	Tone,
 	TOPBAR,
+	Tone,
 	useSizes,
 	useSurface,
 } from "client/ui/family/theme";
@@ -98,9 +100,18 @@ export function Box({ x, y, width, height, color, fade = 0, radius, layer, child
 // ── Words ──────────────────────────────────────────────────────────────────
 
 /** Print, print that matters, station names, amounts, and somebody's own words. */
-type Face = "body" | "strong" | "heading" | "gauge" | "said";
+type Face = "body" | "strong" | "heading" | "gauge" | "said" | "masthead" | "headline";
 type Height = "small" | "body" | "heading" | "title" | "page" | "figure";
-const FACES: Record<Face, Font> = { body: BODY, strong: STRONG, heading: HEADING, gauge: GAUGE, said: SAID };
+const FACES: Record<Face, Font> = {
+	body: BODY,
+	strong: STRONG,
+	heading: HEADING,
+	gauge: GAUGE,
+	said: SAID,
+	masthead: MASTHEAD,
+	headline: HEADLINE,
+};
+const IN_CAPITALS: ReadonlySet<Face> = new Set<Face>(["heading", "headline"]);
 /** Sign letters sit high in their line. */
 const DROP = 0.16;
 
@@ -128,9 +139,10 @@ export function Text({ text, face = "body", size = "body", tone = "text", center
 			AutomaticSize={cut === true ? Enum.AutomaticSize.None : Enum.AutomaticSize.Y}
 			BackgroundTransparency={1}
 			FontFace={FACES[face]}
-			Text={face === "heading" ? capitals(text) : text}
+			Text={IN_CAPITALS.has(face) ? capitals(text) : text}
 			TextColor3={surface[tone]}
 			TextSize={tall}
+			LineHeight={face === "headline" ? 0.82 : 1}
 			TextWrapped={cut !== true}
 			TextTruncate={cut === true ? Enum.TextTruncate.AtEnd : Enum.TextTruncate.None}
 			TextXAlignment={

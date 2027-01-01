@@ -62,7 +62,7 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 /** The picture in the paper: a car that was seen leaving. */
 function Press({ order }: Placed) {
 	const { compact } = useSizes();
-	const tall = compact ? 62 : 176;
+	const tall = compact ? 62 : 204;
 	if (SHEETS.cutting !== "")
 		return (
 			<imagelabel
@@ -108,7 +108,7 @@ function Press({ order }: Placed) {
 
 /** What the town reads next morning. */
 function Ledger({ report }: ReportProps) {
-	const { compact, title, heading } = useSizes();
+	const { compact } = useSizes();
 	const { clipping, success, lines } = report;
 	const { headline, text } =
 		clipping ??
@@ -118,9 +118,9 @@ function Ledger({ report }: ReportProps) {
 		);
 	return (
 		<Cutting gap={compact ? 5 : 10} keep="ledger" turned={compact ? -1 : -2}>
-			<Text key="Name" text="The Ironvale Ledger" face="heading" size={compact ? 15 : 24} center={true} />
+			<Text key="Name" text="The Ironvale Ledger" face="masthead" size={compact ? 16 : 32} center={true} />
 			<frame key="Under" Size={new UDim2(1, 0, 0, 3)} BackgroundColor3={PRINT.text} BorderSizePixel={0} />
-			<Text key="Headline" text={headline} face="heading" size={compact ? heading + 3 : title + 8} />
+			<Text key="Headline" text={headline} face="headline" size={compact ? 29 : 72} />
 			<Press key="Picture" />
 			<Text key="Story" text={text} size={compact ? "small" : "body"} />
 		</Cutting>
@@ -255,7 +255,9 @@ export function ReportScreen({ report }: ReportProps) {
 	const half = compact ? 0.44 : 0.48;
 	const tall = compact ? tap + 2 : 64;
 	const change = compact ? 84 : 140;
-	const figure = (text: string, good = false) => <Amount text={text} right={true} tone={good ? "good" : "text"} />;
+	const figure = (text: string, good = false) => (
+		<Amount text={text} size={compact ? "figure" : 23} right={true} tone={good ? "good" : "text"} />
+	);
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
 			<frame key="Rays" Size={new UDim2(1, 0, 0, top)} BackgroundTransparency={1}>
@@ -333,7 +335,14 @@ export function ReportScreen({ report }: ReportProps) {
 											icon="alarm"
 											label="Taken from you"
 											sideWidth={change + 60}
-											side={<Amount text={goodsText(missing)} right={true} tone="bad" />}
+											side={
+												<Amount
+													text={goodsText(missing)}
+													size={compact ? "figure" : 23}
+													right={true}
+													tone="bad"
+												/>
+											}
 										/>
 									),
 									<Fact
@@ -388,13 +397,13 @@ export function ReportScreen({ report }: ReportProps) {
 						Size={new UDim2(1, -edge * 2, 0, tall)}
 						BackgroundTransparency={1}
 					>
-						<frame key="Home" Size={new UDim2(0.36, -gap, 1, 0)} BackgroundTransparency={1}>
+						<frame key="Home" Size={new UDim2(0.42, -gap, 1, 0)} BackgroundTransparency={1}>
 							<Button text={compact ? "Hall" : "To the hall"} tall={tall} onPress={close} />
 						</frame>
 						<frame
 							key="Next"
-							Position={UDim2.fromScale(0.36, 0)}
-							Size={UDim2.fromScale(0.64, 1)}
+							Position={UDim2.fromScale(0.42, 0)}
+							Size={UDim2.fromScale(0.58, 1)}
 							BackgroundTransparency={1}
 						>
 							<Button

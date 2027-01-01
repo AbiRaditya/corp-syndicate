@@ -93,11 +93,12 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 			)}
 			<frame
 				key="Label"
-				Position={UDim2.fromOffset(sign, compact ? 8 : 14)}
+				Position={UDim2.fromOffset(sign, compact ? 6 : 10)}
 				Size={UDim2.fromOffset(asks - sign, 0)}
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
+				<uipadding PaddingBottom={new UDim(0, compact ? 6 : 11)} />
 				<Text text={label} face="heading" size={compact ? 13 : 20} tone="accent" />
 			</frame>
 			<frame

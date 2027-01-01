@@ -90,7 +90,7 @@ export const STEEL_MODELS: ReadonlyArray<Standing<SteelId>> = [
 	{ id: "steel/dock cases", mid: [81.73, 4.24, -121.095] },
 	{ id: "steel/dock floor", mid: [90.0, 0.095, -102.0] },
 	{ id: "steel/dock gate", mid: [90.325, 10.3, -30.99] },
-	{ id: "steel/dock walls", mid: [91.2, 11.85, -115.325] },
+	{ id: "steel/dock walls", mid: [91.2, 12.885, -115.325] },
 	{ id: "steel/furnace", mid: [-5.0, 21.25, -183.475] },
 	{ id: "steel/gallery", mid: [-23.0, 9.16, -132.1] },
 	{

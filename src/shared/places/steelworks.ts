@@ -202,9 +202,9 @@ export const MAIN_LINE: ReadonlyArray<Vector3> = [
 
 /** Where to stand for the three levers in the cabin: a cart, a bowl and a truck, from left to right. */
 export const LEVERS: Record<Landing, High> = {
-	coal: { x: -50, y: GALLERY, z: -141 },
-	canteen: { x: -50, y: GALLERY, z: -138 },
-	dock: { x: -50, y: GALLERY, z: -135 },
+	coal: { x: -50.6, y: GALLERY, z: -141 },
+	canteen: { x: -50.6, y: GALLERY, z: -138 },
+	dock: { x: -50.6, y: GALLERY, z: -135 },
 };
 export const OFFICE: High = { x: 32, y: GALLERY, z: -92 };
 

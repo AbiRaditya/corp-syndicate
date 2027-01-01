@@ -120,13 +120,8 @@ export class Senses {
 			if (step !== undefined) hints.push({ ...step, adds: step.adds * dt });
 		}
 		for (const sound of sounds) {
-			if (sound.says !== undefined && this.nearestTo(sound) !== guard) continue;
-			const adds = hearing(
-				sound.kind,
-				eyes.at,
-				sound.at,
-				!this.on.combat.clearLine(head, upright(sound.at, 1.5)),
-			);
+			if (sound.says !== undefined && this.whoGoes(sound) !== guard) continue;
+			const adds = this.heardBy(eyes.at, sound);
 			const sure = NOISES[sound.kind].sure === true;
 			if (adds <= 0) continue;
 			hints.push({ adds, at: sound.at, cause: sound.cause, sure });
@@ -168,18 +163,23 @@ export class Senses {
 		return { adds, at, cause: kind === "run" ? "running" : "steps", sure: false };
 	}
 
-	private nearestTo({ at, kind }: Sound): Guard | undefined {
-		let nearest: Guard | undefined;
-		let gap = NOISES[kind].reach;
+	private heardBy(ears: At, { at, kind }: Sound): number {
+		return hearing(kind, ears, at, !this.on.combat.clearLine(upright(ears, EARS), upright(at, 1.5)));
+	}
+
+	/** Whoever hears it best goes. The nearest may well be on another floor, and hear nothing. */
+	private whoGoes(sound: Sound): Guard | undefined {
+		let best: Guard | undefined;
+		let most = 0;
 		for (const guard of this.guards) {
 			const body = guard.body();
 			if (body === undefined || !guard.isFree()) continue;
-			const away = apart(footing(body), at);
-			if (away >= gap) continue;
-			nearest = guard;
-			gap = away;
+			const adds = this.heardBy(footing(body), sound);
+			if (adds <= most) continue;
+			best = guard;
+			most = adds;
 		}
-		return nearest;
+		return best;
 	}
 
 	/** A colleague on the floor. Asleep is strange, and knocked out is worse. */

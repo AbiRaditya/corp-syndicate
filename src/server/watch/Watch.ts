@@ -305,9 +305,15 @@ export class Watch {
 		const line = pick(WAKES, this.scene.rng.nextNumber());
 		guard.run([
 			{ faces: at, act: "point", seconds: 0.9 },
-			{ to: at, pace: 11, faces: at, act: "nudge", says: line, seconds: 1.8, done: () => sleeper.wake() },
+			{ to: at, pace: 11, faces: at, act: "nudge", says: line, seconds: 1.8, done: () => this.wake(sleeper) },
 			{ seconds: 1, act: "fume", done: () => guard.worry(around) },
 		]);
+	}
+
+	private wake(sleeper: Guard): void {
+		sleeper.wake();
+		// The next time he nods off is news again.
+		for (const guard of this.guards) guard.found.delete(sleeper.id);
 	}
 
 	/** Somebody strikes, lands one or shoots in this place. */

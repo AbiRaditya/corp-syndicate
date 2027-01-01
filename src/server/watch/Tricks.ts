@@ -17,6 +17,7 @@ import { arcAt, flightSeconds, TOSS_AGAIN, within } from "shared/watch/toss";
 
 const Workspace = game.GetService("Workspace");
 
+const FLAT = new Vector3(1, 0, 1);
 /** Putting somebody to sleep: this near, and behind them. */
 const LULL_REACH = 4.6;
 const LULL_SECONDS = 1.2;
@@ -85,10 +86,12 @@ export class Tricks {
 	}
 
 	public choreFor(boss: Body): Chore | undefined {
+		const at = footing(boss);
+		const lull = this.lullChore(boss, at);
+		if (lull !== undefined) return lull;
 		if (this.hiding !== undefined)
 			return { key: "come out", label: "Come out", seconds: 0, done: () => this.comeOut() };
-		const at = footing(boss);
-		return this.lullChore(boss, at) ?? this.gadgetChore(at) ?? this.hideChore(boss, at) ?? this.coatChore(boss, at);
+		return this.gadgetChore(at) ?? this.hideChore(boss, at) ?? this.coatChore(boss, at);
 	}
 
 	private lullChore(boss: Body, at: At): Chore | undefined {
@@ -136,8 +139,13 @@ export class Tricks {
 		this.lulling = guard;
 		guard.hold(true);
 		guard.say(NODS_OFF);
+		this.comeOut();
 		const { x, y, z } = behind(body, STANDS_BEHIND);
-		this.on.fighters.place(boss.setup.id, { x, z }, y, body.root.CFrame.LookVector.mul(new Vector3(1, 0, 1)));
+		const back = new Vector3(x, body.root.Position.Y, z);
+		// Somebody with their back to a wall is held from where the Boss stands.
+		const room = this.on.combat.clearLine(body.root.Position, back.add(back.sub(body.root.Position).Unit));
+		if (room) this.on.fighters.place(boss.setup.id, { x, z }, y, body.root.CFrame.LookVector.mul(FLAT));
+		else this.on.combat.face(boss, body.root.Position.sub(boss.root.Position));
 		boss.record.SetAttribute(FighterAttribute.Mood, "lull");
 		// Nobody walks off in the middle of a lullaby.
 		this.on.fighters.root(boss.setup.id, true);
@@ -192,7 +200,7 @@ export class Tricks {
 		const at = this.ground.world(place);
 		const known = os.clock() - this.seenAt < SEEN_SECONDS;
 		this.hiding = { place, at, known };
-		this.on.fighters.place(boss.setup.id, at, at.y, boss.root.CFrame.LookVector.mul(new Vector3(1, 0, 1)));
+		this.on.fighters.place(boss.setup.id, at, at.y, boss.root.CFrame.LookVector.mul(FLAT));
 		boss.record.SetAttribute(FighterAttribute.Mood, "hide");
 		boss.record.SetAttribute(FighterAttribute.Hidden, !known);
 	}

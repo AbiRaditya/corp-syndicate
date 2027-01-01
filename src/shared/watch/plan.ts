@@ -84,7 +84,7 @@ export interface WatchPlan {
 	readonly clothes?: WorkClothes;
 	/** Where people who mean no harm are right now. Somebody in work clothes disappears among them. */
 	readonly crowd?: () => ReadonlyArray<Place>;
-	/** More than one floor: everybody finds their way up and down. */
+	/** More than one floor: everybody finds their way up and down. Only over steps that are solid, a slope alone is no way. */
 	readonly storeys?: boolean;
 	/** The moment it gets loud, once. */
 	readonly onLoud?: (news: LoudNews) => void;

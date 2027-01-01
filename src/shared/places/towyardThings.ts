@@ -10,7 +10,7 @@ export const TOW_THINGS: ReadonlyArray<Placed> = [
 	{ id: "bucket", x: -17, z: -45 },
 	{ id: "lid", x: -30.5, z: -42, turn: 20 },
 	{ id: "crate", x: -17, z: -36, turn: 15 },
-	{ id: "chair", x: -60.5, z: -56.5, turn: 140 },
+	{ id: "chair", x: -61, z: -52, turn: 170 },
 	// The office. He eats at the counter.
 	{ id: "chair", x: -68, z: -35.5, turn: 190 },
 	{ id: "lunch tin", x: -73.5, y: 3.4, z: -38, turn: 70 },

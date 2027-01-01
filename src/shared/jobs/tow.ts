@@ -146,7 +146,9 @@ export const HOT_WIRE_SECONDS = 2.6;
 /** They need this much longer to get going when nobody has heard a thing. */
 export const HEAD_START = 5;
 /** Fast enough to go through the gate instead of up against it. */
-export const BREAKS_GATE = 15;
+export const BREAKS_GATE = 12;
+/** Leaning on it for this long does it as well. It is an old gate. */
+export const GIVES_AFTER = 0.7;
 
 const LEDGER: Record<Apprentice, Record<Manner, Clipping>> = {
 	hired: {

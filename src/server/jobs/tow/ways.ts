@@ -5,7 +5,7 @@ import { Scene } from "server/jobs/scene";
 import { box } from "server/world/JobProps";
 import { drawnSize, hasModel, wear } from "server/world/Kit";
 import { Glide } from "shared/glide";
-import { BREAKS_GATE } from "shared/jobs/tow";
+import { BREAKS_GATE, GIVES_AFTER } from "shared/jobs/tow";
 import { GATE, SHUTTER, SHUTTER_TOP, WINCH } from "shared/places/towyard";
 import { RemoteName } from "shared/remotes";
 
@@ -33,6 +33,8 @@ export class WaysOut {
 	private readonly leaves = new Array<Part>();
 	private readonly shutter: Part;
 	private height = 0;
+	/** Seconds somebody has stood with their bumper against the gate. */
+	private leaned = 0;
 
 	constructor(
 		private readonly scene: Scene,
@@ -82,9 +84,14 @@ export class WaysOut {
 			this.shutter.CanCollide = this.height < 7;
 		}
 		const { car } = this;
-		if (this.broken || !car.isDriven() || math.abs(car.speed()) < BREAKS_GATE) return;
+		if (this.broken || !car.isDriven()) return;
 		const { x, z } = car.where();
-		if (x > GATE.x0 && x < GATE.x1 && z < GATE.z1 && z > GATE.z0 - GIVES) this.smash();
+		if (x < GATE.x0 || x > GATE.x1 || z > GATE.z1 || z < GATE.z0 - GIVES) {
+			this.leaned = 0;
+			return;
+		}
+		this.leaned += seconds;
+		if (math.abs(car.speed()) >= BREAKS_GATE || this.leaned > GIVES_AFTER) this.smash();
 	}
 
 	/** Every plank flies its own way. Worked out once, and drawn by the driver's own screen. */

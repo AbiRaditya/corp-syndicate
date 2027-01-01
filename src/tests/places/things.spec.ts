@@ -67,9 +67,12 @@ describe("Things at Hale and Sons", () => {
 			for (const way of [toGate, toShutter]) {
 				let from = at;
 				for (const to of way) {
-					for (const thing of solidThings(TOW_THINGS))
-						if (!isOpen(from, to, [thing], 3))
-							throw `${thing.name} is in the way from ${from.x}, ${from.z}`;
+					// Small things as well: nobody wants to lose their run-up to a chair.
+					for (const thing of TOW_THINGS) {
+						const open = thing.y !== undefined || isOpen(from, to, [footprint(thing)], 3);
+						if (!open)
+							throw `${thing.id} at ${thing.x}, ${thing.z} is in the way from ${from.x}, ${from.z}`;
+					}
 					from = to;
 				}
 			}

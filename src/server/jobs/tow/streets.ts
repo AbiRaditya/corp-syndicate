@@ -39,6 +39,7 @@ import { Rect, Spot } from "shared/world/districtLayout";
 /** Where people wait who are not to be seen: in a car, for all anybody knows. Too far off for any camera in the streets. */
 export const PEN: Spot = { x: -345, z: -150 };
 const DOOR = { full: DOOR_HEIGHT, drops: DOOR_DROPS, stays: DOOR_STAYS, rises: DOOR_RISES };
+const NIGHT = Color3.fromRGB(34, 31, 40);
 const DIRT = Color3.fromRGB(116, 86, 60);
 const LOOKS = {
 	barrels: Color3.fromRGB(70, 92, 120),
@@ -90,6 +91,9 @@ export class Streets {
 	) {
 		const pen = box("Pen", new Vector3(24, 2, 24), scene.place(PEN, -1), { color: DIRT, solid: true }, level);
 		pen.Transparency = 1;
+		// The camera often hangs outside the last wall. There has to be a town under it.
+		const far = scene.place({ x: 0, z: -150 }, -2.7);
+		box("Beyond", new Vector3(560, 1, 520), far, { color: NIGHT, material: Enum.Material.Asphalt }, level);
 		this.buildBank();
 		for (const door of ["west", "east"] as const) this.buildDoor(door);
 		for (const topple of TOPPLES) this.stacks.set(topple.id, this.stack(topple));

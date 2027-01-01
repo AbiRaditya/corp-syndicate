@@ -5,6 +5,7 @@
  */
 
 import { CarLift } from "server/jobs/cross/carLift";
+import { hasTalent, isAt, JobErrands } from "server/jobs/errands";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
 import { raise } from "server/places/raise";
@@ -14,7 +15,6 @@ import { Guard } from "server/watch/Guard";
 import { drawCar } from "server/world/Dressing";
 import { Watch } from "server/watch/Watch";
 import { isUp } from "shared/combat/combatRules";
-import { Specialty } from "shared/family/familyTypes";
 import { inReach } from "shared/carry/carryRules";
 import { Aftermath, mannerOf, QUIET, Tally } from "shared/jobs/deeds";
 import {
@@ -103,13 +103,11 @@ export class CrossJob extends StagedJob<Stage> {
 	private feeling: Feeling = "enemy";
 	private runs: number | undefined;
 	private runsSince = 0;
-	private readonly sent = new Map<
-		string,
-		{ readonly to: High; readonly seconds: number; readonly does: () => void; since?: number }
-	>();
+	private readonly errands: JobErrands;
 
 	constructor(scene: Scene) {
 		super(scene, GARAGE);
+		this.errands = new JobErrands(scene);
 		this.surprise = SURPRISES[scene.twist % SURPRISES.size()];
 	}
 
@@ -282,9 +280,7 @@ export class CrossJob extends StagedJob<Stage> {
 	}
 
 	private at(body: Body, spot: High, reach = REACH): boolean {
-		const { fighters } = this.scene.on;
-		const here = { ...this.scene.spotOf(body), y: fighters.standingAt(body).y };
-		return inReach(here, spot, reach);
+		return isAt(this.scene, body, spot, reach);
 	}
 
 	private nico(): Guard | undefined {
@@ -592,54 +588,34 @@ export class CrossJob extends StagedJob<Stage> {
 
 	// ── What the crew is good at ───────────────────────────────────────────
 
-	private is(recruit: Body, specialty: Specialty): boolean {
-		return this.scene.on.families.recruitOf(this.scene.family, recruit.setup.id)?.specialty === specialty;
-	}
-
 	public pointed(recruit: Body, at: Spot): string | undefined {
 		const { scene } = this;
-		if (this.is(recruit, "fixer") && (scene.near(at, LIFT_SWITCH_UP, 10) || scene.near(at, LIFT_MIDDLE, 8))) {
+		if (
+			hasTalent(scene, recruit, "fixer") &&
+			(scene.near(at, LIFT_SWITCH_UP, 10) || scene.near(at, LIFT_MIDDLE, 8))
+		) {
 			const upstairs = (scene.on.fighters.standingAt(recruit).y ?? 0) > DECK / 2;
-			this.send(recruit, upstairs ? LIFT_SWITCH_UP : LIFT_SWITCH_DOWN, 1, () => this.lift.send());
+			this.errands.send(recruit, upstairs ? LIFT_SWITCH_UP : LIFT_SWITCH_DOWN, 1, () => this.lift.send());
 			return "I'll send it where you need it.";
 		}
-		if (this.is(recruit, "lookout") && scene.near(at, BACK_DOOR, 12)) {
-			this.send(recruit, { x: 71, z: -38 }, 1, () => scene.say(recruit.setup.name, "Stairs are clear, Boss."));
+		if (hasTalent(scene, recruit, "lookout") && scene.near(at, BACK_DOOR, 12)) {
+			this.errands.send(recruit, { x: 71, z: -38 }, 1, () =>
+				scene.say(recruit.setup.name, "Stairs are clear, Boss."),
+			);
 			return "I'll watch the stairs.";
 		}
 		return undefined;
 	}
 
-	private send(recruit: Body, to: High, seconds: number, does: () => void): void {
-		this.scene.on.crew.goHold(recruit.setup.id, this.scene.world(to), to.y ?? 0);
-		this.sent.set(recruit.setup.id, { to, seconds, does });
-	}
-
 	public reordered(recruit: Body): void {
-		this.sent.delete(recruit.setup.id);
-	}
-
-	private runErrands(): void {
-		const now = os.clock();
-		for (const [id, errand] of this.sent) {
-			const body = this.scene.on.fighters.get(id);
-			if (body === undefined || !isUp(body.fighter)) {
-				this.sent.delete(id);
-				continue;
-			}
-			if (!this.at(body, errand.to, 5)) continue;
-			errand.since ??= now;
-			if (now - errand.since < errand.seconds) continue;
-			this.sent.delete(id);
-			errand.does();
-		}
+		this.errands.drop(recruit);
 	}
 
 	// ── What the job service asks ──────────────────────────────────────────
 
 	public step(): void {
 		super.step();
-		this.runErrands();
+		this.errands.step();
 	}
 
 	public delivered(): void {

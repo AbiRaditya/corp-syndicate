@@ -5,10 +5,11 @@
  * canteen, where it belongs.
  */
 
+import { isAt } from "server/jobs/errands";
 import { CraneWalk } from "server/jobs/payroll/crane";
 import { buildCase, Lever } from "server/jobs/payroll/fittings";
 import { Getaway } from "server/jobs/payroll/getaway";
-import { isAt, Talents } from "server/jobs/payroll/talents";
+import { Talents } from "server/jobs/payroll/talents";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
 import { Actor } from "server/jobs/tuesday/actor";

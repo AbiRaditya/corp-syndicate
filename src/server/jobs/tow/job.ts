@@ -6,6 +6,7 @@
  */
 
 import { CAR_REACH, DriveCar, saloon } from "server/jobs/drive/car";
+import { hasTalent, JobErrands } from "server/jobs/errands";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
 import { Boxed, tuck } from "server/jobs/tow/boxed";
@@ -21,7 +22,6 @@ import { drawCar } from "server/world/Dressing";
 import { buildLowLever, lightSwitch } from "server/world/JobProps";
 import { isUp } from "shared/combat/combatRules";
 import { HuntEvent } from "shared/chase/hunt";
-import { Specialty } from "shared/family/familyTypes";
 import { Aftermath, mannerOf, QUIET, Tally } from "shared/jobs/deeds";
 import {
 	ALARMS,
@@ -102,6 +102,7 @@ export class TowJob extends StagedJob<Stage> {
 	private readonly surprise: Surprise;
 	private readonly plan;
 	private readonly looked = new Set<number>();
+	private readonly errands: JobErrands;
 	private duchess!: Duchess;
 	private magnet!: Magnet;
 	private streets!: Streets;
@@ -129,6 +130,7 @@ export class TowJob extends StagedJob<Stage> {
 	constructor(scene: Scene) {
 		super(scene, TOWYARD);
 		this.surprise = SURPRISES[scene.twist % SURPRISES.size()];
+		this.errands = new JobErrands(scene);
 		this.plan = planTow(scene.rng, STANDS.size());
 	}
 
@@ -326,10 +328,6 @@ export class TowJob extends StagedJob<Stage> {
 
 	private alarm(why: string): void {
 		this.scene.watch?.raise(why);
-	}
-
-	private is(recruit: Body, specialty: Specialty): boolean {
-		return this.scene.on.families.recruitOf(this.scene.family, recruit.setup.id)?.specialty === specialty;
 	}
 
 	private lookInside(here: Spot): Chore | undefined {
@@ -594,12 +592,12 @@ export class TowJob extends StagedJob<Stage> {
 
 	public pointed(recruit: Body, at: Spot): string | undefined {
 		const { scene } = this;
-		if (!this.ways.wound && this.is(recruit, "fixer") && scene.near(at, WINCH, 10)) {
-			this.send(recruit, WINCH, 2, () => this.wind());
+		if (!this.ways.wound && hasTalent(scene, recruit, "fixer") && scene.near(at, WINCH, 10)) {
+			this.errands.send(recruit, WINCH, 2, () => this.wind());
 			return "A winch? Turn your back for two seconds.";
 		}
-		if (!this.keys && !this.running && this.is(recruit, "lookout") && scene.near(at, KEYS, 10)) {
-			this.send(recruit, KEYS, 1.5, () => {
+		if (!this.keys && !this.running && hasTalent(scene, recruit, "lookout") && scene.near(at, KEYS, 10)) {
+			this.errands.send(recruit, KEYS, 1.5, () => {
 				this.keys = true;
 				scene.say(recruit.setup.name, "Got them. He labels everything.");
 			});
@@ -608,34 +606,8 @@ export class TowJob extends StagedJob<Stage> {
 		return undefined;
 	}
 
-	private readonly sent = new Map<
-		string,
-		{ readonly to: Spot; readonly seconds: number; readonly does: () => void; since?: number }
-	>();
-
-	private send(recruit: Body, to: Spot, seconds: number, does: () => void): void {
-		this.scene.on.crew.goHold(recruit.setup.id, this.scene.world(to), 0);
-		this.sent.set(recruit.setup.id, { to, seconds, does });
-	}
-
 	public reordered(recruit: Body): void {
-		this.sent.delete(recruit.setup.id);
-	}
-
-	private runErrands(now: number): void {
-		for (const [id, errand] of this.sent) {
-			const body = this.scene.on.fighters.get(id);
-			if (body === undefined || !isUp(body.fighter)) {
-				this.sent.delete(id);
-				continue;
-			}
-			if (!this.scene.near(this.scene.spotOf(body), errand.to, 5)) continue;
-			errand.since ??= now;
-			if (now - errand.since < errand.seconds) continue;
-			this.sent.delete(id);
-			errand.does();
-			this.scene.on.crew.recall(id);
-		}
+		this.errands.drop(recruit);
 	}
 
 	// ── While it runs ──────────────────────────────────────────────────────
@@ -655,7 +627,7 @@ export class TowJob extends StagedJob<Stage> {
 		super.step();
 		this.teddy?.step();
 		for (const rosa of this.rosas) rosa.step();
-		this.runErrands(now);
+		this.errands.step();
 		if (this.beat === "chase" || this.beat === "boxed" || this.beat === "home") return;
 		this.minding(seconds);
 	}

@@ -30,21 +30,24 @@ export interface Wagon {
 	readonly z1: number;
 }
 export const WAGONS: ReadonlyArray<Wagon> = [
-	{ name: "boxcar", z0: -88, z1: -48 },
-	{ name: "flatcar", z0: -43, z1: -1 },
+	{ name: "boxcar", z0: -100, z1: -60 },
+	{ name: "flatcar", z0: -56, z1: 0 },
 	{ name: "tank", z0: 4, z1: 38 },
-	{ name: "caboose", z0: 43, z1: 73 },
+	{ name: "caboose", z0: 42, z1: 72 },
 ];
-export const ENGINE_Z0 = -134;
+export const ENGINE_Z0 = -146;
 
-const DECK = -8;
+/** A floor to fight on, low enough for any bridge, and crates like stairs up to the roofs at both ends of it. */
+export const DECK = -8;
 export const PADS: ReadonlyArray<Pad> = [
-	{ id: "boxcar", wagon: 0, z0: -88, z1: -48, top: 0, wide: 4.2, lane: 0 },
-	{ id: "front crates", wagon: 1, z0: -43, z1: -37, top: -4, wide: 4.2, lane: 0 },
-	{ id: "deck", wagon: 1, z0: -37, z1: -7, top: DECK, wide: 4.2, lane: 2.4 },
-	{ id: "back crates", wagon: 1, z0: -7, z1: -1, top: -4, wide: 4.2, lane: 0 },
+	{ id: "boxcar", wagon: 0, z0: -100, z1: -60, top: 0, wide: 4.2, lane: 0 },
+	{ id: "front crates", wagon: 1, z0: -56, z1: -50, top: -2, wide: 4.2, lane: 0 },
+	{ id: "front step", wagon: 1, z0: -50, z1: -44, top: -5, wide: 4.2, lane: 0 },
+	{ id: "deck", wagon: 1, z0: -44, z1: -12, top: DECK, wide: 4.2, lane: 2.4 },
+	{ id: "back step", wagon: 1, z0: -12, z1: -6, top: -5, wide: 4.2, lane: 0 },
+	{ id: "back crates", wagon: 1, z0: -6, z1: 0, top: -2, wide: 4.2, lane: 0 },
 	{ id: "tank", wagon: 2, z0: 4, z1: 38, top: 0, wide: 2.2, lane: 0 },
-	{ id: "caboose", wagon: 3, z0: 43, z1: 73, top: 0, wide: 4.2, lane: 0 },
+	{ id: "caboose", wagon: 3, z0: 42, z1: 72, top: 0, wide: 4.2, lane: 0 },
 ];
 
 /** Cargo on the deck: cover to fight round. */
@@ -54,8 +57,8 @@ export const CARGO: ReadonlyArray<{
 	readonly z0: number;
 	readonly z1: number;
 }> = [
-	{ x0: -5, x1: -0.4, z0: -30, z1: -25 },
-	{ x0: -5, x1: -1.4, z0: -18, z1: -14 },
+	{ x0: -5, x1: -0.4, z0: -37, z1: -32 },
+	{ x0: -5, x1: -1.4, z0: -24, z1: -20 },
 ];
 
 /** The pad somebody is on, or the nearest one when they are in the air or hanging on. */

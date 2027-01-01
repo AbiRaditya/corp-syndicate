@@ -29,6 +29,21 @@ const LEAST = 0.2;
 const WIDE = 0.55;
 const SINKS = 6;
 
+/** The same metres as on every other sign. */
+const METRES = 1 / 3;
+const WORDS: Partial<Record<Sign, string>> = {
+	warns: "Here he comes!",
+	charges: "Here he comes!",
+	blocks: "In front!",
+	dazed: "Off the road!",
+	searches: "?",
+};
+
+/** Next to you or further on, where no mirror shows him. */
+function isBeside({ front, right }: Follower): boolean {
+	return front > 4 || math.abs(right) > math.max(9, -front * 1.4);
+}
+
 interface Face {
 	readonly frame: Frame;
 	readonly body: ReadonlyArray<Frame>;
@@ -159,30 +174,46 @@ export class MirrorHud {
 			face.word.Destroy();
 			this.faces.delete(id);
 		}
+		this.place(shown, dt);
 		let any = false;
-		for (const follower of shown) if (this.draw(follower, now, dt)) any = true;
+		for (const follower of shown) if (this.draw(follower, now)) any = true;
 		openScreen(this.gui, any);
 	}
 
-	private draw(follower: Follower, now: number, dt: number): boolean {
+	/** Where in the glass he belongs, and how big. Two of them never stand in each other. */
+	private place(shown: ReadonlyArray<Follower>, dt: number): void {
+		const ease = 1 - math.exp(-12 * dt);
+		const spots = shown.map((each) => {
+			const { front, right } = each;
+			const far = math.sqrt(front * front + right * right);
+			const size = math.clamp(FILLS / math.max(FILLS, far), LEAST, 1);
+			const across = math.clamp(right / math.max(7, -front * WIDE + 5), -1, 1);
+			return { face: this.faceOf(each), size, x: isBeside(each) ? (right < 0 ? 0.1 : 0.9) : 0.5 + across * 0.33 };
+		});
+		spots.sort((a, b) => a.x < b.x);
+		for (let i = 1; i < spots.size(); i++) {
+			const room = 0.07 + 0.13 * (spots[i].size + spots[i - 1].size);
+			const short = room - (spots[i].x - spots[i - 1].x);
+			if (short <= 0) continue;
+			spots[i].x = math.min(0.92, spots[i].x + short / 2);
+			spots[i - 1].x = math.max(0.08, spots[i].x - room);
+		}
+		for (const { face, size, x } of spots) {
+			face.x += (x - face.x) * ease;
+			face.size += (size - face.size) * ease;
+		}
+	}
+
+	private draw(follower: Follower, now: number): boolean {
 		const face = this.faceOf(follower);
 		const { front, right, sign, nerve } = follower;
 		const gone = sign === "gone";
 		face.goneAt = gone ? (face.goneAt ?? now) : undefined;
 		const since = face.goneAt !== undefined ? now - face.goneAt : 0;
-		const far = math.sqrt(front * front + right * right);
-		const behind = front < 4;
-		// Beside or in front of you he is at the edge of the glass.
-		const across = behind ? right / math.max(7, -front * WIDE + 5) : math.sign(right === 0 ? 1 : right) * 2;
-		const edge = math.abs(across) > 1;
-		const x = 0.5 + math.clamp(across, -1, 1) * 0.4;
-		const size = math.clamp(FILLS / math.max(FILLS, far), LEAST, 1);
-		const ease = 1 - math.exp(-12 * dt);
-		face.x += (x - face.x) * ease;
-		face.size += (size - face.size) * ease;
-		face.frame.Position = UDim2.fromScale(face.x, 0.5 + face.size * 0.48 + (gone ? since / SINKS : 0));
-		face.frame.Size = UDim2.fromScale(0, 0.28 + face.size * 0.6).add(UDim2.fromScale(1, 0));
-		const hidden = edge && !gone ? 0.35 : gone ? math.min(1, since / 2.5) : sign === "searches" ? 0.5 : 0;
+		const beside = isBeside(follower);
+		face.frame.Position = UDim2.fromScale(face.x, 0.5 + face.size * 0.46 + (gone ? since / SINKS : 0));
+		face.frame.Size = UDim2.fromScale(1, 0.26 + face.size * 0.58);
+		const hidden = gone ? math.min(1, since / 2.5) : sign === "searches" ? 0.55 : 0;
 		for (const part of face.body) part.BackgroundTransparency = hidden;
 		const coming = sign === "warns" || sign === "charges";
 		const lit = coming && (sign === "charges" || now % 0.16 < 0.1);
@@ -193,23 +224,12 @@ export class MirrorHud {
 			if (glow !== undefined) glow.Thickness = lit ? 3 + face.size * 3 : 0;
 		}
 		face.pips.forEach((pip, index) => (pip.BackgroundTransparency = index < nerve && !gone ? 0 : 0.85));
-		const arrow = edge ? (across > 0 ? " \u25B6" : "\u25C0 ") : "";
-		const side = (text: string) => (across > 0 ? text + arrow : arrow + text);
-		const word = gone
-			? since < 2.5
-				? "Gone!"
-				: ""
-			: coming
-				? side("Here he comes!")
-				: sign === "blocks"
-					? "In front!"
-					: sign === "searches"
-						? "?"
-						: sign === "dazed"
-							? "Off the road!"
-							: arrow;
-		face.word.Text = word;
+		const metres = `${math.floor(math.sqrt(front * front + right * right) * METRES + 0.5)} m`;
+		const arrow = beside ? (right < 0 ? "◀ " : " ▶") : "";
+		const text = WORDS[sign] ?? metres;
+		face.word.Text = gone ? (since < 2.5 ? "Gone!" : "") : right < 0 ? arrow + text : text + arrow;
 		face.word.TextColor3 = coming || sign === "blocks" ? Color3.fromRGB(255, 176, 130) : CREAM;
+		face.word.TextSize = coming ? 20 : 15;
 		face.word.Position = new UDim2(face.x, 0, 1, 2);
 		return since < 3;
 	}

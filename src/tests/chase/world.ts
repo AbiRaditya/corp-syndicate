@@ -92,7 +92,7 @@ export interface Report {
 	readonly dazed: number;
 	readonly deeds: Map<string, number>;
 	readonly crashes: number;
-	/** The mean gap to the nearest hunter, and the share of the time it was under 30 studs. */
+	/** The mean gap to the nearest hunter, and the share of the time it was under 42 studs. */
 	readonly gap: number;
 	readonly close: number;
 	/** The longest one of them stood still without wanting to. */
@@ -253,7 +253,7 @@ export function playChase(skill: Skill, seed: number, most = 150, slow = false):
 		gaps += nearest;
 		sped += you.real;
 		looks += 1;
-		if (nearest < 30) close += 1;
+		if (nearest < 42) close += 1;
 		if (slow && tick % 60 === 0) {
 			const where = ({ at, real, motion, pedals, order, trouble }: TestCar) => {
 				const { steer, gas, brake } = pedals;

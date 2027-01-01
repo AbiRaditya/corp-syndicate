@@ -121,16 +121,16 @@ export const NERVE = 4;
 const WEARS_OFF = 22;
 /** A trick only counts for whoever is near enough to fall for it. */
 const FALLS_FOR: Readonly<Record<Deed, number>> = { jump: 75, gate: 75, dropped: 0, slide: 42, shunt: 0 };
-/** The gap they like, bumper to bumper and a bit. */
-const HANGS_BACK = 17;
-const SPENT_BACK = 24;
+/** The gap they like, from middle to middle: behind the camera, so the mirror is where you see them until one comes. */
+const HANGS_BACK = 28;
+const SPENT_BACK = 36;
 
 const FIRST_CHARGE = 7;
 const WINDS_UP = 0.55;
-const CHARGES = 1.5;
-const CHARGE_GAIN = 12;
-const CHARGE_TOP = 47;
-const CHARGE_FROM: readonly [number, number] = [7, 27];
+const CHARGES = 2;
+const CHARGE_GAIN = 16;
+const CHARGE_TOP = 55;
+const CHARGE_FROM: readonly [number, number] = [9, 38];
 const CHARGE_REST = 5;
 /** Every hit taken, and every wall met, buys a little more peace. */
 const MERCY = 1.4;
@@ -150,7 +150,7 @@ const SLIDE_TURNS = math.rad(62);
 const SLIDE_WITHIN = 1.3;
 
 const STANDS = 3.5;
-const BOX_NEAR = 24;
+const BOX_NEAR = 26;
 const BOXED_SECONDS = 2.6;
 /** After this long they tire, a stud a second for every so many seconds. */
 const TIRES_AFTER = 55;
@@ -490,7 +490,7 @@ export class Hunt {
 		const yours = distance(seen.at, map.corners[corner]);
 		const behind = seenFrom(seen.at, seen.yaw, car.at).front < 0;
 		// Close behind, the same way round: then he is simply one of two.
-		if (gap < 34 && behind) {
+		if (gap < 42 && behind) {
 			mind.meets = undefined;
 			return undefined;
 		}

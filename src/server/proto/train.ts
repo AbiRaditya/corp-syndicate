@@ -31,9 +31,11 @@ const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
 
 const RIDE = 300;
+/** One at a time: the next one comes when the last is down, or has had this long. */
+const NEXT_AFTER = 24;
 const RIVALS = [
-	{ name: "Brakes", at: { x: 2, z: -34, y: -8 }, walksTo: { x: 2, z: -10 }, jacket: Color3.fromRGB(70, 74, 84) },
-	{ name: "Coupling", at: { x: 0, z: -58, y: 0 }, walksTo: { x: 0, z: -84 }, jacket: Color3.fromRGB(96, 70, 58) },
+	{ name: "Brakes", at: { x: 2, z: -40, y: -8 }, walksTo: { x: 2, z: -16 }, jacket: Color3.fromRGB(70, 74, 84) },
+	{ name: "Coupling", at: { x: 0, z: -68, y: 0 }, walksTo: { x: 0, z: -94 }, jacket: Color3.fromRGB(96, 70, 58) },
 	{ name: "Whistles", at: { x: 0, z: 60, y: 0 }, walksTo: { x: 0, z: 10 }, jacket: Color3.fromRGB(62, 84, 96) },
 ] as const;
 /** From grabbing the ladder to standing at the top of it. */
@@ -78,6 +80,9 @@ export class TrainTryOut implements Scenario {
 	private whistledFor = -1;
 	private readonly taken = new Map<string, Spot>();
 	private context: InputContext | undefined;
+	/** How many of them have joined in, and when the last one did. */
+	private joined = 0;
+	private joinedAt = 0;
 	public readonly log = new Array<string>();
 	public readonly counts = { fell: 0, beamBoss: 0, beamRivals: 0, jumps: 0 };
 	public spent = 0;
@@ -118,6 +123,7 @@ export class TrainTryOut implements Scenario {
 			);
 		}
 		scene.hire(RIVALS.map((each) => ({ ...each, weapon: "bat" as const })));
+		scene.keepCalm();
 		scene.say("Frankie", "I'll hold her steady. Jump across, Boss!");
 		this.beat = RunService.Heartbeat.Connect(() => this.frame());
 	}
@@ -292,7 +298,11 @@ export class TrainTryOut implements Scenario {
 		const here = { x: root.Position.X - originX, z: root.Position.Z - originZ };
 		const inAir = humanoid.FloorMaterial === Enum.Material.Air;
 		if (!inAir && os.clock() - rider.jumpedAt > 0.15) rider.lands = undefined;
-		const step = stepTo(here, root.Position.Y, goal.to);
+		// Still on the truck: across first, like the Boss.
+		const waits = here.x > 7;
+		const step = waits
+			? { to: this.aboardAt !== undefined ? { x: 2.5, z: here.z } : here, jump: here.x < TRUCK_X - 2.6 }
+			: stepTo(here, root.Position.Y, goal.to);
 		const to = rider.lands ?? step.to;
 		humanoid.MoveTo(new Vector3(originX + to.x, root.Position.Y, originZ + to.z));
 		if (!step.jump || inAir || os.clock() - rider.jumpedAt < 0.5) return;
@@ -387,6 +397,7 @@ export class TrainTryOut implements Scenario {
 
 	public step(): void {
 		const { scene } = this;
+		this.sendNext();
 		const boss = scene.boss();
 		if (boss === undefined || this.aboardAt !== undefined) return;
 		if (scene.spotOf(boss).x > 6) return;
@@ -400,6 +411,23 @@ export class TrainTryOut implements Scenario {
 			.get(RemoteName.Glide)!
 			.FireClient(scene.family.player, [{ thing: seen, after: 0.8, seconds: 7, way, slows: false }]);
 		task.delay(8, () => seen.Destroy());
+	}
+
+	private sendNext(): void {
+		const { scene, aboardAt } = this;
+		if (aboardAt === undefined || this.joined >= scene.rivals.size()) return;
+		const now = scene.now();
+		const last = scene.on.fighters.get(scene.rivals[this.joined - 1] ?? "")?.fighter;
+		const waits = this.joined > 0 && last !== undefined && isUp(last) && now - this.joinedAt < NEXT_AFTER;
+		if (waits || now - aboardAt < 0.6) return;
+		const id = scene.rivals[this.joined];
+		this.joined += 1;
+		this.joinedAt = now;
+		if (this.taken.has(id)) return;
+		scene.on.fighters.setEncounter(id, scene.stage.encounter);
+		const boss = scene.boss();
+		if (boss !== undefined) scene.on.crew.alert([id], scene.on.fighters.pointOf(boss));
+		if (this.joined > 1) scene.say("Lou", "Here comes another one!");
 	}
 
 	private standing(): number {
@@ -417,7 +445,7 @@ export class TrainTryOut implements Scenario {
 		return { key: "pin", label: "Pull the pin", seconds: 1, done: () => this.letGo() };
 	}
 	public exit(): Spot {
-		return { x: 0, z: -84 };
+		return { x: 0, z: -95 };
 	}
 	public task(): string {
 		if (this.aboardAt === undefined) return "Jump onto the flatcar";
@@ -429,7 +457,7 @@ export class TrainTryOut implements Scenario {
 		return this.letGoAt !== undefined && this.standing() === 0 ? 1 : 0;
 	}
 	public goal(): Goal | undefined {
-		if (this.aboardAt === undefined) return { at: { x: 2, z: -20 }, label: "The train" };
+		if (this.aboardAt === undefined) return { at: { x: 2, z: -28 }, label: "The train" };
 		if (this.letGoAt === undefined) return { at: PIN, label: "Coupling" };
 		return this.standing() === 0 ? { at: this.exit(), label: "Front" } : undefined;
 	}

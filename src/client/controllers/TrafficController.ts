@@ -84,7 +84,7 @@ function show(model: Model, state: CarState, seenAt: number, now: number): Shown
 	lamp.Face = Enum.NormalId.Front;
 	lamp.Range = 46;
 	lamp.Angle = 60;
-	lamp.Brightness = 2.4;
+	lamp.Brightness = 1.2;
 	lamp.Color = Color3.fromRGB(255, 238, 200);
 	lamp.Parent = middle;
 	const paint = model.FindFirstChild("CarBody", true);
@@ -120,7 +120,7 @@ function voice(shown: Shown, state: CarState): void {
 	}
 	shown.honks = state.sign === "warns";
 	smoke.Enabled = state.sign === "dazed" || state.sign === "gone";
-	lamp.Brightness = coming ? 7 : 2.4;
+	lamp.Brightness = coming ? 3.4 : 1.2;
 }
 
 export function startTraffic(): void {

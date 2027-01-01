@@ -127,6 +127,7 @@ const LOOKS_FROM = 2;
 /** The nose comes round slowly in the air, and quickly on the ground. */
 const AIR_TILTS = 6;
 
+let filtered: Array<Instance> | undefined;
 const below = new RaycastParams();
 below.FilterType = Enum.RaycastFilterType.Exclude;
 
@@ -182,6 +183,9 @@ export interface Ride {
 	readonly pace: number;
 	/** How fast it has fallen since it left the ground. */
 	readonly fall: number;
+	/** How high the level ground was that all of it stood on, and for how many steps more that is taken for granted. */
+	readonly level?: number;
+	readonly trust?: number;
 }
 
 export interface RideTune {
@@ -189,7 +193,12 @@ export interface RideTune {
 	readonly feel: Feel;
 	/** Without an engine only the floor moves it: this much, along its nose. */
 	readonly slope?: number;
+	/** Looks less often what its front and back wheels stand on, as long as the road is level. For cars there are many of. */
+	readonly trusts?: boolean;
 }
+
+/** On a level road the wheels look again after this many steps. */
+const TRUSTS = 5;
 
 /**
  * One step for anything on wheels, whoever presses the pedals. `own` is what the
@@ -200,14 +209,16 @@ export function stepCar(
 	own: Array<Instance>,
 	ride: Ride,
 	pedals: Pedals,
-	{ top, feel, slope }: RideTune,
+	{ top, feel, slope, trusts }: RideTune,
 ): Ride & { readonly impact: number; readonly grounded: boolean } {
 	const before = ride.motion;
 	const velocity = root.AssemblyLinearVelocity;
 	const flat = velocity.mul(FLAT);
 	const off = flat.Magnitude > 0.5 ? wrapAngle(yawTowards(flat) - before.yaw) : 0;
 	const { motion, impact } = bump(before, flat.Magnitude, off);
-	below.FilterDescendantsInstances = own;
+	// Asking for it costs more than the ray itself.
+	if (own !== filtered) below.FilterDescendantsInstances = own;
+	filtered = own;
 	const ground = Workspace.Raycast(root.Position, new Vector3(0, -REACHES, 0), below);
 	const solid = ground !== undefined && ground.Normal.Y > STEEPEST;
 	const near = solid && ground.Distance < RIDE + SPRING;
@@ -229,8 +240,17 @@ export function stepCar(
 	let kick = math.min(8, impact * ROCKS);
 	let { sag, pace } = ride;
 	let grounded = false;
+	let level: number | undefined;
+	let trust = 0;
 	if (solid) {
-		const rise = slopeUnder(root, ground.Position.Y);
+		const flat = trusts === true && ground.Normal.Y > 0.9999;
+		const same = flat && ride.level !== undefined && math.abs(ground.Position.Y - ride.level) < 0.01;
+		const known = same && (ride.trust ?? 0) > 0;
+		const rise = known ? { steep: 0, floor: ground.Position.Y } : slopeUnder(root, ground.Position.Y);
+		if (flat && math.abs(rise.steep) < 0.001) {
+			level = ground.Position.Y;
+			trust = known ? ride.trust! - 1 : TRUSTS;
+		}
 		const side = -right.Dot(ground.Normal) / ground.Normal.Y;
 		const climb = rise.steep * way.Dot(heading) + side * way.Dot(right);
 		if (near && up < climb + TAKES_OFF) {
@@ -267,7 +287,7 @@ export function stepCar(
 	const wanted = CFrame.fromMatrix(new Vector3(), along.Cross(normal), normal, along.mul(-1)).mul(sway);
 	const [axis, angle] = wanted.mul(root.CFrame.Rotation.Inverse()).ToAxisAngle();
 	root.AssemblyAngularVelocity = axis.mul(math.clamp(angle * (grounded ? TILTS : AIR_TILTS), -TURN_MOST, TURN_MOST));
-	return { motion: { ...after, speed }, sag, pace, fall: fell, impact, grounded };
+	return { motion: { ...after, speed }, sag, pace, fall: fell, level, trust, impact, grounded };
 }
 
 /** A knock that is due: both screens feel it in the very same step. */

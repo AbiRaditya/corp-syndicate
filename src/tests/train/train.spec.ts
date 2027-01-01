@@ -147,7 +147,7 @@ describe("The way over the wagons", () => {
 			expect(math.abs(hang.x)).toBeGreaterThan(5);
 			expect(PADS[padAt(top.z)].top).toBe(height);
 			expect(WAGONS.some(({ z0, z1 }) => top.z > z0 && top.z < z1)).toBe(true);
-			expect(math.abs(top.z - z)).toBeLessThan(25);
+			expect(math.abs(top.z - z)).toBeLessThan(30);
 		}
 	});
 });

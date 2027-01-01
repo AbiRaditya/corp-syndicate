@@ -16,11 +16,13 @@ import {
 	TRAIN_TAG,
 	WAGON_INDEX,
 } from "shared/train/marks";
-import { isHit, RAILS, WARNS } from "shared/train/wagons";
+import { FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
+import { HEADROOM, isHit, RAILS, WARNS } from "shared/train/wagons";
 
 const CollectionService = game.GetService("CollectionService");
 const Lighting = game.GetService("Lighting");
 const Players = game.GetService("Players");
+const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const RunService = game.GetService("RunService");
 const Workspace = game.GetService("Workspace");
 
@@ -32,9 +34,12 @@ const VIEW_LEANS = math.rad(1.6);
 /** Wheels over a joint in the rails, this many studs apart. */
 const JOINTS = 46;
 const LAST = 3;
+/** How long before a beam the camera begins to sink, and how high it may be under one. */
+const DIPS = 0.55;
+const UNDER_BEAM = HEADROOM - 1.3;
 /** Free sounds from the library. */
-const RUMBLE = "rbxassetid://9114222297";
-const WHISTLE = "rbxassetid://9112780112";
+const RUMBLE = "";
+const WHISTLE = "rbxassetid://9119628070";
 
 interface Seen {
 	readonly model: Model;
@@ -59,7 +64,10 @@ class Ride {
 	private whistled = -1;
 	private passed = -1;
 	private dark = 0;
+	/** How dark it was made last. */
+	private shown = -1;
 	private flatUntil = 0;
+	private lies = false;
 	private jolted = 0;
 	/** What it costs, for whoever measures. */
 	public spent = 0;
@@ -82,7 +90,7 @@ class Ride {
 		this.rumble.Play();
 		this.smoke();
 		this.dust = this.streaks();
-		for (const z of [-82, -54, -37, -8, 10, 32]) this.spark(z);
+		for (const z of [-94, -66, -50, -6, 10, 32]) this.spark(z);
 	}
 
 	private keep<T extends Instance>(each: T): T {
@@ -127,7 +135,7 @@ class Ride {
 		smoke.Color = new ColorSequence(Color3.fromRGB(84, 80, 84));
 		smoke.Acceleration = new Vector3(0, 3.4, 0);
 		smoke.SpreadAngle = new Vector2(3, 3);
-		smoke.Parent = this.holder(new Vector3(0, 5, -126));
+		smoke.Parent = this.holder(new Vector3(0, 5, -138));
 	}
 
 	/** Dust and cinders on the wind, past the camera. */
@@ -207,6 +215,8 @@ class Ride {
 		const lean = leanAt(gone);
 		const letGo = this.folder.GetAttribute(LET_GO) as number | undefined;
 		for (const { model, index, rest } of this.wagons) {
+			// Every other frame is often enough for something this slow, unless it is leaving.
+			if (index % 2 !== this.frames % 2 && !(index === LAST && letGo !== undefined)) continue;
 			const beat = (gone + index * 46) / JOINTS;
 			const knock = math.exp(-((beat % 1) * 9)) * LIFTS;
 			const roll = math.sin(now * 2.3 + index * 1.7) * ROLLS - lean * LEANS * 0.4;
@@ -221,10 +231,12 @@ class Ride {
 	private weather(eye: Vector3): void {
 		const { ambient, outdoor, exposure } = this.light;
 		const deep = this.dark;
+		this.dust.Position = this.origin.add(new Vector3(eye.X, eye.Y + 1, eye.Z - 52));
+		if (deep === this.shown) return;
+		this.shown = deep;
 		Lighting.Ambient = ambient.Lerp(Color3.fromRGB(38, 34, 40), deep);
 		Lighting.OutdoorAmbient = outdoor.Lerp(Color3.fromRGB(34, 31, 38), deep);
 		Lighting.ExposureCompensation = exposure - 0.35 * deep;
-		this.dust.Position = this.origin.add(new Vector3(eye.X, eye.Y + 1, eye.Z - 52));
 		this.rumble.Volume = 0.45 + 0.5 * deep;
 		this.rumble.PlaybackSpeed = 1 + 0.12 * deep;
 	}
@@ -249,9 +261,28 @@ class Ride {
 		if ((action?.GetState() as unknown) === true && bridge !== undefined && bridge.seconds < 1.6)
 			this.flatUntil = now + bridge.seconds + 0.3;
 		const flat = now < this.flatUntil;
+		// Your own body goes down at once. The server says the same a moment later.
+		const record = ReplicatedStorage.FindFirstChild(FIGHTERS_FOLDER)?.FindFirstChild(`boss:${player.UserId}`);
+		if (record !== undefined && flat !== this.lies) record.SetAttribute(FighterAttribute.Mood, flat ? "flat" : "");
+		this.lies = flat;
 		const counts = bridge !== undefined && bridge.seconds > -0.05 && (flat || isHit(root.Position.Y, false));
 		this.hud.show(counts ? math.max(0, bridge.seconds) : undefined, WARNS, flat);
 	}
+	/** The camera goes under a bridge as well, and not through it. */
+	private dip(camera: Camera, now: number): void {
+		const at = camera.CFrame.Position.sub(this.origin);
+		let low = 0;
+		for (const thing of this.line.things) {
+			if (thing.kind !== "bridge") continue;
+			const seconds = secondsTo(this.line, thing, at.Z, now);
+			low = math.max(low, 1 - math.max(0, seconds, -seconds - 0.1) / DIPS);
+		}
+		const over = at.Y - UNDER_BEAM;
+		if (low <= 0 || over <= 0) return;
+		const eased = low * low * (3 - 2 * low);
+		camera.CFrame = camera.CFrame.add(new Vector3(0, -over * math.min(1, eased * 1.6), 0));
+	}
+
 	/** After the camera: a little of the curve, a little of the track. */
 	public view(camera: Camera): void {
 		if (isCalm()) return;
@@ -261,6 +292,7 @@ class Ride {
 		const jolt = math.max(0, 0.25 - (now - this.jolted)) * 0.5;
 		const turn = CFrame.Angles(math.sin(now * 61) * jolt * 0.1, 0, -leanAt(gone) * VIEW_LEANS);
 		camera.CFrame = camera.CFrame.mul(new CFrame(0, -knock, 0)).mul(turn);
+		this.dip(camera, now);
 	}
 }
 

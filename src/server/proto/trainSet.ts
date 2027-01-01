@@ -2,7 +2,7 @@
 
 import { box } from "server/world/JobProps";
 import { RIDE_SECONDS, RIDE_SEED, RIDE_STARTED, TRAIN_TAG, WAGON_INDEX, WAGON_TAG } from "shared/train/marks";
-import { CARGO, ENGINE_Z0, HALF_WIDE, PADS, RAILS, WAGONS } from "shared/train/wagons";
+import { CARGO, DECK, ENGINE_Z0, HALF_WIDE, PADS, RAILS, WAGONS } from "shared/train/wagons";
 
 const Workspace = game.GetService("Workspace");
 const M = Enum.Material;
@@ -16,9 +16,8 @@ const PAINTS = [
 const ROOF = Color3.fromRGB(104, 100, 102);
 const CRATE = Color3.fromRGB(166, 126, 80);
 
-export const TRUCK_X = 14.2;
-export const TRUCK_Z = -22;
-const DECK = -8;
+export const TRUCK_X = 13.4;
+export const TRUCK_Z = -28;
 
 interface TrainSet {
 	readonly folder: Folder;
@@ -58,8 +57,9 @@ export function buildTrain(origin: Vector3, seed: number, seconds: number): Trai
 		if (wagon === 3) last.push(part);
 	});
 	// Crates are as deep as they are high, or somebody could get under them.
-	for (const { z0, z1, id } of PADS)
-		if (id === "front crates" || id === "back crates") solid(new Vector3(10, 4, z1 - z0), 0, -6, (z0 + z1) / 2);
+	const crates = PADS.filter(({ top, wagon }) => wagon === 1 && top > DECK);
+	for (const { z0, z1, top } of crates)
+		solid(new Vector3(10, top - DECK, z1 - z0), 0, (top + DECK) / 2, (z0 + z1) / 2);
 	for (const { x0, x1, z0, z1 } of CARGO)
 		solid(new Vector3(x1 - x0, 4.5, z1 - z0), (x0 + x1) / 2, DECK + 2.25, (z0 + z1) / 2);
 
@@ -75,9 +75,16 @@ export function buildTrain(origin: Vector3, seed: number, seconds: number): Trai
 		see(new Vector3(1.2, 1, 3.4), 0, RAILS + 3.2, z1 + 1.6, IRON, M.Metal);
 		if (name === "flatcar") {
 			see(new Vector3(10, 1, long), 0, DECK - 0.5, middle, Color3.fromRGB(122, 88, 60), M.WoodPlanks);
-			for (const pad of PADS.filter(({ id }) => id === "front crates" || id === "back crates")) {
+			for (const { z0: a, z1: b, top } of crates) {
 				for (const x of [-2.55, 2.55])
-					see(new Vector3(4.8, 4, pad.z1 - pad.z0), x, -6, (pad.z0 + pad.z1) / 2, CRATE, M.WoodPlanks);
+					see(
+						new Vector3(4.8, top - DECK, b - a - 0.2),
+						x,
+						(top + DECK) / 2,
+						(a + b) / 2,
+						CRATE,
+						M.WoodPlanks,
+					);
 			}
 			for (const { x0, x1, z0: a, z1: b } of CARGO)
 				see(new Vector3(x1 - x0, 4.5, b - a), (x0 + x1) / 2, DECK + 2.25, (a + b) / 2, CRATE, M.WoodPlanks);
@@ -105,15 +112,15 @@ export function buildTrain(origin: Vector3, seed: number, seconds: number): Trai
 						"Rung",
 						new Vector3(0.3, 0.25, 1.8),
 						at(x, y, z),
-						{ color: Color3.fromRGB(206, 200, 188) },
+						{ color: Color3.fromRGB(128, 122, 112) },
 						folder,
 					);
 			}
 		}
 	}
-	const see = wagonOf(4, (ENGINE_Z0 - 92) / 2);
+	const see = wagonOf(4, ENGINE_Z0 + 21);
 	see(new Vector3(9, 8, 36), 0, -5, ENGINE_Z0 + 20, Color3.fromRGB(48, 50, 58), M.Metal);
-	see(new Vector3(10, 11, 9), 0, -4, -97, Color3.fromRGB(56, 58, 66), M.Metal);
+	see(new Vector3(10, 11, 9), 0, -4, ENGINE_Z0 + 37, Color3.fromRGB(56, 58, 66), M.Metal);
 	const stack = see(new Vector3(5, 3, 3), 0, 1, ENGINE_Z0 + 8, IRON, M.Metal);
 	stack.Shape = Enum.PartType.Cylinder;
 	stack.CFrame = new CFrame(at(0, 1, ENGINE_Z0 + 8)).mul(CFrame.Angles(0, 0, math.pi / 2));

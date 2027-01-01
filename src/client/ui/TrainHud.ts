@@ -54,7 +54,7 @@ export class TrainHud {
 		edged(this.key);
 		this.arrows = [0.09, 0.91].map((x) => {
 			const arrow = words(button, "Arrow", 24, HEADING);
-			arrow.Text = "\u25BC";
+			arrow.Text = "▼";
 			arrow.AnchorPoint = new Vector2(0.5, 0.5);
 			arrow.Size = UDim2.fromOffset(28, 28);
 			arrow.Position = UDim2.fromScale(x, 0.5);

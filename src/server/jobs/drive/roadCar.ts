@@ -12,6 +12,7 @@ import { ahead, Box, carBox, overlap } from "shared/chase/boxes";
 import { CarState, ROAD_CAR_ID, ROAD_CAR_TAG, Sign } from "shared/chase/wire";
 import { Feel, Pedals, PLAIN, STANDING_CAR, yawTowards } from "shared/sim/carMotion";
 import { Ride, stepCar } from "shared/sim/driving";
+import { DECOR } from "shared/sim/sight";
 import { Spot } from "shared/world/districtLayout";
 
 const PhysicsService = game.GetService("PhysicsService");
@@ -29,6 +30,8 @@ const GIVES = 14;
 const MOST_GIVEN = 26;
 
 const moving = new Set<RoadCar>();
+/** Their bodies cannot be stood on, so there is nothing to leave out. */
+const NOBODY = new Array<Instance>();
 let started = false;
 
 function start(): void {
@@ -71,7 +74,10 @@ export class RoadCar {
 		this.id = lastId;
 		const place = scene.place(at);
 		this.model = shape(CFrame.lookAt(place, place.add(new Vector3(0, 0, -1))));
+		// Never glass: whoever is after you should be seen, in front of your own car as well.
+		this.model.RemoveTag(DECOR);
 		for (const part of this.model.GetDescendants()) {
+			part.RemoveTag(DECOR);
 			if (!part.IsA("BasePart")) continue;
 			part.Anchored = true;
 			part.CanCollide = false;
@@ -166,7 +172,7 @@ export class RoadCar {
 	/** Inside the simulation: sixty times a second, and nothing but motion. */
 	public step(): void {
 		const { shell, feel } = this;
-		const after = stepCar(shell, [shell], this.ride, this.pedals, { top: this.top, feel });
+		const after = stepCar(shell, NOBODY, this.ride, this.pedals, { top: this.top, feel, trusts: true });
 		this.ride = after;
 		this.grounded = after.grounded;
 		this.hardest = math.max(this.hardest, after.impact);

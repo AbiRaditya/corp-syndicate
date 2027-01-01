@@ -71,6 +71,8 @@ export class Scenery {
 	private readonly frames = new Array<CFrame>();
 	private readonly away = new Set<Item>();
 	private tick = 0;
+	private passed = 0;
+	private began = 0;
 
 	constructor(
 		private readonly origin: Vector3,
@@ -364,11 +366,27 @@ export class Scenery {
 	}
 
 	private stepEvents(line: Line, now: number, gone: number): void {
-		const near = (kind: Thing["kind"]) =>
-			line.things.filter((thing) => {
+		// In order along the track, so whatever has gone by need not be looked at again.
+		if (line.startedAt !== this.began) {
+			this.began = line.startedAt;
+			this.passed = 0;
+		}
+		while (this.passed < line.things.size()) {
+			const { at, long } = line.things[this.passed];
+			if (placeOf(line, at, now) - long < 170) break;
+			this.passed += 1;
+		}
+		const near = (kind: Thing["kind"]) => {
+			const out = new Array<Thing>();
+			for (let i = this.passed; i < line.things.size(); i++) {
+				const thing = line.things[i];
 				const at = placeOf(line, thing.at, now);
-				return thing.kind === kind && at > -AHEAD && at - thing.long < 170;
-			});
+				// Signals stand a little before what they warn of, so the list is only nearly in order.
+				if (at < -AHEAD - 200) break;
+				if (thing.kind === kind && at > -AHEAD && at - thing.long < 170) out.push(thing);
+			}
+			return out;
+		};
 		for (const [kind, pool] of [
 			["bridge", this.bridges],
 			["signal", this.signals],

@@ -6,7 +6,7 @@
 import { Point } from "shared/carry/carryRules";
 import { attackAllowed } from "shared/combat/zones";
 import { Rect } from "shared/world/districtLayout";
-import { FACTORY_BOUNDS, FACTORY_PLACEMENTS } from "shared/world/factoryLayout";
+import { FACTORY_PLACEMENTS } from "shared/world/factoryLayout";
 import { Placement, privatePlaces, toLocal } from "shared/world/worldMap";
 
 const HOMES = privatePlaces(2400);
@@ -14,6 +14,8 @@ const ARENAS = privatePlaces(-2700);
 const STRIP: Placement = { originX: 0, originZ: 0 };
 
 export const SITES: ReadonlyArray<Placement> = [...HOMES, ...FACTORY_PLACEMENTS, ...ARENAS, STRIP];
+/** A job may be as big as this: whole streets, or a train. The next family is far beyond it. */
+export const JOB_BOUNDS: Rect = { x0: -200, x1: 200, z0: -420, z1: 200 };
 export const STRIP_SITE = SITES.size() - 1;
 
 /** This family's own district, there only while they are visiting it. */
@@ -43,5 +45,5 @@ export function fightAllowed(site: number, from: Point, to: Point): boolean {
 	if (site === STRIP_SITE) return false;
 	const a = toLocal(SITES[site], from);
 	const b = toLocal(SITES[site], to);
-	return isDistrict(site) ? attackAllowed(a, b) : within(FACTORY_BOUNDS, a) && within(FACTORY_BOUNDS, b);
+	return isDistrict(site) ? attackAllowed(a, b) : within(JOB_BOUNDS, a) && within(JOB_BOUNDS, b);
 }

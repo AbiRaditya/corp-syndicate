@@ -22,7 +22,7 @@ import {
 	STREETS,
 	TOPPLES,
 	WAY_OUT,
-} from "shared/proto/chaseLayout";
+} from "shared/places/towyard";
 import { bump, drive, Motion, Pedals, PLAIN, STANDING_CAR, wayOf, wrapAngle, yawTowards } from "shared/sim/carMotion";
 import { shoved } from "shared/sim/shove";
 import { Rng } from "shared/rng";

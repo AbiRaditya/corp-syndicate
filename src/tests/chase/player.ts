@@ -8,7 +8,7 @@ import { ahead, seenFrom } from "shared/chase/boxes";
 import { cornerAhead, exitsOf, nearestStreet } from "shared/chase/streets";
 import { Manner, takeWheel, Trouble } from "shared/chase/wheelman";
 import { distance } from "shared/carry/carryRules";
-import { CHASE_WALLS, DEPOT, LOT, STREETS, TOPPLES } from "shared/proto/chaseLayout";
+import { CHASE_WALLS, DEPOT, LOT, STREETS, TOPPLES } from "shared/places/towyard";
 import { Motion, Pedals } from "shared/sim/carMotion";
 import { Rng } from "shared/rng";
 import { Rect, Spot } from "shared/world/districtLayout";

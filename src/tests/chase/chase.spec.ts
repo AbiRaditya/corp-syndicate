@@ -16,10 +16,9 @@ import {
 	HOME,
 	HUNTERS,
 	SCRAP,
-	START,
 	STREETS,
 	TOPPLES,
-} from "shared/proto/chaseLayout";
+} from "shared/places/towyard";
 import { Motion, STANDING_CAR } from "shared/sim/carMotion";
 import { shoved } from "shared/sim/shove";
 import { Rng } from "shared/rng";
@@ -67,7 +66,7 @@ describe("The streets of the try-out", () => {
 			const walls = CHASE_WALLS.filter((wall) => wall !== CHASE_WALLS[0]);
 			expect(isOpen(STREETS.corners[from], STREETS.corners[to], walls, width / 2 - 0.6)).toBe(true);
 		}
-		for (const spot of [START, CAR_AT, HOME, ...HUNTERS.map(({ at }) => at)])
+		for (const spot of [CAR_AT, HOME, ...HUNTERS.map(({ at }) => at)])
 			expect(clearOf(spot.x, spot.z, 2)).toBe(true);
 		for (const { post } of TOPPLES) {
 			expect(post.x > CHASE_BOUNDS.x0 && post.x < CHASE_BOUNDS.x1).toBe(true);

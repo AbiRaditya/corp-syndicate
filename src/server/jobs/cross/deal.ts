@@ -70,6 +70,12 @@ const BROKER = "The broker, on both phones";
 const LEDGER = "the ledger";
 const REACH = 6;
 const WIDE_REACH = 9;
+const OUR_PAINT = Color3.fromRGB(96, 34, 40);
+/** Past the garage, and round the corner. */
+const AWAY: ReadonlyArray<Vector3> = [new Vector3(65, 0.05, -14), new Vector3(-90, 0.05, -14)];
+const AWAY_SPEED = 24;
+/** Nobody is seen here while the car drives off. */
+const IN_THE_CAR: Spot = { x: 60, z: -138 };
 const NICOS_PAINT = Color3.fromRGB(46, 92, 96);
 const JACKETS = [Color3.fromRGB(54, 58, 72), Color3.fromRGB(72, 54, 58), Color3.fromRGB(60, 66, 58)];
 /** Left of the trunk lies the money, right of it yesterday's paper. */
@@ -85,6 +91,7 @@ export class CrossJob extends StagedJob<Stage> {
 	public readonly crewFetches = true;
 	private readonly surprise: Surprise;
 	private lift!: CarLift;
+	private car!: Model;
 	private watch: Watch | undefined;
 	private beatEvery: RBXScriptConnection | undefined;
 	private brought: Brought = "nothing";
@@ -165,6 +172,11 @@ export class CrossJob extends StagedJob<Stage> {
 		const car = drawCar(CFrame.lookAt(at, at.add(new Vector3(-1, 0, 0))), NICOS_PAINT, "car/coupe");
 		car.Name = "NicosCar";
 		car.Parent = level;
+		const street = scene.place({ x: AWAY[0].X, z: AWAY[0].Z }, AWAY[0].Y);
+		this.car = drawCar(CFrame.lookAt(street, street.add(Vector3.xAxis)), OUR_PAINT);
+		// It is drawn with its nose behind it, and drives the other way.
+		this.car.WorldPivot = CFrame.lookAt(street, street.sub(Vector3.xAxis));
+		this.car.Parent = level;
 		this.beatEvery = RunService.Heartbeat.Connect((seconds) => this.lift.frame(seconds));
 		return level;
 	}
@@ -182,6 +194,59 @@ export class CrossJob extends StagedJob<Stage> {
 			onLoud: () => this.fallOut(),
 		});
 		this.go("pack");
+	}
+
+	public overture(over: () => void): void {
+		const { scene } = this;
+		const boss = scene.boss()?.model;
+		const nico = this.nico()?.body()?.model;
+		if (boss === undefined || nico === undefined) {
+			over();
+			return;
+		}
+		const looking = (at: Vector3) => CFrame.lookAt(at, at.add(new Vector3(0, 0, 1)));
+		scene.on.cinematics.play(
+			"cross arrival",
+			{ player: scene.family.player },
+			{
+				places: {
+					front: looking(scene.place(DRIVE_IN)),
+					marks: looking(scene.place({ x: -1, z: HIS_MARK.z }, DECK)),
+				},
+				cast: { boss, nico },
+				words: {},
+			},
+			over,
+		);
+	}
+
+	public finale(over: () => void): void {
+		const { scene } = this;
+		const boss = scene.boss();
+		if (boss === undefined) {
+			over();
+			return;
+		}
+		for (const body of [boss, ...scene.crew()])
+			if (isUp(body.fighter)) scene.on.fighters.place(body.setup.id, scene.world(IN_THE_CAR));
+		scene.send(this.car, AWAY, AWAY_SPEED);
+		const street = scene.place({ x: 24, z: -14 });
+		const friend = this.feeling === "friend";
+		scene.on.cinematics.play(
+			"cross getaway",
+			{ player: scene.family.player },
+			{
+				places: { street: CFrame.lookAt(street, street.sub(Vector3.xAxis)) },
+				cast: { car: this.car },
+				words: {
+					who: friend ? NICO.name : BROKER,
+					last: friend
+						? "Hey! You dropped your hat! ...Keep it. I mean, I'll keep it. We'll talk!"
+						: "Hello? Yes, still available. You're my only buyer, friend.",
+				},
+			},
+			over,
+		);
 	}
 
 	public onStage(): void {

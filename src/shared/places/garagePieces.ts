@@ -17,7 +17,6 @@ PARKED.forEach(({ at, turn }, index) => {
 		{ paint: COATS[index % COATS.size()], shadow: true },
 	);
 });
-s.stand("car/sedan", "W", [59.3, 70.7], [-16.2, -10.8], [0, 5.2], { paint: "toolRed", shadow: true });
 
 // The crown: five points of light on a frame, over the street side of the deck.
 for (const x of [-12, 12]) s.put("CrownLeg", "iron", [x - 0.5, x + 0.5], [-35, -34], [DECK, DECK + 12]);

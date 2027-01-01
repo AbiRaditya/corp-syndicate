@@ -31,6 +31,90 @@ export const CINEMATICS = {
 			{ kind: "fade", at: 8.2, to: "black", seconds: 0.35 },
 		],
 	}),
+	/** In front of the fence, with Rosa, who would rather do it herself. */
+	"tow arrival": cinematic({
+		roles: ["boss", "rosa"],
+		/** The sign over the fence, looking at the street, and the crane, looking at the gate. */
+		places: ["sign", "crane"],
+		words: [],
+		shots: [
+			{ on: "sign", eye: [20, 7, 17], aim: [-4, 9, 0], to: { eye: [13, 7.5, 15] }, seconds: 2.7, view: 62 },
+			{ on: "rosa", eye: [1.3, 1.5, 3.8], view: 46, seconds: 3.1 },
+			{ on: "crane", eye: [20, 24, 30], aim: [-4, 6, -14], to: { eye: [14, 22, 27] }, seconds: 2.7, view: 64 },
+		],
+		cues: [
+			{ kind: "fade", at: 0, to: "black", seconds: 0 },
+			{ kind: "fade", at: 0.1, to: "clear", seconds: 0.5 },
+			{ kind: "title", at: 0.5, text: "Hale & Sons Towing", under: "Closed since six", seconds: 2.1 },
+			{ kind: "face", at: 2.7, who: "rosa", feels: "worried", looks: "boss" },
+			{
+				kind: "line",
+				at: 2.8,
+				who: "Rosa",
+				by: "rosa",
+				text: "They towed her with me standing right next to her.",
+				seconds: 2.9,
+			},
+			{ kind: "line", at: 5.9, who: "Rosa", by: "rosa", text: "Mind the dog. She's the nice one.", seconds: 2.4 },
+			{ kind: "fade", at: 8.2, to: "black", seconds: 0.3 },
+		],
+	}),
+	/** Home, with one more scratch than before. */
+	"tow home": cinematic({
+		roles: ["rosa"],
+		/** In front of her garage, looking at the street. */
+		places: ["garage"],
+		words: ["last"],
+		shots: [
+			{ on: "garage", eye: [-14, 6, 13], aim: [2, 3, 0], to: { eye: [-10, 5, 12] }, seconds: 1.8, view: 58 },
+			{ on: "rosa", eye: [-1.3, 1.5, 3.8], view: 46, seconds: 2.8 },
+		],
+		cues: [
+			{ kind: "face", at: 1.6, who: "rosa", feels: "smirk" },
+			{ kind: "line", at: 0.5, who: "Rosa", by: "rosa", text: "{last}", seconds: 3.7 },
+			{ kind: "fade", at: 4.2, to: "black", seconds: 0.4 },
+		],
+	}),
+	/** Two phones, one ledger, and a crown made of light. */
+	"cross arrival": cinematic({
+		roles: ["boss", "nico"],
+		/** The front of the garage, looking at the street, and the two marks of chalk, looking at the crown. */
+		places: ["front", "marks"],
+		words: [],
+		shots: [
+			{ on: "front", eye: [34, 8, 21], aim: [6, 20, -6], to: { eye: [28, 9, 19] }, seconds: 2.8, view: 66 },
+			{ on: "nico", eye: [1.2, 1.5, 3.9], view: 46, seconds: 3 },
+			{ on: "marks", eye: [-16, 8, -18], aim: [2, 3, 4], to: { eye: [-12, 7, -17] }, seconds: 2.6, view: 62 },
+		],
+		cues: [
+			{ kind: "fade", at: 0, to: "black", seconds: 0 },
+			{ kind: "fade", at: 0.1, to: "clear", seconds: 0.5 },
+			{ kind: "title", at: 0.5, text: "The Crown Garage", under: "Top deck, a quarter to one", seconds: 2.2 },
+			{ kind: "line", at: 2.9, who: "Nico", by: "nico", text: "He's late. I like him already.", seconds: 2.7 },
+			{
+				kind: "line",
+				at: 5.9,
+				who: "The broker",
+				text: "You're my only buyer, friend. Both of you.",
+				seconds: 2.4,
+			},
+			{ kind: "fade", at: 8.1, to: "black", seconds: 0.3 },
+		],
+	}),
+	"cross getaway": cinematic({
+		roles: ["car"],
+		/** The middle of the street, looking the way the car drives. */
+		places: ["street"],
+		words: ["who", "last"],
+		shots: [
+			{ on: "street", eye: [-8, 4, -7], aim: [0, 4, -34], to: { eye: [-8, 4.4, -5] }, seconds: 1.9, view: 60 },
+			{ on: "street", eye: [4, 6, -28], aim: [0, 12, 30], to: { eye: [3, 7, -21] }, seconds: 2.2, view: 60 },
+		],
+		cues: [
+			{ kind: "line", at: 0.3, who: "{who}", text: "{last}", seconds: 3.4 },
+			{ kind: "fade", at: 3.6, to: "black", seconds: 0.4 },
+		],
+	}),
 	/** In the car, with the works behind them. */
 	"payroll getaway": cinematic({
 		/** The car is somebody here, so that it does not make way for the camera. */

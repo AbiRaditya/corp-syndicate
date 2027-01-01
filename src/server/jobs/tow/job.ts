@@ -47,6 +47,7 @@ import {
 	ARRIVE,
 	BOARDS,
 	CAR_AT,
+	CRANE,
 	FUEL,
 	HOME,
 	HUNTERS,
@@ -68,7 +69,14 @@ const RunService = game.GetService("RunService");
 
 type Stage = "in" | "find" | "lift" | "start" | "leave" | "chase" | "boxed" | "home";
 
-const ROSA = "Rosa, night mechanic";
+const ROSA = "Rosa, over the fence";
+/** Every cab in town can hear her. */
+const ON_THE_RADIO = "Rosa, on the radio";
+const HER_JACKET = Color3.fromRGB(64, 96, 148);
+const HER_CAP = Color3.fromRGB(206, 164, 78);
+const BY_THE_FENCE: Spot = { x: ARRIVE.x + 7, z: ARRIVE.z + 1 };
+/** In front of her own garage, clear of the box where the car stops. */
+const AT_HER_DOOR: Spot = { x: HOME.x + 2, z: HOME.z - 7.5 };
 const ROSAS = Color3.fromRGB(64, 110, 88);
 const ALIKE: ReadonlyArray<Color3> = [Color3.fromRGB(70, 104, 84), Color3.fromRGB(58, 102, 92)];
 const TRUCK = Color3.fromRGB(38, 40, 46);
@@ -100,6 +108,7 @@ export class TowJob extends StagedJob<Stage> {
 	private ways!: WaysOut;
 	private car!: DriveCar;
 	private teddy: Actor | undefined;
+	private readonly rosas = new Array<Actor>();
 	private yardTruck: Model | undefined;
 	private readonly levers = new Map<Where, Model>();
 	private beatEvery: RBXScriptConnection | undefined;
@@ -181,7 +190,7 @@ export class TowJob extends StagedJob<Stage> {
 			task: "Boxed in! Settle it, then drive on",
 			step: () => {
 				if (this.boxed?.isSettled(this.near) !== true) return;
-				this.scene.say(ROSA, "I can hear them lying down from here. Back in the car!");
+				this.scene.say(ON_THE_RADIO, "I can hear them lying down from here. Back in the car!");
 				this.go(this.streets.pursuit?.hunt.isOver() === true ? "home" : "chase");
 			},
 		},
@@ -245,6 +254,9 @@ export class TowJob extends StagedJob<Stage> {
 			TEDDY,
 			{ x: 1, z: 0 },
 		);
+		const look = { name: "Rosa", jacket: HER_JACKET, hat: HER_CAP, pockets: false };
+		this.rosas.push(new Actor(scene, look, level, BY_THE_FENCE, { x: -1, z: -0.2 }));
+		this.rosas.push(new Actor(scene, look, level, AT_HER_DOOR, { x: -0.3, z: 1 }));
 		this.beatEvery = RunService.Heartbeat.Connect((seconds) => this.frame(seconds));
 		return level;
 	}
@@ -260,6 +272,47 @@ export class TowJob extends StagedJob<Stage> {
 			gadgets: [RADIO],
 		});
 		this.go("in");
+	}
+
+	public overture(over: () => void): void {
+		const { scene } = this;
+		const boss = scene.boss()?.model;
+		const rosa = this.rosas[0].body();
+		if (boss === undefined || rosa === undefined) {
+			over();
+			return;
+		}
+		const looking = (at: Vector3) => CFrame.lookAt(at, at.add(new Vector3(0, 0, 1)));
+		scene.on.cinematics.play(
+			"tow arrival",
+			{ player: scene.family.player },
+			{
+				places: { sign: looking(scene.place({ x: -66, z: -30 })), crane: looking(scene.place(CRANE)) },
+				cast: { boss, rosa },
+				words: {},
+			},
+			over,
+		);
+	}
+
+	public finale(over: () => void): void {
+		const { scene } = this;
+		const rosa = this.rosas[1].body();
+		if (rosa === undefined) {
+			over();
+			return;
+		}
+		const at = scene.place({ x: HOME.x, z: HOME.z - 7 });
+		const last =
+			this.apprentice === "hired"
+				? "She's home. And there's a fellow with a broom in my kitchen who says he works here?"
+				: "She's home. That dent's new. ...I like it. Leave it.";
+		scene.on.cinematics.play(
+			"tow home",
+			{ player: scene.family.player },
+			{ places: { garage: CFrame.lookAt(at, at.add(new Vector3(0, 0, 1))) }, cast: { rosa }, words: { last } },
+			over,
+		);
 	}
 
 	public onStage(): void {
@@ -507,7 +560,7 @@ export class TowJob extends StagedJob<Stage> {
 		}));
 		const go = () => streets.hunt(chasers, (event) => this.heard(event));
 		if (clean) {
-			scene.say(ROSA, "Nobody's even looked up! Drive like you own her. ...Oh. Now they've looked up.");
+			scene.say(ON_THE_RADIO, "Nobody's even looked up! Drive like you own her. ...Oh. Now they've looked up.");
 			this.after(HEAD_START, go);
 			return;
 		}
@@ -533,8 +586,8 @@ export class TowJob extends StagedJob<Stage> {
 					"Listen to that. Nothing! Nice and slow now, you're scratching my paint just by breathing.",
 				);
 				this.go("home");
-			} else scene.say(ROSA, "One of them's had enough!");
-		} else if (event.kind === "blocks") scene.say(ROSA, "He's in front of you! Go round!");
+			} else scene.say(ON_THE_RADIO, "One of them's had enough!");
+		} else if (event.kind === "blocks") scene.say(ON_THE_RADIO, "He's in front of you! Go round!");
 	}
 
 	// ── What the crew is good at ───────────────────────────────────────────
@@ -601,6 +654,7 @@ export class TowJob extends StagedJob<Stage> {
 		this.car.check(this.scene.boss());
 		super.step();
 		this.teddy?.step();
+		for (const rosa of this.rosas) rosa.step();
 		this.runErrands(now);
 		if (this.beat === "chase" || this.beat === "boxed" || this.beat === "home") return;
 		this.minding(seconds);
@@ -644,7 +698,7 @@ export class TowJob extends StagedJob<Stage> {
 		// They think that settles it, and drive home. The car is where it was.
 		const at = this.car.where();
 		for (const id of this.drivers) tuck(this.scene, id);
-		this.scene.say(ROSA, "They took your hat and left my car? Amateurs. Get up, get in!");
+		this.scene.say(ON_THE_RADIO, "They took your hat and left my car? Amateurs. Get up, get in!");
 		this.go(this.streets.pursuit?.hunt.isOver() === true ? "home" : "chase");
 		const way = this.car.ahead();
 		return { at: { x: at.x - way.x * 9, z: at.z - way.z * 9 }, facing: way };

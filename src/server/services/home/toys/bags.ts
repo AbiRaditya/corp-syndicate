@@ -8,7 +8,7 @@ import { Ground, Play } from "server/services/home/ToyBox";
 import { Body } from "server/services/FighterService";
 import { distance } from "shared/carry/carryRules";
 import { chainStep } from "shared/combat/melee";
-import { Strike } from "shared/combat/weapons";
+import { isBareHanded, Strike } from "shared/combat/weapons";
 import { BagPlace, BAGS, landsOnBag, meetsBag } from "shared/family/home/bags";
 import { BAG_TAG } from "shared/tags";
 import { UNTIL_THEY_LEAVE } from "shared/family/home/toys";
@@ -189,8 +189,11 @@ export function bags(ground: Ground): ReadonlyArray<Play> {
 				return true;
 			},
 			step: () => {
-				for (const by of ground.holdersOf(toy))
-					if (distance(ground.spotOf(by), bag.hook) > WALKS_OFF) ground.letGo(by, toy);
+				for (const by of ground.holdersOf(toy)) {
+					// Nobody holds a bat with gloves on.
+					const armed = !isBareHanded(by.fighter.weapon);
+					if (armed || distance(ground.spotOf(by), bag.hook) > WALKS_OFF) ground.letGo(by, toy);
+				}
 			},
 			end: (by) => {
 				const { id } = by.setup;

@@ -142,7 +142,12 @@ function develop(print: BasePart, state: FamilyState, { who }: FamilyPhotograph)
 	gui.ResetOnSpawn = false;
 	gui.Adornee = print;
 	gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
-	print.Destroying.Connect(() => gui.Destroy());
+	// Taken down, or simply too far away to be here.
+	const gone = print.AncestryChanged.Connect(() => {
+		if (print.IsDescendantOf(game)) return;
+		gone.Disconnect();
+		gui.Destroy();
+	});
 }
 
 /** Call it whenever something is hung up, or the family has changed. */

@@ -96,7 +96,7 @@ export class Action {
 			const size = small ? 64 : 84;
 			const long = said.size() > ROUND;
 			button.FontFace = GAUGE;
-			button.TextSize = small ? 15 : 20;
+			button.TextSize = small ? 17 : 22;
 			button.AnchorPoint = new Vector2(1, 1);
 			// Left of Strike, where the thumb rolls to.
 			button.Size = UDim2.fromOffset(long ? size * 2 : size, long ? size - 10 : size);

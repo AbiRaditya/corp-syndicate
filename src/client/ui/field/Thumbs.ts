@@ -77,7 +77,7 @@ export class Thumbs {
 			const [size, right, bottom] = SPOTS[name][small ? 0 : 1];
 			button.Size = UDim2.fromOffset(size, size);
 			button.Position = new UDim2(1, -right, 1, -bottom);
-			button.TextSize = small ? (size < 50 ? 13 : size > 60 ? 20 : 15) : size < 65 ? 16 : size > 90 ? 26 : 19;
+			button.TextSize = small ? (size < 50 ? 15 : size > 60 ? 23 : 18) : size < 65 ? 19 : size > 90 ? 30 : 23;
 		}
 	}
 }

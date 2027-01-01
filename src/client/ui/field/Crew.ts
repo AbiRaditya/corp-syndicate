@@ -48,6 +48,7 @@ class Card {
 	private look = "";
 	private figure: Model | undefined;
 	private picked = false;
+	private brief = false;
 	private usual = LARGE.name;
 	public status = "";
 
@@ -92,7 +93,9 @@ class Card {
 			name.Text = capitals(card.name);
 			this.fit();
 		}
-		line.Text = told !== "" ? told : does !== "" && does !== "With you" ? `${holds} · ${does}` : holds;
+		const busy = does !== "" && does !== "With you";
+		// A phone has room for one of them, and what they do matters more.
+		line.Text = told !== "" ? told : busy ? (this.brief ? does : `${holds} · ${does}`) : holds;
 		line.TextColor3 = problem || card.out ? ALERT : card.selected ? BRASS : IVORY;
 		weapon.Visible = !fighting && told === "";
 		health.frame.Visible = fighting || card.health < MAX_HEALTH;
@@ -129,6 +132,7 @@ class Card {
 	public layout(small: boolean, touch: boolean): void {
 		const { body, button, health, key, line, name, print, weapon } = this;
 		const size = small ? PHONE : LARGE;
+		this.brief = small;
 		const at = this.slot - 1;
 		const apart = small ? 0 : size.window + size.gap;
 		button.Size = UDim2.fromOffset(size.wide, size.window);

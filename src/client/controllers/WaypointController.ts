@@ -3,6 +3,7 @@
  * are full. Labels stick to the edge of the screen when the place is out of view.
  */
 
+import { isTouch } from "client/ui/field/Stage";
 import { BRASS, GAUGE, IVORY, NIGHT } from "client/ui/family/theme";
 import { edged, outline, words } from "client/ui/plates";
 import { FighterView, flat, isGuarding, myRaid, raidLoot } from "client/world";
@@ -17,6 +18,8 @@ const HIDE_WITHIN = 14;
 const EDGE = { left: 0.14, right: 0.14, top: 0.24, bottom: 0.36 };
 /** The corner where the crew is, as a part of the screen. Nothing else is drawn there. */
 const CREW = { wide: 0.38, tall: 0.42 };
+/** And the corner of the right thumb. */
+const THUMBS = { from: 0.6, bottom: 0.52 };
 
 const LABELS: Record<LootKind, string> = { cash: "Cash", crate: "Crate", jewel: "Jewelry" };
 
@@ -105,7 +108,8 @@ export class WaypointController {
 			const y = behind ? height : seen.Y;
 			const across = math.clamp(x, width * EDGE.left, width * (1 - EDGE.right));
 			const top = across < width * CREW.wide ? CREW.tall : EDGE.top;
-			const at = new Vector2(across, math.clamp(y, height * top, height * (1 - EDGE.bottom)));
+			const bottom = across > width * THUMBS.from && isTouch() ? THUMBS.bottom : EDGE.bottom;
+			const at = new Vector2(across, math.clamp(y, height * top, height * (1 - bottom)));
 			holder.Position = UDim2.fromOffset(at.X, at.Y);
 			const off = new Vector2(x, y).sub(at);
 			const aside = off.Magnitude > 1;

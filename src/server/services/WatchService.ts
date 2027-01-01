@@ -20,6 +20,7 @@ export class WatchService {
 			const site = on.fighters.get(id)?.site;
 			if (site !== undefined) this.watches.get(site)?.hurt(id);
 		};
+		crew.onTold = (recruit) => this.watches.get(recruit.site)?.told(recruit);
 		crew.onErrand = (recruit, at) => this.watches.get(recruit.site)?.pointed(recruit, at);
 	}
 

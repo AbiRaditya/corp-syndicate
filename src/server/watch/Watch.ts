@@ -41,6 +41,7 @@ export class Watch {
 	private readonly chatter: Chatter;
 	private readonly sounds = new Array<Sound>();
 	private readonly downed = new Set<string>();
+	private armedBody: Model | undefined;
 	private ended = false;
 	private noticed = 0;
 	private stopped = 0;
@@ -117,6 +118,8 @@ export class Watch {
 		const dt = math.min(0.5, now - this.steppedAt);
 		this.steppedAt = now;
 		if (this.ended || !scene.stage.live) return;
+		// Again and again, for a Boss who was away for a moment.
+		this.setMood(alarm.loud ? "loud" : "quiet");
 		this.countDown();
 		tricks.runGadgets(now);
 		if (alarm.loud) {
@@ -148,6 +151,11 @@ export class Watch {
 		this.chatter.startChats(now);
 	}
 
+	/** An order came in. */
+	public told(recruit: Body): void {
+		this.errands.end(recruit.setup.id);
+	}
+
 	/** Nobody sneaks with a bat over their shoulder. It comes out as soon as there is somebody to stop. */
 	private showArms(now: number, boss: Body | undefined): void {
 		const { fighters } = this.on;
@@ -155,7 +163,9 @@ export class Watch {
 			now - this.swungAt < ARMED_SECONDS ||
 			(boss !== undefined && isGun(boss.fighter.weapon)) ||
 			this.guards.some((guard) => guard.mind.alert === "alarmed" && guard.isAwake());
-		if (armed === this.armed) return;
+		// Somebody who has just come back holds whatever they like.
+		if (armed === this.armed && boss?.model === this.armedBody) return;
+		this.armedBody = boss?.model;
 		this.armed = armed;
 		for (const body of [boss, ...this.scene.crew()]) if (body !== undefined) fighters.draw(body.setup.id, armed);
 	}

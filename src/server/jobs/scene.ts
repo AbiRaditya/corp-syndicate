@@ -74,6 +74,8 @@ export interface Scenario {
 	stuckShutter?(): Spot | undefined;
 	/** A recruit was pointed at this spot. Returns what they answer when it means something special. */
 	pointed?(recruit: Body, at: Spot): string | undefined;
+	/** A recruit was told something new, or called back. Whatever they were sent to do is off. */
+	reordered?(recruit: Body): void;
 	/** A short look at the place before anybody can do anything. Calls back once, also when it was skipped. */
 	overture?(over: () => void): void;
 	/** The Boss can move now. */

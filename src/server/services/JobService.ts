@@ -74,6 +74,11 @@ export class JobService {
 	) {
 		hands.offer((body) => this.choreFor(body));
 		on.crew.onPointed = (body, point) => this.pointed(body, point);
+		const told = on.crew.onTold;
+		on.crew.onTold = (body) => {
+			told(body);
+			this.jobs.get(body.setup.owner)?.scenario.reordered?.(body);
+		};
 		// Any order ends the quiet start of the first lesson.
 		on.crew.onOrdered = (body) => {
 			const job = this.jobs.get(body.setup.owner);
@@ -267,7 +272,11 @@ export class JobService {
 		job.showing = true;
 		this.on.stages.setLive(job.stage, false);
 		job.scenario.finale(() => {
-			if (this.jobs.get(job.family.id) === job) this.finish(job, "left");
+			if (this.jobs.get(job.family.id) !== job) return;
+			const { holdUntil } = job;
+			this.finish(job, "left");
+			// Gone during the last scene: nobody is going to come back to this job.
+			if (holdUntil !== undefined) this.on.families.disband(job.family);
 		});
 	}
 
@@ -315,6 +324,9 @@ export class JobService {
 			const body = fighters.get(id);
 			if (body === undefined) return;
 			carry.forceDrop(body);
+			// Nobody lies here any more, and nobody is out of it.
+			carry.removePerson(id);
+			job.scene.saved.delete(id);
 			fighters.recover(id);
 			const { at, facing } = this.entrance(job, index, back);
 			fighters.place(id, at, back.at.y ?? 0, facing);
@@ -524,6 +536,8 @@ export class JobService {
 		const aftermath = units > 0 ? scenario.aftermath?.() : undefined;
 		this.jobs.delete(family.id);
 		scenario.close?.();
+		// Before anybody gets dressed for home.
+		scene.watch?.end();
 		stages.close(job.stage, [family]);
 		stakeOut(scene.site, undefined);
 		family.activity = undefined;

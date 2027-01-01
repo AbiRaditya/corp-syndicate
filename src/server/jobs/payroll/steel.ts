@@ -83,6 +83,7 @@ const AGAIN: Record<string, string> = {
 	kept: "Crane counts twice since last time. Overalls are in the bag. And the canteen's on the way, you know.",
 };
 const INSIDE_FROM = -37;
+const HALL_FROM = -80;
 const GATE: Spot = { x: -23, z: -29 };
 const BREAKER_REACH = 9;
 const LEVER_REACH = 5;
@@ -126,7 +127,6 @@ export class SteelJob extends StagedJob<Stage> {
 	private car!: Getaway;
 	private talents!: Talents;
 	private crane: CraneWalk | undefined;
-	private caseId: number | undefined;
 
 	constructor(scene: Scene) {
 		super(scene, STEELWORKS);
@@ -290,14 +290,18 @@ export class SteelJob extends StagedJob<Stage> {
 		if (this.rang || this.openedAt === 0) return;
 		const now = this.scene.now();
 		const boss = this.scene.boss();
-		if (this.galleryAt === undefined && boss !== undefined && boss.root.Position.Y > GALLERY - 2)
-			this.galleryAt = now;
+		// On top of the coal one is as high up, and as far from the levers as can be.
+		const isUpstairs =
+			boss !== undefined && boss.root.Position.Y > GALLERY - 2 && this.scene.spotOf(boss).z < HALL_FROM;
+		if (this.galleryAt === undefined && isUpstairs) this.galleryAt = now;
 		const due = this.galleryAt !== undefined ? this.galleryAt + BELL_AFTER : this.openedAt + BELL_LATEST;
 		if (now < due) return;
 		this.rang = true;
 		this.level?.SetAttribute("Bell", now);
 		if (this.surprise === "foreman") {
 			this.scene.say(FOREMAN.name, "That's the bell. Not on the line, not tonight. Tonight I carry it myself.");
+			// Whatever the levers say: nothing flies tonight.
+			this.landing = "dock";
 			this.go("crane");
 			this.crane?.begin(this.level!);
 			return;
@@ -307,7 +311,7 @@ export class SteelJob extends StagedJob<Stage> {
 	}
 
 	private putCase(at: Spot): void {
-		this.caseId = this.scene.putCase(at, this.car.boot, "the payroll", "steel/pay case");
+		this.scene.putCase(at, this.car.boot, "the payroll", "steel/pay case");
 	}
 
 	// ── The workers' share ─────────────────────────────────────────────────
@@ -456,11 +460,15 @@ export class SteelJob extends StagedJob<Stage> {
 		return this.talents.pointed(recruit, at);
 	}
 
-	/** Everybody carries the case there from now on. */
+	public reordered(recruit: Body): void {
+		this.talents.reordered(recruit);
+	}
+
+	/** Everybody carries the case there from now on, and whoever is hurt. */
 	private bringCar(): void {
 		this.car.bringRound(() => {
-			const { carry } = this.scene.on;
-			if (this.caseId !== undefined) carry.aim(this.caseId, this.scene.world(this.car.boot));
+			const { scene } = this;
+			scene.on.carry.moveVan(scene.site, scene.world(this.car.boot));
 			this.scene.say("At the dock gate", "Trunk's open, Boss!");
 		});
 	}

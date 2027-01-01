@@ -23,6 +23,8 @@ export class Getaway {
 	/** Where the case and the wounded go, and where the Boss gets in. */
 	public boot = CAR_BOOT;
 	public readonly model: Model;
+	/** On its way to the dock, or there already. */
+	private moves = false;
 
 	constructor(
 		private readonly scene: Scene,
@@ -37,11 +39,13 @@ export class Getaway {
 	}
 
 	public hasMoved(): boolean {
-		return this.boot !== CAR_BOOT;
+		return this.moves;
 	}
 
 	/** Round the corner and in by the dock gate. */
 	public bringRound(arrived: () => void): void {
+		if (this.moves) return;
+		this.moves = true;
 		const { scene } = this;
 		const found = this.level.FindFirstChild("Car");
 		const solid = found?.IsA("BasePart") === true ? found : undefined;

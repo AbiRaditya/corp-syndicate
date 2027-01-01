@@ -36,7 +36,7 @@ export function isAt(scene: Scene, body: Body, spot: High, reach: number): boole
 }
 
 export class Talents {
-	private errand: Errand | undefined;
+	private readonly errands = new Map<string, Errand>();
 	/** Whoever stays at the lever of the hook, and sends it when it pays. */
 	private readonly minding = new Set<string>();
 
@@ -70,26 +70,31 @@ export class Talents {
 
 	private go(who: Body, to: High, seconds: number, does: () => void, answer: string): string {
 		this.scene.on.crew.goHold(who.setup.id, this.scene.world(to), to.y ?? 0);
-		this.errand = { who, to, seconds, does };
+		this.errands.set(who.setup.id, { who, to, seconds, does });
 		return answer;
 	}
 
 	public step(loud: boolean): void {
-		this.runErrand();
+		for (const [id, errand] of this.errands) this.runErrand(id, errand);
 		if (loud && this.minding.size() > 0 && this.hook.isReady()) this.mindHook();
 	}
 
-	private runErrand(): void {
-		const { errand, scene } = this;
-		if (errand === undefined) return;
+	/** Something else to do, or back to the Boss. */
+	public reordered(recruit: Body): void {
+		this.errands.delete(recruit.setup.id);
+		this.minding.delete(recruit.setup.id);
+	}
+
+	private runErrand(id: string, errand: Errand): void {
+		const { scene } = this;
 		if (!isUp(errand.who.fighter)) {
-			this.errand = undefined;
+			this.errands.delete(id);
 			return;
 		}
 		if (!isAt(scene, errand.who, errand.to, THERE)) return;
 		errand.since ??= scene.now();
 		if (scene.now() - errand.since < errand.seconds) return;
-		this.errand = undefined;
+		this.errands.delete(id);
 		errand.does();
 	}
 

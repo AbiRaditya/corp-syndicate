@@ -304,6 +304,8 @@ export class CrewService {
 	public onErrand: (body: Body, at: Vector3) => string | undefined = () => undefined;
 	/** The Boss has told somebody something. */
 	public onOrdered: (body: Body) => void = () => {};
+	/** They were told something, whatever it is. An errand they were on ends here. */
+	public onTold: (body: Body) => void = () => {};
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
@@ -430,6 +432,7 @@ export class CrewService {
 			this.recall(id);
 			return;
 		}
+		this.onTold(member.body);
 		if (request.kind === "hold" && request.at !== undefined) {
 			const special =
 				this.onErrand(member.body, request.at) ??
@@ -550,6 +553,7 @@ export class CrewService {
 	public recall(id: string): void {
 		const member = this.members.get(id);
 		if (member === undefined) return;
+		this.onTold(member.body);
 		member.plan = undefined;
 		this.showPlan(member);
 		// First back to the Boss, whatever else there is to do.

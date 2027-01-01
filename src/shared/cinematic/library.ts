@@ -114,6 +114,20 @@ export const CINEMATICS = {
 			{ kind: "title", at: 0.2, text: "{place}", under: "{tonight}", seconds: 2.5 },
 		],
 	}),
+	/** Everybody is in the car, and it is a short way home. */
+	"night leaving": cinematic({
+		roles: ["car"],
+		/** Beside the car, looking the way it drives. */
+		places: ["street"],
+		words: ["who", "last"],
+		shots: [
+			{ on: "street", eye: [-8, 4.5, -7], aim: [0, 3, 34], to: { eye: [-8, 5, -5] }, seconds: 2.4, view: 60 },
+		],
+		cues: [
+			{ kind: "line", at: 0.1, who: "{who}", text: "{last}", seconds: 2.2 },
+			{ kind: "fade", at: 2, to: "black", seconds: 0.4 },
+		],
+	}),
 	"cross getaway": cinematic({
 		roles: ["car"],
 		/** The middle of the street, looking the way the car drives. */

@@ -6,7 +6,8 @@
  */
 
 import { Scenario, Scene } from "server/jobs/scene";
-import { BlockRaid } from "server/night/blockRaid";
+import { HaleRaid } from "server/night/hale/raid";
+import { CrownRaid } from "server/night/nico/raid";
 import { RivalId } from "shared/night/rivals";
 import { TrickId } from "shared/night/tricks";
 import { Goods } from "shared/raid/raidRules";
@@ -15,6 +16,8 @@ export interface RaidPlan {
 	readonly rival: RivalId;
 	/** What they found on the way, and may use here. */
 	readonly tricks: ReadonlyArray<TrickId>;
+	/** They have never raided anybody. */
+	readonly first: boolean;
 }
 
 /** `units` is anything but 0 once there is something in the car. */
@@ -26,8 +29,8 @@ export interface RaidScenario extends Scenario {
 type Maker = (scene: Scene, plan: RaidPlan) => RaidScenario;
 
 const MAKERS: Record<RivalId, Maker> = {
-	hale: (scene, plan) => new BlockRaid(scene, plan),
-	nico: (scene, plan) => new BlockRaid(scene, plan),
+	hale: (scene, plan) => new HaleRaid(scene, plan),
+	nico: (scene, plan) => new CrownRaid(scene, plan),
 };
 
 export function makeRaid(scene: Scene, plan: RaidPlan): RaidScenario {

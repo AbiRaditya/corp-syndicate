@@ -140,6 +140,33 @@ export class Plan {
 	}
 }
 
+/** The same solids with a way through those of one name: `hole` from above, up to `top`. */
+export function cutThrough(
+	solids: ReadonlyArray<Solid>,
+	name: string,
+	hole: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number },
+	top: number,
+): ReadonlyArray<Solid> {
+	const out = new Array<Solid>();
+	for (const each of solids) {
+		const { x0, x1, y1, z0, z1 } = each;
+		const inside = x0 < hole.x1 && x1 > hole.x0 && z0 < hole.z1 && z1 > hole.z0;
+		if (each.name !== name || !inside) {
+			out.push(each);
+			continue;
+		}
+		const alongX = x1 - x0 > z1 - z0;
+		const left = alongX ? { ...each, x1: hole.x0 } : { ...each, z1: hole.z0 };
+		const right = alongX ? { ...each, x0: hole.x1 } : { ...each, z0: hole.z1 };
+		const over = alongX
+			? { ...each, name: `${name}Lintel`, x0: hole.x0, x1: hole.x1, y0: top }
+			: { ...each, name: `${name}Lintel`, z0: hole.z0, z1: hole.z1, y0: top };
+		for (const part of [left, right]) if (part.x1 - part.x0 > 0.05 && part.z1 - part.z0 > 0.05) out.push(part);
+		if (y1 - top > 0.05) out.push(over);
+	}
+	return out;
+}
+
 /** What a place has to say about itself, for any job that is set in it. */
 export interface Place {
 	readonly name: string;

@@ -30,6 +30,7 @@ import {
 	DRIVE_SECONDS,
 	endRaid,
 	endStop,
+	isFirstRaid,
 	Night,
 	Offer,
 	rivalLock,
@@ -182,12 +183,13 @@ export class NightService {
 
 	private raid(trip: Trip): void {
 		const { rival, seed, tricks } = nightOf(hostOf(trip));
+		const first = isFirstRaid(hostOf(trip).state.rivals);
 		let raid: RaidScenario;
 		this.play(trip, {
 			title: RIVALS[rival].title,
 			card: { place: RIVALS[rival].title, tonight: RIVALS[rival].boss },
 			setup: { version: rival, seed },
-			make: (scene) => (raid = makeRaid(scene, { rival, tricks })),
+			make: (scene) => (raid = makeRaid(scene, { rival, tricks, first })),
 			over: (how, ends) => this.raidOver(trip, how, ends, raid.taken()),
 		});
 	}

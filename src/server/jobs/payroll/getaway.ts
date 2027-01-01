@@ -22,7 +22,7 @@ const FILMED: Spot = { x: 84, z: -16 };
 export class Getaway {
 	/** Where the case and the wounded go, and where the Boss gets in. */
 	public boot = CAR_BOOT;
-	private readonly car: Model;
+	public readonly model: Model;
 
 	constructor(
 		private readonly scene: Scene,
@@ -33,7 +33,7 @@ export class Getaway {
 		// It is drawn with its nose behind it, and drives the other way.
 		car.WorldPivot = CFrame.lookAt(at, at.add(Vector3.xAxis));
 		car.Parent = level;
-		this.car = car;
+		this.model = car;
 	}
 
 	public hasMoved(): boolean {
@@ -47,7 +47,7 @@ export class Getaway {
 		const solid = found?.IsA("BasePart") === true ? found : undefined;
 		if (solid !== undefined) solid.CanCollide = false;
 		const way = DRIVES_IN.map(({ x, z }) => new Vector3(x, ON_THE_ROAD, z));
-		scene.send(this.car, way, SPEED, {
+		scene.send(this.model, way, SPEED, {
 			arrived: () => {
 				if (solid !== undefined) {
 					const stop = scene.place(DRIVES_IN[DRIVES_IN.size() - 1], solid.Size.Y / 2);
@@ -64,7 +64,7 @@ export class Getaway {
 	public leave(people: ReadonlyArray<Body>): CFrame {
 		const { fighters } = this.scene.on;
 		for (const { fighter, setup } of people) if (isUp(fighter)) fighters.place(setup.id, this.scene.world(INSIDE));
-		this.scene.send(this.car, AWAY, AWAY_SPEED);
+		this.scene.send(this.model, AWAY, AWAY_SPEED);
 		const street = this.scene.place(FILMED);
 		return CFrame.lookAt(street, street.add(Vector3.xAxis));
 	}

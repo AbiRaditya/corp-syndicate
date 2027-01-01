@@ -531,7 +531,7 @@ export class SteelJob extends StagedJob<Stage> {
 			{ player: scene.family.player },
 			{
 				places: { street },
-				cast: { boss: boss.model },
+				cast: { boss: boss.model, car: this.car.model },
 				words: {
 					last:
 						this.shareNow() === "shared"

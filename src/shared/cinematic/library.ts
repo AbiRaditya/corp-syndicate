@@ -33,7 +33,8 @@ export const CINEMATICS = {
 	}),
 	/** In the car, with the works behind them. */
 	"payroll getaway": cinematic({
-		roles: ["boss"],
+		/** The car is somebody here, so that it does not make way for the camera. */
+		roles: ["boss", "car"],
 		/** The middle of the street, looking the way the car drives. */
 		places: ["street"],
 		words: ["last"],

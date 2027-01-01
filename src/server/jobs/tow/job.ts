@@ -5,7 +5,7 @@
  * whatever is left of Hale's tow trucks behind you.
  */
 
-import { CAR_REACH, DriveCar, saloon } from "server/jobs/drive/car";
+import { DriveCar, saloon } from "server/jobs/drive/car";
 import { hasTalent, JobErrands } from "server/jobs/errands";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
@@ -83,6 +83,7 @@ const TRUCK = Color3.fromRGB(38, 40, 46);
 const OTHER_TRUCK = Color3.fromRGB(44, 62, 92);
 const TOP_SPEED = 38;
 const INSIDE_FROM = -33;
+/** From anywhere around a car, doors and both bumpers. */
 const LOOK_REACH = 11;
 const LEVER_REACH = 4.5;
 const NEAR = 6;
@@ -458,7 +459,7 @@ export class TowJob extends StagedJob<Stage> {
 			if (!scene.near(here, FUEL, NEAR)) return undefined;
 			return { key: "can", label: "Fill a can", seconds: 1.2, done: () => (this.can = true) };
 		}
-		if (!scene.near(here, this.hers(), CAR_REACH)) return undefined;
+		if (!scene.near(here, this.hers(), LOOK_REACH)) return undefined;
 		if (this.isDry()) {
 			const pour = () => {
 				this.filled = true;
@@ -515,7 +516,7 @@ export class TowJob extends StagedJob<Stage> {
 			if (this.beat !== "leave" || math.abs(car.speed()) > 3 || car.door() === undefined) return undefined;
 			return { key: "get out", label: "Get out", seconds: 0, done: () => this.getOut(boss) };
 		}
-		if (!scene.near(here, car.where(), CAR_REACH)) return undefined;
+		if (!scene.near(here, car.where(), LOOK_REACH)) return undefined;
 		return { key: "get in", label: "Get back in", seconds: 0, done: () => this.take(boss) };
 	}
 

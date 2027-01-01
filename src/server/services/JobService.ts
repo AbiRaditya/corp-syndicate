@@ -228,6 +228,8 @@ export class JobService {
 			saved: (id, carrierId) => this.onSaved(job, id, carrierId),
 			hasRoom: (person) => scenario.hasRoom?.(person) ?? true,
 			fetches: scenario.crewFetches === true ? "item" : undefined,
+			fetchesWithin: () => scenario.fetchesWithin?.(),
+			instead: (body) => (body.setup.isPlayer && !job.showing ? scenario.whileHolding?.(body) : undefined),
 			arriving: () => {
 				const spot = scenario.arriving?.();
 				return spot !== undefined ? scene.world(spot) : undefined;
@@ -312,7 +314,12 @@ export class JobService {
 		const left = this.leftInside(job).map((id) => this.on.fighters.get(id)!.setup.name);
 		// Bringing people out of danger counts, with or without a case.
 		const rescued = job.highRisk && scene.saved.size() > 0;
-		let label = scenario.units() > 0 ? scenario.leave : rescued ? "Bring everyone home" : "Give up";
+		let label =
+			scenario.units() > 0
+				? (scenario.leaves?.() ?? scenario.leave)
+				: rescued
+					? "Bring everyone home"
+					: "Give up";
 		if (left.size() > 0) label = `Leave without ${left.join(" and ")}`;
 		return { key: "leave", label, seconds: LEAVE_SECONDS, done: () => this.leave(job) };
 	}
@@ -415,7 +422,10 @@ export class JobService {
 		const { families } = this.on;
 		const carrier = families.recruitOf(job.family, carrierId);
 		job.family.state.rescueLesson = true;
-		job.scene.saved.add(fighterId);
+		if (job.scenario.tends?.(fighterId) === true) {
+			this.on.carry.removePerson(fighterId);
+			this.on.fighters.recover(fighterId);
+		} else job.scene.saved.add(fighterId);
 		if (carrier !== undefined) job.rescuers.add(carrier.id);
 		const saved = families.recruitOf(job.family, fighterId);
 		if (saved !== undefined) job.rescues.push({ by: carrier?.id ?? 0, who: saved.id });

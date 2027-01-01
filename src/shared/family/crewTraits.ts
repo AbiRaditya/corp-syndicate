@@ -27,7 +27,18 @@ import { PLAIN_SKILL } from "shared/combat/melee";
 import { Manner, PLAIN_MANNER } from "shared/crew/meleeBrain";
 import { HabitId } from "shared/crew/tasks";
 import { applyLimit } from "shared/family/people/history";
-import { MIDDLE, rerouteAt, Scores, sightAt, stepsOf } from "shared/family/people/attributes";
+import {
+	AttributeId,
+	ATTRIBUTES,
+	MIDDLE,
+	POINT,
+	POINTS_PER_LEVEL,
+	rerouteAt,
+	Scores,
+	sightAt,
+	stepsOf,
+} from "shared/family/people/attributes";
+import { GunId } from "shared/combat/weapons";
 import { rankAt } from "shared/family/people/practice";
 import { Recruit, Specialty, TraitId } from "shared/family/familyTypes";
 
@@ -389,7 +400,7 @@ function applyScores(stats: CrewStats, scores: Scores): void {
 }
 
 /** What they have learned by doing it. */
-function applyPractice(stats: CrewStats, { melee, firearms }: Recruit): void {
+function applyPractice(stats: CrewStats, { melee, firearms }: Schooling): void {
 	const [fighting, shooting] = [rankAt(melee), rankAt(firearms)];
 	stats.heavyMissSeconds -= 0.025 * fighting;
 	stats.guardResetSeconds -= 0.05 * fighting;
@@ -420,7 +431,39 @@ export function bossStats(kit: Kit): CrewStats {
 	return stats;
 }
 
-export function statsOf(recruit: Recruit, gear: Gear = "gloves"): CrewStats {
+/** What of a recruit decides how good they are. */
+type Schooling = Pick<Recruit, "firearms" | "history" | "kit" | "melee" | "perks" | "scores" | "specialty" | "trait">;
+
+/** What somebody has who works for another family for good. They have no file, but they fight like anybody with one. */
+export interface Skills {
+	readonly level: number;
+	readonly trait: TraitId;
+	readonly specialty: Specialty;
+	readonly garment?: GarmentId;
+	readonly gun?: GunId;
+}
+
+/** Where somebody in their line of work puts their points, one after the other. */
+const LEARNS: Record<Specialty, ReadonlyArray<AttributeId>> = {
+	driver: ["reflexes", "agility", "endurance", "strength"],
+	enforcer: ["strength", "endurance", "reflexes", "composure"],
+	lookout: ["perception", "accuracy", "composure", "reflexes"],
+	fixer: ["endurance", "intelligence", "strength", "agility"],
+};
+/** Times they have fought, for every level. */
+const FIGHTS_A_LEVEL = 2;
+
+export function skilledStats({ level, trait, specialty, garment, gun }: Skills): CrewStats {
+	const scores = {} as Record<AttributeId, number>;
+	for (const attribute of ATTRIBUTES) scores[attribute] = MIDDLE;
+	const learns = LEARNS[specialty];
+	for (let point = 0; point < (level - 1) * POINTS_PER_LEVEL; point++) scores[learns[point % learns.size()]] += POINT;
+	const fights = (level - 1) * FIGHTS_A_LEVEL;
+	const firearms = gun !== undefined ? fights : 0;
+	return statsOf({ kit: { owned: [], garment }, melee: fights, firearms, perks: [], scores, specialty, trait });
+}
+
+export function statsOf(recruit: Schooling, gear: Gear = "gloves"): CrewStats {
 	const stats = { ...NORMAL_STATS };
 	applyKit(stats, recruit.kit);
 	applyScores(stats, recruit.scores);

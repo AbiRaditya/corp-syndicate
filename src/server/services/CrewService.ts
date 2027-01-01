@@ -247,6 +247,8 @@ export interface CrewSetup {
 	readonly teaches?: boolean;
 	/** Rivals only. Otherwise it depends on which place they have. */
 	readonly kind?: Kind;
+	/** Rivals only: they fight the way their own stats say, and not like one of a kind. */
+	readonly themselves?: boolean;
 	/** More of them may attack at once. */
 	readonly tough?: boolean;
 }
@@ -339,7 +341,7 @@ export class CrewService {
 		const model = result as Model;
 		// Rivals are nobody's recruits, so what they are like comes from what kind they are.
 		const kind =
-			setup.owner === 0
+			setup.owner === 0 && setup.themselves !== true
 				? KINDS[setup.kind ?? (setup.teaches === true ? "brawler" : kindOf(setup.slot))]
 				: undefined;
 		if (kind !== undefined && kind.size !== 1) model.ScaleTo(kind.size);

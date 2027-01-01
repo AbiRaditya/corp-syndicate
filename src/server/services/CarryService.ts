@@ -71,6 +71,10 @@ export interface SiteWatch {
 	readonly recovered?: (pile: LootPile, fighterId: string) => void;
 	/** What a free recruit may bring along without being told: one thing from every place the Boss opens, or what the job is about. */
 	readonly fetches?: "source" | "item";
+	/** How far from the Boss they go for it. Anywhere when missing. */
+	readonly fetchesWithin?: () => number | undefined;
+	/** What one can do here with their hands full, instead of putting it down. */
+	readonly instead?: (body: Body) => Chore | undefined;
 	/** Where the next thing is about to land. */
 	readonly arriving?: () => Point | undefined;
 	/** Shutters that are stuck, on the way. */
@@ -177,7 +181,8 @@ export class CarryService {
 		const held = this.board.carriedBy(body.setup.id);
 		if (held !== undefined) {
 			return (
-				this.loadChore(body) ?? {
+				this.loadChore(body) ??
+				this.watches.get(body.site)?.instead?.(body) ?? {
 					key: `drop:${held.id}`,
 					label: "Put down",
 					seconds: 0,
@@ -294,7 +299,10 @@ export class CarryService {
 	/** Where this one thing has to go now. */
 	public aim(itemId: number, van: Point): void {
 		const item = this.board.get(itemId);
-		if (item !== undefined) item.van = van;
+		if (item === undefined || (item.van.x === van.x && item.van.z === van.z)) return;
+		item.van = van;
+		const carrier = item.carrier !== undefined ? this.fighters.get(item.carrier) : undefined;
+		if (carrier !== undefined) this.describeHands(carrier);
 	}
 
 	/** The van or car has moved, and everything here goes there now. */

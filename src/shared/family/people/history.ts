@@ -117,7 +117,7 @@ export function visibleScars({ history }: Pick<Recruit, "history">): number {
 }
 
 /** Applied last, after every minimum: gloves and training make it better, but never undo it. */
-export function applyLimit(stats: CrewStats, { history }: Recruit): void {
+export function applyLimit(stats: CrewStats, { history }: Pick<Recruit, "history">): void {
 	const kind = history?.limit?.kind;
 	if (kind === "wrist") stats.pickupSeconds += WRIST_SECONDS;
 	else if (kind === "knee") stats.sprint -= KNEE_SPRINT;

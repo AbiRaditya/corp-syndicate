@@ -52,7 +52,7 @@ import {
 	WHISTLE,
 } from "shared/jobs/payroll";
 import { peopleAt } from "shared/places/crowd";
-import { CROWD_ATTRIBUTE, CROWD_TAG } from "shared/places/crowds";
+import { CROWD_ATTRIBUTE, CROWD_TAG, FRIENDS_ATTRIBUTE } from "shared/places/crowds";
 import { High } from "shared/places/place";
 import {
 	BRANCHES,
@@ -98,6 +98,11 @@ const THROW: Record<Landing, string> = {
 	coal: "Send it to the coal yard",
 };
 const DEE = "Dee, night foreman";
+/** What Dee says to somebody who has been here before, by what they did with the money. */
+const AGAIN: Record<string, string> = {
+	shared: "The boys still talk about that soup, Boss. If they wave, don't wave back. Overalls are in the bag.",
+	kept: "Crane counts twice since last time. Overalls are in the bag. And the canteen's on the way, you know.",
+};
 const INSIDE_FROM = -37;
 const GATE: Spot = { x: -23, z: -29 };
 /** Turns the line on again after somebody has pulled the stop. */
@@ -221,6 +226,7 @@ export class SteelJob extends StagedJob<Stage> {
 			lamps: STEEL_LAMPS,
 		});
 		level.SetAttribute(CROWD_ATTRIBUTE, "steelworks");
+		level.SetAttribute(FRIENDS_ATTRIBUTE, scene.family.state.deeds.payroll === "shared");
 		level.SetAttribute("Origin", scene.place({ x: 0, z: 0 }));
 		level.AddTag(CROWD_TAG);
 		for (const landing of LANDINGS) {
@@ -289,6 +295,11 @@ export class SteelJob extends StagedJob<Stage> {
 
 	public onStage(): void {
 		this.openedAt = this.scene.now();
+		const before = this.scene.family.state.deeds.payroll;
+		if (before !== undefined) {
+			this.scene.say(DEE, AGAIN[before] ?? AGAIN.kept);
+			return;
+		}
 		this.scene.say(
 			DEE,
 			"I've overalls in the bag if you want to walk in with the shift. Or climb the coal like a goat. I know which I'd pay to see.",

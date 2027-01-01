@@ -5,5 +5,7 @@ import { STEEL_CROWD } from "shared/places/steelworks";
 
 export const CROWD_TAG = "Crowd";
 export const CROWD_ATTRIBUTE = "CrowdName";
+/** They know this Boss, and are glad to. */
+export const FRIENDS_ATTRIBUTE = "Friends";
 
 export const CROWDS: Readonly<Record<string, Crowd>> = { steelworks: STEEL_CROWD };

@@ -2,10 +2,11 @@
 
 import { Figure } from "client/places/figure";
 import { Crowd, Whereabouts, whereIs } from "shared/places/crowd";
-import { CROWD_ATTRIBUTE, CROWD_TAG, CROWDS } from "shared/places/crowds";
+import { CROWD_ATTRIBUTE, CROWD_TAG, CROWDS, FRIENDS_ATTRIBUTE } from "shared/places/crowds";
 import { plainOf, workerOf } from "shared/places/workers";
 
 const CollectionService = game.GetService("CollectionService");
+const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
 const Workspace = game.GetService("Workspace");
 
@@ -13,6 +14,8 @@ const Workspace = game.GetService("Workspace");
 const SEEN = 150;
 const NEAR = 55;
 const SELDOM = 3;
+/** As near as this they say hello to somebody they owe a bowl of soup. */
+const GREETS = 16;
 /** So many bodies may be put together in one frame. */
 const PER_FRAME = 1;
 
@@ -30,6 +33,7 @@ class Gathering {
 	private frame = 0;
 
 	constructor(
+		private readonly place: Instance,
 		crowd: Crowd,
 		private readonly origin: Vector3,
 	) {
@@ -53,6 +57,8 @@ class Gathering {
 	public step(eye: Vector3, seconds: number, parts: Array<BasePart>, frames: Array<CFrame>): void {
 		this.frame += 1;
 		let made = 0;
+		const friends = this.place.GetAttribute(FRIENDS_ATTRIBUTE) === true;
+		const me = Players.LocalPlayer.Character?.PrimaryPart?.Position;
 		this.members.forEach((member, index) => {
 			const where = member.where(seconds);
 			const at = where !== undefined ? where.at.add(this.origin) : undefined;
@@ -67,7 +73,16 @@ class Gathering {
 				member.figure = new Figure(workerOf(member.look), plainOf(member.look), this.folder);
 			} else if (far > NEAR && (this.frame + index) % SELDOM !== 0) return;
 			member.figure.hide(false);
-			const { look, chore, seated } = member;
+			const { look, seated } = member;
+			// Somebody on their way keeps their legs moving.
+			const walks = member.chore === "walk" || member.chore === "carry";
+			const greets =
+				friends &&
+				!walks &&
+				me !== undefined &&
+				at.sub(me).Magnitude < GREETS &&
+				(look + math.floor(seconds / 5)) % 3 === 0;
+			const chore = greets ? "wave" : member.chore;
 			member.figure.put({ ...where, at }, chore, seated, seconds + look * 1.7, parts, frames);
 		});
 	}
@@ -82,7 +97,8 @@ export function startCrowds(): void {
 	const come = (place: Instance) => {
 		const crowd = CROWDS[place.GetAttribute(CROWD_ATTRIBUTE) as string] as Crowd | undefined;
 		const origin = place.GetAttribute("Origin");
-		if (crowd !== undefined && typeIs(origin, "Vector3")) gatherings.set(place, new Gathering(crowd, origin));
+		if (crowd !== undefined && typeIs(origin, "Vector3"))
+			gatherings.set(place, new Gathering(place, crowd, origin));
 	};
 	const go = (place: Instance) => {
 		gatherings.get(place)?.leave();

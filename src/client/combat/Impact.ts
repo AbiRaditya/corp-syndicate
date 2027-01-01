@@ -141,6 +141,9 @@ export class Impact {
 	/** Somebody out of sight has begun to swing at this player. */
 	public onThreat: (from: Vector3, seconds: number) => void = () => {};
 
+	/** Anybody strikes, the player included, and it comes down in so many seconds. */
+	public onSwing: (who: FighterView, strike: Strike, seconds: number) => void = () => {};
+
 	constructor() {
 		loadSounds();
 		waitForRemote(RemoteName.Effect).OnClientEvent.Connect((name) => {
@@ -212,6 +215,7 @@ export class Impact {
 	public swing(who: FighterView, weapon: MeleeId, strike: Strike, seconds: number, step: number): void {
 		const root = who.root;
 		if (root === undefined || who.model === undefined) return;
+		this.onSwing(who, strike, seconds);
 		const noise: NoiseName =
 			strike === "heavy" ? "swing heavy" : isBareHanded(weapon) ? "swing light" : "swing long";
 		task.delay(math.max(0, seconds - 0.1), () => {

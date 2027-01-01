@@ -20,8 +20,10 @@ export type Prop =
 /** What a place is good for. "watch" looks at the front door, and "corner" is away from everybody. */
 export type SpotKind =
 	| "table"
-	| "arcade"
-	| "arcades"
+	| "piano"
+	| "bag"
+	| "speed bag"
+	| "bin"
 	| "counter"
 	| "portraits"
 	| "till"
@@ -62,9 +64,7 @@ export const HALL_SPOTS: ReadonlyArray<HallSpot> = [
 	{ id: "table far", kind: "table", x: 42.4, z: -90.5, facing: 90, prop: "cue" },
 	{ id: "table back", kind: "table", x: 65.6, z: -88, facing: -90, prop: "cue" },
 	{ id: "table end", kind: "table", x: 61, z: -95.6, facing: 180, prop: "cue" },
-	{ id: "arcade", kind: "arcade", x: 39.4, z: -83.4, facing: 180, prop: "none" },
-	{ id: "arcade left", kind: "arcade", x: 36, z: -83.4, facing: 180, prop: "none" },
-	{ id: "both arcades", kind: "arcades", x: 37.7, z: -83.4, facing: 180, prop: "none" },
+	{ id: "piano", kind: "piano", x: 37.6, z: -82.3, facing: 180, seated: true, prop: "none" },
 	{ id: "counter", kind: "counter", x: 49, z: -130, facing: 0, prop: "cup" },
 	{ id: "counter right", kind: "coffee", x: 52.6, z: -130, facing: 0, prop: "cup" },
 	{ id: "portraits", kind: "portraits", x: 80.6, z: -96, facing: -90, prop: "none" },
@@ -91,12 +91,21 @@ export const HALL_SPOTS: ReadonlyArray<HallSpot> = [
 	{ id: "window", kind: "window", x: 35, z: -90, facing: -90, prop: "none" },
 	{ id: "front door", kind: "front", x: 40.4, z: -112.4, facing: -45, prop: "none" },
 	{ id: "back door", kind: "back", x: 63, z: -126.6, facing: 20, prop: "none" },
+	{ id: "bin", kind: "bin", x: 40.5, z: -126.5, facing: -53, prop: "none" },
+	// Out in the yard, to the right of the back door.
+	{ id: "bag", kind: "bag", x: 79.6, z: -144.6, facing: 180, prop: "none" },
+	{ id: "speed bag", kind: "speed bag", x: 82.5, z: -149.6, facing: 90, prop: "none" },
 ];
 /** For anyone who should be sitting down. */
 export const BENCH: ReadonlyArray<HallSpot> = [
 	{ id: "bench left", kind: "bench", x: 70, z: -79.9, facing: 0, seated: true, prop: "paper" },
 	{ id: "bench middle", kind: "bench", x: 74, z: -79.9, facing: 0, seated: true, prop: "cup" },
 	{ id: "bench right", kind: "bench", x: 78, z: -79.9, facing: 0, seated: true, prop: "paper" },
+];
+/** And for anyone who likes to. Beside the piano. */
+export const LISTENERS: ReadonlyArray<HallSpot> = [
+	{ id: "chair one", kind: "bench", x: 43.6, z: -79.9, facing: 0, seated: true, prop: "cup" },
+	{ id: "chair two", kind: "bench", x: 46.8, z: -79.9, facing: 0, seated: true, prop: "paper" },
 ];
 /** Two people going through it one more time. */
 export const LESSON: readonly [Activity, Activity] = [
@@ -105,6 +114,8 @@ export const LESSON: readonly [Activity, Activity] = [
 ];
 /** The room itself, from wall to wall. */
 export const HALL = { x0: 32, x1: 84, z0: -135, z1: -78 };
+/** Where people hit things, out of everybody's way. */
+export const YARD_CORNER = { x0: 75, x1: 86, z0: -154, z1: -137 };
 /** Just inside the front door. */
 export const ENTRANCE = { x: 34, z: -106 };
 export const MOST_AT_HOME = 7;

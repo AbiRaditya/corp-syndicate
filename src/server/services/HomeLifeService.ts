@@ -8,7 +8,9 @@ import { bossId, crewId, CrewService } from "server/services/CrewService";
 import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore, HandsService } from "server/services/HandsService";
+import { DistrictService } from "server/services/DistrictService";
 import { Hall } from "server/services/home/Hall";
+import { ToyBox } from "server/services/home/ToyBox";
 import { aimCue, giveProp } from "server/world/HandProps";
 import { distance, Point } from "shared/carry/carryRules";
 import { findRecruit } from "shared/family/familyRules";
@@ -17,6 +19,7 @@ import { farewellFor, finishFarewell, waitingFarewell } from "shared/family/home
 import { attempt, HANDS, Hidden, hide, WAYS } from "shared/family/home/games";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
 import { HALL_SPOTS, Prop } from "shared/family/home/spots";
+import { ToyAsk } from "shared/family/home/toyNews";
 import { Flat, long, OUTER } from "shared/family/pool/physics";
 import { wayAround } from "shared/family/pool/stance";
 import { PLAIN } from "shared/family/pool/style";
@@ -25,6 +28,7 @@ import { answerTo, Conversation, talkTo } from "shared/family/home/talk";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
 import { FighterAttribute } from "shared/tags";
+import { Strike } from "shared/combat/weapons";
 import { Spot } from "shared/world/districtLayout";
 import { homeSite, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
@@ -62,6 +66,8 @@ interface Riddle {
 
 export class HomeLifeService {
 	private readonly halls = new Map<Family, Hall>();
+	/** Everything in there that answers when somebody touches it. */
+	private readonly toys = new Map<Family, ToyBox>();
 	private readonly rng = new Rng(os.time() + 5);
 	private readonly mourning = new Set<Family>();
 	private readonly riddles = new Map<Family, Riddle>();
@@ -81,6 +87,7 @@ export class HomeLifeService {
 		private readonly families: FamilyService,
 		private readonly crew: CrewService,
 		private readonly remotes: Map<RemoteName, RemoteEvent>,
+		private readonly districts: DistrictService,
 		hands: HandsService,
 	) {
 		hands.offer((body) => this.choreFor(body));
@@ -101,6 +108,10 @@ export class HomeLifeService {
 		if (hall === undefined) {
 			hall = new Hall(family, this.fighters, this.crew, this.rng, Workspace, this.remotes);
 			this.halls.set(family, hall);
+			const block = this.districts.blockOf(family.home);
+			const publish = () => this.families.publish(family);
+			const { fighters, remotes, rng } = this;
+			this.toys.set(family, new ToyBox(family, fighters, hall, remotes, rng, block, Workspace, publish));
 		}
 		hall.refresh();
 	}
@@ -112,6 +123,7 @@ export class HomeLifeService {
 			this.noticeLeaving(family, hall);
 			this.keepWalking(family);
 			hall.step();
+			this.toys.get(family)?.step();
 		}
 	}
 
@@ -157,6 +169,8 @@ export class HomeLifeService {
 
 	/** Everybody back to work, or out of sight. */
 	public close(family: Family): void {
+		this.toys.get(family)?.close();
+		this.toys.delete(family);
 		this.halls.get(family)?.close();
 		this.halls.delete(family);
 		this.riddles.delete(family);
@@ -174,7 +188,10 @@ export class HomeLifeService {
 		const near = this.nearest(family, body);
 		const gap = near?.gap ?? math.huge;
 		const pastime = this.gameFor(family, gap);
-		if (pastime !== undefined) return pastime;
+		const busy = this.riddles.has(family) || this.tables.has(family);
+		const toy = busy ? undefined : this.toys.get(family)?.choreFor(body, pastime?.far ?? gap);
+		if (toy !== undefined) return toy;
+		if (pastime !== undefined) return pastime.chore;
 		if (near === undefined) return undefined;
 		const { id, name } = near.recruit;
 		return {
@@ -186,13 +203,20 @@ export class HomeLifeService {
 	}
 
 	/** Something to join in with, unless somebody stands even closer. */
-	private gameFor(family: Family, gap: number): Chore | undefined {
+	private gameFor(family: Family, gap: number): { readonly chore: Chore; readonly far: number } | undefined {
 		const hall = this.halls.get(family);
 		const at = hall?.bossSpot();
 		if (hall === undefined || at === undefined || this.riddles.has(family)) return undefined;
-		const near = (kind: string) =>
-			HALL_SPOTS.some((spot) => spot.kind === kind && distance(spot, at) < math.min(AT_HAND, gap));
-		const chore = (key: string, label: string, done: () => void): Chore => ({ key, label, seconds: 0, done });
+		let far = math.huge;
+		const near = (kind: string) => {
+			far = math.huge;
+			for (const spot of HALL_SPOTS) if (spot.kind === kind) far = math.min(far, distance(spot, at));
+			return far < math.min(AT_HAND, gap);
+		};
+		const chore = (key: string, label: string, done: () => void) => ({
+			chore: { key, label, seconds: 0, done },
+			far,
+		});
 		if (hall.match() !== undefined) return undefined;
 		if (near("table")) return chore("pool", "Play pool", () => this.whoPlays(family, hall));
 		if (near("darts")) return chore("darts", "Throw a dart", () => this.offerDart(family, hall));
@@ -412,6 +436,16 @@ export class HomeLifeService {
 		const where = HANDS[riddle.hidden].lower();
 		const truth = riddle.hidden === 2 ? "Nothing in either hand." : `It was the one on the ${where}.`;
 		this.say(family, right ? "You got it" : "Not this time", truth);
+	}
+
+	/** Something a player does with the thing in front of them: a key of the piano, or getting up from it. */
+	public atToy(family: Family, body: Body, ask: ToyAsk): void {
+		if (this.isAbout(family)) this.toys.get(family)?.ask(body, ask);
+	}
+
+	/** A Boss has struck at something. At home that can only be a bag. */
+	public struck(family: Family, body: Body, strike: Strike): void {
+		if (this.isAbout(family)) this.toys.get(family)?.struck(body, strike);
 	}
 
 	// ── Talking ────────────────────────────────────────────────────────────

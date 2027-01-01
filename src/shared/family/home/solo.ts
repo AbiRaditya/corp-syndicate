@@ -24,8 +24,29 @@ export interface Act {
 	readonly answer?: GestureId;
 }
 
+/** What the family does with the things that Bosses can use as well. A "bad tune" has other notes in it than it should. */
+export type ToyEffect = "tune" | "bad tune" | "bag" | "speed bag" | "paper ball";
+
 /** Records, balls, darts and dominoes. "tile" lays one down, "slam" makes the table jump, and "push" is a hint. */
-export type Effect = "next song" | "stop song" | "shoot" | "dart" | "dart good" | "dart bad" | "tile" | "slam" | "push";
+export type Effect =
+	| "next song"
+	| "stop song"
+	| "shoot"
+	| "dart"
+	| "dart good"
+	| "dart bad"
+	| "tile"
+	| "slam"
+	| "push"
+	| ToyEffect;
+
+const TOY_EFFECTS: Record<ToyEffect, true> = {
+	...{ tune: true, "bad tune": true, bag: true },
+	...{ "speed bag": true, "paper ball": true },
+};
+export function isToyEffect(effect: Effect): effect is ToyEffect {
+	return effect in TOY_EFFECTS;
+}
 
 export interface Solo {
 	readonly where: ReadonlyArray<SpotKind>;
@@ -41,6 +62,10 @@ const act = (seconds: number, gesture?: GestureId, line?: string, more: Partial<
 	...more,
 });
 const SHOOTS: Partial<Act> = { effect: "shoot" };
+/** Twice left and right, and a breath. */
+const ROUND = 4.4;
+const works = (line?: string) => act(ROUND, "work the bag", line, { effect: "bag" });
+const rattles = (line?: string) => act(3.6, "rattle the bag", line, { effect: "speed bag" });
 /** Says something about half of the time, so it stays worth hearing. */
 const maybe = (rng: Rng, lines: ReadonlyArray<string>) => (rng.nextNumber() < 0.55 ? pick(lines, rng) : undefined);
 
@@ -70,10 +95,12 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 	],
 	quick: [
 		{
-			where: ["arcades"],
+			where: ["speed bag"],
 			acts: (rng) => [
-				act(5, "play two", maybe(rng, ["Two games, one me.", "Left hand's winning!"])),
-				act(1, "shrug", "Done. Both. Next."),
+				rattles(maybe(rng, ["Count them. You can't.", "Left hand's winning!"])),
+				act(0.8),
+				rattles(),
+				act(1, "shrug", "Done. Next."),
 			],
 		},
 		{
@@ -120,11 +147,11 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 			],
 		},
 		{
-			where: ["arcade"],
+			where: ["bag"],
 			acts: (rng) => [
-				act(4, "play"),
-				act(1.2, "thump", pick(["It CHEATED!", "Give me back my coin!", "It's RIGGED!"], rng), { hops: true }),
-				act(1.4, "stamp"),
+				works(pick(["And THIS is for the meter maid!", "You know what you DID!"], rng)),
+				act(1.2, "fume"),
+				works(pick(["And ANOTHER thing!", "Who's smiling NOW?"], rng)),
 				act(1.6, "sulk", maybe(rng, ["I'm fine. I'm FINE."])),
 			],
 		},
@@ -148,6 +175,10 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 		},
 	],
 	copycat: [
+		{
+			where: ["piano"],
+			acts: () => [act(6, "play keys", "It goes like this. I watched.", { effect: "bad tune" }), act(2, "think")],
+		},
 		{
 			where: ["game", "counter"],
 			acts: () => [act(2.4, "mimic", "No, wait. Chin higher."), act(2, "fix hair"), act(2, "watching you")],
@@ -200,7 +231,7 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 			],
 		},
 		{
-			where: ["arcade", "phone"],
+			where: ["phone"],
 			acts: (rng) => [
 				act(1.8, "reach", maybe(rng, ["Somebody always forgets one.", "Come to me..."]), { prop: "none" }),
 				act(2.6, "count", maybe(rng, ["A quarter! ...A button.", "One. One coin. Rich."])),
@@ -228,11 +259,11 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 	],
 	scaredy: [
 		{
-			where: ["coffee", "arcade"],
+			where: ["coffee"],
 			acts: (rng) => [
 				act(1.4, "look round"),
 				act(1.2, "reach"),
-				act(1.2, "startled", pick(["It BEEPED!", "It moved. It MOVED."], rng), { hops: true }),
+				act(1.2, "startled", pick(["It HISSED!", "It moved. It MOVED."], rng), { hops: true }),
 				act(4, "tremble"),
 			],
 		},
@@ -246,6 +277,15 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 		},
 	],
 	prankster: [
+		{
+			where: ["bin"],
+			acts: (rng) => [
+				act(1, "toss paper", maybe(rng, ["For the championship...", "No look!"]), { effect: "paper ball" }),
+				act(1.6),
+				act(1, "toss paper", undefined, { effect: "paper ball" }),
+				act(1.6, "snicker"),
+			],
+		},
 		{
 			where: ["table"],
 			acts: (rng) => [
@@ -296,7 +336,9 @@ export const SOLOS: Record<TraitId, ReadonlyArray<Solo>> = {
 /** What anybody does at a place when nothing better comes to mind. */
 export const USUAL: Partial<Record<SpotKind, (rng: Rng) => ReadonlyArray<Act>>> = {
 	table: () => [act(1.4, "line up"), act(5, "shoot", undefined, SHOOTS), act(3)],
-	arcade: () => [act(6, "play"), act(3)],
+	piano: () => [act(8, "play keys", undefined, { effect: "tune" }), act(3)],
+	bag: () => [works(), act(2), works(), act(2, "stretch")],
+	"speed bag": () => [rattles(), act(1.6), rattles(), act(3)],
 	coffee: () => [act(8, "sip", undefined, { prop: "cup" }), act(3)],
 	counter: () => [act(5, "sip"), act(5)],
 	jukebox: () => [act(5, "sway"), act(3)],
@@ -342,8 +384,8 @@ const HOLDS: Partial<Record<GestureId, Prop>> = {
 export function habitOf(story: string, trait: TraitId, rng: Rng): ReadonlyArray<Act> {
 	const past = PASTS[story] as (typeof PASTS)[string] | undefined;
 	if (past === undefined) return [];
-	const { gesture, lines, seconds, answer, insists } = past;
-	const first: Act = { seconds, gesture, line: pick(lines, rng), prop: HOLDS[gesture] ?? "none", answer };
+	const { answer, effect, gesture, insists, lines, seconds } = past;
+	const first: Act = { seconds, gesture, line: pick(lines, rng), prop: HOLDS[gesture] ?? "none", answer, effect };
 	const away: ReadonlyArray<Act> = first.prop === "card" ? [act(0.4, undefined, undefined, { prop: "none" })] : [];
 	// Shaken off, and then one last time after all.
 	const again: ReadonlyArray<Act> = insists === true ? [act(1.4), act(1.1, gesture)] : [];

@@ -93,6 +93,8 @@ export class CombatController {
 	private aside = Vector3.zero;
 	/** While a recruit is selected the attack button confirms the order instead. */
 	public onConfirm: (() => void) | undefined;
+	/** Something other than a person that a strike would land on, from where this body stands. */
+	public meets: (root: BasePart) => boolean = () => false;
 	/** The other mouse button forgets about it. */
 	public onCancel: (() => void) | undefined;
 
@@ -173,6 +175,7 @@ export class CombatController {
 			this.hud.setSetting(seat.GetAttribute(DRIVE_SLOPE) !== undefined ? "rolling" : "wheel");
 		else if (raid !== undefined)
 			this.hud.setSetting(raid.peaceful ? "quiet job" : watchMood() === "quiet" ? "sneak" : "fight");
+		else if (me.encounter !== 0) this.hud.setSetting("bag");
 		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;
 		this.hud.setAttackLabel(ordering ? "Confirm" : gunOut ? "Fire" : "Strike", ordering);
@@ -341,6 +344,7 @@ export class CombatController {
 		if (me?.root === undefined) return false;
 		const from = flat(me.root.Position);
 		const facing = flat(me.root.CFrame.LookVector);
+		if (this.meets(me.root)) return true;
 		return this.fighters.some(
 			(each) =>
 				!each.mine &&

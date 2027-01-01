@@ -21,7 +21,7 @@ import {
 } from "shared/family/home/hall";
 import { pick } from "shared/family/home/reactions";
 import { Act, habitOf, Solo, SOLOS, USUAL } from "shared/family/home/solo";
-import { BENCH, HALL_SPOTS, HallSpot, Prop, SpotKind } from "shared/family/home/spots";
+import { BENCH, HALL_SPOTS, HallSpot, LISTENERS, Prop, SpotKind } from "shared/family/home/spots";
 import { PASTS } from "shared/family/people/pasts";
 import { Rng } from "shared/rng";
 
@@ -92,12 +92,12 @@ interface Habit {
 	readonly restless?: boolean;
 }
 
-const ANYWHERE: ReadonlyArray<SpotKind> = ["table", "counter", "arcade", "portraits", "coffee", "darts"];
+const ANYWHERE: ReadonlyArray<SpotKind> = ["table", "counter", "piano", "portraits", "coffee", "darts"];
 const HABITS: Record<TraitId, Habit> = {
 	cautious: { likes: ["bench", "watch"], stays: [25, 40] },
-	quick: { likes: ["table", "arcade", "darts"], stays: [8, 13], restless: true },
+	quick: { likes: ["table", "speed bag", "darts"], stays: [8, 13], restless: true },
 	steady: { likes: ANYWHERE, stays: [40, 60] },
-	hothead: { likes: ["pace", "table"], stays: [2, 4], restless: true },
+	hothead: { likes: ["pace", "bag", "table"], stays: [2, 4], restless: true },
 	loyal: { likes: ["counter", "table"], stays: [15, 25] },
 	copycat: { likes: ANYWHERE, stays: [12, 20] },
 	loner: { likes: ["corner", "darts"], stays: [30, 50] },
@@ -122,7 +122,9 @@ const ONLY_FOR_A_REASON: ReadonlyArray<SpotKind> = [
 	"phone",
 	"board",
 	"plant",
-	"arcades",
+	"bag",
+	"speed bag",
+	"bin",
 ];
 
 const GOSSIP: ReadonlyArray<string> = [
@@ -162,8 +164,9 @@ function avoids(me: Guest, at: Point, { guests }: Room): boolean {
 function free(me: Guest, room: Room): Array<HallSpot> {
 	const taken = new Set<string>();
 	for (const { id, spot } of room.guests) if (id !== me.id && spot !== undefined) taken.add(spot);
-	return [...HALL_SPOTS, ...(me.sits ? BENCH : [])].filter(
+	return [...HALL_SPOTS, ...BENCH, ...LISTENERS].filter(
 		(spot) =>
+			(me.sits || spot.seated !== true) &&
 			!taken.has(spot.id) &&
 			hasRoom(spot, me.id, room) &&
 			!avoids(me, spot, room) &&

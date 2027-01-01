@@ -55,6 +55,8 @@ export interface FighterView {
 	readonly drawn: boolean;
 	/** What holding the action button would do. Bosses only. */
 	readonly offer: string;
+	/** Whether it has to be held down for that. */
+	readonly offerHeld: boolean;
 	/** How far along the current action is, 0 to 1. */
 	readonly progress: number | undefined;
 	/** Seconds left to carry them to safety. */
@@ -131,6 +133,7 @@ export function allFighters(): Array<FighterView> {
 			encounter: (get(FighterAttribute.Encounter) as number | undefined) ?? 0,
 			drawn: get(FighterAttribute.Drawn) === true,
 			offer: (get(FighterAttribute.Offer) as string | undefined) ?? "",
+			offerHeld: get(FighterAttribute.OfferHeld) === true,
 			progress: progressOf(get(FighterAttribute.WorkDoneAt), get(FighterAttribute.WorkSeconds)),
 			rescueIn: secondsUntil(get(FighterAttribute.RescueBy)),
 			holding: (get(FighterAttribute.Holding) as FighterView["holding"] | undefined) ?? "",
@@ -197,6 +200,7 @@ const NOBODY: FighterView = {
 	encounter: 0,
 	drawn: false,
 	offer: "",
+	offerHeld: false,
 	progress: undefined,
 	rescueIn: undefined,
 	holding: "",

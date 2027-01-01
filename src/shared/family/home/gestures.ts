@@ -9,11 +9,13 @@ import { HOLLERS, LULLS, NODS_OFF } from "shared/combat/poses";
 import { ANTICS, Antic } from "shared/family/home/antics";
 import { Beat, beat, CROSSED, EasePose, Gesture, HANDS, hold, KNEES, once, round } from "shared/family/home/beats";
 import { tellGestures, TellId } from "shared/family/home/tells";
+import { TOY_MOVES, ToyMove } from "shared/family/home/toyMoves";
 
 export type GestureId =
 	| Mood
 	| Antic
 	| TellId
+	| ToyMove
 	| "nod"
 	| "wave"
 	| "salute"
@@ -36,8 +38,6 @@ export type GestureId =
 	| "line up"
 	| "shoot"
 	| "thump"
-	| "play"
-	| "play two"
 	| "sip"
 	| "wipe"
 	| "count"
@@ -82,6 +82,7 @@ const DART: EasePose = { Waist: [2, 24, 0], RightShoulder: [84, 0, 8], RightElbo
 export const GESTURES: Record<GestureId, Gesture> = {
 	...ANTICS,
 	...tellGestures(),
+	...TOY_MOVES,
 	startled: hold(MOODS.startled),
 	cheering: hold(MOODS.cheering),
 	dozing: hold(MOODS.dozing),
@@ -312,38 +313,6 @@ export const GESTURES: Record<GestureId, Gesture> = {
 		beat(0.22, { RightShoulder: [62, 0, 4], RightElbow: [40, 0, 0], Waist: [-14, 0, 0] }),
 		beat(0.26, { RightShoulder: [120, 0, 14], RightElbow: [96, 0, 0], Waist: [8, 0, 0] }),
 		beat(0.3, { RightShoulder: [62, 0, 4], RightElbow: [40, 0, 0], Waist: [-14, 0, 0] }),
-	),
-	play: round(
-		beat(0.22, {
-			Neck: [-8, 0, 0],
-			RightShoulder: [46, 0, -4],
-			RightElbow: [58, 0, 0],
-			LeftShoulder: [40, 0, 4],
-			LeftElbow: [70, 0, 0],
-		}),
-		beat(0.22, {
-			Neck: [-8, 0, 5],
-			RightShoulder: [40, 0, -4],
-			RightElbow: [70, 0, 0],
-			LeftShoulder: [46, 0, 10],
-			LeftElbow: [58, 0, 0],
-		}),
-	),
-	"play two": round(
-		beat(0.26, {
-			Neck: [-4, 34, 0],
-			RightShoulder: [52, 0, 48],
-			RightElbow: [40, 0, 0],
-			LeftShoulder: [52, 0, -48],
-			LeftElbow: [52, 0, 0],
-		}),
-		beat(0.26, {
-			Neck: [-4, -34, 0],
-			RightShoulder: [52, 0, 48],
-			RightElbow: [52, 0, 0],
-			LeftShoulder: [52, 0, -48],
-			LeftElbow: [40, 0, 0],
-		}),
 	),
 	place: once(
 		beat(0.4, { Waist: [-16, 0, 0], RightShoulder: [70, 0, 0], RightElbow: [24, 0, 0], Neck: [-14, 0, 0] }),

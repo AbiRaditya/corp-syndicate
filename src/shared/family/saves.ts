@@ -11,6 +11,7 @@ import { faceFor } from "shared/family/people/looks";
 import { modernize } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
 import { newWorks } from "shared/family/projects";
+import { oldCuttings } from "shared/jobs/cuttings";
 
 /** Anybody in a save, whatever became of them. */
 interface Dated {
@@ -65,6 +66,10 @@ const STEPS: ReadonlyArray<(state: FamilyState) => void> = [
 		for (const list of [recruits, candidates, founders, graves, alumni] as ReadonlyArray<ReadonlyArray<Dated>>)
 			for (const person of list)
 				dressAnew(person, recruits as ReadonlyArray<unknown> as ReadonlyArray<Dated>, faces);
+	},
+	// The Ledger is kept from now on. A family that has been about for a while was in it before.
+	(state) => {
+		if ((state as Partial<FamilyState>).cuttings === undefined) state.cuttings = oldCuttings(state.opened === true);
 	},
 ];
 

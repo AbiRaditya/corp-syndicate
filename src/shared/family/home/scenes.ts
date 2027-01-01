@@ -27,6 +27,9 @@ export type SceneId =
 	| "wake up"
 	| "company";
 
+/** Games with the Boss, a tune from the Boss and a picture with everybody in it. Only the Boss starts these. */
+export type WithBoss = "hand" | "match" | "recital" | "photograph";
+
 export interface Part {
 	readonly id: number;
 	readonly at: Point;
@@ -50,8 +53,7 @@ export interface Cue {
 }
 
 export interface Scene {
-	/** "hand" and "match" are games with the Boss, who starts them. */
-	readonly id: SceneId | "hand" | "match";
+	readonly id: SceneId | WithBoss;
 	readonly cast: ReadonlyArray<Part>;
 	readonly cues: ReadonlyArray<Cue>;
 	readonly length: number;

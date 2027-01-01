@@ -134,7 +134,7 @@ describe("In the pool hall you can tell", () => {
 	/** What only this kind of person is ever seen doing. */
 	const GIVEN_AWAY: Record<TraitId, string> = {
 		cautious: "peek",
-		quick: "play two",
+		quick: "rattle the bag",
 		steady: "wipe",
 		hothead: "thump",
 		loyal: "wipe",

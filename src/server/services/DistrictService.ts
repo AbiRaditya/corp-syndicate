@@ -40,6 +40,11 @@ export class DistrictService {
 		this.open.delete(slot);
 	}
 
+	/** The block as it stands, while it does. */
+	public blockOf(slot: number): Folder | undefined {
+		return this.open.get(slot)?.folder;
+	}
+
 	public isOpen(slot: number): boolean {
 		return this.open.has(slot);
 	}

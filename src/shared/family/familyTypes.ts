@@ -14,6 +14,7 @@ import { House } from "shared/family/house";
 import { AttributeId, Scores } from "shared/family/people/attributes";
 import { History } from "shared/family/people/history";
 import { Outfit, Wardrobe } from "shared/family/wardrobe/outfit";
+import { Clipping } from "shared/jobs/deeds";
 import { CallRecord } from "shared/jobs/rotation";
 import { RaidReport } from "shared/raid/settlement";
 
@@ -245,6 +246,21 @@ export interface PendingRescue {
 	readonly cases: number;
 }
 
+/** Somebody in a picture: who it is, 0 for the Boss, and how they stood. */
+export interface Posed {
+	readonly id: number;
+	readonly pose: string;
+	/** Studs to the right of the middle, and behind the front row. */
+	readonly across: number;
+	readonly back: number;
+}
+
+/** Everybody who was there. It stays that way, whatever becomes of them. */
+export interface FamilyPhotograph {
+	readonly at: number;
+	readonly who: ReadonlyArray<Posed>;
+}
+
 export interface FamilyState {
 	version: number;
 	name: string;
@@ -292,6 +308,10 @@ export interface FamilyState {
 	calls: Record<string, CallRecord>;
 	/** What the Boss decided about somebody on a job, by job. The last time counts. */
 	deeds: Record<string, string>;
+	/** What the Ironvale Ledger wrote because of them, the newest last. */
+	cuttings: Array<Clipping>;
+	/** The picture on the wall of the hall, once somebody has taken one. */
+	photograph?: FamilyPhotograph;
 	/** Areas won. They are never lost again. */
 	areas: Record<string, boolean>;
 	/** Stories under way, by area. Areas already won need none. */

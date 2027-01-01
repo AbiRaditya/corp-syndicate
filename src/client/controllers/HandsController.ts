@@ -8,32 +8,6 @@ import { FamilyView } from "shared/family/messages";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
 const UserInputService = game.GetService("UserInputService");
-/** Things that do not take a moment. */
-const INSTANT: ReadonlyArray<string> = [
-	"Put down",
-	"Talk to",
-	"Knock",
-	"Read the",
-	"Open the",
-	"Car, suit",
-	"Hide ",
-	"Come out",
-	"Grab the",
-	"Throw the",
-	"Flip the",
-	"Roll the",
-	"Push the",
-	"Pull the shelf",
-	"Pull the switch",
-	"Slam the",
-	"Shove the",
-	"Turn the",
-];
-
-function isInstant(offer: string): boolean {
-	return INSTANT.some((start) => offer.sub(1, start.size()) === start);
-}
-
 function clock(seconds: number): string {
 	return "%d:%02d".format(math.floor(seconds / 60), seconds % 60);
 }
@@ -117,7 +91,7 @@ export class HandsController {
 		if (me === undefined) return;
 		this.hud.setRun(this.running, me.holding === "");
 		if (me.down || me.offer === "") this.hud.setContext("", false);
-		else this.hud.setContext(me.offer, true, !isInstant(me.offer));
+		else this.hud.setContext(me.offer, true, me.offerHeld);
 		this.hud.setProgress(me.progress);
 	}
 

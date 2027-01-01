@@ -83,6 +83,7 @@ export class HandsService {
 			const { id } = body.setup;
 			const chore = this.find(body);
 			this.write(body, FighterAttribute.Offer, (chore?.label ?? "").sub(1, MOST_TEXT));
+			this.write(body, FighterAttribute.OfferHeld, (chore?.seconds ?? 0) > 0);
 			if (chore !== undefined && chore.seconds > 0 && this.pressing.has(id)) this.keepAt(id, chore);
 			else this.stop(id);
 		}
@@ -134,7 +135,7 @@ export class HandsService {
 		body.record.SetAttribute(FighterAttribute.WorkSeconds, seconds);
 	}
 
-	private write(body: Body, name: FighterAttribute, value: string): void {
+	private write(body: Body, name: FighterAttribute, value: string | boolean): void {
 		if (body.record.GetAttribute(name) !== value) body.record.SetAttribute(name, value);
 	}
 }

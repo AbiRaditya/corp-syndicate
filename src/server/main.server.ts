@@ -19,7 +19,8 @@ import { JobService } from "server/services/JobService";
 import { PropService } from "server/props/PropService";
 import { RaidService } from "server/services/RaidService";
 import { readAsk } from "shared/family/pool/view";
-import { RemoteGuard } from "server/services/RemoteGuard";
+import { readToyAsk } from "shared/family/home/toyNews";
+import { NIMBLE, RemoteGuard } from "server/services/RemoteGuard";
 import { onSavingTrouble, openSave } from "server/services/SaveService";
 import { ShopService } from "server/services/ShopService";
 import { StageService } from "server/services/StageService";
@@ -90,7 +91,7 @@ const strip = new StripService(families, challenges, visits, remotes, (userId) =
 new DoorService(fighters, families, remotes, hands);
 // After everything a job or the hall has for their hands.
 props.offerTo(hands);
-const home = new HomeLifeService(fighters, families, crew, remotes, hands);
+const home = new HomeLifeService(fighters, families, crew, remotes, districts, hands);
 families.onChanged = (family) => {
 	noteProgress(family);
 	strip.refresh(family);
@@ -282,10 +283,11 @@ function undertake(family: Family, request: unknown): string | undefined {
 	return families.manage(family, request);
 }
 
-handle(RemoteName.Strike, (_, boss, strike, aim) => {
+handle(RemoteName.Strike, (family, boss, strike, aim) => {
 	const point = readPoint(aim);
 	if ((strike === "light" || strike === "heavy") && point !== undefined) {
 		combat.strikeAt(boss.setup.id, strike, point);
+		home.struck(family, boss, strike);
 	}
 });
 handle(RemoteName.Shoot, (_, boss, aim, at) => {
@@ -379,6 +381,14 @@ handle(RemoteName.Challenge, (family, _, request) => {
 handle(RemoteName.Pool, (family, _, payload) => {
 	const ask = readAsk(payload);
 	if (ask !== undefined) home.atTable(family, ask);
+});
+
+remotes.get(RemoteName.Toy)!.OnServerEvent.Connect((player, payload) => {
+	const family = families.get(player.UserId);
+	const boss = fighters.get(bossId(player.UserId));
+	const ask = readToyAsk(payload);
+	if (family === undefined || family.gone || boss === undefined || ask === undefined) return;
+	if (guard.allow(player.UserId, RemoteName.Toy, os.clock(), NIMBLE)) home.atToy(family, boss, ask);
 });
 
 /** Held buttons: letting go is always honoured, so a dropped message can never leave one stuck on. */

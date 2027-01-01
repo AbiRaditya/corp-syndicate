@@ -478,10 +478,6 @@ s.until("place/hall room", () => {
 	s.post("Trophy", "gold", 48, -134.4, 0.8, [7.7, 9.2]);
 	s.panel("CueRack", "woodDark", "S", -135, [76, 82], [2.2, 8.6], 0.3);
 	for (const x of [77, 79, 81]) s.put("Cue", "ivory", [x - 0.1, x + 0.1], [-134.7, -134.5], [2.6, 8.2]);
-	for (const x of [36, 39.4]) {
-		s.put("Arcade", "black", [x - 1.4, x + 1.4], [-80.6, -78], [0, 6.6]);
-		s.put("ArcadeScreen", "neonBlue", [x - 1, x + 1], [-80.7, -80.6], [3.8, 5.6]);
-	}
 	s.put("Bench", "toolRed", [66, 82], [-80, -78], [0, 1.7]);
 });
 s.glow("place/hall room", "litWarm", [58, 13, -106], { range: 48, brightness: 1.1 });

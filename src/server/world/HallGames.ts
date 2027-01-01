@@ -33,7 +33,7 @@ function part(size: Vector3, color: Color3, material: Enum.Material, parent: Ins
 }
 
 /** Sends things on their way, and puts them down for good once they are there. */
-class Mover {
+export class Mover {
 	private readonly turns = new Map<PVInstance, number>();
 
 	constructor(private readonly screens: RemoteEvent) {}

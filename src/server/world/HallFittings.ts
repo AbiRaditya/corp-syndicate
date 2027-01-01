@@ -1,14 +1,14 @@
 /**
  * What the family has put in its own pool hall to pass the time. Real, worn
- * things from 1998. They only ever stand at home: where people raid or fight
+ * things. They only ever stand at home: where people raid or fight
  * the hall is as bare as it always was, so cover and ways through stay the same.
  */
 
 import { HallGames } from "server/world/HallGames";
+import { Workbench } from "server/world/Workbench";
 import { Rng } from "shared/rng";
 import { Spot } from "shared/world/districtLayout";
 
-type V3 = readonly [number, number, number];
 const M = Enum.Material;
 const rgb = Color3.fromRGB;
 const WALNUT = rgb(76, 48, 34);
@@ -29,8 +29,7 @@ const RESTING_GLOW = 0.15;
 const PLAYING_GLOW = 0.6;
 const MOST_ROWS = 6;
 
-export class HallFittings {
-	private readonly folder = new Instance("Folder");
+export class HallFittings extends Workbench {
 	private readonly wins = new Map<string, number>();
 	private readonly glow: PointLight;
 	private readonly title: TextLabel;
@@ -40,69 +39,23 @@ export class HallFittings {
 
 	/** `place` turns a spot in the hall into one in the world. */
 	constructor(
-		private readonly place: (spot: Spot) => Spot,
+		place: (spot: Spot) => Spot,
 		parent: Instance,
 		private readonly songs: ReadonlyArray<string>,
 		glides: RemoteEvent,
 		rolls: RemoteEvent,
 		rng: Rng,
 	) {
+		super(place, new Instance("Folder"));
 		this.folder.Name = "Fittings";
 		this.glow = this.jukebox();
 		this.gameTable();
 		this.dartboard();
-		this.coffee();
-		this.phone();
+		this.pie();
 		this.plant();
 		[this.title, this.rows] = this.board();
 		this.games = new HallGames(place, this.folder, glides, rolls, rng);
 		this.folder.Parent = parent;
-	}
-
-	private block(
-		size: V3,
-		[x, y, z]: V3,
-		color: Color3,
-		material: Enum.Material = M.SmoothPlastic,
-		turn: V3 = [0, 0, 0],
-	): Part {
-		const at = this.place({ x, z });
-		const part = new Instance("Part");
-		part.Anchored = true;
-		part.CanCollide = false;
-		part.CanQuery = false;
-		part.CanTouch = false;
-		part.CastShadow = size[0] * size[1] * size[2] > 1;
-		part.Size = new Vector3(...size);
-		part.Color = color;
-		part.Material = material;
-		part.CFrame = new CFrame(at.x, y, at.z).mul(
-			CFrame.Angles(math.rad(turn[0]), math.rad(turn[1]), math.rad(turn[2])),
-		);
-		part.Parent = this.folder;
-		return part;
-	}
-
-	/** A cylinder: its length first, and then how wide it is. Lies along x unless it is turned. */
-	private tube(
-		long: number,
-		wide: number,
-		at: V3,
-		color: Color3,
-		material: Enum.Material = M.SmoothPlastic,
-		turn: V3 = [0, 0, 0],
-	): Part {
-		const part = this.block([long, wide, wide], at, color, material, turn);
-		part.Shape = Enum.PartType.Cylinder;
-		return part;
-	}
-
-	/** Something to walk around, for people and for whoever looks for a way. */
-	private solid(size: V3, at: V3): void {
-		const part = this.block(size, at, BLACK);
-		part.Transparency = 1;
-		part.CanCollide = true;
-		part.CanQuery = true;
 	}
 
 	private jukebox(): PointLight {
@@ -173,32 +126,11 @@ export class HallFittings {
 		this.block([0.24, 0.03, 3], [76.6, 0.1, z], rgb(150, 144, 126), M.Fabric);
 	}
 
-	private coffee(): void {
-		const z = -133.7;
-		this.block([1.2, 1.5, 1], [52.4, 4.65, z], STEEL, M.Metal);
-		this.block([1, 0.36, 0.8], [52.4, 5.55, z], BLACK);
-		this.tube(0.7, 0.7, [52.4, 4.3, z + 0.76], rgb(54, 36, 28), M.Glass, [0, 0, 90]);
-		for (const [dx, count] of [
-			[-1.3, 3],
-			[-1.8, 2],
-		] as const)
-			for (let i = 0; i < count; i++)
-				this.tube(0.3, 0.4, [52.4 + dx, 4.06 + i * 0.27, z + 0.3], IVORY, M.SmoothPlastic, [0, 0, 90]);
-		this.tube(0.08, 1.3, [49.2, 3.96, z + 0.2], IVORY, M.SmoothPlastic, [0, 0, 90]);
-		this.tube(0.3, 1.06, [49.2, 4.12, z + 0.2], rgb(150, 104, 62), M.Sandstone, [0, 0, 90]);
-	}
-
-	private phone(): void {
-		const [x, z] = [56, -134.8];
-		this.block([1.3, 2.2, 0.4], [x, 5.6, z], STEEL, M.Metal);
-		this.block([0.9, 0.8, 0.1], [x + 0.1, 5.7, z + 0.24], BLACK);
-		for (let row = 0; row < 4; row++)
-			for (let column = 0; column < 3; column++)
-				this.block([0.15, 0.11, 0.08], [x - 0.08 + column * 0.2, 5.96 - row * 0.17, z + 0.31], IVORY);
-		this.block([0.24, 1.2, 0.3], [x - 0.48, 5.7, z + 0.34], BLACK);
-		this.block([0.6, 0.1, 0.1], [x + 0.1, 6.4, z + 0.24], IVORY);
-		this.block([1.7, 0.16, 0.9], [x, 4.2, z + 0.2], WALNUT, M.Wood);
-		this.block([0.9, 0.3, 0.7], [x, 4.42, z + 0.24], rgb(168, 150, 96), M.SmoothPlastic);
+	/** A pie on a stand. The coffee beside it belongs to whoever puts it on. */
+	private pie(): void {
+		const z = -133.5;
+		this.tube(0.08, 1.3, [48.4, 3.96, z], IVORY, M.SmoothPlastic, [0, 0, 90]);
+		this.tube(0.3, 1.06, [48.4, 4.12, z], rgb(150, 104, 62), M.Sandstone, [0, 0, 90]);
 	}
 
 	private plant(): void {

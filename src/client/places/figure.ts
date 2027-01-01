@@ -148,7 +148,7 @@ export class Figure {
 
 	constructor(
 		person: Person,
-		plain: string,
+		plain: string | undefined,
 		private readonly parent: Instance,
 	) {
 		this.model = buildFigure(person, true, plain);
@@ -203,6 +203,18 @@ export class Figure {
 		const pose = seated ? { ...poseOf(chore, t, gone), ...SEATED } : poseOf(chore, t, gone);
 		const bob = chore === "walk" || chore === "carry" ? math.abs(swing(gone / STRIDE)) * 0.12 : 0;
 		const base = new CFrame(at.add(new Vector3(0, bob - (seated ? SEAT : 0), 0))).mul(turn(0, facing));
+		this.bend(base, pose, (part, frame) => {
+			parts.push(part);
+			frames.push(frame);
+		});
+	}
+
+	/** Once, for a picture. */
+	public hold(base: CFrame, pose: Pose): void {
+		this.bend(base, pose, (part, frame) => (part.CFrame = frame));
+	}
+
+	private bend(base: CFrame, pose: Pose, put: (part: BasePart, frame: CFrame) => void): void {
 		const moved = new Map<string, CFrame>();
 		for (const [name, { joint, on }] of BONES) {
 			const here = on !== undefined ? moved.get(on)! : base;
@@ -217,10 +229,7 @@ export class Figure {
 							.mul(new CFrame(joint.mul(-1))),
 			);
 		}
-		for (const { part, bone, rest } of this.parts) {
-			parts.push(part);
-			frames.push(moved.get(bone)!.mul(rest));
-		}
+		for (const { part, bone, rest } of this.parts) put(part, moved.get(bone)!.mul(rest));
 	}
 
 	public hide(away: boolean): void {

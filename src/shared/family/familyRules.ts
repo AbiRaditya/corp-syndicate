@@ -36,7 +36,7 @@ import { newRecord } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
 import { Business } from "shared/world/districtLayout";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const MAX_LEVEL = 7;
 export const VETERAN_LEVEL = 4;
 export const HIRE_COST = 300;
@@ -196,6 +196,7 @@ export function blankFamily(name: string): FamilyState {
 		cleared: {},
 		calls: {},
 		deeds: {},
+		cuttings: [],
 		areas: { "pool hall": true },
 		chapters: {},
 		reputation: 0,

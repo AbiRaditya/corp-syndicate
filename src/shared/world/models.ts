@@ -72,7 +72,17 @@ type OwnId =
 	| "loot/case"
 	| "hall/chair"
 	| "hall/stool"
-	| "hall/lamp";
+	| "hall/lamp"
+	| ToyModelId;
+
+/** Wished for, and drawn from plain parts until they are made. */
+type ToyModelId =
+	| "hall/piano"
+	| "hall/stove"
+	| "hall/telephone"
+	| "hall/wastebasket"
+	| "hall/camera"
+	| "street/news box";
 
 /** Models of a whole place come as one list, from the workshop. */
 export type ModelId = OwnId | SteelId;
@@ -157,4 +167,10 @@ export const MODELS: Record<OwnId, Credit> = {
 	"hall/chair": OWN,
 	"hall/stool": OWN,
 	"hall/lamp": OWN,
+	"hall/piano": OWN,
+	"hall/stove": OWN,
+	"hall/telephone": OWN,
+	"hall/wastebasket": OWN,
+	"hall/camera": OWN,
+	"street/news box": OWN,
 };

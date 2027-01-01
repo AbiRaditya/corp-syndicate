@@ -64,6 +64,14 @@ export const FIGHTER_BODY = "Body";
 export const FACE_TAG = "Face";
 /** Every body the server makes, whoever they are. */
 export const PERSON_TAG = "Person";
+/** A bag to hit. It turns about its hook on every screen. */
+export const BAG_TAG = "Bag";
+/** The family's own photograph, drawn on every screen from who is in it. */
+export const PHOTOGRAPH_TAG = "FamilyPhotograph";
+/** The cat. Where it is and what it does is written on it, and every screen moves its legs. */
+export const CAT_TAG = "Cat";
+/** Water on the road, and whether there is any right now. */
+export const PUDDLE_TAG = "Puddle";
 /** Somebody at home with nothing to do. They have a mood too, but no fight. */
 export const RESIDENT_TAG = "Resident";
 
@@ -112,6 +120,8 @@ export const enum FighterAttribute {
 	Drawn = "Drawn",
 	/** Bosses only: what holding the action button would do here. */
 	Offer = "Offer",
+	/** Whether that takes a moment, or happens at once. */
+	OfferHeld = "OfferHeld",
 	/** Server time at which the current action finishes, and how long it takes in all. */
 	WorkDoneAt = "WorkDoneAt",
 	WorkSeconds = "WorkSeconds",

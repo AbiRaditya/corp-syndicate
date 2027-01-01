@@ -3,8 +3,14 @@
  * Each (player, channel) pair has a token bucket; floods are dropped.
  */
 
-const BUCKET_CAPACITY = 12;
-const BUCKET_REFILL_PER_SECOND = 6;
+/** How many at once, and how many a second after that. */
+interface Allowance {
+	readonly most: number;
+	readonly perSecond: number;
+}
+const PLAIN: Allowance = { most: 12, perSecond: 6 };
+/** Ten fingers on a piano. */
+export const NIMBLE: Allowance = { most: 30, perSecond: 15 };
 
 interface Bucket {
 	tokens: number;
@@ -15,14 +21,14 @@ export class RemoteGuard {
 	private readonly buckets = new Map<string, Bucket>();
 
 	/** Consume one token from (player, channel); false when rate-limited. */
-	public allow(userId: number, channel: string, now = os.clock()): boolean {
+	public allow(userId: number, channel: string, now = os.clock(), { most, perSecond } = PLAIN): boolean {
 		const key = `${userId}:${channel}`;
 		let bucket = this.buckets.get(key);
 		if (bucket === undefined) {
-			bucket = { tokens: BUCKET_CAPACITY, last: now };
+			bucket = { tokens: most, last: now };
 			this.buckets.set(key, bucket);
 		}
-		bucket.tokens = math.min(BUCKET_CAPACITY, bucket.tokens + (now - bucket.last) * BUCKET_REFILL_PER_SECOND);
+		bucket.tokens = math.min(most, bucket.tokens + (now - bucket.last) * perSecond);
 		bucket.last = now;
 		if (bucket.tokens < 1) return false;
 		bucket.tokens -= 1;

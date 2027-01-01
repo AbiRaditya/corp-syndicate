@@ -5,6 +5,7 @@
  */
 
 import { GestureId } from "shared/family/home/gestures";
+import { Effect } from "shared/family/home/solo";
 import { SpotKind } from "shared/family/home/spots";
 
 /** Where on the body it hangs, and what shape it has. Drawn in wardrobe/keepsakes.ts. */
@@ -49,6 +50,8 @@ export interface Past {
 	readonly lines: readonly [string, string];
 	/** What the other one does about it. */
 	readonly answer?: GestureId;
+	/** Something in the room goes along with it. */
+	readonly effect?: Effect;
 	/** Is shaken off, and does it once more. */
 	readonly insists?: boolean;
 }
@@ -78,17 +81,18 @@ export const PASTS: Record<string, Past> = {
 	},
 	"night repairs": {
 		keepsake: "screwdriver",
-		where: "arcade",
+		where: "jukebox",
 		gesture: "under it",
 		seconds: 6,
 		lines: ["There. Signed it underneath.", "It just needed somebody to listen."],
 	},
 	"wedding piano": {
 		keepsake: "cassette",
-		where: "counter",
-		gesture: "piano",
-		seconds: 6,
-		lines: ["And ONE, two, three...", "This counter's in B flat."],
+		where: "piano",
+		gesture: "play keys",
+		seconds: 7,
+		lines: ["And ONE, two, three...", "A real one. With all its teeth."],
+		effect: "tune",
 	},
 	"projection room": {
 		keepsake: "film strip",

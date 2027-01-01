@@ -70,6 +70,8 @@ export const enum RemoteName {
 	Pool = "Pool",
 	/** Server → client: a Show, or the run of one to stop. Client → server: (run, Answer), once it is over here. */
 	Cinematic = "Cinematic",
+	/** Server → client: ToyNews, about the things at home. Client → server: a ToyAsk from whoever has hold of one. */
+	Toy = "Toy",
 	/** Client → server: where to toss something. Server → client: a WatchEvent. */
 	Watch = "Watch",
 }
@@ -125,6 +127,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Glide,
 	RemoteName.Pool,
 	RemoteName.Cinematic,
+	RemoteName.Toy,
 	RemoteName.Watch,
 ];
 

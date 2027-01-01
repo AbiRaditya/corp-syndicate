@@ -7,6 +7,7 @@ import { crewId, CrewService } from "server/services/CrewService";
 import { Family, FIELD_SLOTS } from "server/services/FamilyService";
 import { FighterService } from "server/services/FighterService";
 import { Resident } from "server/services/home/Resident";
+import { User } from "server/services/home/ToyBox";
 import { HallFittings } from "server/world/HallFittings";
 import { bossId } from "server/services/CrewService";
 import { aimCue, giveProp, touchBall } from "server/world/HandProps";
@@ -16,6 +17,7 @@ import { distance, Point } from "shared/carry/carryRules";
 import { findRecruit } from "shared/family/familyRules";
 import { Recruit } from "shared/family/familyTypes";
 import { bondOf, closenessOf } from "shared/family/home/bonds";
+import { thanksFor } from "shared/family/home/coffee";
 import { waitingFarewell } from "shared/family/home/farewell";
 import { Guest, isDrawnAway, nextPastime, Pastime, Room, total } from "shared/family/home/freeTime";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
@@ -23,11 +25,14 @@ import { anyHit, DartHit, Hidden } from "shared/family/home/games";
 import { facingTo, hasRoom, isClear, isInHall, spotOf } from "shared/family/home/hall";
 import { JUKEBOX_SONGS } from "shared/family/home/jukebox";
 import { lineFor, Occasion, REACTIONS } from "shared/family/home/reactions";
-import { nextScene, Part, Scene, SceneId, stage } from "shared/family/home/scenes";
+import { POSES, sitting } from "shared/family/home/photograph";
+import { recitalFor } from "shared/family/home/recital";
+import { nextScene, Part, Scene, SceneId, stage, WithBoss } from "shared/family/home/scenes";
 import { signatureOf, WALKS } from "shared/family/home/signature";
-import { Act, Effect, TICS } from "shared/family/home/solo";
+import { Act, Effect, isToyEffect, TICS, ToyEffect } from "shared/family/home/solo";
 import { Activity, ENTRANCE, whoIsAbout } from "shared/family/home/spots";
 import { Shown, tellId } from "shared/family/home/tells";
+import { Audience, Reply } from "shared/family/home/toys";
 import { Flat, WHITE } from "shared/family/pool/physics";
 import { calm } from "shared/family/pool/minds";
 import { practiceShot } from "shared/family/pool/stance";
@@ -75,6 +80,13 @@ const ANSWERS_AFTER = 0.9;
 const LOOKS_UP_AFTER = 0.35;
 /** Nobody leaves a table at the same moment. */
 const LEAVES_APART = 1.3;
+/** Nobody runs to where somebody else already is. */
+const ERRAND_ROOM = 2;
+/** Close enough to hand somebody a cup. */
+const HANDS_OVER = 5.5;
+/** Nobody answers at the very same moment. */
+const ANSWERS_APART = 0.55;
+const CLAPS_APART = 0.25;
 const SIDES = { "game west": "west", "game east": "east", "game south": "south" } as const;
 
 /** Somebody who is at home. One of those who come along has a body of their own, which fights too. */
@@ -111,6 +123,11 @@ function stay({ x, z, facing, id, prop, seated }: Activity): Pastime {
 	return { at: { x, z }, facing, spot: id, prop, seated, stays: math.huge };
 }
 
+const WITH_BOSS: Record<WithBoss, true> = { hand: true, match: true, recital: true, photograph: true };
+function isWithBoss(id: Scene["id"]): id is WithBoss {
+	return id in WITH_BOSS;
+}
+
 function keyOf(recruit: Recruit, at: Activity | undefined): string {
 	return `${at?.id ?? "free"}:${recruit.trait}:${PARTS.map((part) => recruit.wardrobe.home[part]).join(",")}`;
 }
@@ -133,6 +150,10 @@ export class Hall {
 	private poolTable: PoolTable | undefined;
 	private tidyAt = 0;
 	private matchAt: Point | undefined;
+	/** Cups of coffee, by person. */
+	private readonly cups = new Map<number, number>();
+	/** Somebody of the family uses one of the things that answer. */
+	public onToy: ((effect: ToyEffect, by: User) => void) | undefined;
 
 	constructor(
 		private readonly family: Family,
@@ -447,7 +468,8 @@ export class Hall {
 	private happens(effect: Effect, person: Person): void {
 		const { games } = this.fittings;
 		const side = SIDES[person.pastime.spot as keyof typeof SIDES] as (typeof SIDES)[keyof typeof SIDES] | undefined;
-		if (effect === "next song") this.fittings.playSong();
+		if (isToyEffect(effect)) this.onToy?.(effect, this.userOf(person));
+		else if (effect === "next song") this.fittings.playSong();
 		else if (effect === "stop song") this.fittings.stopSong();
 		else if (effect === "shoot") this.practice(person);
 		else if (effect === "dart" || effect === "dart good" || effect === "dart bad") {
@@ -599,7 +621,7 @@ export class Hall {
 
 	private begin(scene: Scene, now: number, ready?: () => void): void {
 		this.cut();
-		if (scene.id !== "hand" && scene.id !== "match") this.lately.push(scene.id);
+		if (!isWithBoss(scene.id)) this.lately.push(scene.id);
 		while (this.lately.size() > REMEMBERS_SCENES) this.lately.remove(0);
 		this.playing = { scene, since: now, startedAt: undefined, next: 0, ready };
 		if (scene.id === "dominoes") this.fittings.games.dominoes.reset();
@@ -922,6 +944,166 @@ export class Hall {
 			this.begin(scene, os.clock());
 			return;
 		}
+	}
+
+	// ── What the Boss does with the things in here ─────────────────────────
+
+	private userOf(person: Person): User {
+		const { id, name } = person.recruit;
+		return { id, name: name.split(" ")[0], model: this.bodyOf(person), at: person.pastime.at };
+	}
+
+	/** Free to look up, as far as anybody can see. */
+	private canAnswer({ busy, engaged, gesture, stopsAt }: Person): boolean {
+		return !busy && !engaged && stopsAt !== undefined && gesture !== "dozing";
+	}
+
+	private nearby(at: Point, within: number, most: number): Array<Person> {
+		const near = new Array<Person>();
+		for (const [, each] of this.people)
+			if (this.canAnswer(each) && distance(each.pastime.at, at) <= within) near.push(each);
+		near.sort((a, b) => distance(a.pastime.at, at) < distance(b.pastime.at, at));
+		return near.filter((_, index) => index < most);
+	}
+
+	/** People around something look up, and some of them have something to say about it. */
+	public notice(at: Point, { most, says, within }: Audience): void {
+		this.nearby(at, within, most).forEach((person, index) => {
+			task.delay(0.3 + index * ANSWERS_APART, () => {
+				if (!this.canAnswer(person) || this.people.get(person.recruit.id) !== person) return;
+				this.face(person, at, false);
+				const reply = says?.[person.recruit.trait];
+				if (reply !== undefined) this.reply(person, reply);
+			});
+		});
+	}
+
+	private reply(person: Person, { gesture, hops, line }: Reply): void {
+		const now = os.clock();
+		const quiet = now < this.quietUntil || this.isSomber();
+		this.perform(person, { seconds: 2, gesture, hops, line: quiet ? undefined : line });
+		person.actsAt = now + 2.2;
+	}
+
+	/** Whether somebody of the family is there, or about to be. */
+	public isTaken(at: Point, gap: number): boolean {
+		for (const [id] of this.people) {
+			const where = this.whereIs(id);
+			if (where !== undefined && distance(where, at) < gap) return true;
+		}
+		return false;
+	}
+
+	/** Somebody within an arm's length or two, awake or not, whatever they are doing. */
+	public nearestFor(at: Point): Recruit | undefined {
+		let best: Recruit | undefined;
+		let least = HANDS_OVER;
+		for (const [, { engaged, pastime, recruit, stopsAt }] of this.people) {
+			const far = distance(pastime.at, at);
+			if (engaged || stopsAt === undefined || far >= least) continue;
+			[best, least] = [recruit, far];
+		}
+		return best;
+	}
+
+	/** They take the cup, say what they think of it, and drink. */
+	public bringCoffee(id: number, from: Point): void {
+		const person = this.people.get(id);
+		if (person === undefined) return;
+		const had = this.cups.get(id) ?? 0;
+		this.cups.set(id, had + 1);
+		let wait = 0;
+		for (const act of thanksFor(person.recruit.trait, had, this.rng)) {
+			task.delay(wait, () => {
+				if (this.people.get(id) !== person || person.engaged || person.stopsAt === undefined) return;
+				this.face(person, this.bossAt ?? from, true);
+				this.perform(person, { ...act, prop: "cup" });
+			});
+			wait += act.seconds;
+		}
+		// Whatever they were up to waits until the cup is empty.
+		const now = os.clock();
+		person.actsAt = now + wait + 0.5;
+		if (person.stopsAt !== undefined) person.stopsAt = math.max(person.stopsAt, now + wait + 1);
+	}
+
+	/** The jukebox makes way for somebody who plays for real. */
+	public hush(): void {
+		this.fittings.stopSong();
+	}
+
+	/** Whoever is free comes over to listen. */
+	public recital(rng: Rng): void {
+		const room = this.room();
+		const { playing } = this;
+		if (room.somber === true || (playing !== undefined && isWithBoss(playing.scene.id))) return;
+		const scene = recitalFor(room, rng);
+		if (scene !== undefined) this.begin(scene, os.clock());
+	}
+
+	/** Something in the hall is worth a hand or two. */
+	public cheer(at: Point): void {
+		this.clapAlong(this.nearby(at, 40, 3), (person) => this.canAnswer(person));
+	}
+
+	/** One after the other, and only the first has something to say. */
+	private clapAlong(people: ReadonlyArray<Person>, still: (person: Person) => boolean): void {
+		people.forEach((person, index) => {
+			task.delay(index * CLAPS_APART, () => {
+				if (!still(person) || this.people.get(person.recruit.id) !== person) return;
+				if (index === 0) this.react(person, "applause", os.clock());
+				else this.perform(person, { seconds: 2, gesture: REACTIONS[person.recruit.trait].applause.gesture });
+			});
+		});
+	}
+
+	/** Somebody who has nothing to do goes there and does this. Returns whether there was anybody. */
+	public errand(spotId: string, acts: ReadonlyArray<Act>): boolean {
+		const spot = spotOf(spotId);
+		if (spot === undefined || this.isTaken(spot, ERRAND_ROOM)) return false;
+		const [person] = this.nearby(spot, math.huge, 1);
+		if (person === undefined) return false;
+		const { facing, x, z } = spot;
+		this.send(person, { at: { x, z }, facing, spot: spotId, prop: "none", acts, stays: total(acts) + 1 });
+		return true;
+	}
+
+	/** Everybody in front of the camera. `ready` is called once they are there. Returns whether anybody comes. */
+	public linesUp(line: number, ready: () => void): boolean {
+		const { playing } = this;
+		if (playing !== undefined && isWithBoss(playing.scene.id)) return false;
+		// Whatever some of them are doing together can wait for a picture.
+		this.cut();
+		const scene = sitting(this.room(), line);
+		if (scene !== undefined) this.begin(scene, os.clock(), ready);
+		return scene !== undefined;
+	}
+
+	/** Who is where the camera looks, and what they are doing with their face. */
+	public posing(
+		isSeen: (at: Point) => boolean,
+	): Array<{ readonly id: number; readonly pose: string; readonly at: Point }> {
+		const out = new Array<{ readonly id: number; readonly pose: string; readonly at: Point }>();
+		for (const [id, { gesture, pastime, recruit, stopsAt }] of this.people)
+			if (stopsAt !== undefined && isSeen(pastime.at))
+				out.push({ id, pose: gesture ?? POSES[recruit.trait], at: pastime.at });
+		return out;
+	}
+
+	public dismiss(id: WithBoss): void {
+		if (this.playing?.scene.id === id) this.cut();
+	}
+
+	/** Everybody around the piano. */
+	public applaud(): void {
+		const { playing } = this;
+		if (playing?.scene.id !== "recital") return;
+		const listeners = new Array<Person>();
+		for (const { id } of playing.scene.cast) {
+			const person = this.people.get(id);
+			if (person?.engaged === true) listeners.push(person);
+		}
+		this.clapAlong(listeners, (person) => person.engaged && this.playing === playing);
 	}
 
 	// ── For whoever asks ───────────────────────────────────────────────────

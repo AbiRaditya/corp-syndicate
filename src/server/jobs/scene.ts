@@ -21,6 +21,8 @@ import { WeaponId } from "shared/combat/weapons";
 import { clearTrack, frameOn, writeTrack } from "shared/jobs/moving";
 import { onTrack, Track } from "shared/jobs/track";
 import { RemoteName } from "shared/remotes";
+import { DangerId } from "shared/night/stops";
+import { withMoreGuards } from "shared/watch/more";
 import { WatchPlan } from "shared/watch/plan";
 import { Rng } from "shared/rng";
 import { Aftermath } from "shared/jobs/deeds";
@@ -161,6 +163,10 @@ export class Scene {
 		public readonly tutorial: boolean,
 		/** Which of the three things that can go wrong does so today. */
 		public readonly twist = 0,
+		/** What makes it harder tonight. Extra guards and rain are seen to here and on watch, the rest is the job's own. */
+		public readonly dangers: ReadonlyArray<DangerId> = [],
+		/** What the id of everybody hired here begins with. */
+		private readonly hires = `job:${family.id}`,
 	) {
 		this.placement = SITES[site];
 		this.rng = new Rng(seed);
@@ -243,7 +249,7 @@ export class Scene {
 
 	/** From now on people here walk their rounds, and it stays quiet until one of them raises the alarm. */
 	public watchOver(plan: WatchPlan): Watch {
-		this.watch = this.on.watches.open(this, plan);
+		this.watch = this.on.watches.open(this, this.dangers.includes("guards") ? withMoreGuards(plan) : plan);
 		return this.watch;
 	}
 
@@ -259,7 +265,7 @@ export class Scene {
 	public hire(rivals: ReadonlyArray<Rival>): Array<string> {
 		const hired = new Array<string>();
 		for (const { name, weapon, at, walksTo, jacket, health, van, ready } of rivals) {
-			const id = `job:${this.family.id}:${this.rivals.size()}`;
+			const id = `${this.hires}:${this.rivals.size()}`;
 			this.rivals.push(id);
 			hired.push(id);
 			const post = { ...this.world(at), floor: at.y };

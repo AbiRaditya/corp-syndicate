@@ -39,7 +39,13 @@ export interface Eyes {
 	/** The way they face, of any length. */
 	readonly facing: Point;
 	readonly searching: boolean;
+	/** How much of the usual distance can be seen tonight. All of it when missing. */
+	readonly clear?: number;
 }
+
+/** In the rain: how much of the usual distance anybody sees, and how far a noise carries. */
+export const RAIN_SIGHT = 0.75;
+export const RAIN_SOUND = 0.55;
 
 export interface Sighted {
 	readonly at: At;
@@ -63,7 +69,7 @@ function bearing({ at, facing }: Eyes, to: At): { readonly off: number; readonly
 /** Whether it is worth checking what is in between. Cheap, so it comes first. */
 export function mightSee(eyes: Eyes, { at, dark }: Sighted): boolean {
 	const { off, tilt, gap } = bearing(eyes, at);
-	if (gap > (dark ? DARK_SIGHT : SIGHT)) return false;
+	if (gap > (dark ? DARK_SIGHT : SIGHT) * (eyes.clear ?? 1)) return false;
 	if (tilt > (eyes.searching ? STEEP_SEARCHING : STEEP)) return false;
 	return off <= FRONT || (off <= SIDES && gap <= SIDE_SIGHT);
 }
@@ -110,10 +116,11 @@ export const STOREY = 8;
 /** At the end of its reach a single noise still counts for this share. */
 const FAINT = 0.72;
 
-export function hearing(kind: NoiseKind, ears: At, from: At, walled: boolean): number {
+/** `carried` is how far noises go tonight, as a share of the usual. */
+export function hearing(kind: NoiseKind, ears: At, from: At, walled: boolean, carried = 1): number {
 	const { reach, adds, goesOn } = NOISES[kind];
 	const [dx, dy, dz] = [from.x - ears.x, from.y - ears.y, from.z - ears.z];
-	const carries = reach * (walled ? THROUGH_WALL : 1) * (math.abs(dy) > STOREY ? OTHER_FLOOR : 1);
+	const carries = reach * carried * (walled ? THROUGH_WALL : 1) * (math.abs(dy) > STOREY ? OTHER_FLOOR : 1);
 	const share = math.sqrt(dx * dx + dy * dy + dz * dz) / carries;
 	if (share > 1) return 0;
 	// What goes on fades with the distance. A single noise is there or it isn't, so a toss can be relied on.

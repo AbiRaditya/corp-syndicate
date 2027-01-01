@@ -16,6 +16,7 @@ import { HandsService } from "server/services/HandsService";
 import { noteProgress } from "server/services/InsightService";
 import { HomeLifeService } from "server/services/HomeLifeService";
 import { JobService } from "server/services/JobService";
+import { NightService } from "server/services/NightService";
 import { PropService } from "server/props/PropService";
 import { RaidService } from "server/services/RaidService";
 import { readAsk } from "shared/family/pool/view";
@@ -32,6 +33,7 @@ import { StripService } from "server/services/StripService";
 import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewModels";
 import { giveStandardBody } from "server/world/BossBody";
 import { buildWorld } from "server/world/WorldBuilder";
+import { parseNight } from "shared/night/requests";
 import { planProblem } from "shared/defense/layout";
 import { parsePlan } from "shared/defense/plan";
 import { givePedals, startDriving } from "shared/sim/driving";
@@ -69,6 +71,7 @@ const cinematics = new CinematicService(remotes, guard);
 const watches = new WatchService({ fighters, carry, crew, combat, hands });
 const services = { fighters, carry, combat, crew, families, stages, remotes, cinematics, watches, props };
 const jobs = new JobService(services, hands);
+const nights = new NightService(services, jobs);
 const chapters = new ChapterService(services, hands);
 const campaign = new CampaignService(services, hands);
 const coop = new CoopService(services, jobs, hands);
@@ -125,8 +128,8 @@ function onCharacter(family: Family, character: Model): void {
 	strip.dressBoss(family);
 	putInGroup(character, BOSS_GROUP);
 	if (known !== undefined) {
-		// A respawn during a raid or a job goes back to that side's start.
-		fighters.recover(id);
+		// A respawn during a raid or a job goes back to that side's start. On a night nobody is healed by it.
+		fighters.recover(id, family.activity === "night" ? fighters.shapeOf(id)?.health : undefined);
 		fighters.place(id, body.returnTo);
 		return;
 	}
@@ -135,6 +138,7 @@ function onCharacter(family: Family, character: Model): void {
 	task.spawn(() => community.open(family));
 	task.spawn(() => shop.check(family));
 	jobs.resume(family);
+	nights.resume(family);
 	raids.resume(family);
 }
 
@@ -165,6 +169,7 @@ function onJoin(player: Player): void {
 		return;
 	}
 	const family = families.found(player, districts.claim(), save);
+	save.onShutdown(() => nights.serverCloses(family));
 	follow(family);
 }
 
@@ -191,9 +196,11 @@ function onLeave(player: Player): void {
 	community.forget(family);
 	const boss = fighters.get(bossId(player.UserId));
 	if (boss !== undefined) carry.forceDrop(boss);
+	jobs.noteBoss(family);
 	fighters.remove(bossId(player.UserId));
 	hands.forget(bossId(player.UserId));
 	const waiting = jobs.bossLeft(family) || coop.bossLeft(family);
+	nights.bossLeft(family, waiting);
 	campaign.bossLeft(family);
 	chapters.bossLeft(family);
 	task.spawn(() => raids.list(family));
@@ -328,7 +335,9 @@ handle(RemoteName.Regroup, (family, _, slot) => {
 	}
 });
 handle(RemoteName.Loadout, (family, _, slot) => {
-	if (!raids.canChangeWeapons(family) || family.activity === "job" || family.activity === "takeover") return;
+	const { activity } = family;
+	if (!raids.canChangeWeapons(family) || activity === "job" || activity === "takeover" || activity === "night")
+		return;
 	if (slot === 0 || slot === 1 || slot === 2 || slot === 3 || slot === 4) families.cycleWeapon(family, slot);
 });
 /** Yields while looking around. */
@@ -349,6 +358,11 @@ handle(RemoteName.Entry, (family) => raids.switchEntry(family));
 handle(RemoteName.Defend, (family) => raids.defend(family, true));
 handle(RemoteName.Manage, (family, _, request) => {
 	const refusal = undertake(family, request);
+	if (refusal !== undefined) tell(family, refusal);
+});
+handle(RemoteName.Night, (family, _, request) => {
+	const ask = parseNight(request);
+	const refusal = ask !== undefined ? nights.ask(family, ask) : undefined;
 	if (refusal !== undefined) tell(family, refusal);
 });
 handle(RemoteName.Rescue, (family, _, answer) => {

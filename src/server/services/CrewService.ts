@@ -14,6 +14,7 @@ import {
 	AIM_CUE_SECONDS,
 	CREW_FLINCH_SECONDS,
 	CREW_WARNING_SECONDS,
+	HELPED_HEALTH,
 	LEADER_REACH,
 	UNSEEN_WARNING_SECONDS,
 	VAN_REACH,
@@ -91,7 +92,6 @@ const ON_THEIR_FLOOR = 7;
 const CAR_BEHIND = 12;
 const CAR_SIDE = 1.2;
 /** Helped up, but not healed. */
-const HELPED_HEALTH = 50;
 /** How far a guard notices dropped loot. */
 const LOOSE_SIGHT = 45;
 /** A bell is worth looking into for this long, or until someone gets there. */

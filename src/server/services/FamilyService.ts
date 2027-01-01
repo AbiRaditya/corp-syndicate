@@ -76,6 +76,7 @@ import { connect, isAgreement, isProject, leadTo, pinProject, startProject } fro
 import { Shortcut, SHORTCUTS, TEST_ROUND, useShortcut } from "shared/family/testRound";
 import { buyStyle, feature, pickFirstLook, wear } from "shared/family/style";
 import { FamilyView } from "shared/family/messages";
+import { seenNight } from "shared/night/night";
 import { newRecord, RaidRecord, Treasury } from "shared/raid/raidRules";
 import { DistrictSetup } from "server/world/WorldBuilder";
 import { isUntouchable, settleRaid } from "shared/raid/settlement";
@@ -143,6 +144,8 @@ export interface Family {
 	readonly seats: Map<number, number>;
 	/** Slots whose recruit is out on the street, or on the way. */
 	readonly present: Set<number>;
+	/** Who of the field crew is along, on a night out. Everybody when missing. */
+	along: ReadonlyArray<number> | undefined;
 	/** Where the Boss spends the time between operations. */
 	where: "strip" | "home";
 	/** What they are in the middle of, if anything. */
@@ -156,6 +159,7 @@ export interface Family {
 		| "settling"
 		| "moving"
 		| "visiting"
+		| "night"
 		| undefined;
 	/** The home guards are out defending the block, so nobody stands at home. */
 	guardsAway: boolean;
@@ -207,9 +211,11 @@ export class FamilyService {
 		const who = setup.isPlayer ? BOSS : family.seats.get(setup.slot);
 		const arms = issuedArms(state, side);
 		const armed = arms !== undefined && arms.who === who ? arms : undefined;
+		// What they fired earlier tonight is only paid for at home, and gone already.
+		const fired = side === "field" ? (state.night?.notes.fired?.rounds ?? 0) : 0;
 		return {
 			gun: armed?.gun,
-			rounds: armed?.rounds ?? 0,
+			rounds: math.max(0, (armed?.rounds ?? 0) - fired),
 			policy: armed?.policy ?? "melee",
 			stats: setup.isPlayer ? bossStats(state.bossKit) : undefined,
 		};
@@ -235,6 +241,7 @@ export class FamilyService {
 			record: state.raid,
 			seats: new Map<number, number>(),
 			present: new Set<number>(),
+			along: undefined,
 			where: "strip",
 			activity: undefined,
 			defending: false,
@@ -328,7 +335,15 @@ export class FamilyService {
 	}
 
 	public fieldCrew(family: Family): Array<string> {
-		return this.bodies(family, FIELD_SLOTS);
+		return this.bodies(
+			family,
+			FIELD_SLOTS.filter((slot) => this.isAlong(family, slot)),
+		);
+	}
+
+	private isAlong({ along, seats }: Family, slot: number): boolean {
+		const id = seats.get(slot);
+		return along === undefined || (id !== undefined && along.includes(id));
 	}
 
 	public guards(family: Family): Array<string> {
@@ -402,6 +417,10 @@ export class FamilyService {
 				if (recruit === undefined) family.seats.delete(slot);
 				else family.seats.set(slot, recruit.id);
 			}
+			if (assignment === "field" && !this.isAlong(family, slot)) {
+				this.sendAway(family, slot);
+				continue;
+			}
 			if (recruit === undefined || family.where !== "home" || family.present.has(slot)) continue;
 			const { at, post } = this.placeOf(family, slot);
 			task.spawn(() => this.embody(family, slot, recruit, at, post));
@@ -410,7 +429,7 @@ export class FamilyService {
 
 	/** Yields until the field crew have arrived at this spot. Someone who can't be loaded is left out. */
 	public muster(family: Family, at: Spot, most = 2): void {
-		const called = FIELD_SLOTS.filter((_, index) => index < most);
+		const called = FIELD_SLOTS.filter((slot, index) => index < most && this.isAlong(family, slot));
 		for (const slot of FIELD_SLOTS) if (!called.includes(slot)) this.sendAway(family, slot);
 		for (const slot of called) {
 			const id = family.seats.get(slot);
@@ -779,6 +798,7 @@ export class FamilyService {
 				raid: { ...newRecord(), paidJobs: family.record.paidJobs, revengeOn: family.record.revengeOn },
 				pendingRaid: undefined,
 				pendingRescue: undefined,
+				night: family.state.night !== undefined ? seenNight(family.state.night) : undefined,
 			},
 			spendable: family.treasury.spendable(),
 			busy: family.activity !== undefined,
@@ -786,6 +806,16 @@ export class FamilyService {
 			community: this.communityOf(family),
 		};
 		this.remotes.get(RemoteName.Family)!.FireClient(family.player, view);
+	}
+
+	/** Something has been counted up and written down: everybody and everything as it is now, and saved. */
+	public settled(family: Family): void {
+		// Something may have been finished while they were out.
+		this.showDistrict(family);
+		this.syncCrew(family);
+		this.updateStats(family);
+		this.publish(family);
+		family.save.saveNow();
 	}
 
 	/** Lay to rest anyone whose six hours have run out while the Boss is here. */

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "../framework";
-import { DARK_SIGHT, Eyes, hearing, mightSee, NOISES, seeing, SIGHT, Sighted } from "shared/watch/senses";
+import {
+	DARK_SIGHT,
+	Eyes,
+	hearing,
+	mightSee,
+	NOISES,
+	RAIN_SIGHT,
+	RAIN_SOUND,
+	seeing,
+	SIGHT,
+	Sighted,
+} from "shared/watch/senses";
 
 const AHEAD: Eyes = { at: { x: 0, y: 0, z: 0 }, facing: { x: 0, z: -1 }, searching: false };
 const at = (x: number, y: number, z: number, more: Partial<Sighted> = {}): Sighted => ({
@@ -50,6 +61,26 @@ describe("What somebody on watch sees", () => {
 		// And from below just the same.
 		expect(mightSee(AHEAD, at(0, 16, -25))).toBe(true);
 		expect(mightSee(AHEAD, at(0, 16, -12))).toBe(false);
+	});
+});
+
+describe("Rain", () => {
+	it("hides what is far away, and nothing that is near", () => {
+		const eyes: Eyes = { at: { x: 0, y: 0, z: 0 }, facing: { x: 0, z: 1 }, searching: false };
+		const target = (z: number): Sighted => ({ at: { x: 0, y: 0, z }, dark: false, still: false });
+		const wet = { ...eyes, clear: RAIN_SIGHT };
+		expect(mightSee(eyes, target(SIGHT - 2))).toBe(true);
+		expect(mightSee(wet, target(SIGHT - 2))).toBe(false);
+		expect(seeing(wet, target(10), 1)).toBe(seeing(eyes, target(10), 1));
+	});
+
+	it("drowns steps and doors, but a shot is still a shot", () => {
+		const ears = { x: 0, y: 0, z: 0 };
+		const from = (z: number) => ({ x: 0, y: 0, z });
+		const far = NOISES.door.reach * 0.8;
+		expect(hearing("door", ears, from(far), false)).toBeGreaterThan(0);
+		expect(hearing("door", ears, from(far), false, RAIN_SOUND)).toBe(0);
+		expect(hearing("shot", ears, from(SIGHT), false, RAIN_SOUND)).toBeGreaterThan(0);
 	});
 });
 

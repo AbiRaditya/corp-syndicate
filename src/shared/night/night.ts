@@ -93,6 +93,11 @@ export const MOST_DROPS = 2;
 export const BEATEN_FROM = 0.5;
 const SEEDS = 1e6;
 
+/** Nobody arrives anywhere sooner than this, so that there is a drive to see. */
+export const DRIVE_SECONDS = 4;
+/** Where the Boss is written down among the conditions. */
+export const BOSS_KEY = "0";
+
 /** What a family has been through with each of them. */
 export interface RivalRecord {
 	tried: number;
@@ -305,4 +310,35 @@ export function placesOf({ rival, done, now }: Night): ReadonlyArray<string> {
 	if (now !== undefined) way.push(STOPS[now.stop].place);
 	way.push(RIVALS[rival].place);
 	return way;
+}
+
+/** They are back after a lost connection, or after the server has stopped. "on" when they were only choosing. */
+export function comeBack(night: Night): "on" | "again" | "caught" {
+	if (night.phase === "choose") return "on";
+	const goesOn = dropOut(night);
+	stepBack(night);
+	return goesOn ? "again" : "caught";
+}
+
+/** In the very first stop of a new family nobody is lost. Whoever lies there is only hurt, and not for good. */
+export function spareAll(ending: StopEnd): StopEnd {
+	const { left, notes, saved } = ending;
+	return {
+		...ending,
+		left: [],
+		saved: [...saved, ...left.filter((id) => !saved.includes(id))],
+		notes: notes !== undefined ? { ...notes, heavy: [] } : undefined,
+	};
+}
+
+/** What a screen gets to see: everything but what is going to happen, and what is only counted at home. */
+export function seenNight(night: Night): Night {
+	const blind = (each: Offer): Offer => ({ ...each, seed: 0, twist: 0 });
+	return {
+		...night,
+		seed: 0,
+		offers: night.offers.map(blind),
+		now: night.now !== undefined ? blind(night.now) : undefined,
+		notes: { practiced: [], proofs: [], heavy: [], rescues: [], rescuers: [] },
+	};
 }

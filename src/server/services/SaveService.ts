@@ -40,6 +40,8 @@ export interface OpenSave {
 	/** Whether Roblox has confirmed a save in which this is true. */
 	readonly isSaved: (test: (state: FamilyState) => boolean) => boolean;
 	readonly close: () => void;
+	/** The server is closing under them: the last moment in which a change is still saved. Must not yield. */
+	readonly onShutdown: (last: () => void) => void;
 	/** Hear about raids that ended while nobody was home. The earliest come right away. */
 	readonly onRaid: (settle: (outcome: RaidOutcome) => void) => void;
 }
@@ -103,6 +105,11 @@ export function openSave(player: Player): OpenSave | undefined {
 		close: () => {
 			closing = true;
 			profile.EndSession();
+		},
+		onShutdown: (last) => {
+			profile.OnLastSave.Connect((reason) => {
+				if (reason === "Shutdown") last();
+			});
 		},
 		onRaid: (settle) => {
 			profile.MessageHandler((message, processed) => {

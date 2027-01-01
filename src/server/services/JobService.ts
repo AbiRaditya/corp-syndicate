@@ -7,6 +7,7 @@
 import { hasScenario, makeScenario } from "server/jobs/scenarios";
 import { showJob, showTask } from "server/jobs/screen";
 import { Comeback, Scenario, Scene, Services } from "server/jobs/scene";
+import { Absent, endOf, Part } from "server/jobs/part";
 import { bossId } from "server/services/CrewService";
 import { Family } from "server/services/FamilyService";
 import { Body } from "server/services/FighterService";
@@ -19,6 +20,7 @@ import { fall, findRecruit, rateOf, REVIVE_COST } from "shared/family/familyRule
 import { LeftBehind, RescueAnswer, RescuePrompt } from "shared/family/messages";
 import { Rescue } from "shared/family/home/settle";
 import { totalRisk } from "shared/family/gear";
+import { BOSS_KEY } from "shared/night/night";
 import { leadsFor } from "shared/campaign/next";
 import { applyOutcome, Lineup, lineupOf, Outcome } from "shared/family/operations";
 import { isJob, JobId, JOBS } from "shared/jobs/catalog";
@@ -38,11 +40,21 @@ const GRACE_SECONDS = 30;
 
 type Ending = "left" | "left them" | "beaten" | "lost" | "disconnected";
 
-interface Job {
+/** What is going to be done, and for whom. */
+interface Work {
+	readonly title: string;
+	readonly setup: Setup;
+	readonly make: (scene: Scene) => Scenario;
+	/** Which contract. Missing for a part of something bigger. */
+	readonly kind?: JobId;
+	readonly part?: Part;
+}
+
+interface Job extends Work {
 	readonly id: string;
 	readonly family: Family;
-	readonly kind: JobId;
-	readonly setup: Setup;
+	/** People can be lost here, and the Boss is asked before anybody is left. */
+	readonly highRisk: boolean;
 	readonly lineup: Lineup;
 	readonly scenario: Scenario;
 	readonly scene: Scene;
@@ -62,6 +74,8 @@ interface Job {
 	showing: boolean;
 	/** They have been picked up once already. */
 	pickedUp: boolean;
+	/** A Boss whose connection dropped comes back as they were, where that matters. */
+	absent: Absent | undefined;
 }
 
 export class JobService {
@@ -100,8 +114,15 @@ export class JobService {
 		family.activity = "job";
 		family.state.works.extra = undefined;
 		this.on.families.publish(family);
-		task.spawn(() => this.begin(family, kind, setup));
+		const make = (scene: Scene) => makeScenario(kind, setup.version, scene)!;
+		task.spawn(() => this.begin(family, { title: JOBS[kind].title, setup, make, kind }));
 		return undefined;
+	}
+
+	/** One part of something bigger. Whoever asks has made sure that the family is free for it. */
+	public play(family: Family, part: Part): void {
+		const { make, setup, title } = part;
+		task.spawn(() => this.begin(family, { title, setup, make, part }));
 	}
 
 	public answer(family: Family, answer: RescueAnswer): void {
@@ -128,18 +149,21 @@ export class JobService {
 	// ── Setting up ─────────────────────────────────────────────────────────
 
 	/** Yields while the place is built and the crew arrives. */
-	private begin(family: Family, kind: JobId, setup: Setup): void {
+	private begin(family: Family, work: Work): void {
 		const { families, stages, carry } = this.on;
+		const { kind, part, setup } = work;
 		const site = jobSite(family.home);
 		const lineup = lineupOf(family.state, "field");
-		const first = !family.state.opened;
-		const alone = lineup.crew.size() === 0;
-		const scene = new Scene(this.on, family, site, setup.seed, alone || first, first, setup.twist);
-		const scenario = makeScenario(kind, setup.version, scene)!;
+		const first = part?.first ?? !family.state.opened;
+		const alone = lineup.crew.every((id) => family.along?.includes(id) === false);
+		const { dangers, seed, twist } = setup;
+		const scene = new Scene(this.on, family, site, seed, alone || first, first, twist, dangers, part?.id);
+		const scenario = work.make(scene);
 		const start = scene.world(scenario.start);
 		const stage = stages.open(site, family, () => scenario.build(), start);
 		scene.stage = stage;
 		families.muster(family, start);
+		while (part !== undefined && os.clock() < part.arrivesAt && !family.gone) task.wait();
 		// They may have disconnected while the place loaded.
 		if (family.gone) {
 			scenario.close?.();
@@ -147,10 +171,10 @@ export class JobService {
 			return;
 		}
 		const job: Job = {
+			...work,
 			id: `job:${HttpService.GenerateGUID(false)}`,
 			family,
-			kind,
-			setup,
+			highRisk: kind !== undefined && JOBS[kind].highRisk === true,
 			lineup,
 			scenario,
 			scene,
@@ -162,7 +186,8 @@ export class JobService {
 			asking: false,
 			holdUntil: undefined,
 			showing: false,
-			pickedUp: false,
+			pickedUp: part?.pickedUp === true,
+			absent: undefined,
 		};
 		this.jobs.set(family.id, job);
 		stakeOut(site, scenario.bounds);
@@ -184,6 +209,7 @@ export class JobService {
 			stages.enter(job.stage, id, this.entrance(job, index));
 			if (scenario.peaceful === true) this.on.fighters.draw(id, false);
 		});
+		part?.arrived();
 		if (scenario.overture === undefined) {
 			stages.setLive(job.stage, true);
 			scenario.begin();
@@ -203,12 +229,13 @@ export class JobService {
 	}
 
 	/** The Boss first, then the crew on either side. */
-	private entrance({ scene, scenario }: Job, index: number, back?: Comeback): Entrance {
+	private entrance({ absent, family, part, scene, scenario }: Job, index: number, back?: Comeback): Entrance {
 		const start = back?.at ?? scenario.start;
 		const facing = back?.facing ?? scenario.facing;
 		// The crew a step ahead on either side, or they would stand between the Boss and the camera.
 		const [aside, ahead] = [[0, -5, 5][index], index === 0 ? 0 : 3];
 		const way = new Vector3(facing.x, 0, facing.z).Unit;
+		const who = index === 0 ? BOSS_KEY : this.keyOf(family, this.on.families.fieldCrew(family)[index - 1]);
 		return {
 			at: scene.world({
 				x: start.x + way.X * ahead - way.Z * aside,
@@ -218,7 +245,12 @@ export class JobService {
 			returnTo: scene.world(start),
 			rescueAt: scene.world(scenario.exit()),
 			returns: false,
+			as: index === 0 && absent !== undefined ? absent.shape : part?.conditionsOf(family)[who],
 		};
+	}
+
+	private keyOf(family: Family, body: string): string {
+		return tostring(this.on.families.recruitOf(family, body)?.id);
 	}
 
 	// ── What a Boss and their crew can do ──────────────────────────────────
@@ -232,11 +264,11 @@ export class JobService {
 		if (chore !== undefined) return chore;
 		const reach = math.max(boss.stats.vanReach, scenario.exitReach?.() ?? 0);
 		if (!scene.near(here, scenario.exit(), reach)) return undefined;
-		const [left] = this.leftInside(job);
+		const left = this.leftInside(job).map((id) => this.on.fighters.get(id)!.setup.name);
 		// Bringing people out of danger counts, with or without a case.
-		const rescued = JOBS[job.kind].highRisk === true && scene.saved.size() > 0;
+		const rescued = job.highRisk && scene.saved.size() > 0;
 		let label = scenario.units() > 0 ? scenario.leave : rescued ? "Bring everyone home" : "Give up";
-		if (left !== undefined) label = `Leave without ${this.on.fighters.get(left)!.setup.name}`;
+		if (left.size() > 0) label = `Leave without ${left.join(" and ")}`;
 		return { key: "leave", label, seconds: LEAVE_SECONDS, done: () => this.leave(job) };
 	}
 
@@ -261,7 +293,7 @@ export class JobService {
 	}
 
 	private leave(job: Job): void {
-		if (JOBS[job.kind].highRisk === true && this.leftInside(job).size() > 0) {
+		if (job.highRisk && this.leftInside(job).size() > 0) {
 			this.ask(job);
 			return;
 		}
@@ -315,7 +347,7 @@ export class JobService {
 
 	/** Once in every job, everybody going down is only the end of a stage. Returns whether they are on their feet again. */
 	private pickUp(job: Job): boolean {
-		if (job.pickedUp || JOBS[job.kind].highRisk === true) return false;
+		if (job.pickedUp || job.highRisk) return false;
 		const back = job.scenario.secondChance?.();
 		if (back === undefined) return false;
 		job.pickedUp = true;
@@ -363,9 +395,9 @@ export class JobService {
 	}
 
 	private publish(job: Job): void {
-		const { scene, scenario, kind, family } = job;
+		const { scene, scenario, title, family } = job;
 		showJob(family.player, {
-			title: JOBS[kind].title,
+			title,
 			site: scene.site,
 			peaceful: scenario.peaceful === true,
 			exit: scene.world(scenario.exit()),
@@ -375,11 +407,20 @@ export class JobService {
 
 	// ── A dropped connection ───────────────────────────────────────────────
 
+	/** The Boss is going, and still has a body. */
+	public noteBoss(family: Family): void {
+		const job = this.jobs.get(family.id);
+		const shape = this.on.fighters.shapeOf(bossId(family.id));
+		if (job?.part === undefined || shape === undefined) return;
+		job.absent = { shape, fired: this.on.families.firedBy(family) };
+	}
+
 	/** The Boss has disconnected. Returns true while the job waits for them, so the family has to stay. */
 	public bossLeft(family: Family): boolean {
 		const job = this.jobs.get(family.id);
 		if (job === undefined) return false;
-		if (JOBS[job.kind].highRisk === true) {
+		// A family that is open on another server by now has nothing to come back to here.
+		if (job.highRisk || !family.save.isOpen()) {
 			this.finish(job, "disconnected");
 			return false;
 		}
@@ -398,6 +439,7 @@ export class JobService {
 		if (job?.holdUntil === undefined) return false;
 		job.holdUntil = undefined;
 		this.on.stages.enter(job.stage, bossId(family.id), this.entrance(job, 0));
+		job.absent = undefined;
 		if (job.scenario.peaceful === true) this.on.fighters.draw(bossId(family.id), false);
 		this.on.stages.setLive(job.stage, true);
 		this.on.families.publish(family);
@@ -499,11 +541,45 @@ export class JobService {
 
 	// ── The end ────────────────────────────────────────────────────────────
 
+	/** The end of a part. Nobody is paid, and everybody stays until whoever asked for it knows where they go. */
+	private endPart(job: Job, part: Part, how: Ending): void {
+		const { stages } = this.on;
+		const { absent, family, pickedUp, rescuers, rescues, scenario, scene, stage } = job;
+		const units = how === "left" ? scenario.units() : 0;
+		const ending = endOf(this.on, family, {
+			units,
+			saved: scene.saved,
+			left: this.leftInside(job),
+			pickedUp,
+			rescuers,
+			rescues,
+			absent,
+			aftermath: units > 0 ? scenario.aftermath?.() : undefined,
+		});
+		this.jobs.delete(family.id);
+		scenario.close?.();
+		scene.watch?.end();
+		stages.empty(stage);
+		stakeOut(scene.site, undefined);
+		task.spawn(() => {
+			part.over(
+				how === "disconnected" ? "dropped" : how === "beaten" ? "beaten" : "left",
+				new Map([[family, ending]]),
+			);
+			stages.close(stage, []);
+		});
+	}
+
 	private finish(job: Job, how: Ending): void {
+		const { kind, part } = job;
+		if (part !== undefined) this.endPart(job, part, how);
+		else if (kind !== undefined) this.endContract(job, kind, how);
+	}
+
+	private endContract(job: Job, kind: JobId, how: Ending): void {
 		const { families, stages } = this.on;
-		const { family, scenario, scene } = job;
-		const info = JOBS[job.kind];
-		const highRisk = info.highRisk === true;
+		const { family, highRisk, scenario, scene } = job;
+		const info = JOBS[kind];
 		const left = this.leftInside(job);
 		const unresolved = how === "disconnected" && highRisk && left.size() > 0;
 		if (unresolved) this.remember(job);
@@ -542,7 +618,7 @@ export class JobService {
 		stakeOut(scene.site, undefined);
 		family.activity = undefined;
 		if (unresolved) return;
-		if (units === 0) rememberFailure(family.state, job.kind, job.setup);
+		if (units === 0) rememberFailure(family.state, kind, job.setup);
 		if (!family.state.opened && units === 0) {
 			// The first job can be tried as often as it takes, and nobody pays for learning.
 			families.publish(family);
@@ -553,7 +629,7 @@ export class JobService {
 			id: job.id,
 			title: info.title,
 			progress: units > 0 ? "paid" : everyoneBack ? "saved" : "none",
-			job: job.kind,
+			job: kind,
 			attempt: true,
 			now: Workspace.GetServerTimeNow(),
 			lineup: job.lineup,
@@ -576,13 +652,10 @@ export class JobService {
 	/** Count it all up, save it, and tell them. */
 	public settle(family: Family, outcome: Outcome): void {
 		const { families, remotes } = this.on;
+		// Open on another server by now: nothing that happens here is written down any more, so nothing is paid either.
+		if (!family.save.isOpen()) return;
 		const report = applyOutcome(family.state, outcome, this.rng);
-		// Something may have been finished while they were out.
-		families.showDistrict(family);
-		families.syncCrew(family);
-		families.updateStats(family);
-		families.publish(family);
-		family.save.saveNow();
+		families.settled(family);
 		if (report === undefined || family.gone) return;
 		remotes.get(RemoteName.Report)!.FireClient(family.player, {
 			...report,

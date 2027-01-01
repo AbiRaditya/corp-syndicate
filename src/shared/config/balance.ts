@@ -102,6 +102,8 @@ export const FALL_LIFT = 12;
 export const FALL_LIFT_SHARE = 0.55;
 /** In a raid, a knocked-out Boss gets up at their own start after this long. */
 export const BOSS_RETURN_SECONDS = 5;
+/** What a Boss has who was helped up on a job. */
+export const HELPED_HEALTH = 50;
 
 // ── Crew ───────────────────────────────────────────────────────────────────
 export const CREW_SIGHT = 45;

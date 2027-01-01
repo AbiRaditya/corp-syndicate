@@ -4,8 +4,9 @@ import { FAMILY_SLOTS } from "shared/config/balance";
 import { CITY_DRESSING } from "shared/world/cityLayout";
 import { PARKED_CAR } from "shared/world/dressingLayout";
 import { DISTRICT_BOUNDS, HOME, HOME_GATE, Rect, Spot } from "shared/world/districtLayout";
+import { ROADSIDE } from "shared/places/roadside";
 import { FACTORY_BOUNDS } from "shared/world/factoryLayout";
-import { arenaSite, fightAllowed, homeSite, jobSite, SITES, STRIP_SITE } from "shared/world/sites";
+import { arenaSite, fightAllowed, homeSite, jobSite, roadSite, SITES, STRIP_SITE } from "shared/world/sites";
 import {
 	BAYS,
 	CAR_SIZE,
@@ -108,17 +109,26 @@ describe("Private places", () => {
 		return { x0: a.x, x1: b.x, z0: a.z, z1: b.z };
 	};
 
-	it("are three for every family, too far apart to see one from another", () => {
+	it("are four for every family, too far apart to see one from another", () => {
 		const places: Array<Rect> = [STRIP_BOUNDS];
 		for (let slot = 0; slot < FAMILY_SLOTS; slot++) {
 			places.push(boundsOf(homeSite(slot), DISTRICT_BOUNDS));
 			places.push(boundsOf(jobSite(slot), FACTORY_BOUNDS));
 			places.push(boundsOf(arenaSite(slot), DISTRICT_BOUNDS));
+			places.push(boundsOf(roadSite(slot), ROADSIDE.bounds));
 		}
 		for (let i = 0; i < places.size(); i++) {
 			for (let j = i + 1; j < places.size(); j++) {
 				if (overlaps(grow(places[i], 240), grow(places[j], 240))) throw `places ${i} and ${j} are too close`;
 			}
+		}
+	});
+
+	it("leave the streets where families stand by their cars clear of the city", () => {
+		for (let slot = 0; slot < FAMILY_SLOTS; slot++) {
+			const street = boundsOf(roadSite(slot), ROADSIDE.bounds);
+			for (const piece of CITY_DRESSING)
+				if (piece.y1 > 0 && overlaps(piece, street)) throw `${piece.name} stands in street ${slot}`;
 		}
 	});
 

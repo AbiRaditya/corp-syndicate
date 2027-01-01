@@ -7,7 +7,7 @@ import { strike, unfold } from "client/ui/motion";
 import { capsule, fins, icon, measured, rim, round, showIcon, words } from "client/ui/plates";
 
 /** Longer than this is a sentence, and is set like one. */
-const SHORT = 36;
+const SHORT = 28;
 /** And a name longer than this is set smaller. */
 const LONG = 24;
 const PAD = { x: 22, y: 7 };

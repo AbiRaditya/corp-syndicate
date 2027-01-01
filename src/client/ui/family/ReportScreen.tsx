@@ -23,6 +23,8 @@ import { OperationReport } from "shared/family/messages";
 import { ReportLine } from "shared/family/operations";
 import { plainClipping } from "shared/jobs/deeds";
 import { NightReport } from "shared/night/booking";
+import { bossOf } from "shared/night/bosses";
+import { RIVAL_IDS, RIVALS } from "shared/night/rivals";
 import { goodsText } from "shared/ui/nightText";
 
 /** Whoever a line is about, so their face can stand beside it. */
@@ -37,6 +39,33 @@ function ranked(state: FamilyState, lines: ReadonlyArray<ReportLine>): ReadonlyA
 		.map((line, index) => ({ line, rank: weight(line) * 100 + index }))
 		.sort((a, b) => a.rank < b.rank)
 		.map(({ line }) => line);
+}
+
+/** What the one whose door it was makes of it. */
+function Rival({ night, order }: { readonly night: NightReport } & Placed) {
+	const { compact, body, heading } = useSizes();
+	const id = RIVAL_IDS.find((each) => RIVALS[each].title === night.rival);
+	if (id === undefined || !night.raided) return undefined;
+	const { boss } = RIVALS[id];
+	const size = compact ? 48 : 76;
+	const told = night.beaten
+		? "Is counting what you left him. It won't take long."
+		: night.ending === "caught"
+			? "Had you put out on the street. Hats on."
+			: "Kept the best of it, and knows your face now.";
+	return (
+		<Stack order={order}>
+			<Beside
+				sideWidth={size + (compact ? 4 : 8)}
+				side={<Face name={boss} look={0} person={bossOf(id)} size={size} rim={BRASS} />}
+			>
+				<Stack gap={compact ? 0 : 2}>
+					<Heading text={boss} size={compact ? body : heading} tone="accent" />
+					<Text text={told} size={compact ? "small" : "body"} face="strong" />
+				</Stack>
+			</Beside>
+		</Stack>
+	);
 }
 
 /** Somebody who did not come home, and how long there still is to change that. */
@@ -59,7 +88,7 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 	const { state } = useDesk().view;
 	const { compact, body, heading } = useSizes();
 	const who = about(state, line);
-	const size = compact ? 54 : 88;
+	const size = compact ? 48 : 76;
 	const tone = line.good ? "text" : "bad";
 	if (who === undefined) return <Text order={order} text={`${line.text}.`} size="small" tone="faded" />;
 	// Their name stands over it, and need not be said twice.
@@ -241,10 +270,10 @@ function jobVerdict(success: boolean, paid: boolean): string {
 	return paid ? "Job complete" : "It's done";
 }
 
-/** A whole night in three words at most. */
-function verdictOf({ beaten, ending, raided }: NightReport): string {
+/** A whole night in a few words. */
+function verdictOf({ beaten, ending, raided, rival }: NightReport): string {
 	if (ending === "caught") return "Caught";
-	if (beaten) return "Raid won";
+	if (beaten) return `${rival} beaten`;
 	return raided ? "Home by morning" : "Home early";
 }
 
@@ -294,9 +323,12 @@ export function ReportScreen({ report }: ReportProps) {
 	const wide = math.min(area.wide, 1120);
 	const half = compact ? 0.45 : 0.49;
 	const tall = compact ? tap + 2 : 64;
+	const told = ranked(state, lines);
+	// The verdict names whose night it was, and the room is for people.
+	const crown = night !== undefined ? (compact ? 0 : 4) : plaqueHeight(heading);
 	const coins = compact ? 48 : 92;
 	// The money is one line. Everything under it belongs to the people.
-	const above = plaqueHeight(heading) + (compact ? 14 : 36) + (paid ? coins : 0);
+	const above = crown + (compact ? 14 : 36) + (paid ? coins : 0);
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
 			<frame key="Rays" Size={new UDim2(1, 0, 0, top)} BackgroundTransparency={1}>
@@ -337,18 +369,20 @@ export function ReportScreen({ report }: ReportProps) {
 					size={UDim2.fromScale(1 - half, 1)}
 					opens={true}
 				>
-					<frame
-						key="Title"
-						Position={UDim2.fromOffset(0, compact ? 5 : 12)}
-						Size={new UDim2(1, 0, 0, plaqueHeight(heading))}
-						BackgroundTransparency={1}
-					>
-						<Plaque text={title} size={heading} />
-					</frame>
+					{night === undefined && (
+						<frame
+							key="Title"
+							Position={UDim2.fromOffset(0, compact ? 5 : 12)}
+							Size={new UDim2(1, 0, 0, plaqueHeight(heading))}
+							BackgroundTransparency={1}
+						>
+							<Plaque text={title} size={heading} />
+						</frame>
+					)}
 					{paid && (
 						<frame
 							key="Money"
-							Position={UDim2.fromOffset(edge, plaqueHeight(heading) + (compact ? 8 : 20))}
+							Position={UDim2.fromOffset(edge, crown + (compact ? 8 : 20))}
 							Size={new UDim2(1, -edge * 2, 0, coins)}
 							BackgroundTransparency={1}
 						>
@@ -393,9 +427,17 @@ export function ReportScreen({ report }: ReportProps) {
 									.map((each) => (
 										<Left key={`Left${each.id}`} who={each} />
 									))}
-								{ranked(state, lines).map((line, index) => (
-									<Told key={`Line${index}`} line={line} />
-								))}
+								{told
+									.filter((line) => !line.good)
+									.map((line, index) => (
+										<Told key={`Bad${index}`} line={line} />
+									))}
+								{night !== undefined && <Rival night={night} />}
+								{told
+									.filter((line) => line.good)
+									.map((line, index) => (
+										<Told key={`Good${index}`} line={line} />
+									))}
 								<Care key="Care" />
 							</Stack>
 						</Scroll>

@@ -133,7 +133,7 @@ export function BusinessTab() {
 	const change = manager !== undefined && (
 		<Button
 			key="Change"
-			text={choosing ? "Keep them" : compact ? "Change" : "Change manager"}
+			text={choosing ? "Keep them" : "Change"}
 			width="text"
 			onPress={() => setChoosing(!choosing)}
 		/>

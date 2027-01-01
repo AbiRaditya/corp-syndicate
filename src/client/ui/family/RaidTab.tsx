@@ -120,7 +120,7 @@ interface TabProps {
 }
 
 function Scout({ page }: TabProps) {
-	const { board, scout, view, goTo } = useDesk();
+	const { board, scout, view } = useDesk();
 	const { compact } = useSizes();
 	const [looking, setLooking] = useState(true);
 	const [picked, pick] = useKept("rival", 0);
@@ -143,14 +143,13 @@ function Scout({ page }: TabProps) {
 			note={compact ? undefined : "Looking is free. Nothing is paid until you confirm."}
 			left={
 				<Button
-					text={looking ? "Looking" : "Look again"}
+					text={looking ? "Looking" : "Again"}
 					disabled={looking}
 					width="text"
 					onPress={() => setLooking(true)}
 				/>
 			}
 			right={[
-				!compact && <Button key="Defend" text="Defenses" width="text" onPress={() => goTo("defense")} />,
 				card !== undefined && (
 					<Button
 						key="Choose"

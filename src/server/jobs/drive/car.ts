@@ -11,6 +11,8 @@ import { box } from "server/world/JobProps";
 import { wrapAngle, yawTowards } from "shared/sim/carMotion";
 import {
 	DRIVE_FLAGS,
+	DRIVE_KNOCK,
+	DRIVE_KNOCK_AT,
 	DRIVE_MARKS,
 	DRIVE_SLIDE,
 	DRIVE_SLOPE,
@@ -23,6 +25,8 @@ import {
 	Pedal,
 	STALE_GAS,
 } from "shared/sim/driving";
+import { FORETOLD } from "shared/chase/hunt";
+import { Shove } from "shared/sim/shove";
 import { distance } from "shared/carry/carryRules";
 import { Spot } from "shared/world/districtLayout";
 
@@ -110,6 +114,22 @@ export class DriveCar {
 		const wheels = (root.GetAttribute(DRIVE_SPEED) as number | undefined) ?? 0;
 		const real = root.AssemblyLinearVelocity.mul(new Vector3(1, 0, 1)).Magnitude;
 		return math.sign(wheels) * math.min(math.abs(wheels), real);
+	}
+
+	/** Which way its nose points, and how far it slides away from that. */
+	public heading(): { readonly yaw: number; readonly slide: number } {
+		const read = (name: string) => this.driver?.root.GetAttribute(name) as number | undefined;
+		return {
+			yaw: read(DRIVE_YAW) ?? yawTowards(new Vector3(this.way.x, 0, this.way.z)),
+			slide: read(DRIVE_SLIDE) ?? 0,
+		};
+	}
+
+	/** Another car hits it, a moment from now: soon enough for the driver's own screen to feel it on time. */
+	public knock({ side, takes }: Shove): void {
+		const root = this.driver?.root;
+		root?.SetAttribute(DRIVE_KNOCK, new Vector3(side, takes, 0));
+		root?.SetAttribute(DRIVE_KNOCK_AT, time() + FORETOLD);
 	}
 
 	public driverIs(boss: Body): boolean {

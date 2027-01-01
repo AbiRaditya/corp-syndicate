@@ -6,6 +6,8 @@
 import { RivalCard } from "shared/defense/sheet";
 
 const FOLDER_NAME = "Remotes";
+/** Where cars are, many times a second. A message that gets lost is soon followed by the next. */
+const TRAFFIC = "Traffic";
 
 export const enum RemoteName {
 	/** Client → server: boolean, whether the action button is held. The server knows what it does here. */
@@ -136,8 +138,17 @@ export function createRemotes(): Map<RemoteName, RemoteEvent> {
 		remote.Parent = folder;
 		remotes.set(name, remote);
 	}
+	const traffic = new Instance("UnreliableRemoteEvent");
+	traffic.Name = TRAFFIC;
+	traffic.Parent = folder;
 	folder.Parent = game.GetService("ReplicatedStorage");
 	return remotes;
+}
+
+/** Both sides: where the cars of a chase are. */
+export function waitForTraffic(): UnreliableRemoteEvent {
+	const folder = game.GetService("ReplicatedStorage").WaitForChild(FOLDER_NAME);
+	return folder.WaitForChild(TRAFFIC) as UnreliableRemoteEvent;
 }
 
 /** Client-side: wait for one remote by name. */

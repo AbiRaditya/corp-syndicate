@@ -61,7 +61,8 @@ export type GestureId =
 	| "reach"
 	| "peer"
 	| "twirl"
-	| "place";
+	| "place"
+	| "flat";
 
 const AT_TABLE: EasePose = {
 	Waist: [-34, 18, 0],
@@ -409,6 +410,22 @@ export const GESTURES: Record<GestureId, Gesture> = {
 	measure: once(
 		beat(0.8, { RightShoulder: [66, 0, 44], LeftShoulder: [66, 0, -44], Neck: [4, 0, 0] }),
 		beat(0.6, { RightShoulder: [66, 0, 20], LeftShoulder: [66, 0, -20], Neck: [-10, 0, 0] }),
+	),
+	/** As low as anybody gets, with both arms over their head. Under a bridge, for one. */
+	flat: hold(
+		{
+			RightHip: [104, 0, 12],
+			RightKnee: [-128, 0, 0],
+			LeftHip: [96, 0, -12],
+			LeftKnee: [-132, 0, 0],
+			Waist: [-64, 0, 0],
+			Neck: [-16, 0, 0],
+			RightShoulder: [150, 0, -18],
+			RightElbow: [104, 0, 0],
+			LeftShoulder: [150, 0, 18],
+			LeftElbow: [104, 0, 0],
+		},
+		1.75,
 	),
 	tie: round(beat(0.34, HANDS), beat(0.34, { ...HANDS, RightShoulder: [38, 0, 20], LeftShoulder: [38, 0, -20] })),
 	read: hold({ ...HANDS, Neck: [-24, 0, 0], RightElbow: [92, 0, 0], LeftElbow: [92, 0, 0] }),

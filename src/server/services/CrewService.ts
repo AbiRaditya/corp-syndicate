@@ -286,6 +286,8 @@ export class CrewService {
 	public onPointed: (body: Body, point: Point) => string | undefined = () => undefined;
 	/** The Boss has told somebody something. */
 	public onOrdered: (body: Body) => void = () => {};
+	/** Places where nobody can simply walk from here to there, by their number: whoever takes care of their legs, told where they want to be. */
+	public readonly guides = new Map<number, (body: Body, goal: Point) => void>();
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
@@ -1517,6 +1519,11 @@ export class CrewService {
 			body.pace = pace;
 			body.boost = boost;
 			this.fighters.refresh(body.setup.id);
+		}
+		const guide = this.guides.get(body.site);
+		if (guide !== undefined) {
+			guide(body, goal);
+			return;
 		}
 		const target = new Vector3(goal.x, root.Position.Y, goal.z);
 		// A careful one looks for shelter first, even when the straight way is open.

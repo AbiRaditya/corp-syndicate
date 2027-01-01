@@ -16,6 +16,9 @@ const SETTLED = 0.3;
 /** Quiet, and out of sight as well, or loud. */
 export type Mood = "quiet" | "hidden" | "loud";
 
+/** The speaker beside the word, in pixels. */
+const SIGN = 18;
+
 export class Objective {
 	public readonly frame: Frame;
 	private readonly title: TextLabel;
@@ -117,6 +120,13 @@ export class Objective {
 		const tall = small ? 26 : loud ? 36 : 30;
 		this.tab.Size = UDim2.fromOffset(small ? wide - 12 : wide, tall);
 		this.tab.Position = new UDim2(0.5, 0, 1, small ? 4 : -2);
-		this.word.TextSize = small ? 15 : loud ? 21 : 17;
+		const letters = small ? 15 : loud ? 25 : 17;
+		this.word.TextSize = letters;
+		// Sign and word stand in the middle together.
+		const inside = SIGN + 7 + measured(this.word, wide, this.stage.zoom).X;
+		const left = math.floor((this.tab.Size.X.Offset - inside) / 2);
+		this.sign.Position = new UDim2(0, left, 0.5, -SIGN / 2);
+		this.word.Position = UDim2.fromOffset(left + SIGN + 7, 0);
+		this.word.Size = new UDim2(1, 0, 1, 0);
 	}
 }

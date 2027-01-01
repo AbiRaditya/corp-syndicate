@@ -33,11 +33,11 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 	const { state } = useDesk().view;
 	const { compact } = useSizes();
 	const who = about(state, line);
-	const size = compact ? 34 : 46;
+	const size = compact ? 38 : 62;
 	const words = (
 		<Text
-			size="small"
-			face={line.good ? "body" : "strong"}
+			size={compact ? "small" : "body"}
+			face="strong"
 			tone={line.good ? "text" : "bad"}
 			text={`${line.text}.`}
 		/>

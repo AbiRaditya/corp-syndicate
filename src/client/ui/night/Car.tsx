@@ -32,7 +32,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 	const { compact, body, small } = useSizes();
 	const { id, shape, health } = standing;
 	const recruit = state.recruits.find((each) => each.id === id);
-	const size = compact ? 42 : 60;
+	const size = compact ? 42 : 52;
 	const name = id === 0 ? "You" : recruit !== undefined ? firstName(recruit.name) : "Somebody";
 	const gone = shape === "lost";
 	return (
@@ -55,7 +55,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 				<textlabel
 					key="Name"
 					Size={new UDim2(1, 0, 0, body + 4)}
-					Position={UDim2.fromOffset(0, compact ? 0 : 3)}
+					Position={UDim2.fromOffset(0, 0)}
 					BackgroundTransparency={1}
 					FontFace={GAUGE}
 					Text={shape === "fine" || shape === "hurt" ? `${name}  ${math.floor(health * 100 + 0.5)} HP` : name}
@@ -66,7 +66,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 				<frame
 					key="Shape"
 					AnchorPoint={new Vector2(0, 1)}
-					Position={new UDim2(0, 0, 1, compact ? 0 : -3)}
+					Position={new UDim2(0, 0, 1, 0)}
 					Size={new UDim2(1, 0, 0, small + 4)}
 					BackgroundTransparency={1}
 				>
@@ -140,7 +140,7 @@ function Row({ night, order }: { readonly night: Night } & Placed) {
 /** Three places for three tricks. An empty one is as easy to see as a full one. */
 export function Boot({ night, order }: { readonly night: Night } & Placed) {
 	const { compact } = useSizes();
-	const size = compact ? 34 : 50;
+	const size = compact ? 34 : 46;
 	const places = new Array<number>();
 	for (let place = 0; place < MOST_TRICKS; place++) places.push(place);
 	return (
@@ -201,7 +201,7 @@ export function Car({ night }: { readonly night: Night }) {
 				Size={new UDim2(1, -edge - 8, 1, -top - edge + 2)}
 				BackgroundTransparency={1}
 			>
-				<Scroll keep="car" gap={compact ? 6 : 9}>
+				<Scroll keep="car" gap={compact ? 6 : 8}>
 					<frame Size={new UDim2(1, 0, 0, compact ? 30 : 52)} BackgroundTransparency={1}>
 						{(
 							[
@@ -239,7 +239,7 @@ export function Car({ night }: { readonly night: Night }) {
 					)}
 					{compact && <Row night={night} />}
 					{!compact && standings(night).map((each) => <Rider key={`Rider${each.id}`} standing={each} />)}
-					{(night.tricks.size() > 0 || !compact) && <Boot night={night} />}
+					<Boot night={night} />
 				</Scroll>
 			</frame>
 		</Panel>

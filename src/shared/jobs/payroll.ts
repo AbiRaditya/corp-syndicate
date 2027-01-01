@@ -159,6 +159,8 @@ export const DRIVES_IN: ReadonlyArray<Spot> = [
 ];
 export const SECOND_BOOT: Spot = { x: 82, z: -47 };
 export const DOCK_GATE: Spot = { x: 82, z: -42 };
+/** Turns the line on again after somebody has pulled the stop. */
+export const BREAKER: Spot = { x: -38, z: -175 };
 /** What each of them answers when they are sent to the right spot. */
 export const ANSWERS = {
 	driver: "I'll bring her round to the dock.",

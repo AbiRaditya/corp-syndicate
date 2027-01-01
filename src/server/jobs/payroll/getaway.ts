@@ -1,0 +1,71 @@
+/** The family's car on Foundry Street. A driver can bring it into the dock yard, and in the end it takes everybody home. */
+
+import { Scene } from "server/jobs/scene";
+import { Body } from "server/services/FighterService";
+import { drawCar } from "server/world/Dressing";
+import { isUp } from "shared/combat/combatRules";
+import { DRIVES_IN, SECOND_BOOT } from "shared/jobs/payroll";
+import { CAR_BOOT } from "shared/places/steelworks";
+import { Spot } from "shared/world/districtLayout";
+
+const PAINT = Color3.fromRGB(96, 34, 40);
+const ON_THE_ROAD = 0.05;
+const SPEED = 22;
+/** Past the works and into the tunnel. */
+const AWAY: ReadonlyArray<Vector3> = [new Vector3(30, ON_THE_ROAD, -16), new Vector3(140, ON_THE_ROAD, -16)];
+const AWAY_SPEED = 24;
+/** Nobody can be seen in the coal yard meanwhile. */
+const INSIDE: Spot = { x: -104, z: -80 };
+/** Halfway down the street, where they are filmed from. */
+const FILMED: Spot = { x: 84, z: -16 };
+
+export class Getaway {
+	/** Where the case and the wounded go, and where the Boss gets in. */
+	public boot = CAR_BOOT;
+	private readonly car: Model;
+
+	constructor(
+		private readonly scene: Scene,
+		private readonly level: Instance,
+	) {
+		const at = scene.place(DRIVES_IN[0], ON_THE_ROAD);
+		const car = drawCar(CFrame.lookAt(at, at.sub(Vector3.xAxis)), PAINT);
+		// It is drawn with its nose behind it, and drives the other way.
+		car.WorldPivot = CFrame.lookAt(at, at.add(Vector3.xAxis));
+		car.Parent = level;
+		this.car = car;
+	}
+
+	public hasMoved(): boolean {
+		return this.boot !== CAR_BOOT;
+	}
+
+	/** Round the corner and in by the dock gate. */
+	public bringRound(arrived: () => void): void {
+		const { scene } = this;
+		const found = this.level.FindFirstChild("Car");
+		const solid = found?.IsA("BasePart") === true ? found : undefined;
+		if (solid !== undefined) solid.CanCollide = false;
+		const way = DRIVES_IN.map(({ x, z }) => new Vector3(x, ON_THE_ROAD, z));
+		scene.send(this.car, way, SPEED, {
+			arrived: () => {
+				if (solid !== undefined) {
+					const stop = scene.place(DRIVES_IN[DRIVES_IN.size() - 1], solid.Size.Y / 2);
+					solid.CFrame = new CFrame(stop).mul(CFrame.Angles(0, math.pi / 2, 0));
+					solid.CanCollide = true;
+				}
+				this.boot = SECOND_BOOT;
+				arrived();
+			},
+		});
+	}
+
+	/** Everybody is in it, and out of sight. Returns where to film it from. */
+	public leave(people: ReadonlyArray<Body>): CFrame {
+		const { fighters } = this.scene.on;
+		for (const { fighter, setup } of people) if (isUp(fighter)) fighters.place(setup.id, this.scene.world(INSIDE));
+		this.scene.send(this.car, AWAY, AWAY_SPEED);
+		const street = this.scene.place(FILMED);
+		return CFrame.lookAt(street, street.add(Vector3.xAxis));
+	}
+}

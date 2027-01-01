@@ -259,14 +259,10 @@ export const ROUTE_AREAS = {
 /** In front of Nell's shutter, at the end of the street. */
 export const NIGHT_WINDOW: Spot = { x: 0, z: -190 };
 
-export const SIGNS: ReadonlyArray<Sign> = [
-	{ text: "NIGHT WINDOW", x: 0, y: 11, z: -194.6, facing: "entrance" },
-	{ text: "GARAGE", x: -50, y: 16, z: -75.8, facing: "entrance" },
-	{ text: "BILLIARDS", x: 28.7, y: 16.2, z: -106, facing: "road" },
-	{ text: "WAREHOUSE", x: 0, y: 19, z: -194.8, facing: "entrance" },
-	{ text: "CLINIC", x: -50, y: 12, z: -13.8, facing: "entrance" },
-	{ text: "GYM", x: 54, y: 12, z: -13.8, facing: "entrance" },
-];
+/** What the family's pool hall is called, for everyone who walks past. */
+export const HALL_NAME = "CORNER POCKET";
+/** Only names that a business would hang up itself. What a building is for has to show from the building. */
+export const SIGNS: ReadonlyArray<Sign> = [{ text: HALL_NAME, x: 28.7, y: 16.2, z: -106, facing: "road" }];
 
 /** Shut across both garage openings until the family improves it. */
 export const GARAGE_SHUTTERS: ReadonlyArray<Block> = [

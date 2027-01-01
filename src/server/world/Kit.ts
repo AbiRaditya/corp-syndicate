@@ -28,6 +28,11 @@ export function hasModel(id: ModelId): boolean {
 	return kept(id) !== undefined;
 }
 
+/** Our own painted sky, when there is one. */
+export function skyFromKit(): Sky | undefined {
+	return kit?.FindFirstChildOfClass("Sky")?.Clone();
+}
+
 /** Every part of something that may be one part or many. */
 export function partsOf(made: BasePart | Model): Array<BasePart> {
 	const parts = made.GetDescendants().filter((each): each is BasePart => each.IsA("BasePart"));
@@ -87,7 +92,8 @@ export function wear(
 }
 
 /** Whether there is nothing plain to draw: a model shows it already, or only a model can. */
-export function isReplaced({ unless, model, modelOnly }: Piece): boolean {
+export function isReplaced({ unless, model, modelOnly, within }: Piece): boolean {
+	if (within !== undefined && !hasModel(within)) return true;
 	if (unless !== undefined && hasModel(unless)) return true;
 	return modelOnly === true && (model === undefined || !hasModel(model));
 }

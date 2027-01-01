@@ -13,14 +13,46 @@ export type ModelId =
 	| "street/crates"
 	| "street/pallet"
 	| "street/drum"
-	| "street/sign hall"
-	| "street/sign rack"
 	| "building/window"
-	| "building/hall door"
-	| "building/cornice"
-	| "building/awning"
-	| "building/pipe"
-	| "building/fan"
+	| "car/van"
+	| "hall/safe"
+	| "place/clinic"
+	| "place/garage front"
+	| "place/garage rear"
+	| "place/garage side"
+	| "place/gym"
+	| "place/hall back"
+	| "place/hall counter"
+	| "place/hall east"
+	| "place/hall front"
+	| "place/hall roof"
+	| "place/hall room"
+	| "place/hall side"
+	| "place/hall sign"
+	| "place/warehouse"
+	| "roof/tank"
+	| "street/arm"
+	| "street/can"
+	| "street/post"
+	| "street/road"
+	| "street/walk"
+	| "town/east"
+	| "town/north"
+	| "town/skyline"
+	| "town/south"
+	| "town/west"
+	| "town/wires"
+	| "wall/east"
+	| "wall/front left"
+	| "wall/front right"
+	| "wall/garden"
+	| "wall/gate"
+	| "wall/lane yard"
+	| "wall/lane"
+	| "wall/west"
+	| "wall/yard east"
+	| "wall/yard left"
+	| "wall/yard right"
 	| "car/alderman"
 	| "weapon/bat"
 	| "weapon/crowbar"
@@ -61,14 +93,46 @@ export const MODELS: Record<ModelId, Credit> = {
 	"street/crates": OWN,
 	"street/pallet": OWN,
 	"street/drum": OWN,
-	"street/sign hall": OWN,
-	"street/sign rack": OWN,
 	"building/window": OWN,
-	"building/hall door": OWN,
-	"building/cornice": OWN,
-	"building/awning": OWN,
-	"building/pipe": OWN,
-	"building/fan": OWN,
+	"car/van": OWN,
+	"hall/safe": OWN,
+	"place/clinic": OWN,
+	"place/garage front": OWN,
+	"place/garage rear": OWN,
+	"place/garage side": OWN,
+	"place/gym": OWN,
+	"place/hall back": OWN,
+	"place/hall counter": OWN,
+	"place/hall east": OWN,
+	"place/hall front": OWN,
+	"place/hall roof": OWN,
+	"place/hall room": OWN,
+	"place/hall side": OWN,
+	"place/hall sign": OWN,
+	"place/warehouse": OWN,
+	"roof/tank": OWN,
+	"street/arm": OWN,
+	"street/can": OWN,
+	"street/post": OWN,
+	"street/road": OWN,
+	"street/walk": OWN,
+	"town/east": OWN,
+	"town/north": OWN,
+	"town/skyline": OWN,
+	"town/south": OWN,
+	"town/west": OWN,
+	"town/wires": OWN,
+	"wall/east": OWN,
+	"wall/front left": OWN,
+	"wall/front right": OWN,
+	"wall/garden": OWN,
+	"wall/gate": OWN,
+	"wall/lane yard": OWN,
+	"wall/lane": OWN,
+	"wall/west": OWN,
+	"wall/yard east": OWN,
+	"wall/yard left": OWN,
+	"wall/yard right": OWN,
 	"car/alderman": ALDERMAN,
 	"weapon/bat": OWN,
 	"weapon/crowbar": OWN,

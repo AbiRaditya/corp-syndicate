@@ -4,6 +4,7 @@ import { hangPicture } from "server/world/Pictures";
 import { POOL_TABLES } from "shared/world/dressingLayout";
 import { CLOTH_HEIGHT, placeTable } from "server/world/PoolSet";
 import { dressCity, dressDistrict } from "server/world/Dressing";
+import { hasModel } from "server/world/Kit";
 import { planBlocks, ROOF_PERCH } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
 import {
@@ -100,6 +101,17 @@ export function buildSign(
 	gui.Parent = board;
 	board.Parent = parent;
 	return label;
+}
+
+/** Letters straight on the brick, a little faded, instead of on a board. */
+function paintOnWall(label: TextLabel): void {
+	const board = label.FindFirstAncestorOfClass("Part");
+	const gui = label.FindFirstAncestorOfClass("SurfaceGui");
+	if (board !== undefined) board.Transparency = 1;
+	if (gui !== undefined) gui.LightInfluence = 1;
+	label.Font = Enum.Font.Oswald;
+	label.TextColor3 = Color3.fromRGB(226, 214, 190);
+	label.TextTransparency = 0.15;
 }
 
 /** What a family has added to its block. */
@@ -201,6 +213,7 @@ export function buildDistrict(placement: Placement, name: string, family: number
 	}
 	const nameAt = toWorld(placement, { x: -85, z: -13.8 });
 	const nameSign = buildSign("Empty block", new Vector3(nameAt.x, 10, nameAt.z), towardsEntrance, 26, folder);
+	paintOnWall(nameSign);
 	const roofSign = dressDistrict(placement, family, folder, { lookout, shutters, floors });
 	// Cutting the first one takes a moment. Nobody is anywhere near it yet.
 	task.spawn(() => {
@@ -231,8 +244,9 @@ export function arrange(district: BuiltDistrict, setup: DistrictSetup): void {
 	const trophies = new Instance("Folder");
 	trophies.Name = "Trophies";
 	if (setup.untouchable === true) {
-		const door = toWorld(placement, TROPHY_SIGN);
-		buildSign("UNTOUCHABLE", new Vector3(door.x, TROPHY_SIGN.y, door.z), TO_ROAD, 22, trophies);
+		const spot = setup.floors === 0 ? TROPHY_SIGN : TROPHY_SIGN_ON_FLOOR;
+		const door = toWorld(placement, spot);
+		buildSign("UNTOUCHABLE", new Vector3(door.x, spot.y, door.z), TO_ROAD, 22, trophies);
 	}
 	if (setup.signs !== undefined) paintSigns(placement, setup.signs, ROOF_HEIGHTS[setup.floors], trophies);
 	if (setup.marks !== undefined) hangMarks(placement, setup.marks, trophies);
@@ -292,7 +306,7 @@ const MARKS_SHOWN = 10;
 const TO_ROAD = new Vector3(-1, 0, 0);
 /** The top of the pool hall with this many floors added, and how far its front stands back. */
 const ROOF_HEIGHTS: ReadonlyArray<{ readonly y: number; readonly x: number }> = [
-	{ y: 19, x: 34 },
+	{ y: 24, x: 34 },
 	{ y: 32, x: 33 },
 	{ y: 44, x: 41 },
 	{ y: 55, x: 49 },
@@ -309,23 +323,29 @@ function paintSigns(
 	roof: { readonly y: number; readonly x: number },
 	parent: Instance,
 ): void {
-	const band = (name: string, y: number, color: Rgb) => {
-		const at = toWorld(placement, { x: 29.7, z: -106 });
+	// Two painted bands under the cornice, along the road and round the corner.
+	const band = (name: string, y: number, color: Rgb, x: number, z: number, size: Vector3) => {
+		const at = toWorld(placement, { x, z });
 		const part = new Instance("Part");
 		part.Name = name;
 		part.Anchored = true;
 		part.CanCollide = false;
 		part.Material = Enum.Material.SmoothPlastic;
 		part.Color = rgb(color);
-		part.Size = new Vector3(0.5, 0.7, 56);
+		part.Size = size;
 		part.CFrame = new CFrame(at.x, y, at.z);
 		part.Parent = parent;
 	};
-	band("MainColor", 17.6, signs.main);
-	band("AccentColor", 16.8, signs.accent);
+	for (const [name, y, color] of [
+		["MainColor", 16.3, signs.main],
+		["AccentColor", 17, signs.accent],
+	] as const) {
+		band(name, y, color, 29.7, -106.5, new Vector3(0.5, 0.7, 54.4));
+		band(name, y, color, 57.6, -75.75, new Vector3(50.6, 0.7, 0.5));
+	}
 	if (signs.shop) {
-		const at = toWorld(placement, { x: 28.9, z: -88 });
-		const label = buildSign(signs.text, new Vector3(at.x, 9.5, at.z), TO_ROAD, 18, parent);
+		const at = toWorld(placement, { x: 52, z: -75.3 });
+		const label = buildSign(signs.text, new Vector3(at.x, 12.6, at.z), new Vector3(0, 0, 1), 18, parent);
 		label.TextColor3 = rgb(signs.main);
 		const board = label.FindFirstAncestorOfClass("Part");
 		if (board !== undefined) board.Color = rgb(signs.accent).Lerp(Color3.fromRGB(20, 18, 20), 0.72);
@@ -356,7 +376,9 @@ function paintSigns(
 }
 
 /** In front of the pool hall, just above its lit name. */
-const TROPHY_SIGN = { x: 28.9, y: 19, z: -106 };
+const TROPHY_SIGN = { x: 29.1, y: 22.5, z: -106 };
+/** Higher up, once there is a second floor. */
+const TROPHY_SIGN_ON_FLOOR = { x: 31.6, y: 29.8, z: -106 };
 const LAMP_ON = Color3.fromRGB(255, 190, 90);
 const LAMP_OFF = Color3.fromRGB(70, 64, 56);
 
@@ -375,7 +397,9 @@ export function buildHome(placement: Placement, name: string, family: number): B
 	const district = buildDistrict(placement, name, family);
 	const gate = toWorld(placement, HOME_GATE);
 	const inward = new Vector3(0, 0, -1);
-	buildSign("TO THE STRIP", new Vector3(gate.x, 9, gate.z + 3.7), inward, 26, district.folder);
+	// The finished gate has a road sign of its own.
+	if (!hasModel("wall/gate"))
+		buildSign("THE STRIP", new Vector3(gate.x, 9, gate.z + 3.7), inward, 26, district.folder);
 	district.folder.Parent = Workspace;
 	return district;
 }

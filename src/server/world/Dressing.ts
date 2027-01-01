@@ -6,13 +6,24 @@
  * is data in dressingLayout and cityLayout; this file only turns it into parts.
  */
 
-import { fromKit, hasModel, isReplaced, lampOf, middleOf, modelFor, PAINTED, partsOf } from "server/world/Kit";
+import {
+	fromKit,
+	hasModel,
+	isReplaced,
+	lampOf,
+	middleOf,
+	modelFor,
+	PAINTED,
+	partsOf,
+	skyFromKit,
+} from "server/world/Kit";
 import { CITY_DRESSING } from "shared/world/cityLayout";
 import {
 	DISTRICT_DRESSING,
 	FACTORY_DRESSING,
 	FLOOR_DRESSING,
 	HIDDEN,
+	JAMBS,
 	Lamp,
 	Lettering,
 	LOOKOUT_DRESSING,
@@ -24,7 +35,9 @@ import {
 	ROOF_SIGN,
 	Shape,
 	Side,
+	TOWN_DRESSING,
 } from "shared/world/dressingLayout";
+import { HALL_NAME } from "shared/world/districtLayout";
 import { FACTORY_PLACEMENTS } from "shared/world/factoryLayout";
 import { ModelId } from "shared/world/models";
 import { CAR_SIZE } from "shared/world/stripLayout";
@@ -59,6 +72,7 @@ const FINISHES: Record<Paint, Finish> = {
 	plaster: finish(196, 202, 198, M.Plaster),
 	teal: finish(74, 128, 122, M.Metal),
 	tealDark: finish(38, 78, 78, M.Metal),
+	door: finish(24, 60, 45, M.Metal),
 	concrete: finish(158, 154, 148, M.Concrete),
 	concreteDark: finish(98, 96, 98, M.Concrete),
 	pavement: finish(162, 158, 156, M.Pavement),
@@ -254,14 +268,17 @@ export function paintCar(car: Model, color: Color3): void {
 }
 
 function paintFor(blockName: string): Paint | undefined {
+	const jamb = JAMBS.find(([start, model]) => blockName.sub(1, start.size()) === start && hasModel(model));
+	if (jamb !== undefined) return jamb[2];
 	return REPAINT_EXACT.get(blockName) ?? REPAINT.find(([start]) => blockName.sub(1, start.size()) === start)?.[1];
 }
 
-/** The hall's sign is the way home, so it glows red; the others keep their amber lettering. */
+/** The hall's name glows red. Its finished sign has the name on it already. */
 function restyleSign(board: BasePart): void {
 	const label = board.FindFirstChildWhichIsA("TextLabel", true);
-	if (label !== undefined && label.Text === "BILLIARDS") label.TextColor3 = FINISHES.neonRed.color;
-	if (label !== undefined && label.Text === "CLINIC") label.TextColor3 = FINISHES.neonTeal.color;
+	if (label === undefined || label.Text !== HALL_NAME) return;
+	label.TextColor3 = FINISHES.neonRed.color;
+	if (hasModel("place/hall sign")) board.Parent = undefined;
 }
 
 /** Paint the blocks directly inside this folder. */
@@ -291,6 +308,7 @@ export function dressDistrict(placement: Placement, index: number, folder: Insta
 	const origin = new CFrame(placement.originX, 0, placement.originZ);
 	for (const each of [folder, upgrades.lookout, upgrades.shutters, ...upgrades.floors]) repaint(each);
 	build("Dressing", DISTRICT_DRESSING, origin, index).Parent = folder;
+	build("Town", TOWN_DRESSING, origin, index).Parent = folder;
 	build("LookoutDressing", LOOKOUT_DRESSING, origin, index).Parent = upgrades.lookout;
 	upgrades.floors.forEach((floor, i) => {
 		build("FloorDressing", FLOOR_DRESSING[i], origin, index).Parent = floor;
@@ -311,54 +329,56 @@ export function dressFactory(index: number, folder: Instance): void {
 }
 
 /**
- * Just after sunset: a dark blue sky, the last pink in the clouds, and lamps
- * that do the work. Ambient light stays high enough for a phone screen
- * outdoors to read the streets. LightingStyle keeps its default, Soft: it is the cheaper one, and
- * only Studio may change it, not scripts.
+ * Just after sunset: a deep blue sky with the last pink in the clouds, and
+ * lamps that do the work. Ambient light stays high enough for a phone screen
+ * outdoors to read the streets. LightingStyle keeps its default, Soft: it is
+ * the cheaper one, and only Studio may change it, not scripts.
  */
 function lightCity(): void {
-	Lighting.ClockTime = 17.95;
+	Lighting.ClockTime = 17.6;
 	Lighting.GeographicLatitude = 32;
-	Lighting.Brightness = 2;
+	Lighting.Brightness = 1.3;
 	Lighting.GlobalShadows = true;
-	Lighting.Ambient = Color3.fromRGB(134, 126, 146);
-	Lighting.OutdoorAmbient = Color3.fromRGB(172, 164, 194);
+	Lighting.Ambient = Color3.fromRGB(118, 116, 146);
+	Lighting.OutdoorAmbient = Color3.fromRGB(138, 140, 188);
 	Lighting.ColorShift_Top = Color3.fromRGB(40, 20, 8);
 	Lighting.EnvironmentDiffuseScale = 0.6;
 	Lighting.EnvironmentSpecularScale = 1;
-	Lighting.ExposureCompensation = 0.35;
-	const sky = new Instance("Sky");
-	sky.SunAngularSize = 14;
-	// The stock moon fills half the sky opposite the sunset.
-	sky.MoonAngularSize = 0;
+	Lighting.ExposureCompensation = 0.3;
+
+	const painted = skyFromKit();
+	const sky = painted ?? new Instance("Sky");
+	sky.CelestialBodiesShown = false;
 	sky.StarCount = 0;
 	sky.Parent = Lighting;
 
 	const air = new Instance("Atmosphere");
-	air.Density = 0.36;
-	air.Offset = 0.08;
-	air.Color = Color3.fromRGB(150, 132, 150);
-	air.Decay = Color3.fromRGB(86, 72, 104);
-	air.Glare = 0.3;
-	air.Haze = 2.2;
+	air.Density = 0.24;
+	air.Offset = 0;
+	air.Color = Color3.fromRGB(128, 128, 200);
+	air.Decay = Color3.fromRGB(150, 96, 130);
+	air.Glare = 0;
+	air.Haze = 0;
 	air.Parent = Lighting;
 
 	const bloom = new Instance("BloomEffect");
-	bloom.Intensity = 0.45;
-	bloom.Size = 22;
-	bloom.Threshold = 1.5;
+	bloom.Intensity = 0.4;
+	bloom.Size = 20;
+	bloom.Threshold = 1.9;
 	bloom.Parent = Lighting;
 
 	const grade = new Instance("ColorCorrectionEffect");
-	grade.Contrast = 0.12;
-	grade.Saturation = -0.03;
-	grade.TintColor = Color3.fromRGB(255, 246, 236);
+	grade.Contrast = 0.1;
+	grade.Saturation = 0.1;
+	grade.TintColor = Color3.fromRGB(255, 248, 242);
 	grade.Parent = Lighting;
 
+	// The painted sky has its own.
+	if (painted !== undefined) return;
 	const clouds = new Instance("Clouds");
-	clouds.Cover = 0.66;
-	clouds.Density = 0.45;
-	clouds.Color = Color3.fromRGB(150, 118, 138);
+	clouds.Cover = 0.52;
+	clouds.Density = 0.35;
+	clouds.Color = Color3.fromRGB(255, 160, 170);
 	clouds.Parent = Workspace.Terrain;
 }
 

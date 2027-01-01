@@ -78,7 +78,7 @@ s.put(
 	[POOL_HALL_HEIGHT, POOL_HALL_HEIGHT + 1.4],
 	{ shadow: true },
 );
-s.panel("HallSign", "black", "W", hall.x0, [-34, 14], [14.6, 21.4], 0.5, sign("BILLIARDS", "W", "neonRed"));
+s.panel("HallSign", "black", "W", hall.x0, [-34, 14], [14.6, 21.4], 0.5, sign("THE LONG GAME", "W", "neonRed"));
 s.panel("HallNeon", "neonRed", "W", hall.x0, [-35, 15], [14, 14.4], 0.7, { light: { range: 46, brightness: 2.6 } });
 s.panel("HallNeon", "neonRed", "W", hall.x0, [-35, 15], [21.6, 22], 0.7);
 for (const z of [-50, -32, 2]) {
@@ -97,7 +97,7 @@ s.panel("ShopDoor", "steel", "N", SOUTH, [-60, -36], [0, 14], 0.3);
 for (const y of [3, 6.4, 9.8]) s.panel("ShopSlat", "iron", "N", SOUTH, [-60, -36], [y, y + 0.4], 0.5);
 s.panel("ShopFrame", "hazard", "N", SOUTH, [-61.4, -60], [0, 14.6], 0.6);
 s.panel("ShopFrame", "hazard", "N", SOUTH, [-36, -34.6], [0, 14.6], 0.6);
-s.panel("ShopSign", "tealDark", "N", SOUTH, [-62, -34], [15.2, 19.2], 0.5, sign("GARAGE", "N", "ivory"));
+s.panel("ShopSign", "tealDark", "N", SOUTH, [-62, -34], [15.2, 19.2], 0.5, sign("ALL NIGHT AUTO", "N", "ivory"));
 s.panel("ShopLight", "litWarm", "N", SOUTH, [-60, -36], [14.4, 14.9], 0.8, { light: { range: 34, brightness: 2 } });
 s.put("ShopCap", "concrete", GARAGE_X, [87.4, 140], [20, 21]);
 

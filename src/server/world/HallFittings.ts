@@ -25,8 +25,8 @@ const LEAF = rgb(62, 86, 54);
 const AMBER = rgb(118, 72, 34);
 const CHALK = rgb(214, 214, 204);
 /** Dim when nobody has put anything on. */
-const RESTING_GLOW = 0.5;
-const PLAYING_GLOW = 1.6;
+const RESTING_GLOW = 0.15;
+const PLAYING_GLOW = 0.6;
 const MOST_ROWS = 6;
 
 export class HallFittings {

@@ -1,5 +1,6 @@
 /** A family as it is saved. Plain data only: no maps, classes or functions. */
 
+import { Night, RivalRecords } from "shared/night/night";
 import { Caliber, OwnMeleeId } from "shared/combat/weapons";
 import { Arms, Kit } from "shared/family/gear";
 import { DefensePlan } from "shared/defense/plan";
@@ -363,6 +364,10 @@ export interface FamilyState {
 	paid: Array<string>;
 	pendingRaid?: PendingRaid;
 	pendingRescue?: PendingRescue;
+	/** A night they are in the middle of. */
+	night?: Night;
+	/** What happened with each of the rivals who are always there. */
+	rivals: RivalRecords;
 	/** The goal they keep on the pool table: an area, or one of the paths after the last stand. */
 	pinned?: string;
 	/** They have raided their own block for practice. */

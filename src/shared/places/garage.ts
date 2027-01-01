@@ -48,6 +48,13 @@ export const RAMP: Rect = { x0: -78, x1: -62, z0: -44 - DECK * RAMP_RUN, z1: -44
 p.stairs("Ramp", [RAMP.x0, RAMP.x1], RAMP.z1, "z", -1, [0, DECK], "concrete", true, RAMP_RUN);
 export const STAIRWELL: Rect = { x0: 68, x1: 78, z0: -71, z1: -44 };
 p.stairs("BackStairs", [STAIRWELL.x0, STAIRWELL.x1], STAIRWELL.z1, "z", -1, [0, DECK]);
+// Nobody steps off the side of them.
+for (let i = 0; i < 9; i++) {
+	const z = STAIRWELL.z1 - i * 3;
+	p.box("StairRail", "metal", [STAIRWELL.x0 - 0.2, STAIRWELL.x0 + 0.2], [z - 3, z], [i * 2, i * 2 + 5.4], {
+		clear: true,
+	});
+}
 /** The car lift, and the hole it goes through. */
 export const LIFT: Rect = { x0: -12, x1: 12, z0: -112, z1: -96 };
 export const LIFT_MIDDLE: Spot = { x: 0, z: -104 };
@@ -120,6 +127,11 @@ for (const { at, turn } of PARKED) {
 p.box("Booth", "garage", [-14, -6], [-44, -36], [0, 10]);
 p.box("WorkBench", "garage", [-4, 14], [-148, -144], [0, 3.6]);
 p.box("SignFoot", "metal", [-14, 14], [-36, -33], [DECK, DECK + 7]);
+for (const x of [-50, 30]) p.box("LampPost", "metal", [x - 0.7, x + 0.7], [-20.7, -19.3], [0, 15]);
+for (const x of [-30, 34]) p.box("DeckLamp", "metal", [x - 1, x + 1], [-34, -32], [DECK, DECK + 16]);
+p.box("BarrierPost", "metal", [-17.9, -16.4], [-32.2, -30.6], [0, 4.4]);
+p.box("TyreStack", "metal", [70.6, 76.8], [-147.4, -144.4], [0, 4.2]);
+p.box("Cart", "metal", [62.2, 66.8], [-34.2, -31.2], [0, 3.9]);
 p.box("LiftHouse", "garage", [-10, 10], [-126, -119], [DECK, DECK + 9]);
 p.box("OwnCar", "car", [56, 74], [-17, -10], [0, 5], { unseen: true });
 
@@ -158,3 +170,6 @@ export const PLACES_TO_BE: Record<string, High> = {
 	"edge of the well": WELL_EDGE,
 	"back of the deck": { x: -50, y: DECK, z: -138 },
 };
+
+/** Solid, but seen through once the finished models stand. */
+export const SEEN_THROUGH: ReadonlySet<string> = new Set(["SignFoot", "Cart", "TyreStack", "BarrierPost", "WorkBench"]);

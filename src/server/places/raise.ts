@@ -35,7 +35,11 @@ function buildSlope({ from, to, width }: Slope, origin: Vector3, parent: Instanc
 /** What lies under a finished surface, where the two do not quite meet. */
 const UNDER = Color3.fromRGB(38, 35, 40);
 
-function putLamp({ at, to, angle = 90, range, color, brightness }: PlaceLamp, origin: Vector3, parent: Instance): void {
+export function putLamp(
+	{ at, to, angle = 90, range, color, brightness }: PlaceLamp,
+	origin: Vector3,
+	parent: Instance,
+): Light {
 	const part = new Instance("Part");
 	part.Name = "Lamp";
 	part.Anchored = true;
@@ -54,6 +58,7 @@ function putLamp({ at, to, angle = 90, range, color, brightness }: PlaceLamp, or
 	light.Shadows = false;
 	light.Parent = part;
 	part.Parent = parent;
+	return light;
 }
 
 /** Lays the finished models over it. Returns whether there were any. */

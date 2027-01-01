@@ -3,6 +3,7 @@
 import { Scene } from "server/jobs/scene";
 import { Body } from "server/services/FighterService";
 import { box } from "server/world/JobProps";
+import { wear } from "server/world/Kit";
 import { LIFT_SPEED } from "shared/jobs/cross";
 import { DECK, LIFT, LIFT_MIDDLE } from "shared/places/garage";
 import { isUp } from "shared/combat/combatRules";
@@ -33,6 +34,10 @@ export class CarLift {
 			{ color: PLATE, material: Enum.Material.DiamondPlate, solid: true },
 			level,
 		);
+		if (wear("crown/lift plate", this.plate.Size, this.plate) !== undefined) {
+			this.plate.Transparency = 1;
+			return;
+		}
 		for (const z of [-1, 1]) {
 			const edge = box(
 				"LiftEdge",
@@ -81,7 +86,9 @@ export class CarLift {
 		const way = math.sign(this.goal - this.height);
 		this.height += way * LIFT_SPEED * seconds;
 		if ((this.goal - this.height) * way <= 0) this.height = this.goal;
-		this.plate.Position = this.scene.place(LIFT_MIDDLE, this.height - THICK / 2 + (this.height === 0 ? 0.3 : 0));
+		this.plate.CFrame = new CFrame(
+			this.scene.place(LIFT_MIDDLE, this.height - THICK / 2 + (this.height === 0 ? 0.3 : 0)),
+		);
 		for (const [, { body, offset }] of this.riders) {
 			if (body.root.Parent === undefined) continue;
 			const at = this.plate.Position.add(new Vector3(offset.X, MIDDLE + THICK / 2, offset.Z));

@@ -5,14 +5,18 @@
  */
 
 import { CarLift } from "server/jobs/cross/carLift";
+import { Crown, OTHER_LAMPS } from "server/jobs/cross/crown";
 import { hasTalent, isAt, JobErrands } from "server/jobs/errands";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
+import { mover } from "server/places/movers";
 import { raise } from "server/places/raise";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { Guard } from "server/watch/Guard";
 import { drawCar } from "server/world/Dressing";
+import { hasModel } from "server/world/Kit";
+import { CROWN_MODELS, CROWN_MOVERS } from "shared/places/garageModels";
 import { Watch } from "server/watch/Watch";
 import { isUp } from "shared/combat/combatRules";
 import { inReach } from "shared/carry/carryRules";
@@ -52,13 +56,14 @@ import {
 	LIFT_SWITCH_UP,
 	NICO_CAR,
 	OUR_MARK,
+	SEEN_THROUGH,
 	START,
 	TOWARDS,
 	TRUNK,
 	WELL_EDGE,
 	WELL_LANDS,
 } from "shared/places/garage";
-import { GARAGE_PIECES } from "shared/places/garagePieces";
+import { GARAGE_CARS, GARAGE_PIECES } from "shared/places/garagePieces";
 import { GARAGE_CLEAR, GARAGE_THINGS } from "shared/places/garageThings";
 import { High } from "shared/places/place";
 import { Spot } from "shared/world/districtLayout";
@@ -70,6 +75,7 @@ type Stage = "pack" | "up" | "swap" | "fetch" | "stop" | "out";
 const BROKER = "The broker, on both phones";
 const LEDGER = "the ledger";
 const REACH = 6;
+const DARK_FOR = 16;
 const WIDE_REACH = 9;
 /** Nobody has to turn their head much to see a trunk this close. */
 const SEES_TRUNK = 15;
@@ -93,6 +99,7 @@ export class CrossJob extends StagedJob<Stage> {
 	public readonly leave = "Drive off";
 	public readonly crewFetches = true;
 	private readonly surprise: Surprise;
+	private crown!: Crown;
 	private lift!: CarLift;
 	private car!: Model;
 	private watch: Watch | undefined;
@@ -102,6 +109,7 @@ export class CrossJob extends StagedJob<Stage> {
 	private ledger: number | undefined;
 	private loaded = 0;
 	private troubled = false;
+	private dark = false;
 	private opened = false;
 	private feeling: Feeling = "enemy";
 	private runs: number | undefined;
@@ -167,7 +175,16 @@ export class CrossJob extends StagedJob<Stage> {
 
 	protected raise(): Instance {
 		const { scene } = this;
-		const level = raise(GARAGE, GARAGE_PIECES, scene.placement);
+		const pieces = hasModel("crown/deck") ? GARAGE_CARS : GARAGE_PIECES;
+		const level = raise(GARAGE, pieces, scene.placement, {
+			models: CROWN_MODELS,
+			lamps: OTHER_LAMPS,
+			seenThrough: SEEN_THROUGH,
+		});
+		this.crown = new Crown(scene, level);
+		const post = new CFrame(scene.place({ x: -17.15, z: -31.4 }, 3.55));
+		// Somebody has left the barrier up.
+		mover(CROWN_MOVERS, "crown/barrier arm", post.mul(CFrame.Angles(0, 0, math.rad(-72))), level);
 		this.lift = new CarLift(scene, level);
 		const at = scene.place(NICO_CAR, DECK);
 		const car = drawCar(CFrame.lookAt(at, at.add(new Vector3(-1, 0, 0))), NICOS_PAINT, "car/coupe");
@@ -192,7 +209,14 @@ export class CrossJob extends StagedJob<Stage> {
 			dark: DARK,
 			hiding: HIDING,
 			alarms: ALARMS,
-			gadgets: [CROWN, CAR_HORN],
+			gadgets: [
+				{
+					...CROWN,
+					started: () => this.crown.light(false),
+					stopped: () => this.crown.light(!this.dark),
+				},
+				CAR_HORN,
+			],
 			storeys: true,
 			onLoud: () => this.fallOut(),
 		});
@@ -463,7 +487,13 @@ export class CrossJob extends StagedJob<Stage> {
 	private blackout(): void {
 		const { scene } = this;
 		scene.say("The crown", "Bzzt. Bzzzt. And then it's dark.");
-		this.level?.SetAttribute("Blackout", scene.now());
+		this.dark = true;
+		this.crown.light(false);
+		// Pops knows where to kick it.
+		this.after(DARK_FOR, () => {
+			this.dark = false;
+			this.crown.light(true);
+		});
 		const item = this.item();
 		if (item === undefined || item.carrier !== undefined) {
 			this.watch?.raise("somebody fell over a case in the dark");

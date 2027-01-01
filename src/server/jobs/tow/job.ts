@@ -16,10 +16,12 @@ import { towTruck } from "server/jobs/tow/truck";
 import { inside, PEN, Streets } from "server/jobs/tow/streets";
 import { WaysOut } from "server/jobs/tow/ways";
 import { Actor } from "server/jobs/tuesday/actor";
+import { mover } from "server/places/movers";
 import { raise } from "server/places/raise";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { drawCar } from "server/world/Dressing";
+import { hasModel } from "server/world/Kit";
 import { buildLowLever, lightSwitch } from "server/world/JobProps";
 import { isUp } from "shared/combat/combatRules";
 import { HuntEvent } from "shared/chase/hunt";
@@ -64,7 +66,7 @@ import {
 	YARD,
 	YARD_TRUCK,
 } from "shared/places/towyard";
-import { TOW_FAR, TOW_LAMPS, TOW_MODELS } from "shared/places/towyardModels";
+import { TOW_FAR, TOW_LAMPS, TOW_MODELS, TOW_MOVERS } from "shared/places/towyardModels";
 import { TOW_PIECES } from "shared/places/towyardPieces";
 import { TOW_CLEAR, TOW_THINGS } from "shared/places/towyardThings";
 import { Spot } from "shared/world/districtLayout";
@@ -90,6 +92,7 @@ const INSIDE_FROM = -33;
 /** From anywhere around a car, doors and both bumpers. */
 const LOOK_REACH = 11;
 const LEVER_REACH = 4.5;
+const LEANS = math.rad(24);
 const NEAR = 6;
 const PARKED = 12;
 /** Out on South Street or Middle Street, and not with the trunk still in the gate. */
@@ -222,7 +225,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	protected raise(): Instance {
 		const { scene, plan } = this;
-		const level = raise(TOWYARD, TOW_PIECES, scene.placement, {
+		const level = raise(TOWYARD, hasModel("tow/road") ? [] : TOW_PIECES, scene.placement, {
 			models: [...TOW_MODELS, ...TOW_FAR],
 			lamps: TOW_LAMPS,
 			seenThrough: SEEN_THROUGH,
@@ -252,8 +255,8 @@ export class TowJob extends StagedJob<Stage> {
 		const truck = scene.place(YARD_TRUCK);
 		this.yardTruck = towTruck(OTHER_TRUCK)(CFrame.lookAt(truck, truck.add(new Vector3(0, 0, 1))));
 		this.yardTruck.Parent = level;
-		this.levers.set("softly", buildLowLever("DOWN GENTLY", scene.place(LEVER_SOFT), level));
-		this.levers.set("truck", buildLowLever("LET GO", scene.place(LEVER_DROP), level));
+		this.levers.set("softly", this.buildLever("DOWN GENTLY", LEVER_SOFT, level));
+		this.levers.set("truck", this.buildLever("LET GO", LEVER_DROP, level));
 		this.teddy = new Actor(
 			scene,
 			{ name: "Teddy", jacket: Color3.fromRGB(92, 104, 84), hat: Color3.fromRGB(70, 62, 52), pockets: false },
@@ -266,6 +269,18 @@ export class TowJob extends StagedJob<Stage> {
 		this.rosas.push(new Actor(scene, look, level, AT_HER_DOOR, { x: -0.3, z: 1 }));
 		this.beatEvery = RunService.Heartbeat.Connect((seconds) => this.frame(seconds));
 		return level;
+	}
+
+	/** On its stand, leaning towards whoever comes to pull it. */
+	private buildLever(says: string, at: Spot, level: Instance): Model {
+		const foot = new CFrame(this.scene.place(at, 2.9)).mul(CFrame.Angles(0, math.pi / 2, 0));
+		const lever = mover(TOW_MOVERS, "tow/lever", foot.mul(CFrame.Angles(LEANS, 0, 0)), level);
+		return lever ?? buildLowLever(says, this.scene.place(at), level);
+	}
+
+	private pull(lever: Model): void {
+		if (lever.Name === "tow/lever") lever.PivotTo(lever.GetPivot().mul(CFrame.Angles(-2 * LEANS, 0, 0)));
+		else lightSwitch(lever, true);
 	}
 
 	public begin(): void {
@@ -426,7 +441,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	private swing(where: Where): void {
 		const { scene, magnet } = this;
-		lightSwitch(this.levers.get(where)!, true);
+		this.pull(this.levers.get(where)!);
 		// They hear that crane every night.
 		if (this.apprentice === "left")
 			scene.say("Teddy", "You're not the Tuesday guy. ...I didn't see anything. I never do.");

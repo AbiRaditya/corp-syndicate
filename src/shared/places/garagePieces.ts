@@ -18,6 +18,9 @@ PARKED.forEach(({ at, turn }, index) => {
 	);
 });
 
+/** They park there whatever the rest looks like. */
+export const GARAGE_CARS: ReadonlyArray<Piece> = [...s.pieces];
+
 // The crown: five points of light on a frame, over the street side of the deck.
 for (const x of [-12, 12]) s.put("CrownLeg", "iron", [x - 0.5, x + 0.5], [-35, -34], [DECK, DECK + 12]);
 s.put("CrownBand", "neonAmber", [-13, 13], [-34.8, -34.2], [DECK + 11, DECK + 13]);
@@ -64,4 +67,5 @@ for (const [x0, x1] of [
 for (const x of [LIFT.x0, LIFT.x1]) s.put("LiftStripe", "hazard", [x - 0.5, x + 0.5], [LIFT.z0, LIFT.z1], [0.1, 0.2]);
 s.put("WellStripe", "hazard", [WELL.x0, WELL.x1], [WELL.z1, WELL.z1 + 0.6], [DECK, DECK + 0.08]);
 
+/** With everything else, drawn plainly until the finished models stand. */
 export const GARAGE_PIECES: ReadonlyArray<Piece> = s.pieces;

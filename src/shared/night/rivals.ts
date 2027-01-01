@@ -78,7 +78,7 @@ export const RIVALS: Record<RivalId, RivalInfo> = {
 		soft: {
 			key: "Opens the staff door to the back stairs",
 			truck: "Takes the shutter off the car lift",
-			bribe: "Pops has a cold tonight",
+			bribe: "Ruby the valet goes dancing, and the back stairs are free",
 			cutters: "The booth's phone goes dead",
 			plan: "Shows where Nico's people stand",
 			clothes: "A porter with a broom. Nobody looks twice",

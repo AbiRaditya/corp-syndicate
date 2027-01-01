@@ -1,5 +1,6 @@
 import { describe, expect, it } from "../framework";
 import { Walk } from "../walkplan";
+import { distance } from "shared/carry/carryRules";
 import { isOpen } from "shared/chase/boxes";
 import {
 	BY_THE_SHAFT,
@@ -10,7 +11,7 @@ import {
 	HIS_CASE,
 	NICO,
 	ON_THE_LIFT,
-	POPS,
+	RUBY,
 	SHAFT,
 	STAFF_DOOR,
 	TRUCK_COMES,
@@ -18,9 +19,18 @@ import {
 import { guardsOf } from "shared/night/places/site";
 import { RIVALS } from "shared/night/rivals";
 import { TRICK_IDS } from "shared/night/tricks";
-import { CROWN_SWITCH, DECK, LIFT, LIFT_MIDDLE, LIFT_SWITCH_DOWN, WELL_EDGE, WELL_LANDS } from "shared/places/garage";
+import {
+	CROWN_SWITCH,
+	DECK,
+	LIFT,
+	LIFT_MIDDLE,
+	LIFT_SWITCH_DOWN,
+	STAIRWELL,
+	WELL_EDGE,
+	WELL_LANDS,
+} from "shared/places/garage";
 import { High } from "shared/places/place";
-import { Rect } from "shared/world/districtLayout";
+import { Rect, Spot } from "shared/world/districtLayout";
 
 const { bounds, solids } = CROWN_PLACE.place;
 const DRIVE_IN: Rect = { x0: -42, x1: -18, z0: -30, z1: -28 };
@@ -70,9 +80,17 @@ describe("The Crown, all of it", () => {
 		expect(CROWN_PLACE.lies[HIS_CASE].y).toBe(DECK);
 	});
 
+	it("sends somebody home for a bribe who would fight, and who stands by the back stairs", () => {
+		const paid = CROWN_PLACE.guards.find(({ name }) => name === RUBY)!;
+		const top: Spot = { x: (STAIRWELL.x0 + STAIRWELL.x1) / 2, z: STAIRWELL.z0 };
+		expect(guardsOf(CROWN_PLACE, ["bribe"], false).includes(paid)).toBe(false);
+		expect(guardsOf(CROWN_PLACE, [], false).includes(paid)).toBe(true);
+		expect(paid.harmless).toBe(undefined);
+		expect(paid.round.some((stop) => stop.y === DECK && distance(stop, top) < 20)).toBe(true);
+	});
+
 	it("has people on both floors, and none of them in a wall", () => {
 		expect(CROWN_PLACE.guards.size()).toBe(RIVALS.nico.guards);
-		expect(guardsOf(CROWN_PLACE, ["bribe"], false).some(({ name }) => name === POPS)).toBe(false);
 		expect(CROWN_PLACE.guards.some(({ name }) => name === NICO)).toBe(true);
 		const walk = new Walk(bounds, solids).from(CROWN_PLACE.start);
 		for (const { harmless, name, round: stops, mutters, skills } of CROWN_PLACE.guards) {

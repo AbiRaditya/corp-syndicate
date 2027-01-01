@@ -12,6 +12,13 @@ const kit = ServerStorage.FindFirstChild("Kit");
 /** Parts with this name inside a model take the color they are given: a family's car, or an awning. */
 export const PAINTED = "Paint";
 
+/** A surface covers the color of the part below it, so it has to be tinted as well. */
+export function paint(part: BasePart, color: Color3): void {
+	part.Color = color;
+	const surface = part.FindFirstChildOfClass("SurfaceAppearance");
+	if (surface !== undefined) surface.Color = color;
+}
+
 function kept(id: ModelId): BasePart | Model | undefined {
 	const found = kit?.FindFirstChild(id);
 	return found !== undefined && (found.IsA("BasePart") || found.IsA("Model")) ? found : undefined;
@@ -53,7 +60,7 @@ export function fromKit(id: ModelId, size: Vector3, at: CFrame, color?: Color3):
 		part.CanCollide = false;
 		part.CanQuery = false;
 		part.CanTouch = false;
-		if (color !== undefined && part.Name === PAINTED) part.Color = color;
+		if (color !== undefined && part.Name === PAINTED) paint(part, color);
 	}
 	if (made.IsA("BasePart")) {
 		made.Size = size;

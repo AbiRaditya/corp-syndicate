@@ -83,6 +83,11 @@ interface Errand {
 }
 const ERRAND_REACH = 10;
 const CAR_SPEED = 22;
+/** Past the works and into the tunnel. */
+const OFF: ReadonlyArray<Vector3> = [new Vector3(30, 0.05, -16), new Vector3(140, 0.05, -16)];
+const OFF_SPEED = 24;
+/** Nobody can be seen in the coal yard meanwhile. */
+const INSIDE_THE_CAR: Spot = { x: -104, z: -80 };
 const OWN_COLOR = Color3.fromRGB(96, 34, 40);
 
 const LANDINGS: ReadonlyArray<Landing> = ["dock", "canteen", "coal"];
@@ -698,6 +703,14 @@ export class SteelJob extends StagedJob<Stage> {
 		return { deed: share, clipping: clippingOf(share, mannerOf(this.tally())) };
 	}
 
+	/** Everybody is in it, and out of sight. */
+	private driveOff(): void {
+		const { scene, car } = this;
+		for (const body of [scene.boss(), ...scene.crew()] as ReadonlyArray<Body>)
+			if (isUp(body.fighter)) scene.on.fighters.place(body.setup.id, scene.world(INSIDE_THE_CAR));
+		if (car !== undefined) scene.send(car, OFF, OFF_SPEED);
+	}
+
 	public finale(over: () => void): void {
 		const { scene } = this;
 		const boss = scene.boss()?.model;
@@ -705,12 +718,13 @@ export class SteelJob extends StagedJob<Stage> {
 			over();
 			return;
 		}
-		const car = scene.place(this.boot);
+		this.driveOff();
+		const street = scene.place({ x: 84, z: OFF[0].Z });
 		scene.on.cinematics.play(
 			"payroll getaway",
 			{ player: scene.family.player },
 			{
-				places: { car: CFrame.lookAt(car, car.add(new Vector3(-1, 0, 0))) },
+				places: { street: CFrame.lookAt(street, street.add(Vector3.xAxis)) },
 				cast: { boss },
 				words: {
 					last:

@@ -10,9 +10,9 @@ export const CINEMATICS = {
 		places: ["gate", "cabin"],
 		words: [],
 		shots: [
-			{ on: "gate", eye: [26, 5, 30], aim: [-4, 20, 0], to: { eye: [22, 7, 24] }, seconds: 2.8, view: 62 },
+			{ on: "gate", eye: [27, 6, 19], aim: [-7, 13, -12], to: { eye: [20, 7.5, 17] }, seconds: 2.8, view: 62 },
 			{ on: "dee", eye: [2.2, 1.6, 5.4], view: 42, seconds: 3.2 },
-			{ on: "cabin", eye: [-4, 12, 6], aim: [30, 8, -6], to: { eye: [0, 13, 6] }, seconds: 2.6, view: 64 },
+			{ on: "cabin", eye: [1, 7, 1], aim: [3, -4, 40], to: { eye: [4, 7, 4] }, seconds: 2.6, view: 66 },
 		],
 		cues: [
 			{ kind: "fade", at: 0, to: "black", seconds: 0 },
@@ -34,12 +34,16 @@ export const CINEMATICS = {
 	/** In the car, with the works behind them. */
 	"payroll getaway": cinematic({
 		roles: ["boss"],
-		places: ["car"],
+		/** The middle of the street, looking the way the car drives. */
+		places: ["street"],
 		words: ["last"],
-		shots: [{ on: "car", eye: [-16, 5, 12], aim: [10, 6, 0], to: { eye: [-22, 8, 16] }, seconds: 4, view: 60 }],
+		shots: [
+			{ on: "street", eye: [-9, 4, -5], aim: [-1, 4, -34], to: { eye: [-9, 4.4, -3] }, seconds: 1.9, view: 60 },
+			{ on: "street", eye: [5, 5, -24], aim: [0, 7, 30], to: { eye: [3, 6, -18] }, seconds: 2.7, view: 58 },
+		],
 		cues: [
-			{ kind: "line", at: 0.3, who: "Dee", text: "{last}", seconds: 3.2 },
-			{ kind: "fade", at: 3.5, to: "black", seconds: 0.5 },
+			{ kind: "line", at: 0.5, who: "Dee", text: "{last}", seconds: 3.4 },
+			{ kind: "fade", at: 4.1, to: "black", seconds: 0.5 },
 		],
 	}),
 	/**

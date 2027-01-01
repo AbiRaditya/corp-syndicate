@@ -7,6 +7,7 @@
  */
 
 import {
+	paint,
 	fromKit,
 	hasModel,
 	isReplaced,
@@ -283,7 +284,7 @@ export function drawCar(at: CFrame, color: Color3, id: ModelId = "car/sedan"): M
 
 export function paintCar(car: Model, color: Color3): void {
 	for (const part of partsOf(car)) {
-		if (part.Name === "CarBody" || part.Name === "CarRoof" || part.Name === PAINTED) part.Color = color;
+		if (part.Name === "CarBody" || part.Name === "CarRoof" || part.Name === PAINTED) paint(part, color);
 	}
 }
 

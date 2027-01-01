@@ -22,6 +22,7 @@ import { RaidController } from "client/controllers/RaidController";
 import { WaypointController } from "client/controllers/WaypointController";
 import { FacePlayer } from "client/face/FacePlayer";
 import { Hud } from "client/ui/Hud";
+import { WatchController } from "client/watch/WatchController";
 import { allFighters, colorPlates, residents } from "client/world";
 
 const RunService = game.GetService("RunService");
@@ -39,6 +40,7 @@ const falls = new FallController();
 const marks = new MarkController();
 const waypoints = new WaypointController();
 const raids = new RaidController();
+const watch = new WatchController(hud, combat);
 new FamilyController(hud);
 startMovers();
 startGlides();
@@ -67,5 +69,6 @@ RunService.Heartbeat.Connect((dt) => {
 	marks.refresh(fighters);
 	waypoints.refresh(fighters);
 	raids.refresh(combat.isPressed());
+	watch.refresh(fighters);
 	colorPlates(fighters);
 });

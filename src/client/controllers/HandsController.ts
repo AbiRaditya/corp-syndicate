@@ -9,7 +9,16 @@ import { RemoteName, waitForRemote } from "shared/remotes";
 
 const UserInputService = game.GetService("UserInputService");
 /** Things that do not take a moment. */
-const INSTANT: ReadonlyArray<string> = ["Put down", "Talk to", "Knock", "Read the", "Open the", "Car, suit"];
+const INSTANT: ReadonlyArray<string> = [
+	"Put down",
+	"Talk to",
+	"Knock",
+	"Read the",
+	"Open the",
+	"Car, suit",
+	"Hide ",
+	"Come out",
+];
 
 function isInstant(offer: string): boolean {
 	return INSTANT.some((start) => offer.sub(1, start.size()) === start);

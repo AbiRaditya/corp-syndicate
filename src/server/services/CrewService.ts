@@ -81,6 +81,13 @@ const STAYS_ON_WAY_SECONDS = 5;
 const GIVES_UP_AFTER = 5;
 const FOLLOW_ASIDE = 5.5;
 const FOLLOW_BEHIND = 2;
+/** Keeping quiet, they stay this far behind their Boss, one behind the other. */
+const QUIET_BEHIND = 4.5;
+const QUIET_APART = 2.6;
+/** Farther up or down than this is another floor, where a place has more than one. */
+const OTHER_FLOOR = 7;
+/** And this near to somebody, a goal is on the floor they stand on. */
+const ON_THEIR_FLOOR = 7;
 const CAR_BEHIND = 12;
 const CAR_SIDE = 1.2;
 /** Helped up, but not healed. */
@@ -200,6 +207,7 @@ interface Member extends Mate {
 	/** Leaves the post to carry a teammate out. */
 	rescues: boolean;
 	alarm: Point | undefined;
+	alarmFloor: number;
 	alarmUntil: number;
 	/** Where and when they last made progress, to notice being stuck. */
 	movedFrom: Point;
@@ -252,6 +260,10 @@ export interface Leisure {
 	readonly sneaks: boolean;
 	/** Studs a second on the way there. */
 	readonly pace: number;
+	/** How high the floor is there. */
+	readonly floor?: number;
+	/** What their portrait says meanwhile. */
+	readonly status?: string;
 }
 
 /** A guard's post in world coordinates. */
@@ -282,8 +294,14 @@ export class CrewService {
 	/** By whoever is being attacked. */
 	private readonly turns = new Map<string, Turns>();
 	private turnsAt = 0;
+	/** Crews who keep quiet because their Boss does, by who they work for, and how they carry themselves. */
+	private readonly quiet = new Map<number, string | undefined>();
+	/** Places with more than one floor. */
+	private readonly storeys = new Set<number>();
 	/** Lets a place give its own meaning to a spot. Returns what the recruit answers, or nothing. */
 	public onPointed: (body: Body, point: Point) => string | undefined = () => undefined;
+	/** The same, but before anything else, and with the height: for what a whole kind of place has in common. */
+	public onErrand: (body: Body, at: Vector3) => string | undefined = () => undefined;
 	/** The Boss has told somebody something. */
 	public onOrdered: (body: Body) => void = () => {};
 	constructor(
@@ -383,6 +401,7 @@ export class CrewService {
 			lessonAt: 0,
 			rescues: setup.rescues ?? false,
 			alarm: undefined,
+			alarmFloor: 0,
 			alarmUntil: 0,
 			movedFrom: setup.at,
 			movedAt: os.clock(),
@@ -412,7 +431,9 @@ export class CrewService {
 			return;
 		}
 		if (request.kind === "hold" && request.at !== undefined) {
-			const special = this.onPointed(member.body, { x: request.at.X, z: request.at.Z });
+			const special =
+				this.onErrand(member.body, request.at) ??
+				this.onPointed(member.body, { x: request.at.X, z: request.at.Z });
 			if (special !== undefined) {
 				this.report(member, special, "");
 				return;
@@ -424,7 +445,7 @@ export class CrewService {
 			loot: this.lootOptions(member),
 			allies: this.allyOptions(member.body),
 		};
-		const order = orderFrom(request, choices);
+		const order = orderFrom(this.grounded(member.body, request), choices);
 		if (typeIs(order, "string")) {
 			// Whatever they were doing goes on.
 			this.refuse(member, order);
@@ -457,6 +478,14 @@ export class CrewService {
 			this.report(member, `On it: ${text}`, "");
 		}
 		this.showPlan(member);
+	}
+
+	/** What the Boss points at may be a wall or a hat. What counts is the floor under it. */
+	private grounded({ site }: Body, request: CommandRequest): CommandRequest {
+		const { at } = request;
+		if (at === undefined || !this.storeys.has(site)) return request;
+		const under = Workspace.Raycast(at.add(Vector3.yAxis), new Vector3(0, -60, 0), this.combat.sceneryOnly());
+		return { ...request, at: new Vector3(at.X, under?.Position.Y ?? 0, at.Z) };
 	}
 
 	/**
@@ -606,10 +635,54 @@ export class CrewService {
 	}
 
 	/** Go to a place and stay there, unless already told to. */
-	public goHold(id: string, at: Point): void {
+	public goHold(id: string, at: Point, floor?: number): void {
 		const member = this.members.get(id);
 		if (member === undefined || (member.order.kind === "hold" && distance(member.order.point, at) < 1)) return;
-		this.setOrder(member, { kind: "hold", point: at });
+		this.setOrder(member, { kind: "hold", point: at, floor });
+	}
+
+	// ── Keeping quiet ──────────────────────────────────────────────────────
+
+	/**
+	 * Somebody else thinks for them from now on: they walk there like this, and
+	 * leave everything else alone, even in a fight. Nothing lets them go again.
+	 */
+	public guide(id: string, rest: Leisure | undefined): void {
+		const member = this.members.get(id);
+		if (member === undefined) return;
+		if (rest === undefined) {
+			if (member.rest !== undefined) this.setOrder(member, member.standing);
+			return;
+		}
+		const same = member.rest !== undefined && distance(member.order.point, rest.at) < 0.5;
+		if (!same || member.rest?.floor !== rest.floor) this.begin(member, { kind: "hold", point: rest.at });
+		member.rest = rest;
+	}
+
+	/** A whole crew goes quietly, and a mood for how. They walk while their Boss walks, and stay behind. */
+	public setQuiet(owner: number, on: boolean, mood?: string): void {
+		if (on) this.quiet.set(owner, mood);
+		else this.quiet.delete(owner);
+	}
+
+	/** Out on their own because they were told to, so they can be seen on their own as well. */
+	public isSent(id: string): boolean {
+		const given = this.members.get(id)?.given;
+		return given !== undefined && given.kind !== "regroup";
+	}
+
+	/** People here find their way up and down. */
+	public setStoreys(site: number, on: boolean): void {
+		if (on) this.storeys.add(site);
+		else this.storeys.delete(site);
+	}
+
+	/** Following quietly they creep, and told to wait they make themselves small. */
+	private quietMood({ body, given, order }: Member): string | undefined {
+		if (!this.quiet.has(body.setup.owner)) return undefined;
+		if (given === undefined || given.kind === "regroup") return this.quiet.get(body.setup.owner);
+		const there = distance(this.fighters.pointOf(body), order.point) <= IN_PLACE;
+		return given.kind === "hold" && there ? "hide" : "sneaking";
 	}
 
 	/** Another post from now on. They walk there, and still go for anyone they see. */
@@ -625,11 +698,12 @@ export class CrewService {
 	}
 
 	/** A bell rang here. Guards on patrol go and look. */
-	public alert(ids: ReadonlyArray<string>, at: Point): void {
+	public alert(ids: ReadonlyArray<string>, at: Point, floor = 0): void {
 		for (const id of ids) {
 			const member = this.members.get(id);
 			if (member === undefined) continue;
 			member.alarm = at;
+			member.alarmFloor = floor;
 			member.thinkAt = 0;
 			member.alarmUntil = os.clock() + ALARM_SECONDS;
 		}
@@ -668,16 +742,17 @@ export class CrewService {
 			if (decision.turn === true) this.turnRound(member);
 			const { rest } = member;
 			const settled = rest !== undefined && this.hasSettled(member.body.setup.id);
-			this.voice.settle(member.body, settled || rest?.sneaks === true ? rest?.mood : decision.mood);
+			const mood = decision.mood ?? this.quietMood(member);
+			this.voice.settle(member.body, settled || rest?.sneaks === true ? rest?.mood : mood);
 
-			this.fight(member, this.opponentFor(member, view, decision), now);
+			this.fight(member, rest === undefined ? this.opponentFor(member, view, decision) : undefined, now);
 			const saving = decision.goal !== view.self && this.isGoingToSave(member, decision);
 			const leader = saving ? this.leaderNear(member.body, true) : undefined;
 			this.walk(member, this.footwork(member, decision, now), now, leader);
 			const own = member.given !== undefined && member.given === member.order && member.given.kind !== "regroup";
 			const plain = own ? `${decision.status} · your order` : decision.status;
 			const waits = member.plan !== undefined ? this.planLine(member.plan) : this.explain(member, plain);
-			const busy = rest === undefined ? waits : `Off duty · ${this.traitOf(member)}`;
+			const busy = rest === undefined ? waits : (rest.status ?? `Off duty · ${this.traitOf(member)}`);
 			const status = leader !== undefined ? this.rallyLine(leader, member.body) : busy;
 			const refused = member.refused !== undefined && now < member.refused.till ? member.refused.why : undefined;
 			if (member.body.setup.owner !== 0) this.report(member, status, refused ?? decision.problem ?? "");
@@ -856,6 +931,8 @@ export class CrewService {
 		}
 		for (const [owner, crew] of crews) {
 			const boss = this.fighters.get(bossId(owner));
+			// Nobody has ideas of their own while it has to be quiet.
+			if (this.quiet.has(owner) && boss !== undefined && isUp(boss.fighter)) continue;
 			if (boss !== undefined) this.mind.step(now, owner, boss, crew);
 		}
 	}
@@ -1082,8 +1159,7 @@ export class CrewService {
 		const now = os.clock();
 		const here = this.fighters.pointOf(body);
 		const eyes = body.root.Position.add(EYES);
-		const inSight = this.fighters
-			.inFightWith(body)
+		const inSight = this.onThisFloor(member, this.fighters.inFightWith(body))
 			.filter((other) => canHurt(body.fighter, other.fighter))
 			.map((other) => ({ id: other.setup.id, position: this.fighters.pointOf(other), other }))
 			.filter((seen) => distance(here, seen.position) <= body.stats.sight)
@@ -1116,7 +1192,10 @@ export class CrewService {
 		const teamwork = this.isMate(member);
 		const weapon = WEAPONS[body.fighter.weapon];
 		const van = body.rescueAt;
-		const loose = member.defending ? this.carry.droppedNear(body.site, here, LOOSE_SIGHT) : undefined;
+		const loose =
+			member.defending && member.rest === undefined
+				? this.carry.droppedNear(body.site, here, LOOSE_SIGHT)
+				: undefined;
 		const item = order.lootId !== undefined ? this.carry.board.get(order.lootId) : undefined;
 		const allyBody = order.allyId !== undefined ? this.fighters.get(order.allyId) : undefined;
 		const person = order.allyId !== undefined ? this.carry.personItem(order.allyId) : undefined;
@@ -1159,6 +1238,28 @@ export class CrewService {
 			alarm: this.alarmFor(member, here),
 			wounded: member.defending && member.rescues ? this.woundedNear(body) : undefined,
 		};
+	}
+
+	/** Nobody swings at somebody over their head. A guard on patrol takes the stairs instead. */
+	private onThisFloor(member: Member, others: Array<Body>): Array<Body> {
+		const { body, standing } = member;
+		if (!this.storeys.has(body.site)) return others;
+		const height = (other: Body) => other.root.Position.Y - body.root.Position.Y;
+		const here = others.filter((other) => math.abs(height(other)) < OTHER_FLOOR);
+		const there = others.find((other) => !here.includes(other) && canHurt(body.fighter, other.fighter));
+		const free = standing.kind === "patrol" && !here.some((other) => canHurt(body.fighter, other.fighter));
+		if (there !== undefined && free) {
+			member.alarm = this.fighters.pointOf(there);
+			member.alarmFloor = this.floorOf(there);
+			member.alarmUntil = os.clock() + ALARM_SECONDS;
+		}
+		return here;
+	}
+
+	/** The height of the floor somebody stands on. */
+	private floorOf({ root }: Body): number {
+		const floor = root.Position.Y - 3;
+		return floor < 2 ? 0 : floor;
 	}
 
 	/** The other one on this side who has a post and is on their feet. */
@@ -1249,7 +1350,9 @@ export class CrewService {
 
 	private alarmFor(member: Member, here: Point): Point | undefined {
 		if (member.alarm === undefined) return undefined;
-		if (os.clock() > member.alarmUntil || distance(here, member.alarm) < ALARM_REACH) member.alarm = undefined;
+		const there = math.abs(this.floorOf(member.body) - member.alarmFloor) < OTHER_FLOOR;
+		if (os.clock() > member.alarmUntil || (there && distance(here, member.alarm) < ALARM_REACH))
+			member.alarm = undefined;
 		return member.alarm;
 	}
 
@@ -1275,11 +1378,22 @@ export class CrewService {
 		if (boss === undefined) return this.fighters.pointOf(body);
 		// Behind a car, and never in it.
 		const drives = boss.root.GetAttribute(DRIVE_TOP) !== undefined;
+		if (!drives && this.quiet.has(body.setup.owner)) return this.behindBoss(member, boss);
 		if (!drives && member.spot !== undefined && this.isMate(member)) return this.besideBoss(member, boss);
 		const [side, behind] = drives ? [member.side * CAR_SIDE, CAR_BEHIND] : [member.side, FOLLOW_BEHIND];
 		const spot = boss.root.CFrame.mul(new CFrame(side, 0, behind)).Position;
 		const target = this.combat.clearLine(boss.root.Position, spot) ? spot : boss.root.Position;
 		return { x: target.X, z: target.Z };
+	}
+
+	/** As if on a short rope: they come along once it is tight, and never get in front. */
+	private behindBoss({ body }: Member, boss: Body): Point {
+		const length = QUIET_BEHIND + (body.setup.slot - 1) * QUIET_APART;
+		const [from, at] = [this.fighters.pointOf(body), this.fighters.pointOf(boss)];
+		const gap = distance(from, at);
+		if (gap <= length) return from;
+		const share = length / gap;
+		return { x: at.x + (from.x - at.x) * share, z: at.z + (from.z - at.z) * share };
 	}
 
 	/** Their own place near the Boss. Where there is no room beside, they go in single file. */
@@ -1490,7 +1604,7 @@ export class CrewService {
 		const here = this.fighters.pointOf(body);
 		const gap = distance(here, goal);
 		const height = this.floorAt(member, goal);
-		const wrongFloor = math.abs(root.Position.Y - 3 - height) > 5;
+		const wrongFloor = math.abs(root.Position.Y - 3 - height) > (this.storeys.has(body.site) ? 2 : 5);
 		if (gap < 1.5 && !wrongFloor) {
 			humanoid.MoveTo(root.Position);
 			member.route = undefined;
@@ -1508,7 +1622,8 @@ export class CrewService {
 		const stuck = now - member.movedAt > body.stats.rerouteSeconds;
 		const boost = leader !== undefined ? rallyOf(leader.stats.leadership) : 0;
 		const { rest } = member;
-		const running = rest === undefined && (gap > 14 || leader !== undefined);
+		const hurries = this.quiet.has(body.setup.owner) ? this.bossRuns(body) : gap > 14;
+		const running = rest === undefined && (hurries || leader !== undefined);
 		body.hurrying = running && humanoid.AutoRotate;
 		const usual = running ? body.stats.sprint : WALK_SPEED + 2;
 		const strolls = rest !== undefined ? rest.pace : usual;
@@ -1543,6 +1658,11 @@ export class CrewService {
 			member.routeStep++;
 		}
 		humanoid.MoveTo(route[member.routeStep]);
+	}
+
+	private bossRuns({ setup }: Body): boolean {
+		const boss = this.fighters.get(bossId(setup.owner));
+		return boss !== undefined && boss.root.AssemblyLinearVelocity.mul(FLAT).Magnitude > WALK_SPEED + 2;
 	}
 
 	/** With nothing to do, they keep an eye on the side the Boss is not looking at. */
@@ -1605,9 +1725,24 @@ export class CrewService {
 		return true;
 	}
 
-	/** Only a guard's own post can be upstairs. */
+	/** Only a guard's own post can be upstairs, unless the whole place has more than one floor. */
 	private floorAt(member: Member, goal: Point): number {
-		return distance(goal, member.standing.point) < 0.1 ? member.floor : 0;
+		const { alarm, alarmFloor, body, floor, order, rest, standing } = member;
+		if (rest?.floor !== undefined) return rest.floor;
+		if (distance(goal, standing.point) < 0.1) return floor;
+		if (!this.storeys.has(body.site)) return 0;
+		if (alarm !== undefined && distance(goal, alarm) < 1) return alarmFloor;
+		if (distance(goal, order.point) < 0.1 && order.floor !== undefined) return order.floor;
+		// Otherwise it is about somebody, and they go where those are.
+		let nearest: Body | undefined;
+		let gap = ON_THEIR_FLOOR;
+		for (const other of [...this.fighters.alongside(body), ...this.fighters.inFightWith(body)]) {
+			const away = distance(goal, this.fighters.pointOf(other));
+			if (other === body || away >= gap) continue;
+			nearest = other;
+			gap = away;
+		}
+		return nearest !== undefined ? this.floorOf(nearest) : order === standing ? floor : 0;
 	}
 
 	private plan(member: Member, goal: Point, height: number, now: number): void {

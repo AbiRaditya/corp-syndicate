@@ -30,13 +30,17 @@ const STRUCK_SECONDS = 0.7;
 const LOW = 0.3;
 const SWIFT = new TweenInfo(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
 
-/** Where the Boss is, as far as the controls go. A quiet job is one without fighting. */
-export type Setting = "fight" | "quiet job" | "home" | "strip" | "wheel" | "rolling";
+/**
+ * Where the Boss is, as far as the controls go. A quiet job is one without fighting, and sneaking is what comes before
+ * a fight that nobody has to start.
+ */
+export type Setting = "fight" | "sneak" | "quiet job" | "home" | "strip" | "wheel" | "rolling";
 type Hint = readonly [string, string];
 const ORDERS: Hint = ["1 2", "Give orders"];
 const RUN: Hint = ["Shift", "Run"];
 const KEYS: Record<Setting | "gun" | "order", ReadonlyArray<Hint>> = {
 	fight: [["Click", "Strike, hold for a heavy one"], ["Right click", "Guard"], ["F", "Sidestep"], ORDERS],
+	sneak: [["Z", "Toss something"], ["Shift", "Run. They hear that"], ["Click", "Strike"], ORDERS],
 	gun: [
 		["Click", "Fire"],
 		["Right click", "Aim"],
@@ -158,6 +162,7 @@ export class Hud {
 	public readonly reload = this.roundButton("Reload", "Reload");
 	public readonly shoulder = this.roundButton("Shoulder", "Swap");
 	public readonly run = this.roundButton("Run", "Run");
+	public readonly toss = this.roundButton("Toss", "Toss");
 	private readonly crew = new Instance("Frame");
 	public readonly portraits: ReadonlyArray<Portrait> = [this.portrait(1), this.portrait(2)];
 	public readonly regroup = plate(this.gui, "Regroup", "Regroup", 16).button;
@@ -425,6 +430,13 @@ export class Hud {
 		this.run.TextTransparency = allowed ? 0 : 0.6;
 	}
 
+	/** From 0, just tossed, to 1, ready for the next. */
+	public setToss(share: number): void {
+		const ready = share >= 1;
+		this.toss.TextTransparency = ready ? 0 : 0.6;
+		this.toss.BackgroundTransparency = ready ? 0.4 : 0.7;
+	}
+
 	/** The small line: the family's balance, or how a raid is going. */
 	public setHeadline(text: string): void {
 		if (text === this.progress.Text) return;
@@ -611,7 +623,7 @@ export class Hud {
 		button.Visible = card !== undefined;
 		if (card === undefined) return;
 		const problem = card.problem !== "";
-		const fighting = this.setting === "fight";
+		const fighting = this.setting === "fight" || this.setting === "sneak";
 		// The first words say what they do. The rest is for the order wheel.
 		const [does] = card.out ? [card.status] : card.status.split(" · ");
 		// With the Boss is where they belong, so nobody has to read it.
@@ -732,13 +744,16 @@ export class Hud {
 		// On a phone both photographs stand here while the wheel is open.
 		this.task.Visible = said && !(wheelOpen && touch && small);
 		this.room.Visible = this.menus && !wheelOpen;
-		const attack = touch && setting === "fight" && !this.carrying && !ordering;
+		const sneaks = setting === "sneak";
+		const attack = touch && (sneaks || setting === "fight") && !this.carrying && !ordering;
 		this.fire.Visible = !wheelOpen && (attack || (touch && ordering));
 		this.cancel.Visible = touch && ordering && !wheelOpen;
-		this.step.Visible = attack;
+		// Nobody swings at somebody they have not seen, so there is nothing to step out of.
+		this.step.Visible = attack && !sneaks;
 		this.draw.Visible = attack && this.gun !== undefined;
 		this.draw.Text = this.gunOut ? "Put away" : "Gun";
-		this.aim.Visible = attack;
+		this.aim.Visible = attack && (!sneaks || this.gunOut);
+		this.toss.Visible = attack && sneaks && !this.gunOut;
 		this.shoulder.Visible = attack && this.gunOut;
 		this.reload.Visible = attack && this.gunOut;
 		this.run.Visible = touch && !ordering && !driving;
@@ -789,6 +804,8 @@ export class Hud {
 			[this.run, [52, 186, 88], [68, 290, 190]],
 			[this.reload, [48, 30, 170], [62, 78, 314]],
 			[this.shoulder, [48, 88, 170], [62, 156, 296]],
+			// Where the guard is in a fight.
+			[this.toss, [58, 26, 102], [76, 72, 224]],
 		];
 	}
 

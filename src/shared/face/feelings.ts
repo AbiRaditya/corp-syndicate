@@ -2,6 +2,7 @@
 
 import { ExpressionId } from "shared/face/expressions";
 import { GestureId } from "shared/family/home/gestures";
+import { WatchState } from "shared/watch/events";
 
 /** Gestures that say something about a mood. With any other one a face stays calm. */
 const WITH: Partial<Record<GestureId, ExpressionId>> = {
@@ -54,6 +55,10 @@ const WITH: Partial<Record<GestureId, ExpressionId>> = {
 	"fix hair": "proud",
 	straighten: "proud",
 	"two left feet": "worried",
+	lull: "smile",
+	"nod off": "tired",
+	holler: "scared",
+	ring: "scared",
 };
 
 export function feelingOf(gesture: GestureId): ExpressionId | undefined {
@@ -85,4 +90,17 @@ export function feelingInFight(now: Situation): ExpressionId | undefined {
 	if (now.gloats) return "smirk";
 	if (now.guards || now.aims) return "determined";
 	return now.fights ? "angry" : undefined;
+}
+
+/** Somebody on watch, as long as nobody is fighting yet. */
+const ON_WATCH: Record<WatchState, ExpressionId | undefined> = {
+	calm: undefined,
+	curious: "suspicious",
+	searching: "determined",
+	alarmed: "scared",
+	asleep: "asleep",
+};
+
+export function feelingOnWatch(state: WatchState): ExpressionId | undefined {
+	return ON_WATCH[state];
 }

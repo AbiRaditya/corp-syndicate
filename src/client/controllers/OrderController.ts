@@ -7,7 +7,17 @@ import { Decision } from "client/ui/Decision";
 import { BRASS, CREAM, HEADING, INK } from "client/ui/family/theme";
 import { Hud } from "client/ui/Hud";
 import { capitals } from "client/ui/letters";
-import { alliesOf, commandSlots, FighterView, flat, isGuarding, lookAlong, myRaid, raidLoot } from "client/world";
+import {
+	alliesOf,
+	commandSlots,
+	FighterView,
+	flat,
+	isGuarding,
+	lookAlong,
+	myRaid,
+	raidLoot,
+	watchMood,
+} from "client/world";
 import { Point } from "shared/carry/carryRules";
 import {
 	canStage,
@@ -19,6 +29,8 @@ import {
 	PlanState,
 	signalFor,
 	targetOf,
+	Watched,
+	watchedAt,
 	WHEEL,
 	whyNot,
 } from "shared/crew/commands";
@@ -39,6 +51,7 @@ const MEANS: Record<Command, string> = {
 	rescue: "Goes there at once and brings them to safety",
 	regroup: "Everyone comes back. What they carry stays with them",
 };
+const MEANS_SLEEP = "Goes round behind him, quietly, and sings him to sleep";
 const PICK: Record<Command, string> = {
 	hold: "where to hold",
 	cover: "who to cover",
@@ -97,6 +110,15 @@ function placeMarker(marker: Part, x: number, y: number, z: number): void {
 	marker.Parent = Workspace;
 }
 
+/** A place, and how high it is: some have a second floor. */
+interface Raised extends Point {
+	readonly y: number;
+}
+
+function raised({ X, Y, Z }: Vector3): Raised {
+	return { x: X, y: Y, z: Z };
+}
+
 function statusOf(recruit: FighterView): string {
 	if (recruit.sittingOut) return "Out of the fight";
 	if (!recruit.down) return recruit.status;
@@ -111,7 +133,7 @@ export class OrderController {
 	private signal = false;
 	private openedAt = 0;
 	/** Where a mouse was pointing when the wheel opened. */
-	private aimed: Point | undefined;
+	private aimed: Raised | undefined;
 	private fighters: ReadonlyArray<FighterView> = [];
 	private readonly orderRemote = waitForRemote(RemoteName.Order);
 	private readonly regroupRemote = waitForRemote(RemoteName.Regroup);
@@ -200,7 +222,7 @@ export class OrderController {
 		this.selected = slot;
 		this.signal = false;
 		this.openedAt = os.clock();
-		this.aimed = this.hud.isTouch() ? undefined : flat(this.target(this.combat.pointer()));
+		this.aimed = this.hud.isTouch() ? undefined : raised(this.target(this.combat.pointer()));
 		this.wheel.open();
 		this.hud.setWheel(true);
 		// Whatever the hand does now belongs to the wheel, and not to the bat.
@@ -250,7 +272,7 @@ export class OrderController {
 	private pointAt(screen: Vector2): void {
 		const choices = this.choices();
 		if (this.asking === undefined || choices === undefined) return;
-		const target = targetOf(this.asking, choices, flat(this.target(screen)));
+		const target = targetOf(this.asking, choices, raised(this.target(screen)));
 		// Beside it: they get another try.
 		if (target !== "ask") this.finish(target);
 	}
@@ -307,7 +329,9 @@ export class OrderController {
 			const target = targetOf(lit, choices, this.aim());
 			const problem = problems[lit];
 			title = COMMAND_NAMES[lit];
-			line = problem ?? (target === "ask" ? `Next, point at ${PICK[lit]}` : this.meaning(lit, recruit, choices));
+			const sleepy = target !== "ask" && target.at !== undefined ? this.sleepyAt(target.at) : undefined;
+			const means = sleepy !== undefined ? MEANS_SLEEP : this.meaning(lit, recruit, choices);
+			line = problem ?? (target === "ask" ? `Next, point at ${PICK[lit]}` : means);
 			if (problem === undefined && target !== "ask") {
 				const name = this.nameOf(target);
 				if (name !== "") title = `${title} · ${name}`;
@@ -328,16 +352,17 @@ export class OrderController {
 	private showTarget(request: CommandRequest, name: string): void {
 		const at = this.positionOf(request);
 		if (at === undefined) return;
+		const floor = math.max(0, request.at?.Y ?? 0);
 		this.tag.Text = capitals(name);
 		this.tag.Visible = name !== "";
-		placeMarker(this.preview, at.x, 0.25, at.z);
+		placeMarker(this.preview, at.x, floor + 0.25, at.z);
 	}
 
 	private showAsking(command: Command): void {
 		const recruit = this.recruit(this.selected);
 		const choices = this.choices();
 		if (recruit === undefined || choices === undefined) return;
-		const target = targetOf(command, choices, flat(this.target(this.combat.pointer())));
+		const target = targetOf(command, choices, raised(this.target(this.combat.pointer())));
 		const name = target !== "ask" ? this.nameOf(target) : "";
 		this.preview.Parent = undefined;
 		if (target !== "ask") this.showTarget(target, name);
@@ -399,21 +424,39 @@ export class OrderController {
 			allies: alliesOf(this.fighters).map((ally) =>
 				onJob && ally.id === me?.id ? { ...ally, down: me.down } : ally,
 			),
+			quiet: watchMood() === "quiet" ? this.onWatch() : undefined,
 		};
 	}
 
-	/** A mouse has already pointed. A thumb cannot do two things, so there the middle of the screen counts. */
-	private aim(): Point | undefined {
-		return this.aimed ?? flat(this.target(this.combat.pointer()));
+	/** Everybody who suspects nothing, and could do with some sleep. */
+	private onWatch(): Array<Watched> {
+		const out = new Array<Watched>();
+		for (const { alert, name, root } of this.fighters) {
+			if (alert !== "calm" || root === undefined) continue;
+			out.push({ name, position: flat(root.Position), y: root.Position.Y - 3 });
+		}
+		return out;
 	}
 
-	private nameOf({ kind, ally, loot }: CommandRequest): string {
+	/** A mouse has already pointed. A thumb cannot do two things, so there the middle of the screen counts. */
+	private aim(): Raised | undefined {
+		return this.aimed ?? raised(this.target(this.combat.pointer()));
+	}
+
+	private nameOf({ kind, ally, at, loot }: CommandRequest): string {
+		const sleepy = kind === "hold" && at !== undefined ? this.sleepyAt(at) : undefined;
+		if (sleepy !== undefined) return `${sleepy.name} to sleep`;
 		if (kind === "collect") return raidLoot().find((each) => each.id === loot)?.title ?? "it";
 		if (kind === "cover" || kind === "rescue") {
 			const who = this.fighters.find((each) => each.id === ally);
 			return who === undefined ? "them" : who.slot === 0 && who.mine ? "you" : who.name;
 		}
 		return "";
+	}
+
+	private sleepyAt(at: Vector3): Watched | undefined {
+		const choices = this.choices();
+		return choices !== undefined ? watchedAt(choices, flat(at)) : undefined;
 	}
 
 	private positionOf({ at, ally, loot }: CommandRequest): Point | undefined {

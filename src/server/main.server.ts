@@ -23,6 +23,7 @@ import { onSavingTrouble, openSave } from "server/services/SaveService";
 import { ShopService } from "server/services/ShopService";
 import { StageService } from "server/services/StageService";
 import { VisitService } from "server/services/VisitService";
+import { WatchService } from "server/services/WatchService";
 import { endRivalry, startRivalry } from "shared/family/community/ties";
 import { CommandRequest, isCommand } from "shared/crew/commands";
 import { StripService } from "server/services/StripService";
@@ -61,7 +62,9 @@ const stages = new StageService(fighters, carry, crew, families);
 const raids = new RaidService(fighters, carry, crew, families, stages, remotes, hands, combat);
 const guard = new RemoteGuard();
 const cinematics = new CinematicService(remotes, guard);
-const services = { fighters, carry, combat, crew, families, stages, remotes, cinematics };
+// Before the jobs, so that hiding or a sleeping guard comes before whatever else is there.
+const watches = new WatchService({ fighters, carry, crew, combat, hands });
+const services = { fighters, carry, combat, crew, families, stages, remotes, cinematics, watches };
 const jobs = new JobService(services, hands);
 const chapters = new ChapterService(services, hands);
 const campaign = new CampaignService(services, hands);
@@ -285,6 +288,10 @@ handle(RemoteName.Shoot, (_, boss, aim, at) => {
 	const point = readPoint(aim);
 	if (point !== undefined) combat.shoot(boss.setup.id, point, 0, typeIs(at, "string") ? at : undefined);
 });
+handle(RemoteName.Watch, (_, boss, aim) => {
+	const point = readPoint(aim);
+	if (point !== undefined) watches.toss(boss, point);
+});
 handle(RemoteName.Draw, (_, boss) => combat.draw(boss.setup.id));
 handle(RemoteName.Reload, (_, boss) => combat.reload(boss.setup.id));
 /** Only what an order can be made of. Whether it makes sense is looked up later. */
@@ -413,6 +420,7 @@ RunService.Heartbeat.Connect((dt) => {
 	combat.step(fighters.all());
 	raids.step();
 	jobs.step();
+	watches.step();
 	coop.step();
 	community.step();
 	campaign.step();

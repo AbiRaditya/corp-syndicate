@@ -84,3 +84,13 @@ export function companyAt(crowd: Crowd, here: High, seconds: number, within: num
 	for (const worker of crowd.workers) if (spot(worker.at).sub(at).Magnitude <= within) count += 1;
 	return count;
 }
+
+/** Where all of them are now. */
+export function peopleAt({ walkers, workers }: Crowd, seconds: number): Array<High> {
+	const out = workers.map(({ at }) => at);
+	for (const walker of walkers) {
+		const where = whereIs(walker, seconds);
+		if (where !== undefined) out.push({ x: where.at.X, y: where.at.Y, z: where.at.Z });
+	}
+	return out;
+}

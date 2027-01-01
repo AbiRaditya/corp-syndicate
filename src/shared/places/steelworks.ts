@@ -115,8 +115,8 @@ p.box("OfficeDesk", "garage", [36, 44], [-94, -90], [GALLERY, GALLERY + 3.5]);
 
 // ── Loading dock ───────────────────────────────────────────────────────────
 p.wall("DockNorth", "x", -172, [52, 128], WALLS);
-p.box("TruckNorth", "metal", [106, 116], [-164, -140], [0, 10]);
-p.box("TruckSouth", "metal", [106, 116], [-122, -98], [0, 10]);
+p.box("TruckNorth", "metal", [106, 116], [-164, -140], [0, 10], { unseen: true });
+p.box("TruckSouth", "metal", [106, 116], [-122, -98], [0, 10], { unseen: true });
 p.box("DockCrates", "metal", [66, 76], [-158, -150], [0, 5]);
 p.box("DockCoils", "metal", [88, 98], [-92, -84], [0, 5]);
 p.box("ForemansCar", "car", [106, 114], [-72, -55], [0, 5]);
@@ -125,7 +125,7 @@ p.box("VaultHouse", "concrete", [54, 128], [-248, -174], [0, 20]);
 p.box("SlagHeap", "concrete", [-128, 52], [-248, -200], [0, 20]);
 
 // ── Street ─────────────────────────────────────────────────────────────────
-p.box("Car", "car", [96, 114], [-20, -12], [0, 5]);
+p.box("Car", "car", [96, 114], [-20, -12], [0, 5], { unseen: true });
 p.box("BusShelter", "metal", [-88, -74], [-8, -4], [0, 9]);
 
 export const STEELWORKS: Place = {

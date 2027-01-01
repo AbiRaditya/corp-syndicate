@@ -5,6 +5,7 @@
  */
 
 import { Mood, MOODS } from "shared/combat/moods";
+import { HOLLERS, LULLS, NODS_OFF } from "shared/combat/poses";
 import { ANTICS, Antic } from "shared/family/home/antics";
 import { Beat, beat, CROSSED, EasePose, Gesture, HANDS, hold, KNEES, once, round } from "shared/family/home/beats";
 import { tellGestures, TellId } from "shared/family/home/tells";
@@ -61,7 +62,11 @@ export type GestureId =
 	| "reach"
 	| "peer"
 	| "twirl"
-	| "place";
+	| "place"
+	| "lull"
+	| "nod off"
+	| "holler"
+	| "ring";
 
 const AT_TABLE: EasePose = {
 	Waist: [-34, 18, 0],
@@ -444,6 +449,20 @@ export const GESTURES: Record<GestureId, Gesture> = {
 			LeftKnee: [-90, 0, 0],
 		},
 		0.95,
+	),
+
+	// ── On watch ──
+	lull: round(beat(0.34, LULLS[0]), beat(0.34, LULLS[1])),
+	"nod off": once(
+		beat(0.3, NODS_OFF[0]),
+		beat(0.45, { ...NODS_OFF[1], ...KNEES }, 0.35),
+		beat(1.2, { ...NODS_OFF[2], ...KNEES }, 0.55),
+	),
+	holler: round(beat(0.3, HOLLERS), beat(0.2, { ...HOLLERS, Waist: [-4, 0, 0], Neck: [8, 0, 0] })),
+	/** A bell rope, or a receiver that will not stay on its hook. */
+	ring: round(
+		beat(0.16, { RightShoulder: [150, 0, 6], RightElbow: [20, 0, 0], Waist: [6, 0, 0] }),
+		beat(0.16, { RightShoulder: [84, 0, 0], RightElbow: [72, 0, 0], Waist: [-10, 0, 0] }),
 	),
 };
 

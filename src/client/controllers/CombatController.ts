@@ -8,7 +8,7 @@ import { isCalm } from "client/combat/comfort";
 import { Impact } from "client/combat/Impact";
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
-import { commandSlots, FighterView, flat, lookAlong, myRaid, myWhereabouts } from "client/world";
+import { commandSlots, FighterView, flat, lookAlong, myRaid, myWhereabouts, watchMood } from "client/world";
 import { inMeleeReach } from "shared/combat/combatRules";
 import { FightEvent } from "shared/combat/events";
 import {
@@ -171,7 +171,8 @@ export class CombatController {
 		const seat = me.model?.PrimaryPart;
 		if (seat?.GetAttribute(DRIVE_TOP) !== undefined)
 			this.hud.setSetting(seat.GetAttribute(DRIVE_SLOPE) !== undefined ? "rolling" : "wheel");
-		else if (raid !== undefined) this.hud.setSetting(raid.peaceful ? "quiet job" : "fight");
+		else if (raid !== undefined)
+			this.hud.setSetting(raid.peaceful ? "quiet job" : watchMood() === "quiet" ? "sneak" : "fight");
 		else this.hud.setSetting(myWhereabouts() === "strip" ? "strip" : "home");
 		const ordering = this.onConfirm !== undefined;
 		this.hud.setAttackLabel(ordering ? "Confirm" : gunOut ? "Fire" : "Strike", ordering);

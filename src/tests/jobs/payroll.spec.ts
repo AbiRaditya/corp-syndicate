@@ -3,21 +3,26 @@ import { Walk } from "../walkplan";
 import { WALK_SPEED } from "shared/config/balance";
 import { Manner } from "shared/jobs/deeds";
 import {
+	ALARMS,
 	BELL_AFTER,
 	clippingOf,
 	CRANE_WALK,
 	DOCK,
 	FOREMAN,
+	FUSE,
 	GATEKEEPER,
+	HIDING,
 	HOOK,
 	INSIDE,
 	LEAK,
 	LINE_SPEED,
 	OVER_THE_RAILING,
+	OVERALLS,
 	shareOf,
 	SURPRISES,
 	VALVE,
 	VENTS,
+	WHISTLE,
 } from "shared/jobs/payroll";
 import { TWISTS } from "shared/jobs/rotation";
 import { secondsFor } from "shared/jobs/track";
@@ -61,6 +66,10 @@ describe("Payroll Run", () => {
 			if (!walk.canReach({ x: X, z: Z })) throw `nobody gets to the case at the ${landing}`;
 			if (!walk.canReach(LEVERS[landing])) throw `nobody gets to the lever for the ${landing}`;
 		}
+		for (const spot of HIDING) if (!walk.canReach(spot)) throw `nobody can hide ${spot.where}`;
+		for (const spot of ALARMS) if (!walk.canReach(spot)) throw `nobody gets to the ${spot.kind}`;
+		for (const spot of [WHISTLE, FUSE, OVERALLS.at])
+			if (!walk.canReach(spot)) throw `nobody gets to ${spot.x}, ${spot.z}`;
 		if (!walk.canReach(HOOK.lever)) throw "nobody gets to the lever of the hook";
 		if (!walk.canReach(VALVE)) throw "nobody gets to the valve";
 		if (!walk.canReach(OVER_THE_RAILING)) throw "nobody gets to what fell over the railing";

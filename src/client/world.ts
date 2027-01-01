@@ -15,6 +15,7 @@ import {
 	LOOT_TAG,
 	RESIDENT_TAG,
 } from "shared/tags";
+import { WatchMood, WatchState } from "shared/watch/events";
 
 const CollectionService = game.GetService("CollectionService");
 const Players = game.GetService("Players");
@@ -73,6 +74,11 @@ export interface FighterView {
 	/** How they stand and walk at ease, and what they look at. */
 	readonly manner: unknown;
 	readonly eyes: unknown;
+	/** Somebody on watch: how worried they are, and how sure, from 0 to 1. */
+	readonly alert: WatchState | undefined;
+	readonly notice: number;
+	/** Out of sight in a hiding place. Bosses only. */
+	readonly hidden: boolean;
 	/** Missing when they are too far away to be loaded. */
 	readonly root: BasePart | undefined;
 	readonly model: Model | undefined;
@@ -137,6 +143,9 @@ export function allFighters(): Array<FighterView> {
 			mood: get(FighterAttribute.Mood),
 			manner: get(FighterAttribute.Manner),
 			eyes: get(FighterAttribute.Eyes),
+			alert: get(FighterAttribute.Alert) as WatchState | undefined,
+			notice: (get(FighterAttribute.Notice) as number | undefined) ?? 0,
+			hidden: get(FighterAttribute.Hidden) === true,
 			order: pointFrom(get(FighterAttribute.OrderX), get(FighterAttribute.OrderZ)),
 			root: model?.FindFirstChild("HumanoidRootPart") as BasePart | undefined,
 			model,
@@ -201,6 +210,9 @@ const NOBODY: FighterView = {
 	mood: undefined,
 	manner: undefined,
 	eyes: undefined,
+	alert: undefined,
+	notice: 0,
+	hidden: false,
 	root: undefined,
 	model: undefined,
 };
@@ -260,6 +272,11 @@ export function myRaid(): RaidView | undefined {
 				: undefined,
 		entry: player.GetAttribute(PlayerAttribute.Entry) as "street" | "lane" | undefined,
 	};
+}
+
+/** Whether people on watch here still think it is a quiet night. Missing where nobody is on watch. */
+export function watchMood(): WatchMood | undefined {
+	return player.GetAttribute(PlayerAttribute.Watch) as WatchMood | undefined;
 }
 
 /** "strip" or "home", between operations. */

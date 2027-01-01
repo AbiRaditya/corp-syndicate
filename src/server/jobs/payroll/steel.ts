@@ -12,32 +12,40 @@ import { Hook, Steam } from "server/places/hazards";
 import { raise } from "server/places/raise";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
+import { Guard } from "server/watch/Guard";
+import { Watch } from "server/watch/Watch";
 import { buildLowLever, lightSwitch } from "server/world/JobProps";
 import { distance } from "shared/carry/carryRules";
 import { isUp } from "shared/combat/combatRules";
 import { Aftermath, mannerOf, QUIET, Tally } from "shared/jobs/deeds";
 import {
+	ALARMS,
 	BELL_AFTER,
 	BELL_LATEST,
 	BRANCH_SPEED,
 	clippingOf,
 	CRANE_WALK,
+	DARK,
 	DOCK,
 	FOREMAN,
+	FUSE,
 	GATEKEEPER,
-	Guard,
+	HIDING,
 	HOOK,
 	INSIDE,
 	LEAK,
 	LINE_SPEED,
 	OVER_THE_RAILING,
+	OVERALLS,
 	Share,
 	shareOf,
 	Surprise,
 	SURPRISES,
 	VALVE,
 	VENTS,
+	WHISTLE,
 } from "shared/jobs/payroll";
+import { peopleAt } from "shared/places/crowd";
 import { CROWD_ATTRIBUTE, CROWD_TAG } from "shared/places/crowds";
 import { High } from "shared/places/place";
 import {
@@ -48,11 +56,14 @@ import {
 	LEVERS,
 	MAIN_LINE,
 	START,
+	STEEL_CROWD,
 	STEELWORKS,
 	TOWARDS,
 } from "shared/places/steelworks";
 import { STEEL_PIECES } from "shared/places/steelworksPieces";
 import { Spot } from "shared/world/districtLayout";
+
+const Workspace = game.GetService("Workspace");
 
 type Stage = "in" | "up" | "lever" | "crane" | "follow" | "stuck" | "grab" | "out";
 
@@ -76,6 +87,10 @@ const CRANE_NOTICES = 9;
 /** Bringing the case this near to the tables is as good as an invitation. */
 const TABLE_REACH = 9;
 const LEAK_EVERY = 0.9;
+const CRANE_PACE = 9;
+const CRANE_FORGETS = 9;
+/** Longer than he waits anywhere. */
+const STANDS_BY = 30;
 const BACK_AT_THE_GATE: Comeback = { at: { x: -23, z: -50 }, facing: { x: 0, z: -1 } };
 /** The line stops when the case is this far along its branch. */
 const STOPS_AFTER = 1.6;
@@ -103,8 +118,8 @@ export class SteelJob extends StagedJob<Stage> {
 	private galleryAt: number | undefined;
 	private openedAt = 0;
 	private loaded = 0;
-	private loud = false;
-	private foreman: string | undefined;
+	private watch: Watch | undefined;
+	private sentCraneAt = 0;
 	private leak: Steam | undefined;
 	private leaking = false;
 	private held: BasePart | undefined;
@@ -195,21 +210,18 @@ export class SteelJob extends StagedJob<Stage> {
 	public begin(): void {
 		const { scene } = this;
 		// Everybody does their work, until somebody gives them a reason not to.
-		scene.keepCalm();
-		this.post([GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK]);
-		this.foreman = scene.rivals[1 + INSIDE.size()];
+		this.watch = scene.watchOver({
+			guards: [GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK],
+			dark: DARK,
+			hiding: HIDING,
+			alarms: ALARMS,
+			gadgets: [WHISTLE, FUSE],
+			clothes: OVERALLS,
+			crowd: () => peopleAt(STEEL_CROWD, Workspace.GetServerTimeNow()),
+			storeys: true,
+			onLoud: () => this.soundSiren(),
+		});
 		this.go("in");
-	}
-
-	private post(guards: ReadonlyArray<Guard>): void {
-		this.scene.hire(
-			guards.map(({ name, weapon, round }) => ({
-				name,
-				weapon,
-				at: { x: round[0].x, y: round[0].y ?? 0, z: round[0].z },
-				walksTo: round.size() > 1 && (round[1].y ?? 0) === (round[0].y ?? 0) ? round[1] : undefined,
-			})),
-		);
 	}
 
 	public overture(over: () => void): void {
@@ -240,7 +252,7 @@ export class SteelJob extends StagedJob<Stage> {
 		this.openedAt = this.scene.now();
 		this.scene.say(
 			DEE,
-			"Walk in with the night shift, or climb the coal like a goat. I know which one I'd pay to see.",
+			"I've overalls in the bag if you want to walk in with the shift. Or climb the coal like a goat. I know which I'd pay to see.",
 		);
 	}
 
@@ -278,8 +290,12 @@ export class SteelJob extends StagedJob<Stage> {
 
 	// ── Crane carries it himself ───────────────────────────────────────────
 
+	private foreman(): Guard | undefined {
+		return this.watch?.guards.find(({ plan }) => plan === FOREMAN);
+	}
+
 	private crane(): Body | undefined {
-		return this.foreman !== undefined ? this.scene.on.fighters.get(this.foreman) : undefined;
+		return this.foreman()?.body();
 	}
 
 	private craneGoal(): Goal | undefined {
@@ -304,8 +320,12 @@ export class SteelJob extends StagedJob<Stage> {
 	}
 
 	private sendCrane(): void {
-		const { at } = CRANE_WALK[this.leg];
-		if (this.foreman !== undefined) this.scene.on.crew.repost(this.foreman, { ...this.scene.world(at), floor: 0 });
+		const guard = this.foreman();
+		if (guard === undefined) return;
+		const at = this.scene.world(CRANE_WALK[this.leg].at);
+		this.sentCraneAt = this.scene.now();
+		if (this.isLoud()) this.scene.on.crew.repost(guard.id, { ...at, floor: 0 });
+		else guard.run([{ to: { ...at, y: 0 }, pace: CRANE_PACE, seconds: STANDS_BY }]);
 	}
 
 	private followCrane(): void {
@@ -319,15 +339,24 @@ export class SteelJob extends StagedJob<Stage> {
 		}
 		const here = scene.spotOf(crane);
 		const boss = scene.boss();
-		if (!this.loud && boss !== undefined && boss.root.Position.sub(crane.root.Position).Magnitude < CRANE_NOTICES) {
+		if (
+			!this.isLoud() &&
+			boss !== undefined &&
+			boss.root.Position.sub(crane.root.Position).Magnitude < CRANE_NOTICES
+		) {
 			scene.say(FOREMAN.name, "Hey! Hands off my... off the company's case!");
-			this.raiseAlarm();
+			this.raiseAlarm("Crane holds on to his case");
 		}
 		const { at, waits } = CRANE_WALK[this.leg];
-		if (!scene.near(here, at, 4) || crane.root.Position.Y > GALLERY / 2) return;
+		if (!scene.near(here, at, 4) || crane.root.Position.Y > GALLERY / 2) {
+			// A noise, or somebody in his way, and he has forgotten where he was going.
+			const lost = scene.now() - this.sentCraneAt > CRANE_FORGETS;
+			if (lost && (this.isLoud() || this.foreman()?.isFree() === true)) this.sendCrane();
+			return;
+		}
 		if (this.leg === CRANE_WALK.size() - 1) {
 			scene.say(FOREMAN.name, "In the trunk. Nobody touches my car.");
-			this.raiseAlarm();
+			this.raiseAlarm("Crane wants his car watched");
 			this.dropCase(at);
 			return;
 		}
@@ -447,7 +476,7 @@ export class SteelJob extends StagedJob<Stage> {
 		this.resume = scene.pause(this.case);
 		if (this.resume === undefined) return;
 		scene.say(FOREMAN.name, "Stop the line! STOP THE LINE! That's not my hook!");
-		this.raiseAlarm();
+		this.raiseAlarm("Crane counted the hooks");
 		this.go("stuck");
 	}
 	private resume: (() => void) | undefined;
@@ -459,13 +488,18 @@ export class SteelJob extends StagedJob<Stage> {
 		this.go("follow");
 	}
 
-	private raiseAlarm(): void {
-		if (this.loud) return;
-		this.loud = true;
+	private isLoud(): boolean {
+		return this.watch?.isLoud() === true;
+	}
+
+	/** For reasons of the story. People on watch do it themselves as well. */
+	private raiseAlarm(why: string): void {
+		this.watch?.raise(why);
+	}
+
+	private soundSiren(): void {
 		this.level?.SetAttribute("Alarm", this.scene.now());
-		this.scene.wakeUp();
-		const boss = this.scene.boss();
-		if (boss !== undefined) this.scene.alert(this.scene.spotOf(boss));
+		if (this.beat === "crane") this.sendCrane();
 	}
 
 	private land(): void {
@@ -475,7 +509,7 @@ export class SteelJob extends StagedJob<Stage> {
 		scene.putCase(endOf(landing), CAR_BOOT, "the payroll");
 		if (landing === "dock") {
 			scene.say(DOCK[0].name, "That's... hey. HEY! Who are you?");
-			this.raiseAlarm();
+			this.raiseAlarm("they were waiting for it");
 			scene.alert(endOf(landing));
 		} else if (landing === "canteen") {
 			this.share();
@@ -496,7 +530,7 @@ export class SteelJob extends StagedJob<Stage> {
 		this.watchTheClock();
 		this.hook?.step();
 		// The dock only steams while somebody is there to see it.
-		if (this.loud) for (const vent of this.steam) vent.step();
+		if (this.isLoud()) for (const vent of this.steam) vent.step();
 		if (this.leaking) this.leak?.step();
 	}
 
@@ -529,11 +563,10 @@ export class SteelJob extends StagedJob<Stage> {
 	}
 
 	private tally(): Tally {
-		const beaten = this.scene.rivals.filter((id) => {
-			const body = this.scene.on.fighters.get(id);
-			return body !== undefined && !isUp(body.fighter);
-		});
-		return { ...QUIET, loud: this.loud, beaten: beaten.size() };
+		const how = this.watch?.tally();
+		if (how === undefined) return QUIET;
+		const { loud, noticed, asleep, knockedOut, shots } = how;
+		return { loud, noticed, asleep, beaten: knockedOut, shots };
 	}
 
 	public aftermath(): Aftermath {

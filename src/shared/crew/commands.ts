@@ -52,6 +52,19 @@ export interface Choices {
 	/** Free things this side may take. */
 	readonly loot: ReadonlyArray<LootOption>;
 	readonly allies: ReadonlyArray<AllyOption>;
+	/** People on watch who have not noticed anything. Pointing at one means: see to him, and quietly. */
+	readonly quiet?: ReadonlyArray<Watched>;
+}
+
+export interface Watched {
+	readonly name: string;
+	readonly position: Point;
+	readonly y: number;
+}
+
+/** A point, and how high it is. */
+interface Aimed extends Point {
+	readonly y?: number;
 }
 
 function free({ loot }: Choices): Array<LootOption> {
@@ -86,10 +99,12 @@ const POINTS_AT = 6;
  * What it is about, if that is clear: whatever is pointed at, or the only one
  * there is. "ask" means the Boss still has to pick one in the world.
  */
-export function targetOf(command: Command, choices: Choices, aimed: Point | undefined): CommandRequest | "ask" {
+export function targetOf(command: Command, choices: Choices, aimed: Aimed | undefined): CommandRequest | "ask" {
 	if (command === "regroup") return { kind: "regroup" };
+	const sleepy = command === "hold" || command === "cover" ? watchedAt(choices, aimed) : undefined;
+	if (sleepy !== undefined) return { kind: "hold", at: new Vector3(sleepy.position.x, sleepy.y, sleepy.position.z) };
 	if (command === "hold") {
-		return aimed !== undefined ? { kind: "hold", at: new Vector3(aimed.x, 0, aimed.z) } : "ask";
+		return aimed !== undefined ? { kind: "hold", at: new Vector3(aimed.x, aimed.y ?? 0, aimed.z) } : "ask";
 	}
 	const options: Array<{ readonly position: Point; readonly request: CommandRequest }> =
 		command === "collect"
@@ -108,6 +123,11 @@ export function targetOf(command: Command, choices: Choices, aimed: Point | unde
 	return best?.request ?? "ask";
 }
 
+/** Who on watch is meant, if anybody. */
+export function watchedAt({ quiet }: Choices, aimed: Point | undefined): Watched | undefined {
+	return aimed !== undefined ? quiet?.find(({ position }) => distance(position, aimed) <= POINTS_AT / 2) : undefined;
+}
+
 /** The order that belongs to a request, or why there is none. Everything is looked up again here. */
 export function orderFrom(request: CommandRequest, choices: Choices): CrewOrder | string {
 	const { kind } = request;
@@ -115,7 +135,8 @@ export function orderFrom(request: CommandRequest, choices: Choices): CrewOrder 
 	if (problem !== undefined) return problem;
 	if (needsHands(kind, choices.hands) && request.drop !== true) return "Hands full";
 	if (kind === "hold") {
-		return request.at !== undefined ? { kind, point: { x: request.at.X, z: request.at.Z } } : "Where to?";
+		if (request.at === undefined) return "Where to?";
+		return { kind, point: { x: request.at.X, z: request.at.Z }, floor: math.max(0, request.at.Y) };
 	}
 	if (kind === "collect") {
 		const item = free(choices).find((each) => each.id === request.loot);

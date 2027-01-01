@@ -422,3 +422,62 @@ export const RELOADING_BELT: FightPose = {
 	LeftShoulder: [4, 0, -10],
 	LeftElbow: [62, 0, 0],
 };
+
+/**
+ * Putting somebody to sleep from behind, without a scratch: one arm round them, the other hand strokes their hair, and
+ * both rock from side to side. They fight it for a moment, and then it is really rather nice.
+ */
+export const LULLS: ReadonlyArray<FightPose> = [
+	{
+		Waist: [-6, 8, 9],
+		Neck: [-10, 0, -12],
+		RightShoulder: [88, 0, -30],
+		RightElbow: [64, 0, 0],
+		LeftShoulder: [138, 0, 8],
+		LeftElbow: [58, 0, 0],
+	},
+	{
+		Waist: [-6, -8, -9],
+		Neck: [-10, 0, 12],
+		RightShoulder: [88, 0, -30],
+		RightElbow: [64, 0, 0],
+		LeftShoulder: [120, 0, -6],
+		LeftElbow: [40, 0, 0],
+	},
+];
+/** Wide awake, not so sure any more, and gone. */
+export const NODS_OFF: readonly [FightPose, FightPose, FightPose] = [
+	{
+		Waist: [6, 0, 0],
+		Neck: [16, 0, 0],
+		RightShoulder: [70, 0, 74],
+		RightElbow: [70, 0, 0],
+		LeftShoulder: [70, 0, -74],
+		LeftElbow: [70, 0, 0],
+	},
+	{
+		Waist: [2, 0, 10],
+		Neck: [4, 0, 18],
+		RightShoulder: [24, 0, 30],
+		RightElbow: [30, 0, 0],
+		LeftShoulder: [24, 0, -30],
+		LeftElbow: [30, 0, 0],
+	},
+	{
+		Waist: [-12, 0, -10],
+		Neck: [-34, 0, -20],
+		RightShoulder: [2, 0, 6],
+		RightElbow: [6, 0, 0],
+		LeftShoulder: [2, 0, -6],
+		LeftElbow: [6, 0, 0],
+	},
+];
+/** Both hands round the mouth, and everything behind it. */
+export const HOLLERS: FightPose = {
+	Waist: [12, 0, 0],
+	Neck: [20, 0, 0],
+	RightShoulder: [96, 0, 16],
+	RightElbow: [122, 0, 0],
+	LeftShoulder: [96, 0, -16],
+	LeftElbow: [122, 0, 0],
+};

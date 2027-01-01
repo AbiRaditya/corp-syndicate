@@ -1,0 +1,111 @@
+/** What a job says about a place that is watched: who walks where, where it is dark, and what there is to use. */
+
+import { WeaponId } from "shared/combat/weapons";
+import { Outfit } from "shared/family/wardrobe/outfit";
+import { NoiseKind } from "shared/watch/senses";
+import { Rect, Spot } from "shared/world/districtLayout";
+
+/** A spot, and how high the floor is there. On the ground when that is missing. */
+export interface Place extends Spot {
+	readonly y?: number;
+}
+
+/** One stop on somebody's round. */
+export interface Stop extends Place {
+	/** Seconds they stay. */
+	readonly stays?: number;
+	/** What they look at meanwhile. Straight on when missing. */
+	readonly looksAt?: Spot;
+}
+
+export interface GuardPlan {
+	readonly name: string;
+	readonly weapon?: WeaponId;
+	readonly jacket?: Color3;
+	/** One stop is a post. Several are a round, over and over. */
+	readonly round: ReadonlyArray<Stop>;
+	/** Studs a second on their round. */
+	readonly pace?: number;
+	/** They know everybody who works here, so clothes only help at a distance. */
+	readonly knowsAll?: boolean;
+	/** A clerk, say. They run for help and then hide. */
+	readonly harmless?: boolean;
+}
+
+/** Too little light to see far. */
+export interface DarkCorner extends Place {
+	readonly reach: number;
+}
+
+export interface HidingPlace extends Place {
+	/** Follows "Hide", as in "behind the crates". */
+	readonly where: string;
+}
+
+/** Where somebody can call everybody at once. */
+export interface AlarmPoint extends Place {
+	readonly kind: "bell" | "phone" | "siren";
+}
+
+/** Something that makes a noise, or puts out a light, once the Boss has touched it. */
+export interface Gadget extends Place {
+	readonly id: string;
+	/** On the button. */
+	readonly label: string;
+	readonly seconds?: number;
+	readonly noise?: NoiseKind;
+	/** Dark for as long as it goes on. */
+	readonly dark?: DarkCorner;
+	/** How long it goes on, and how long until it works again. */
+	readonly lasts: number;
+	readonly again: number;
+	/** What whoever comes to look says into it, or to it. */
+	readonly says?: ReadonlyArray<string>;
+	readonly started?: () => void;
+	readonly stopped?: () => void;
+}
+
+export interface WorkClothes {
+	/** As in "the porter's coat". */
+	readonly title: string;
+	/** Where they hang. They go back there as well. */
+	readonly at: Place;
+	readonly outfit: Partial<Outfit>;
+	/** Where nobody who wears them has any business. */
+	readonly offLimits?: ReadonlyArray<Rect>;
+}
+
+export interface WatchPlan {
+	readonly guards: ReadonlyArray<GuardPlan>;
+	readonly dark?: ReadonlyArray<DarkCorner>;
+	readonly hiding?: ReadonlyArray<HidingPlace>;
+	readonly alarms?: ReadonlyArray<AlarmPoint>;
+	readonly gadgets?: ReadonlyArray<Gadget>;
+	readonly clothes?: WorkClothes;
+	/** Where people who mean no harm are right now. Somebody in work clothes disappears among them. */
+	readonly crowd?: () => ReadonlyArray<Place>;
+	/** More than one floor: everybody finds their way up and down. */
+	readonly storeys?: boolean;
+	/** The moment it gets loud, once. */
+	readonly onLoud?: (news: LoudNews) => void;
+}
+
+export interface LoudNews {
+	/** Who raised the alarm, or nobody in particular. */
+	readonly who?: string;
+	/** What gave it away, in a few words. */
+	readonly why: string;
+}
+
+/** How it went, for the end of a job. */
+export interface Tally {
+	readonly loud: boolean;
+	readonly why?: string;
+	/** Times somebody turned round because of you. What you meant them to hear does not count. */
+	readonly noticed: number;
+	/** Alarms that were stopped before anybody heard them. */
+	readonly stopped: number;
+	readonly asleep: number;
+	readonly knockedOut: number;
+	readonly shots: number;
+}

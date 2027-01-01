@@ -7,6 +7,7 @@
 import { Clipping, Manner } from "shared/jobs/deeds";
 import { Landing } from "shared/places/steelworks";
 import { High } from "shared/places/place";
+import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace, WorkClothes } from "shared/watch/plan";
 import { Spot } from "shared/world/districtLayout";
 
 /** Where the case ends up decides who gets to see it. */
@@ -27,56 +28,125 @@ export const BELL_AFTER = 3;
 /** And this long altogether, for whoever takes a look around first. */
 export const BELL_LATEST = 75;
 
-export interface Guard {
-	readonly name: string;
-	readonly weapon: "fists" | "bat" | "crowbar" | "knuckles";
-	readonly round: ReadonlyArray<High>;
-}
-
-export const GATEKEEPER: Guard = { name: "Gatekeeper", weapon: "fists", round: [{ x: -11, z: -49 }] };
-export const INSIDE: ReadonlyArray<Guard> = [
+/** The one who knows every face that goes through the gate. */
+export const GATEKEEPER: GuardPlan = {
+	name: "Gatekeeper",
+	weapon: "fists",
+	round: [{ x: -11, z: -49, looksAt: { x: -23, z: -32 } }],
+	knowsAll: true,
+};
+export const INSIDE: ReadonlyArray<GuardPlan> = [
 	{
 		name: "Yard watch",
 		weapon: "bat",
 		round: [
-			{ x: 10, z: -46 },
-			{ x: 40, z: -56 },
-			{ x: 8, z: -70 },
+			{ x: 10, z: -46, stays: 3 },
+			{ x: 40, z: -56, stays: 4, looksAt: { x: 60, z: -40 } },
+			{ x: 8, z: -70, stays: 2 },
 		],
 	},
 	{
 		name: "Floor watch",
 		weapon: "fists",
 		round: [
-			{ x: -50, z: -102 },
-			{ x: -50, z: -162 },
-			{ x: 8, z: -142 },
-			{ x: 8, z: -112 },
+			{ x: -50, z: -102, stays: 2 },
+			{ x: -50, z: -162, stays: 4, looksAt: { x: -10, z: -180 } },
+			{ x: 8, z: -142, stays: 3 },
+			{ x: 8, z: -112, stays: 2 },
 		],
 	},
 	{
 		name: "Gallery watch",
 		weapon: "bat",
 		round: [
-			{ x: -65, y: 16, z: -172 },
-			{ x: -65, y: 16, z: -90 },
-			{ x: 4, y: 16, z: -85 },
+			{ x: -65, y: 16, z: -172, stays: 5, looksAt: { x: -40, z: -172 } },
+			{ x: -65, y: 16, z: -90, stays: 2 },
+			{ x: 4, y: 16, z: -85, stays: 5, looksAt: { x: 4, z: -140 } },
+			{ x: -65, y: 16, z: -90, stays: 1 },
 		],
 	},
 ];
-export const FOREMAN: Guard = { name: "Foreman Crane", weapon: "crowbar", round: [{ x: 32, y: 16, z: -94 }] };
+export const FOREMAN: GuardPlan = {
+	name: "Foreman Crane",
+	weapon: "crowbar",
+	round: [{ x: 32, y: 16, z: -94, looksAt: { x: 38, z: -130 } }],
+	knowsAll: true,
+};
 /** By his car, waiting for it. */
-export const DOCK: ReadonlyArray<Guard> = [
+export const DOCK: ReadonlyArray<GuardPlan> = [
 	{
 		name: "Loader",
 		weapon: "crowbar",
 		round: [
-			{ x: 84, z: -132 },
-			{ x: 98, z: -130 },
+			{ x: 84, z: -132, stays: 5 },
+			{ x: 98, z: -130, stays: 5 },
 		],
 	},
 	{ name: "Driver", weapon: "fists", round: [{ x: 100, z: -76 }] },
 ];
+
+/** Where it is hard to see anybody. */
+export const DARK: ReadonlyArray<DarkCorner> = [
+	{ x: -104, z: -90, reach: 24 },
+	{ x: -100, z: -165, reach: 14 },
+	{ x: -66, z: -134, reach: 9 },
+];
+export const HIDING: ReadonlyArray<HidingPlace> = [
+	{ x: 37, z: -56, where: "behind the ingots" },
+	{ x: -69, z: -150, where: "in a locker" },
+	{ x: -67, y: 16, z: -178, where: "behind the coats" },
+	{ x: -104, z: -128, where: "in a coal cart" },
+];
+export const ALARMS: ReadonlyArray<AlarmPoint> = [
+	{ x: -38, z: -84, kind: "siren" },
+	{ x: 46, y: 16, z: -92, kind: "phone" },
+	{ x: 58, z: -130, kind: "bell" },
+];
+/** What Dee has in a bag for whoever asks. */
+export const OVERALLS: WorkClothes = {
+	title: "the overalls",
+	at: { x: -60, z: -17 },
+	outfit: {
+		jacket: "work shirt",
+		jacketColor: "ash",
+		shirtColor: "ash",
+		pattern: "plain",
+		legs: "overalls",
+		trousersColor: "denim",
+		shoes: "boots",
+		hat: "work cap",
+		hatColor: "denim",
+		neck: "none",
+		lapel: "none",
+		hands: "none",
+	},
+	/** The pay office. Nobody in overalls has ever been asked in. */
+	offLimits: [{ x0: 24, x1: 50, z0: -100, z1: -80 }],
+};
+/** A valve by the mill that whistles, and the fuse for the lamps over the gallery. */
+export const WHISTLE: Gadget = {
+	id: "whistle",
+	label: "Open the steam valve",
+	x: 48,
+	z: -116,
+	seconds: 0.6,
+	noise: "hiss",
+	lasts: 6,
+	again: 20,
+	says: ["Who left this open?", "It does that when it's lonely."],
+};
+export const FUSE: Gadget = {
+	id: "fuse",
+	label: "Pull the fuse",
+	x: -69,
+	z: -98,
+	seconds: 0.8,
+	noise: "break",
+	dark: { x: -60, y: 16, z: -120, reach: 34 },
+	lasts: 14,
+	again: 30,
+	says: ["Every night. Every single night.", "I'll just... put this back."],
+};
 
 /** Three valves along the wall of the hall, and the hook that runs past them. */
 export const VENTS: ReadonlyArray<{ readonly at: High; readonly way: Spot; readonly reach: number }> = [

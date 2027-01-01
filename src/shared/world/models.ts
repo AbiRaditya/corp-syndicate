@@ -53,7 +53,6 @@ export type ModelId =
 	| "wall/yard east"
 	| "wall/yard left"
 	| "wall/yard right"
-	| "car/alderman"
 	| "car/sedan"
 	| "car/cab"
 	| "car/coupe"
@@ -84,12 +83,6 @@ export interface Credit {
 }
 
 const OWN: Credit = { by: "this project", license: "own work" };
-const ALDERMAN: Credit = {
-	by: "ActsOfDoge on Sketchfab, adapted",
-	license: "Sketchfab Free Standard",
-	link: "https://sketchfab.com/3d-models/none-bb8076086c284aad8c9ae461ed4361e6",
-	privateOnly: true,
-};
 
 /** Whoever adds a model says here where it is from. The credits in the README follow this. */
 export const MODELS: Record<ModelId, Credit> = {
@@ -141,7 +134,6 @@ export const MODELS: Record<ModelId, Credit> = {
 	"wall/yard east": OWN,
 	"wall/yard left": OWN,
 	"wall/yard right": OWN,
-	"car/alderman": ALDERMAN,
 	"car/sedan": OWN,
 	"car/cab": OWN,
 	"car/coupe": OWN,

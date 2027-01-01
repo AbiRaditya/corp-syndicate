@@ -606,8 +606,8 @@ for (const block of DISTRICT_BLOCKS) {
 	if (block.name.sub(1, 9) === "ParkedCar") {
 		const long: Span = [block.z0, block.z1];
 		const extras: Extras = { paint: "car", shadow: true };
-		s.stand("car/alderman", nose === 1 ? "S" : "N", [block.x0, block.x1], long, [0, 5.6], extras);
-		s.until("car/alderman", () => saloon(s, block, nose));
+		s.stand("car/sedan", nose === 1 ? "S" : "N", [block.x0, block.x1], long, [0, 5.6], extras);
+		s.until("car/sedan", () => saloon(s, block, nose));
 	}
 	if (block.name !== "Van") continue;
 	const { x0, x1, z0, z1, y1 } = block;

@@ -74,6 +74,14 @@ export function mightSee(eyes: Eyes, { at, dark }: Sighted): boolean {
 	return off <= FRONT || (off <= SIDES && gap <= SIDE_SIGHT);
 }
 
+/** With a torch in their hand: this far, and this much to either side, it is never dark. */
+const BEAM = 26;
+const BEAM_WIDE = math.rad(32);
+export function inBeam(eyes: Eyes, at: At): boolean {
+	const { off, gap } = bearing(eyes, at);
+	return gap <= BEAM && off <= BEAM_WIDE;
+}
+
 /** How much surer they get in a second of looking. `shown` is how much of somebody can be seen past everything else. */
 export function seeing(eyes: Eyes, target: Sighted, shown: number): number {
 	if (shown < LEAST_SHOWN || !mightSee(eyes, target)) return 0;
@@ -125,4 +133,27 @@ export function hearing(kind: NoiseKind, ears: At, from: At, walled: boolean, ca
 	if (share > 1) return 0;
 	// What goes on fades with the distance. A single noise is there or it isn't, so a toss can be relied on.
 	return adds * (goesOn === true ? 1 - share * share : 1 - (1 - FAINT) * share);
+}
+
+/** Further up or down than this is another storey. */
+const SAME_FLOOR = 10;
+
+/** A lamp, by the spot it shines on. */
+export interface Shine {
+	readonly at: At;
+	readonly reach: number;
+	readonly on: boolean;
+}
+
+/** On a night when half of them are off: whatever is nearest decides, and where none reaches it is dark. */
+export function isUnlit(at: At, lamps: ReadonlyArray<Shine>): boolean {
+	let [best, lit] = [math.huge, false];
+	for (const lamp of lamps) {
+		const gap = math.sqrt((lamp.at.x - at.x) ** 2 + (lamp.at.z - at.z) ** 2);
+		const between = math.abs((lamp.at.y ?? 0) - (at.y ?? 0));
+		if (between > SAME_FLOOR || gap > lamp.reach || gap >= best) continue;
+		best = gap;
+		lit = lamp.on;
+	}
+	return !lit;
 }

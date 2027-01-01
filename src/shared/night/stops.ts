@@ -60,7 +60,7 @@ export const DANGERS: Record<DangerId, DangerInfo> = {
 };
 export const DANGER_IDS: ReadonlyArray<DangerId> = ["guards", "dog", "rain", "locked", "crew", "dark", "foreman"];
 /** What the places really do something with. Nothing else is offered, so nothing is paid for that is not there. */
-export const BUILT_DANGERS: ReadonlyArray<DangerId> = ["guards", "rain"];
+export const BUILT_DANGERS: ReadonlyArray<DangerId> = DANGER_IDS;
 /** More than this at once is only a mess. */
 export const MOST_DANGERS = 3;
 /** Every stop already done makes the next one pay this much more. */

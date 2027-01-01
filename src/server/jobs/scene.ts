@@ -4,6 +4,9 @@
  * share, from the crew to the pay, stays with the service.
  */
 
+import { boardUp } from "server/jobs/dangers/boards";
+import { Company } from "server/jobs/dangers/company";
+import { LightsOut } from "server/jobs/dangers/lightsOut";
 import { RoomSetup } from "server/props/Room";
 import { PropService } from "server/props/PropService";
 import { CarryService } from "server/services/CarryService";
@@ -23,9 +26,11 @@ import { clearTrack, frameOn, writeTrack } from "shared/jobs/moving";
 import { onTrack, Track } from "shared/jobs/track";
 import { RemoteName } from "shared/remotes";
 import { DangerId } from "shared/night/stops";
-import { withMoreGuards } from "shared/watch/more";
+import { withArmedChief, withMoreGuards } from "shared/watch/more";
+import { At } from "shared/watch/senses";
 import { WatchPlan } from "shared/watch/plan";
 import { Rng } from "shared/rng";
+import { RAIN_ATTRIBUTE } from "shared/places/weather";
 import { Aftermath } from "shared/jobs/deeds";
 import { High } from "shared/places/place";
 import { Placed } from "shared/props/kinds";
@@ -133,6 +138,8 @@ const TOUGH_FROM = 3;
 export interface Rival {
 	readonly name: string;
 	readonly weapon: WeaponId;
+	/** Somebody else's people, who are on nobody's side but their own. */
+	readonly team?: string;
 	readonly at: Post;
 	readonly walksTo?: Spot;
 	readonly jacket?: Color3;
@@ -146,8 +153,8 @@ export interface Rival {
 	readonly ready?: (id: string) => void;
 }
 
-function armsOf(gun: GunId): Loadout {
-	return { gun, rounds: GUNS[gun].magazine * BROUGHT, policy: "will" };
+function armsOf(gun: GunId, rounds = GUNS[gun].magazine * BROUGHT): Loadout {
+	return { gun, rounds, policy: "will" };
 }
 
 interface Moving {
@@ -169,12 +176,18 @@ export class Scene {
 	public stage!: Stage;
 	/** People on watch who notice, and everything to get past them quietly. Missing where nobody asked for it. */
 	public watch: Watch | undefined;
+	/** The way in that is shut tonight, by its name. */
+	public shut: string | undefined;
+	/** What one can see from outside, for somebody to say once it begins. */
+	public readonly hints = new Array<string>();
+	private lightsOut: LightsOut | undefined;
+	private company: Company | undefined;
 
 	constructor(
 		public readonly on: Services,
 		public readonly family: Family,
 		public readonly site: number,
-		seed: number,
+		private readonly seed: number,
 		/** A Boss alone, or a family's very first job. */
 		public readonly easy: boolean,
 		public readonly tutorial: boolean,
@@ -264,10 +277,35 @@ export class Scene {
 		});
 	}
 
+	/** Under a lamp that is out, somewhere in the world. Only ever on a night when half of them are. */
+	public isUnlit(at: At): boolean {
+		return this.lightsOut?.isUnlit(at) === true;
+	}
+
+	/** Whatever makes it harder tonight that is the same everywhere. Call it a few times a second. */
+	public stepDangers(): void {
+		this.lightsOut?.step();
+		this.company?.step();
+	}
+
 	/** From now on people here walk their rounds, and it stays quiet until one of them raises the alarm. */
 	public watchOver(plan: WatchPlan): Watch {
-		this.watch = this.on.watches.open(this, this.dangers.includes("guards") ? withMoreGuards(plan) : plan);
-		return this.watch;
+		const { dangers, stage } = this;
+		const more = dangers.includes("guards") ? withMoreGuards(plan) : plan;
+		const watch = this.on.watches.open(this, dangers.includes("foreman") ? withArmedChief(more) : more);
+		this.watch = watch;
+		const level = stage.place;
+		if (level === undefined) return watch;
+		if (dangers.includes("dark")) this.lightsOut = new LightsOut(level, watch);
+		if (dangers.includes("rain")) level.SetAttribute(RAIN_ATTRIBUTE, true);
+		if (dangers.includes("locked") && plan.ways !== undefined) {
+			const shut = plan.ways[this.seed % plan.ways.size()];
+			boardUp(this, level, shut);
+			this.shut = shut.name;
+			this.hints.push(shut.says);
+		}
+		if (dangers.includes("crew") && plan.company !== undefined) this.company = new Company(this, plan.company);
+		return watch;
 	}
 
 	public wakeUp(): void {
@@ -281,7 +319,7 @@ export class Scene {
 	/** Returns their ids. Their bodies take a moment longer. */
 	public hire(rivals: ReadonlyArray<Rival>): Array<string> {
 		const hired = new Array<string>();
-		for (const { name, weapon, at, walksTo, jacket, health, skills, van, ready } of rivals) {
+		for (const { name, weapon, at, walksTo, jacket, health, skills, team, van, ready } of rivals) {
 			const id = `${this.hires}:${this.rivals.size()}`;
 			this.rivals.push(id);
 			hired.push(id);
@@ -291,14 +329,14 @@ export class Scene {
 				{
 					id,
 					name,
-					team: `job:${this.family.id}`,
+					team: team ?? `job:${this.family.id}`,
 					home: this.family.home,
 					owner: 0,
 					slot: this.rivals.size(),
 					weapon,
 					stats: skills !== undefined ? skilledStats(skills) : undefined,
 					themselves: skills !== undefined,
-					arms: skills?.gun !== undefined ? armsOf(skills.gun) : undefined,
+					arms: skills?.gun !== undefined ? armsOf(skills.gun, skills.rounds) : undefined,
 					jacket: jacket ?? GREY,
 					at: post,
 					post,

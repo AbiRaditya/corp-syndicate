@@ -80,7 +80,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: "Aunt Pearl",
 		weapon: "bat",
 		jacket: [128, 62, 84],
-		skills: { level: 4, trait: "loner", specialty: "lookout", garment: "padded" },
+		skills: { level: 4, trait: "loner", specialty: "lookout", garment: "padded", gun: "revolver", rounds: 2 },
 		round: [
 			{ x: -77, z: -62, stays: 4, looksAt: { x: -100, z: -60 } },
 			{ x: -105, z: -62, stays: 3, looksAt: { x: -120, z: -40 } },

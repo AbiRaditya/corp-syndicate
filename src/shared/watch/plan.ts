@@ -34,6 +34,8 @@ export interface GuardPlan {
 	readonly knowsAll?: boolean;
 	/** A clerk, say. They run for help and then hide. */
 	readonly harmless?: boolean;
+	/** They run the place, and have a gun in the drawer for a bad night. */
+	readonly chief?: boolean;
 	/** While this is so they are waiting for the Boss, and nothing about them is strange. */
 	readonly expects?: () => boolean;
 	/** They belong to a family, and are as good as anybody in yours. Missing for the people who only work somewhere. */
@@ -85,6 +87,17 @@ export interface WorkClothes {
 	readonly offLimits?: ReadonlyArray<Rect>;
 }
 
+/** An opening that boards fit over. */
+export interface WayIn {
+	readonly name: string;
+	readonly over: Rect;
+	/** How high the boards begin, when that is not on the ground, and how high they reach. */
+	readonly from?: number;
+	readonly top: number;
+	/** What gives it away. */
+	readonly says: string;
+}
+
 export interface WatchPlan {
 	readonly guards: ReadonlyArray<GuardPlan>;
 	readonly dark?: ReadonlyArray<DarkCorner>;
@@ -96,6 +109,10 @@ export interface WatchPlan {
 	readonly crowd?: () => ReadonlyArray<Place>;
 	/** More than one floor: everybody finds their way up and down. Only over steps that are solid, a slope alone is no way. */
 	readonly storeys?: boolean;
+	/** One of these may be shut tonight. Any of the others is enough. */
+	readonly ways?: ReadonlyArray<WayIn>;
+	/** Where another crew would come in, if one wants the same thing tonight. */
+	readonly company?: ReadonlyArray<Place>;
 	/** The moment it gets loud, once. */
 	readonly onLoud?: (news: LoudNews) => void;
 }

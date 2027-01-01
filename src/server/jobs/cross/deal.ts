@@ -28,6 +28,7 @@ import {
 	Brought,
 	CAR_HORN,
 	clippingOf,
+	COMPANY,
 	CROWN,
 	DARK,
 	HIDING,
@@ -44,6 +45,7 @@ import {
 	THEY_COME,
 	TROUBLE_AFTER,
 	VINCE,
+	WAYS,
 } from "shared/jobs/cross";
 import {
 	BACK_DOOR,
@@ -218,6 +220,8 @@ export class CrossJob extends StagedJob<Stage> {
 				CAR_HORN,
 			],
 			storeys: true,
+			ways: WAYS,
+			company: COMPANY,
 			onLoud: () => this.fallOut(),
 		});
 		scene.furnish(GARAGE_THINGS, { clear: GARAGE_CLEAR });

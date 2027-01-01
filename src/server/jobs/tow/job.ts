@@ -31,6 +31,7 @@ import {
 	Apprentice,
 	BARKS_FOR,
 	clippingOf,
+	COMPANY,
 	DARK,
 	HALE,
 	HEAD_START,
@@ -45,6 +46,7 @@ import {
 	SURPRISES,
 	TEDDY,
 	TOW_MEN,
+	WAYS,
 } from "shared/jobs/tow";
 import {
 	ARRIVE,
@@ -223,6 +225,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	private nearerWay(): Spot {
 		const boss = this.scene.boss();
+		if (this.scene.shut !== undefined) return this.scene.shut === "boards" ? WICKET : BOARDS;
 		const here = boss !== undefined ? this.scene.spotOf(boss) : ARRIVE;
 		return math.abs(here.x - BOARDS.x) < math.abs(here.x - WICKET.x) ? BOARDS : WICKET;
 	}
@@ -298,6 +301,8 @@ export class TowJob extends StagedJob<Stage> {
 			hiding: HIDING,
 			alarms: ALARMS,
 			gadgets: [RADIO],
+			ways: WAYS,
+			company: COMPANY,
 		});
 		scene.furnish(TOW_THINGS, { clear: TOW_CLEAR });
 		this.go("in");

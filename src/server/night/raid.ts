@@ -47,6 +47,8 @@ export abstract class NightRaid implements Scenario {
 	protected readonly help: HelpClock;
 	/** What is out there, by what one carries. */
 	private readonly there = new Map<number, Prize>();
+	/** Whatever has come to light by now, by its id. */
+	private readonly laid = new Set<string>();
 	private cash = 0;
 	private crates = 0;
 	private cars!: Cars;
@@ -163,6 +165,7 @@ export abstract class NightRaid implements Scenario {
 		const item = scene.on.carry.put(scene.site, pile, world, scene.world(site.car.trunk), prize.title.lower());
 		scene.on.carry.allow(scene.site, scene.family.team);
 		this.there.set(item, prize);
+		this.laid.add(id);
 		return item;
 	}
 
@@ -245,16 +248,22 @@ export abstract class NightRaid implements Scenario {
 		return this.isLoud() ? undefined : QUIET_REACH;
 	}
 
+	/** Lying somewhere that nobody of yours has looked into. */
+	private isHiding(): boolean {
+		return this.laid.size() < this.rival.prizes.size();
+	}
+
 	public task(): string {
 		const left = this.there.size();
+		const done = this.isHiding() ? "There should be more. Look into things" : "That was all of it. Drive off";
 		const seconds = this.help.secondsLeft(this.scene.now());
-		if (!this.isLoud()) return left > 0 ? "Nobody knows yet. Take what you can" : "That was all of it. Drive off";
+		if (!this.isLoud()) return left > 0 ? "Nobody knows yet. Take what you can" : done;
 		if (seconds !== undefined) return `They called for help: ${seconds} s`;
-		return left > 0 ? "Take what you can, and get out" : "That was all of it. Drive off!";
+		return left > 0 ? "Take what you can, and get out" : done;
 	}
 
 	public goal(): Goal | undefined {
-		return this.there.size() > 0 ? undefined : { at: this.exit(), label: "Car" };
+		return this.there.size() > 0 || this.isHiding() ? undefined : { at: this.exit(), label: "Car" };
 	}
 
 	public choreFor(boss: Body, here: Spot): Chore | undefined {

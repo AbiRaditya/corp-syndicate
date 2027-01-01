@@ -191,7 +191,7 @@ export function KitView({ who, file }: KitViewProps) {
 			{...file}
 			wide={true}
 			why={why}
-			left={compact ? false : <Button text="Nell's counter" width="text" onPress={() => goTo("gear")} />}
+			left={compact ? false : <Button text="Nell" width="text" onPress={() => goTo("gear")} />}
 			right={
 				<Button
 					kind="main"

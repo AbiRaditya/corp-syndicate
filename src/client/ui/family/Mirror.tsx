@@ -233,7 +233,7 @@ function Closet({ line, recruit, outfit, saved, kept, onChange, onKeep }: Closet
 					return (
 						<Rail
 							key={part}
-							size={compact ? 92 : 168}
+							size={compact ? 92 : 144}
 							view={line.view}
 							picked={outfit[part]}
 							cuts={CHOICES[part].map(({ id, title }) => ({

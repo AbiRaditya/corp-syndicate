@@ -38,7 +38,7 @@ export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1, h
 
 /** One warm lamp from the front left. */
 export const LAMP = {
-	Ambient: Color3.fromRGB(150, 140, 134),
-	LightColor: Color3.fromRGB(255, 226, 186),
+	Ambient: Color3.fromRGB(198, 188, 180),
+	LightColor: Color3.fromRGB(255, 238, 212),
 	LightDirection: new Vector3(0.6, -0.8, 1),
 };

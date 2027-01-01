@@ -153,26 +153,26 @@ const LARGE = {
 	figure: 19,
 	gap: 14,
 	pad: 20,
-	margin: 24,
+	margin: 14,
 	band: 66,
 	header: 46,
 	foot: 84,
 };
 const TAP = 44;
-const DESIGN = new Vector2(1280, 720);
+const DESIGN = new Vector2(1180, 650);
 
 export function isCompact(screen: Vector2): boolean {
 	return math.min(screen.X, screen.Y) <= 500;
 }
 
-/** Everything is drawn for 1280 by 720 and grows with the screen. Phones are laid out in their own pixels. */
+/** Everything is drawn for 1180 by 650 and grows with the screen. Phones are laid out in their own pixels. */
 export function sizesFor(pixels: Vector2, menuEnd = 0): Sizes {
 	const compact = isCompact(pixels);
 	const fit = math.min(pixels.X / DESIGN.X, pixels.Y / DESIGN.Y);
 	const zoom = compact ? 1 : math.clamp(fit, 0.76, 2);
 	const screen = new Vector2(math.floor(pixels.X / zoom), math.floor(pixels.Y / zoom));
 	const base = compact ? PHONE : LARGE;
-	const margin = compact ? base.margin : math.max(base.margin, math.floor((screen.X - 1232) / 2));
+	const margin = compact ? base.margin : math.max(base.margin, math.floor((screen.X - 1360) / 2));
 	return {
 		...base,
 		narrow: screen.X < 760,

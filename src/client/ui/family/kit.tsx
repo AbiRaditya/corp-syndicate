@@ -458,6 +458,7 @@ export function Button({
 			? new UDim(0, signWidth(said, size) + sides * 2)
 			: new UDim(1, 0);
 	const drop = math.floor(size * 0.17);
+	const inset = compact || words ? 8 : 20;
 	const button = (
 		<textbutton
 			key="Button"
@@ -497,8 +498,8 @@ export function Button({
 				<Rim color={off ? PANEL.line : main || picked ? BRASS : IVORY} double={main} thick={main ? 2 : 1.5} />
 				<textlabel
 					key="Word"
-					Position={UDim2.fromOffset(8, drop)}
-					Size={new UDim2(1, -16, under !== undefined ? 0.6 : 1, -drop)}
+					Position={UDim2.fromOffset(inset, drop)}
+					Size={new UDim2(1, -inset * 2, under !== undefined ? 0.6 : 1, -drop)}
 					BackgroundTransparency={1}
 					FontFace={HEADING}
 					Text={said}

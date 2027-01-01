@@ -1,12 +1,13 @@
 /** Ten scores, what they do, and the points to raise them. Nothing is spent before it is confirmed. */
 
 import React, { useState } from "@rbxts/react";
+import { Icon } from "client/ui/family/enamel";
 import { useDesk } from "client/ui/family/desk";
 import { Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
 import { Bar } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
-import { BODY, IVORY, STRONG, useSizes, useSurface } from "client/ui/family/theme";
+import { BODY, BRASS, IVORY, STRONG, useSizes, useSurface } from "client/ui/family/theme";
 import { perkChoice } from "shared/family/crewTraits";
 import { gearOf } from "shared/family/familyRules";
 import { firstName, plural } from "shared/family/familyText";
@@ -71,7 +72,7 @@ interface ScoreProps extends Placed {
 }
 
 function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps) {
-	const { compact, narrow, small, body, tap } = useSizes();
+	const { compact, small, body, tap } = useSizes();
 	const surface = useSurface();
 	const size = compact ? small : body;
 	return (
@@ -90,12 +91,22 @@ function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps)
 				Size={new UDim2(1, -52, 0, size)}
 				BackgroundTransparency={1}
 				FontFace={STRONG}
-				Text={`${ATTRIBUTE_INFO[id].title}${talent && !narrow ? " · talent" : ""}`}
+				Text={ATTRIBUTE_INFO[id].title}
 				TextColor3={surface.text}
 				TextSize={size}
 				TextTruncate={Enum.TextTruncate.AtEnd}
 				TextXAlignment={Enum.TextXAlignment.Left}
 			/>
+			{/* A talent that came out. */}
+			{talent && (
+				<Icon
+					name="star"
+					size={size - 2}
+					color={BRASS}
+					anchor={new Vector2(1, 0)}
+					position={new UDim2(1, compact ? -30 : -36, 0, 1)}
+				/>
+			)}
 			<textlabel
 				key="Score"
 				AnchorPoint={new Vector2(1, 0)}

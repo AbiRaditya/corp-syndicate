@@ -94,7 +94,7 @@ export function FamilyTab() {
 	const across = math.clamp(math.ceil(count / 2), 4, compact ? 6 : 8);
 	const rows = rowsOf(groups, across);
 	const plate = compact ? heading - 4 : heading;
-	const body = area.tall - tap - pad * 2 - (compact ? 10 : 26);
+	const body = area.tall - tap - pad * 2 - (compact ? 10 : 48);
 	const line = compact ? 15 : 22;
 	const least = compact ? 54 : 84;
 	const chrome = plaqueHeight(plate) + (compact ? 3 : 8);

@@ -12,7 +12,6 @@ import { Page } from "client/ui/family/Page";
 import { PostView } from "client/ui/family/PostView";
 import { Back, Front } from "client/ui/family/RecordView";
 import { Side } from "client/ui/family/Split";
-import { useSizes } from "client/ui/family/theme";
 import { Vigil } from "client/ui/family/Vigil";
 import { perkChoice } from "shared/family/crewTraits";
 import { firstName, plural } from "shared/family/familyText";
@@ -49,7 +48,6 @@ export function PersonTab() {
 
 function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: SheetId }) {
 	const { view, send } = useDesk();
-	const { compact } = useSizes();
 	const { state } = view;
 	const name = firstName(recruit.name);
 	const [kept, setSheet] = useKept<SheetId>(`sheet ${recruit.id}`, "record");
@@ -171,7 +169,7 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 				<Button
 					key="Talk"
 					kind={hasDecision(state, recruit) ? "picked" : "plain"}
-					text={compact ? "Talk" : `Talk to ${name}`}
+					text="Talk"
 					width="text"
 					onPress={() => send({ kind: "talk", id: recruit.id })}
 				/>,

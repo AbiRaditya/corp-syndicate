@@ -90,7 +90,7 @@ function Words({ title, note, noteTone, value, valueTone = "accent", slim, child
 	);
 	if (value === undefined) return words;
 	return (
-		<Beside after={true} sideWidth={compact ? 70 : 110} side={<Value text={value} tone={valueTone} />}>
+		<Beside after={true} sideWidth={compact ? 70 : 84} side={<Value text={value} tone={valueTone} />}>
 			{words}
 		</Beside>
 	);

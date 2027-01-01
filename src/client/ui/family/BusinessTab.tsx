@@ -130,7 +130,15 @@ export function BusinessTab() {
 		/>
 	));
 	// In the page itself: down between the other pages there is no room for them.
-	const choice = !compact && <Line key="Shops">{shops}</Line>;
+	const change = manager !== undefined && (
+		<Button
+			key="Change"
+			text={choosing ? "Keep them" : compact ? "Change" : "Change manager"}
+			width="text"
+			onPress={() => setChoosing(!choosing)}
+		/>
+	);
+	const choice = !compact && <Line key="Shops">{[...shops, change]}</Line>;
 	return (
 		<Page
 			kicker={`Businesses / ${shop}`}
@@ -154,14 +162,7 @@ export function BusinessTab() {
 						}}
 					/>
 				),
-				manager !== undefined && (
-					<Button
-						key="Change"
-						text={choosing ? "Keep them" : compact ? "Change" : "Change manager"}
-						width="text"
-						onPress={() => setChoosing(!choosing)}
-					/>
-				),
+				compact && change,
 				hiring && runner !== undefined && (
 					<Button
 						key="Assign"

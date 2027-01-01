@@ -11,7 +11,7 @@ import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
 import { Boxed, tuck } from "server/jobs/tow/boxed";
 import { Duchess } from "server/jobs/tow/dog";
-import { Magnet, Where } from "server/jobs/tow/magnet";
+import { Landing, Magnet, ROOF } from "server/jobs/tow/magnet";
 import { towTruck } from "server/jobs/tow/truck";
 import { inside, PEN, Streets } from "server/jobs/tow/streets";
 import { WaysOut } from "server/jobs/tow/ways";
@@ -59,6 +59,7 @@ import {
 	LEVER_SOFT,
 	LEVERS,
 	SEEN_THROUGH,
+	SOFTLY,
 	STANDS,
 	TOWYARD,
 	WICKET,
@@ -98,6 +99,11 @@ const PARKED = 12;
 /** Out on South Street or Middle Street, and not with the trunk still in the gate. */
 const IN_THE_STREET = { x0: YARD.x0, x1: YARD.x1 + 3, z0: YARD.z0, z1: YARD.z1 + 3 };
 const BY_THE_DOOR: Comeback = { at: { x: -47, z: -38 }, facing: { x: 0, z: -1 } };
+type Where = "softly" | "truck";
+const WHERE: Record<Where, Landing> = {
+	softly: { ...SOFTLY, softly: true },
+	truck: { ...YARD_TRUCK, y: ROOF, softly: false },
+};
 const DRIVERS = [
 	{ name: "Lefty Hale", jacket: Color3.fromRGB(70, 74, 84) },
 	{ name: "Cousin Hale", jacket: Color3.fromRGB(96, 70, 58) },
@@ -178,12 +184,12 @@ export class TowJob extends StagedJob<Stage> {
 			task: () =>
 				!this.car.isDriven()
 					? "Get back in"
-					: this.ways.wound
+					: this.ways.isWound()
 						? "Out through the workshop"
 						: "Ram the gate, or wind up the shutter",
 			goal: () => {
 				if (!this.car.isDriven()) return { at: this.car.where(), label: "Rosa's car" };
-				if (this.ways.wound) return { at: { x: -11, z: -120 }, label: "Shutter" };
+				if (this.ways.isWound()) return { at: { x: -11, z: -120 }, label: "Shutter" };
 				return { at: { x: -41, z: -31 }, label: "Gate" };
 			},
 			chores: (boss, here) => this.seatFor(boss, here) ?? this.alongTheWay(here),
@@ -242,7 +248,7 @@ export class TowJob extends StagedJob<Stage> {
 			wreck.Name = "LooksLikeHers";
 			wreck.Parent = level;
 		});
-		this.magnet = new Magnet(scene, level, stand.at, stand.ahead);
+		this.magnet = new Magnet(scene, level, { ...stand.at, y: ROOF }, stand.ahead);
 		this.duchess = new Duchess(scene, level);
 		this.streets = new Streets(scene, level, this.car, () => {
 			const [body] = scene.crew();
@@ -397,7 +403,7 @@ export class TowJob extends StagedJob<Stage> {
 					scene.tell("Rosa's keys. Somebody has written TROUBLE on the label.");
 				},
 			};
-		if (!this.ways.wound && scene.near(here, WINCH, NEAR))
+		if (!this.ways.isWound() && scene.near(here, WINCH, NEAR))
 			return { key: "winch", label: "Wind up the shutter", seconds: 1.8, done: () => this.wind() };
 		if (this.apprentice === "left" && this.looked.has(this.plan.hers) && scene.near(here, TEDDY, NEAR))
 			return { key: "teddy", label: "Offer him a job at Rosa's", seconds: 0.9, done: () => this.hire() };
@@ -446,7 +452,7 @@ export class TowJob extends StagedJob<Stage> {
 		if (this.apprentice === "left")
 			scene.say("Teddy", "You're not the Tuesday guy. ...I didn't see anything. I never do.");
 		magnet.lift(
-			where,
+			WHERE[where],
 			() => this.go("start"),
 			() => {
 				if (where === "softly") {
@@ -565,7 +571,7 @@ export class TowJob extends StagedJob<Stage> {
 			this.tallied = { loud, noticed, asleep, beaten: knockedOut, shots };
 			watch.end();
 		}
-		const clean = !this.tallied.loud && !this.ways.broken;
+		const clean = !this.tallied.loud && !this.ways.isBroken();
 		for (const id of scene.rivals) tuck(scene, id);
 		this.yardTruck?.Destroy();
 		this.drivers = scene.hire(DRIVERS.map((each) => ({ ...each, weapon: "fists" as const, at: { ...PEN, y: 0 } })));
@@ -614,7 +620,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	public pointed(recruit: Body, at: Spot): string | undefined {
 		const { scene } = this;
-		if (!this.ways.wound && hasTalent(scene, recruit, "fixer") && scene.near(at, WINCH, 10)) {
+		if (!this.ways.isWound() && hasTalent(scene, recruit, "fixer") && scene.near(at, WINCH, 10)) {
 			this.errands.send(recruit, WINCH, 2, () => this.wind());
 			return "A winch? Turn your back for two seconds.";
 		}

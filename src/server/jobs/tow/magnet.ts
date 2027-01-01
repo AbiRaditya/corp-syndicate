@@ -1,10 +1,11 @@
-/** The magnet crane. It lifts the wreck off Rosa's car, and somebody has to decide where that goes. */
+/** The magnet crane. It lifts a wreck from wherever that lies, and somebody has to decide where it goes. */
 
 import { Scene } from "server/jobs/scene";
 import { mover } from "server/places/movers";
 import { drawCar } from "server/world/Dressing";
 import { box } from "server/world/JobProps";
-import { CRANE, CRANE_TOP, SOFTLY, YARD_TRUCK } from "shared/places/towyard";
+import { High } from "shared/places/place";
+import { CRANE, CRANE_TOP } from "shared/places/towyard";
 import { TOW_MOVERS } from "shared/places/towyardModels";
 import { Spot } from "shared/world/districtLayout";
 
@@ -16,19 +17,22 @@ const WRECK = Color3.fromRGB(120, 76, 52);
 const RESTS = 36;
 const CARRIES = 27;
 const SPEED = 20;
-/** On a car's roof, and how far its own floor is below the magnet's hook. */
-const ROOF = 5;
+/** On a car's roof. */
+export const ROOF = 5;
+/** How far the floor of a wreck is below the magnet's hook. */
 const UNDER = 10;
 const LETS_GO_ABOVE = 9;
-/** The arm is as long as it has to be for the furthest spot. The cable runs along it. */
+/** The arm is as long as it has to be for the furthest spot in the yard. The cable runs along it. */
 const ARM = 46;
 /** As drawn: this long, and with its tip this much higher than its foot. */
 const DRAWN = 20;
 /** The cab stands this far up its legs. */
 const CAB = CRANE_TOP - 30;
 
-export type Where = "softly" | "truck";
-export const WHERE: Record<Where, Spot> = { softly: SOFTLY, truck: YARD_TRUCK };
+/** Where a wreck goes: onto the ground or what is `y` high there, put down gently or let go of. */
+export interface Landing extends High {
+	readonly softly: boolean;
+}
 
 export class Magnet {
 	private readonly head: Model;
@@ -43,8 +47,10 @@ export class Magnet {
 	constructor(
 		private readonly scene: Scene,
 		level: Instance,
-		private readonly over: Spot,
+		/** Where the wreck lies, and the way it points. */
+		private readonly over: High,
 		way: Spot,
+		arm = ARM,
 	) {
 		const foot = new CFrame(scene.place(CRANE));
 		const iron = { color: IRON, material: M.Metal };
@@ -56,20 +62,20 @@ export class Magnet {
 		}
 		const tip = foot.mul(new CFrame(0, CRANE_TOP, 0));
 		this.arm =
-			mover(TOW_MOVERS, "tow/boom", tip, level, new Vector3(1, 1, ARM / DRAWN)) ??
+			mover(TOW_MOVERS, "tow/boom", tip, level, new Vector3(1, 1, arm / DRAWN)) ??
 			box(
 				"CraneBoom",
-				new Vector3(1.6, 1.6, ARM),
-				tip.mul(new CFrame(0, 0, -ARM / 2)),
+				new Vector3(1.6, 1.6, arm),
+				tip.mul(new CFrame(0, 0, -arm / 2)),
 				{ color: HAZARD, material: M.Metal },
 				level,
 			);
 		// Turned about the tower, wherever its middle is.
-		if (this.arm.IsA("BasePart")) this.arm.PivotOffset = new CFrame(0, 0, ARM / 2);
+		if (this.arm.IsA("BasePart")) this.arm.PivotOffset = new CFrame(0, 0, arm / 2);
 		this.cable = box("CraneCable", Vector3.one, scene.place(CRANE, CRANE_TOP), iron, level);
 		const rest = new CFrame(scene.place({ x: CRANE.x + 17.7, z: CRANE.z + 9.4 }, RESTS));
 		this.head = mover(TOW_MOVERS, "tow/magnet", rest, level) ?? this.plainHead(rest, level);
-		const at = scene.place(over, ROOF);
+		const at = scene.place(over, over.y);
 		const lies = CFrame.lookAt(at, at.add(new Vector3(way.x, 0, way.z))).mul(CFrame.Angles(0, 0.35, 0.05));
 		this.wreck = mover(TOW_MOVERS, "tow/wreck", lies, level) ?? drawCar(lies, WRECK);
 		this.wreck.Name = "Wreck";
@@ -108,17 +114,17 @@ export class Magnet {
 	}
 
 	/** Over there, down, up again with the wreck, and off to where it goes. */
-	public lift(where: Where, grabbed: () => void, landed: () => void): void {
+	public lift({ softly, x, y = 0, z }: Landing, grabbed: () => void, landed: () => void): void {
 		if (this.busy || this.lifted) return;
 		this.busy = true;
 		const { scene, over, head, wreck } = this;
 		const { originX, originZ } = scene.placement;
 		const here = head.GetPivot().Position.sub(new Vector3(originX, 0, originZ));
-		const to = WHERE[where];
+		const to = { x, z };
 		const high = (spot: Spot) => new Vector3(spot.x, CARRIES, spot.z);
-		const grips = new Vector3(over.x, ROOF + UNDER, over.z);
+		const grips = new Vector3(over.x, (over.y ?? 0) + UNDER, over.z);
 		// Let go from high up, it comes down all by itself.
-		const down = where === "softly" ? UNDER + 0.1 : ROOF + UNDER + LETS_GO_ABOVE;
+		const down = softly ? y + UNDER + 0.1 : ROOF + UNDER + LETS_GO_ABOVE;
 		scene.send(head, [here, high(over), grips], SPEED, {
 			arrived: () => {
 				this.lifted = true;
@@ -128,12 +134,12 @@ export class Magnet {
 				scene.send(head, way, SPEED);
 				scene.send(wreck, below, SPEED, {
 					arrived: () => {
-						if (where === "softly") {
+						if (softly) {
 							this.rest(landed);
 							return;
 						}
 						const from = below[below.size() - 1];
-						scene.send(wreck, [from, new Vector3(to.x, ROOF, to.z)], 42, {
+						scene.send(wreck, [from, new Vector3(to.x, y, to.z)], 42, {
 							arrived: () => this.rest(landed),
 						});
 					},

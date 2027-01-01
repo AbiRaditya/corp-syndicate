@@ -2,6 +2,7 @@
 
 import { Ground, Play } from "server/services/home/ToyBox";
 import { Sitting } from "server/services/home/toys/sitting";
+import { Workbench } from "server/world/Workbench";
 import { FALLS_SILENT, LESSON_TUNE, PIANO, REPERTOIRE, STOOL, WORTH_HEARING, written } from "shared/family/home/piano";
 import { pick } from "shared/family/home/reactions";
 import { SITS_OVER } from "shared/family/home/seats";
@@ -62,6 +63,10 @@ function build({ make }: Ground): void {
 		if (step !== 2 && step !== 6 && i < keys - 1)
 			make.block([0.14, 0.12, 0.5], [at - KEY / 2, KEYBED + 0.08, z - 0.6], EBONY, SmoothPlastic, undefined, row);
 	}
+	make.finished("hall/piano bench", [2.2, STOOL_TOP, 1.2], [STOOL.x, STOOL_TOP / 2, STOOL.z], 0, () => bench(make));
+}
+
+function bench(make: Workbench): void {
 	make.block([2.2, 0.26, 1.2], [STOOL.x, STOOL_TOP - 0.13, STOOL.z], CLOTH, Enum.Material.Fabric);
 	make.block([2.1, 0.2, 1.1], [STOOL.x, STOOL_TOP - 0.34, STOOL.z], DARK, Wood);
 	for (const dx of [-0.85, 0.85])

@@ -3,7 +3,8 @@
 import { Ground, Play } from "server/services/home/ToyBox";
 import { Mover } from "server/world/HallGames";
 import { findWay } from "server/world/Walkways";
-import { turned } from "server/world/Workbench";
+import { drawnSize, fromKit, partsOf } from "server/world/Kit";
+import { turned, Workbench } from "server/world/Workbench";
 import { Point } from "shared/carry/carryRules";
 import {
 	AT_SAUCER,
@@ -33,9 +34,27 @@ const JUMPS = 0.45;
 
 export type CatMood = "sleeps" | "walks" | "drinks" | "sits";
 
-/** Looks along -Z, with her paws at the bottom. The beginning of a part's name tells the screens what it moves with. */
+/** Looks along -Z, with her paws at zero. The beginning of a part's name tells the screens what it moves with. */
 function build({ make }: Ground): Model {
 	const cat = make.group("Cat");
+	const size = drawnSize("street/cat");
+	const made = size !== undefined ? fromKit("street/cat", size, new CFrame(0, size.Y / 2, 0)) : undefined;
+	if (made === undefined) draw(make, cat);
+	else for (const part of partsOf(made)) part.Parent = cat;
+	// Something between her paws that never moves by itself, so that everything else can.
+	const paws = make.ball(0.1, [0, 0, 0], SHADE, SmoothPlastic, cat);
+	paws.Name = "Paws";
+	paws.Position = Vector3.zero;
+	paws.Transparency = 1;
+	cat.PrimaryPart = paws;
+	// Screens wait until all of her is there.
+	cat.SetAttribute("Limbs", cat.GetChildren().size() - 1);
+	cat.AddTag(CAT_TAG);
+	return cat;
+}
+
+/** Until the finished one is there. */
+function draw(make: Workbench, cat: Model): void {
 	const { Ball, Cylinder, Wedge } = Enum.PartType;
 	const put = (
 		name: string,
@@ -70,12 +89,6 @@ function build({ make }: Ground): Model {
 	const tail = put("Tail", Cylinder, [tip.sub(root).Magnitude, 0.13, 0.13], [0, 0, 0], FUR);
 	tail.CFrame = CFrame.lookAt(root.Lerp(tip, 0.5), tip).mul(CFrame.Angles(0, math.rad(90), 0));
 	put("TailTip", Ball, [0.17, 0.17, 0.17], [tip.X, tip.Y, tip.Z], BIB);
-	// Something between her paws that never moves by itself, so that everything else can.
-	const paws = put("Paws", Ball, [0.1, 0.1, 0.1], [0, 0, 0], SHADE);
-	paws.Transparency = 1;
-	cat.PrimaryPart = paws;
-	cat.AddTag(CAT_TAG);
-	return cat;
 }
 
 export function cat(ground: Ground): ReadonlyArray<Play> {
@@ -84,7 +97,9 @@ export function cat(ground: Ground): ReadonlyArray<Play> {
 	const mover = new Mover(ground.glides);
 	const nest: Nest = nestOn(Workspace.GetServerTimeNow() / DAY, family.home);
 	const { x, z } = SAUCER;
-	make.tube(0.1, 0.95, [x, 0.14, z], CHINA, SmoothPlastic, [0, 0, 90]);
+	make.finished("hall/saucer", [0.95, 0.15, 0.95], [x, 0.155, z], 0, () => {
+		make.tube(0.1, 0.95, [x, 0.14, z], CHINA, SmoothPlastic, [0, 0, 90]);
+	});
 	const milk = make.tube(0.04, 0.72, [x, 0.2, z], rgb(176, 172, 160), SmoothPlastic, [0, 0, 90]);
 	milk.Transparency = 1;
 

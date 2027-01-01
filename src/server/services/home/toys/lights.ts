@@ -8,7 +8,8 @@ const { Metal, Neon, SmoothPlastic } = Enum.Material;
 const rgb = Color3.fromRGB;
 const BAKELITE = rgb(46, 34, 30);
 const BRASS = rgb(168, 130, 66);
-const INSIDE: Point = { x: 32.3, z: -115.6 };
+/** On the boards, which stand out a little from the wall. */
+const INSIDE: Point = { x: 32.5, z: -115.6 };
 const OUTSIDE: Point = { x: 29.5, z: -115.3 };
 /** What a lamp looks like without its light. */
 const DARK = 0.28;
@@ -55,7 +56,9 @@ function isRoomLight(thing: Instance, from: Vector3, to: Vector3): boolean {
 }
 
 function plateAt({ make }: Ground, { x, z }: Point, out: number): (on: boolean) => void {
-	make.block([0.1, 0.8, 0.5], [x, 4.7, z], BRASS, Metal);
+	const turn = out > 0 ? 0 : 180;
+	if (make.model("hall/switch", [0.2, 0.8, 0.5], [x + out * 0.05, 4.7, z], [0, turn, 0]) === undefined)
+		make.block([0.1, 0.8, 0.5], [x, 4.7, z], BRASS, Metal);
 	const lever = make.block([0.3, 0.14, 0.12], [x + out * 0.14, 4.7, z], BAKELITE, SmoothPlastic);
 	const middle = lever.Position;
 	return (on) => (lever.CFrame = new CFrame(middle).mul(CFrame.Angles(0, 0, math.rad(on ? 30 : -30) * out)));

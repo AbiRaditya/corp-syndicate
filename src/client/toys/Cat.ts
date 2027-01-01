@@ -55,7 +55,7 @@ function learn(model: Model): ReadonlyArray<Limb> | undefined {
 		if (part.IsA("BasePart") && part !== model.PrimaryPart)
 			limbs.push({ part, kind: kindOf(part.Name), rest: pivot.ToObjectSpace(part.CFrame) });
 	// She may not be all here yet.
-	return limbs.size() >= 16 ? limbs : undefined;
+	return limbs.size() === model.GetAttribute("Limbs") ? limbs : undefined;
 }
 
 const sink = (low: number) => new CFrame(0, -low, 0);

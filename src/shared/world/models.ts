@@ -78,14 +78,28 @@ type OwnId =
 	| "hall/lamp"
 	| ToyModelId;
 
-/** Wished for, and drawn from plain parts until they are made. */
+/** What stands at home and answers when it is touched. */
 type ToyModelId =
 	| "hall/piano"
 	| "hall/stove"
 	| "hall/telephone"
 	| "hall/wastebasket"
 	| "hall/camera"
-	| "street/news box";
+	| "street/news box"
+	| "hall/camera flash"
+	| "hall/glove"
+	| "hall/safe open"
+	| "hall/safe door"
+	| "hall/cash bundle"
+	| "hall/photo frame"
+	| "hall/piano bench"
+	| "hall/saucer"
+	| "hall/switch"
+	| "yard/heavy bag"
+	| "yard/speed bag"
+	| "yard/speed board"
+	| "yard/bracket"
+	| "street/cat";
 
 /** Models of a whole place come as one list, from the workshop. */
 export type ModelId = OwnId | SteelId | TowId | CrownId | PropModelId;
@@ -178,4 +192,18 @@ export const MODELS: Record<OwnId, Credit> = {
 	"hall/wastebasket": OWN,
 	"hall/camera": OWN,
 	"street/news box": OWN,
+	"hall/camera flash": OWN,
+	"hall/glove": OWN,
+	"hall/safe open": OWN,
+	"hall/safe door": OWN,
+	"hall/cash bundle": OWN,
+	"hall/photo frame": OWN,
+	"hall/piano bench": OWN,
+	"hall/saucer": OWN,
+	"hall/switch": OWN,
+	"yard/heavy bag": OWN,
+	"yard/speed bag": OWN,
+	"yard/speed board": OWN,
+	"yard/bracket": OWN,
+	"street/cat": OWN,
 };

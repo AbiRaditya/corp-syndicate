@@ -1,7 +1,7 @@
 /** Makes the plain parts that a family's own things are put together from. Nothing is solid unless it says so. */
 
 import { ModelId } from "shared/world/models";
-import { fromKit, hasModel } from "server/world/Kit";
+import { fromKit, partsOf } from "server/world/Kit";
 import { Spot } from "shared/world/districtLayout";
 
 export type V3 = readonly [number, number, number];
@@ -91,16 +91,23 @@ export class Workbench {
 		return model;
 	}
 
-	/** The finished model, as large as this, or else whatever `draw` puts together. Returns whether it was there. */
-	public finished(id: ModelId, size: V3, at: V3, facing: number, draw: () => void): boolean {
-		if (!hasModel(id)) {
-			draw();
-			return false;
-		}
+	/** The finished model in this box, turned from how it was drawn, or nothing when there is none. */
+	public model(
+		id: ModelId,
+		size: V3,
+		at: V3,
+		turn: V3 = [0, 0, 0],
+		parent = this.folder,
+	): Array<BasePart> | undefined {
+		const made = fromKit(id, new Vector3(...size), new CFrame(this.at(at)).mul(turned(turn)));
+		if (made === undefined) return undefined;
+		made.Parent = parent;
+		return partsOf(made);
+	}
+
+	/** The same for something that looks one way, or else whatever `draw` puts together. */
+	public finished(id: ModelId, size: V3, at: V3, facing: number, draw: () => void): void {
 		// Models are made looking along +z, and a facing of 180 degrees is just that.
-		const frame = new CFrame(this.at(at)).mul(CFrame.Angles(0, math.rad(180 - facing), 0));
-		const made = fromKit(id, new Vector3(...size), frame);
-		if (made !== undefined) made.Parent = this.folder;
-		return true;
+		if (this.model(id, size, at, [0, 180 - facing, 0]) === undefined) draw();
 	}
 }

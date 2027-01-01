@@ -28,7 +28,7 @@ export const SEARCHES: Partial<Record<Cause, Lines>> = {
 	seen: ["I saw a hat. I know a hat when I see one.", "All right, out of there.", "I saw you. I think."],
 	dark: ["Come out of that corner.", "I'm coming in there. I don't want to."],
 	running: ["Somebody's running around in here.", "Stop running and I'll stop looking."],
-	toss: ["That's two. Bolts don't fall twice.", "Somebody's throwing things."],
+	toss: ["Bolts don't fly by themselves.", "Somebody's throwing things."],
 	fight: ["Somebody's fighting back there.", "I heard that. I felt that."],
 	sleeper: ["Who tucks a man in like that?", "He's been put to sleep. By whom?"],
 	clothes: ["Hold on. Let me see that badge.", "You don't work here."],

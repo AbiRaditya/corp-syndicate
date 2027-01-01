@@ -36,6 +36,7 @@ export class Eye {
 		frame.Name = "Eye";
 		frame.BackgroundTransparency = 1;
 		frame.AnchorPoint = new Vector2(0.5, 0.5);
+		frame.Position = UDim2.fromScale(0.5, 0.5);
 		frame.Size = UDim2.fromOffset(WIDE, TALL);
 		scale.Parent = frame;
 		const across = WIDE / STROKES;

@@ -23,7 +23,7 @@ const LULL_SECONDS = 1.2;
 const LULL = "lull:";
 const STANDS_BEHIND = 1.9;
 /** Behind them starts a good way past their shoulder: what is in the corner of their eye does not count. */
-const NOT_IN_FRONT = math.cos(math.rad(115));
+const NOT_IN_FRONT = math.cos(math.rad(100));
 /** Seen this short a time before hiding, hiding does not help. */
 const SEEN_SECONDS = 0.7;
 const LEAVES_HIDING = 1.6;
@@ -139,6 +139,8 @@ export class Tricks {
 		const { x, y, z } = behind(body, STANDS_BEHIND);
 		this.on.fighters.place(boss.setup.id, { x, z }, y, body.root.CFrame.LookVector.mul(new Vector3(1, 0, 1)));
 		boss.record.SetAttribute(FighterAttribute.Mood, "lull");
+		// Nobody walks off in the middle of a lullaby.
+		this.on.fighters.root(boss.setup.id, true);
 	}
 
 	public letGo(): void {
@@ -146,7 +148,10 @@ export class Tricks {
 		if (guard === undefined) return;
 		this.lulling = undefined;
 		guard.hold(false);
-		this.ground.scene.boss()?.record.SetAttribute(FighterAttribute.Mood, undefined);
+		const boss = this.ground.scene.boss();
+		if (boss === undefined) return;
+		boss.record.SetAttribute(FighterAttribute.Mood, undefined);
+		this.on.fighters.root(boss.setup.id, false);
 	}
 
 	private gadgetChore(at: At): Chore | undefined {
@@ -265,8 +270,8 @@ export class Tricks {
 		record.SetAttribute(FighterAttribute.Mood, `${mood}#${math.floor(os.clock() * 10) % 100}`);
 		const mine = record.GetAttribute(FighterAttribute.Mood);
 		task.delay(seconds, () => {
-			if (record.GetAttribute(FighterAttribute.Mood) === mine)
-				record.SetAttribute(FighterAttribute.Mood, undefined);
+			if (record.GetAttribute(FighterAttribute.Mood) !== mine) return;
+			record.SetAttribute(FighterAttribute.Mood, this.hiding !== undefined ? "hide" : undefined);
 		});
 	}
 }

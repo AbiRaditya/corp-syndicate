@@ -36,7 +36,7 @@ export const HEADING = new Font(`${FAMILIES}JosefinSans.json`, Enum.FontWeight.B
 export const MASTHEAD = new Font(`${FAMILIES}Merriweather.json`, Enum.FontWeight.Bold);
 export const HEADLINE = new Font(`${FAMILIES}Oswald.json`, Enum.FontWeight.Bold);
 /** Gauges, ammunition, amounts and short commands. */
-export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Heavy);
+export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold);
 /** One word shouted in a fight. */
 export const SHOUT = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold, Enum.FontStyle.Italic);
 /** The brief, captions and everything to be read. */

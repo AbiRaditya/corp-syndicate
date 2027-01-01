@@ -158,8 +158,8 @@ export function NavBar() {
 							<Tab
 								key={title}
 								view={{ id, title }}
-								size={compact ? body - 1 : body + 3}
-								side={compact ? 9 : 19}
+								size={compact ? body - 1 : body + 1}
+								side={compact ? 9 : 17}
 								tall={compact ? 32 : 42}
 								on={place.tab === id || inside.includes(place.tab)}
 								onPress={() => start(id)}

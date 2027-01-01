@@ -94,10 +94,10 @@ export function FamilyTab() {
 	const across = math.clamp(math.ceil(count / 2), 4, compact ? 6 : 8);
 	const rows = rowsOf(groups, across);
 	const plate = compact ? heading - 4 : heading;
-	const body = area.tall - tap - pad * 2 - (compact ? 4 : 18);
+	const body = area.tall - tap - pad * 2 - (compact ? 6 : 34);
 	const least = compact ? 54 : 84;
 	// The name stands close over the faces, and what is wrong with somebody right beside their own name.
-	const chrome = plaqueHeight(plate) - (compact ? 2 : 4);
+	const chrome = math.floor(plaqueHeight(plate) * 0.86);
 	const size = math.clamp(
 		math.floor(body / math.max(2, rows.size())) - chrome - seatHeight(0, compact),
 		least,
@@ -152,7 +152,11 @@ export function FamilyTab() {
 											Size={new UDim2(0, math.floor(roomy * seats) - 1, 1, 0)}
 											BackgroundTransparency={1}
 										>
-											<Plaque text={title} size={plate} />
+											<Plaque
+												text={title}
+												size={plate}
+												fin={seats === 1 ? (compact ? 10 : 20) : undefined}
+											/>
 											<frame
 												key="People"
 												Position={UDim2.fromOffset(0, chrome)}

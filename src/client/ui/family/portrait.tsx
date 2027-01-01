@@ -1,7 +1,7 @@
 /** People: in a round window, always cropped the same way so they are easy to know again, or whole on a small stage. */
 
 import React from "@rbxts/react";
-import { Chevron, Icon, Rim, Tick } from "client/ui/family/enamel";
+import { Chevron, Icon, Rim, Tick, Weight } from "client/ui/family/enamel";
 import { Placed } from "client/ui/family/kit";
 import {
 	ALERT,
@@ -194,7 +194,9 @@ export function Seat(props: SeatProps) {
 			TextSize={text}
 			TextXAlignment={beside ? Enum.TextXAlignment.Left : Enum.TextXAlignment.Center}
 			TextTruncate={Enum.TextTruncate.AtEnd}
-		/>
+		>
+			{beside && <Weight size={text} color={disabled ? DIM : IVORY} />}
+		</textlabel>
 	);
 	const tall = beside ? size : seatHeight(size, compact, line !== undefined);
 	return (

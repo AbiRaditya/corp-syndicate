@@ -10,6 +10,7 @@ import { Face, picture } from "client/ui/family/portrait";
 import { ALERT, BRASS, ENAMEL, GAUGE, IVORY, PETROL, SAID, useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
 import { IconName } from "client/ui/pictures";
+import { capitals, signWidth } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
 import { AREAS, areasHeld, capacity, REVIVE_SECONDS } from "shared/family/familyRules";
 import { countdown, firstName } from "shared/family/familyText";
@@ -34,13 +35,20 @@ function building(state: FamilyState): string {
 }
 
 /** One errand: its sign, a few words, and the way there. */
-function ErrandRow({ errand, tall }: { readonly errand: Errand; readonly tall: number }) {
+function ErrandRow({ errand, tall, wide }: { readonly errand: Errand; readonly tall: number; readonly wide: number }) {
 	const { goTo } = useDesk();
 	const { compact, body, heading } = useSizes();
 	const { title, page, about, since } = errand;
 	const now = useNow(since !== undefined);
 	const sign = compact ? 24 : 40;
-	const edge = compact ? 12 : 20;
+	const edge = compact ? 11 : 18;
+	const words = since !== undefined ? `${title} ${countdown(since + REVIVE_SECONDS - now)}` : title;
+	// All of it, always. Long ones are a little smaller.
+	const room = wide - edge * 3.6 - sign - (compact ? 20 : 30);
+	const letters = math.min(
+		compact ? body - 1 : heading - 1,
+		math.floor((room / signWidth(capitals(words), 100)) * 100),
+	);
 	return (
 		<textbutton
 			Size={new UDim2(1, 0, 0, tall)}
@@ -58,7 +66,7 @@ function ErrandRow({ errand, tall }: { readonly errand: Errand; readonly tall: n
 		>
 			<Rim radius={compact ? 13 : 18} color={since !== undefined ? ALERT : IVORY} thick={2} />
 			<Icon
-				name={since !== undefined ? "bandage" : SIGNS[page]}
+				name={since !== undefined ? "bandage" : about === "people" ? "shield" : SIGNS[page]}
 				size={sign}
 				anchor={new Vector2(0, 0.5)}
 				position={new UDim2(0, edge, 0.5, 0)}
@@ -66,15 +74,11 @@ function ErrandRow({ errand, tall }: { readonly errand: Errand; readonly tall: n
 			<frame
 				key="Words"
 				AnchorPoint={new Vector2(0, 0.5)}
-				Position={new UDim2(0, edge * 2 + sign, 0.5, 0)}
-				Size={new UDim2(1, -edge * 4 - sign - 20, 0, compact ? body + 4 : heading + 6)}
+				Position={new UDim2(0, edge * 1.8 + sign, 0.5, 0)}
+				Size={new UDim2(1, -edge * 1.8 - sign, 0, math.floor(letters * 1.2))}
 				BackgroundTransparency={1}
 			>
-				<Heading
-					text={since !== undefined ? `${title} ${countdown(since + REVIVE_SECONDS - now)}` : title}
-					size={compact ? body - 1 : heading - 1}
-					cut={true}
-				/>
+				<Heading text={words} size={letters} />
 			</frame>
 			<Icon
 				name="arrow"
@@ -88,7 +92,7 @@ function ErrandRow({ errand, tall }: { readonly errand: Errand; readonly tall: n
 }
 
 /** Three short lines at most, and under them the door. */
-function ForTheBoss({ tall: room }: { readonly tall: number }) {
+function ForTheBoss({ tall: room, wide }: { readonly tall: number; readonly wide: number }) {
 	const { view, start } = useDesk();
 	const { compact, pad, heading, tap } = useSizes();
 	const errands = errandsOf(view.state);
@@ -115,7 +119,7 @@ function ForTheBoss({ tall: room }: { readonly tall: number }) {
 			>
 				<Stack gap={gap}>
 					{errands.map((each) => (
-						<ErrandRow key={each.title} errand={each} tall={row} />
+						<ErrandRow key={each.title} errand={each} tall={row} wide={wide - edge * 2} />
 					))}
 				</Stack>
 			</frame>
@@ -327,7 +331,7 @@ export function HomeTab() {
 				Size={new UDim2(side, 0, 1, -foot - between)}
 				BackgroundTransparency={1}
 			>
-				<ForTheBoss tall={area.tall - foot - between} />
+				<ForTheBoss tall={area.tall - foot - between} wide={area.wide * side} />
 			</frame>
 			<frame
 				key="Who"

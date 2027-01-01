@@ -71,13 +71,18 @@ function describeHaul(loot: ReadonlyArray<LootView>): string {
 export class HandsController {
 	private running = false;
 	private advice: string | undefined;
+	/** For whatever should be seen before the server has answered. */
+	public onPress: () => void = () => {};
 	private readonly sprint = waitForRemote(RemoteName.Sprint);
 	private readonly action = waitForRemote(RemoteName.Action);
 
 	constructor(private readonly hud: Hud) {
 		bind(
 			{ name: "Context", key: Enum.KeyCode.E, button: hud.context },
-			() => this.action.FireServer(true),
+			() => {
+				this.action.FireServer(true);
+				this.onPress();
+			},
 			() => this.action.FireServer(false),
 		);
 		bind(

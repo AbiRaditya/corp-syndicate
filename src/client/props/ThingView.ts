@@ -11,7 +11,7 @@ import { NoiseName, playAt } from "client/combat/sounds";
 import { Glint } from "client/props/Glint";
 import { cloud, fallApart, SEEN_WITHIN } from "client/props/Pieces";
 import { FighterView } from "client/world";
-import { handGoesTo, flyingAt, Reachable, TOUCHED } from "shared/props/choose";
+import { flyingAt, handGoesTo, HURL_SECONDS, Reachable, TOUCHED } from "shared/props/choose";
 import { THING_TAG, ThingAttribute, ThingEvent, THINGS_FOLDER } from "shared/props/events";
 import { HELD, HeldId, isHeld } from "shared/props/held";
 import { BIG, sizeOf, stuffOf, ThingId } from "shared/props/kinds";
@@ -44,6 +44,8 @@ const FEET = new Vector3(0, -3, 0);
 const OVERLAP = 0.12;
 const CAPPED_SECONDS = 1.5;
 const CLANKS_EVERY = 4.6;
+/** The server's word on your own throw comes this much later at most. */
+const ECHO_SECONDS = 0.6;
 /** A throw that comes down this near to somebody was meant for them. */
 const MEANT_WITHIN = 5;
 const GLINT = Color3.fromRGB(236, 246, 255);
@@ -92,6 +94,7 @@ export class ThingView {
 	private readonly folder = ReplicatedStorage.WaitForChild(THINGS_FOLDER);
 	private fighters: ReadonlyArray<FighterView> = [];
 	private drawing: RBXScriptConnection | undefined;
+	private hurledAt = -math.huge;
 
 	constructor(
 		private readonly poser: BodyPoser,
@@ -136,6 +139,14 @@ export class ThingView {
 				near.push({ ...each, at: footOf(each), size: sizeOf(each.id) });
 		}
 		this.glint.show(near[handGoesTo(feet, me.root.CFrame.LookVector, near)]?.model);
+	}
+
+	/** The player's own throw is drawn at once. Where it goes, and whether it does, comes from the server. */
+	public pressed(): void {
+		const me = this.fighters.find((each) => each.mine && each.slot === 0);
+		if (me === undefined || me.phase !== "" || !isHeld(me.weapon) || me.offer.sub(1, 5) !== "Throw") return;
+		this.hurledAt = os.clock();
+		this.poser.hurl(me.id, me.weapon, HURL_SECONDS);
 	}
 
 	private who(id: string): FighterView | undefined {
@@ -350,8 +361,9 @@ export class ThingView {
 		if (event.kind === "flies") this.launch(event);
 		else if (event.kind === "ends") this.land(event);
 		else if (event.kind === "hurl") {
-			poser.hurl(event.by, event.thing, event.windup);
 			const who = this.who(event.by);
+			const own = who?.mine === true && who.slot === 0;
+			if (!own || os.clock() - this.hurledAt > ECHO_SECONDS) poser.hurl(event.by, event.thing, event.windup);
 			const hand = who?.model?.FindFirstChild("RightHand");
 			if (who === undefined || who.mine || hand === undefined || !hand.IsA("BasePart")) return;
 			task.delay(event.windup * 0.4, () =>

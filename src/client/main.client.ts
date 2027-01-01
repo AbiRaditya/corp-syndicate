@@ -44,6 +44,7 @@ const waypoints = new WaypointController();
 const raids = new RaidController();
 const watch = new WatchController(hud, combat);
 const things = new ThingView(poser, impact);
+hands.onPress = () => things.pressed();
 new FamilyController(hud);
 startMovers();
 startGlides();

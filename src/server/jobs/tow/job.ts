@@ -63,6 +63,7 @@ import {
 	YARD_TRUCK,
 } from "shared/places/towyard";
 import { TOW_PIECES } from "shared/places/towyardPieces";
+import { TOW_CLEAR, TOW_THINGS } from "shared/places/towyardThings";
 import { Spot } from "shared/world/districtLayout";
 
 const RunService = game.GetService("RunService");
@@ -274,6 +275,7 @@ export class TowJob extends StagedJob<Stage> {
 			alarms: ALARMS,
 			gadgets: [RADIO],
 		});
+		scene.furnish(TOW_THINGS, { clear: TOW_CLEAR });
 		this.go("in");
 	}
 

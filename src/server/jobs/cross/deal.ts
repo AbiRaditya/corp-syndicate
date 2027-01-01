@@ -59,6 +59,7 @@ import {
 	WELL_LANDS,
 } from "shared/places/garage";
 import { GARAGE_PIECES } from "shared/places/garagePieces";
+import { GARAGE_CLEAR, GARAGE_THINGS } from "shared/places/garageThings";
 import { High } from "shared/places/place";
 import { Spot } from "shared/world/districtLayout";
 
@@ -195,6 +196,7 @@ export class CrossJob extends StagedJob<Stage> {
 			storeys: true,
 			onLoud: () => this.fallOut(),
 		});
+		scene.furnish(GARAGE_THINGS, { clear: GARAGE_CLEAR });
 		this.go("pack");
 	}
 

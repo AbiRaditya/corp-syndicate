@@ -4,6 +4,13 @@ import { checkThings, footprint, nearestTo, solidThings } from "../thingChecks";
 import { Walk } from "../walkplan";
 import { BARRIER_SITES, BARRIERS, CORNERS, planBlocks, POSTS, solidBlocks } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
+import { isOpen } from "shared/chase/boxes";
+import { BELOW, NICO, VINCE } from "shared/jobs/cross";
+import { HALE, TOW_MEN } from "shared/jobs/tow";
+import { GARAGE, PLACES_TO_BE as GARAGE_SPOTS, START as GARAGE_START } from "shared/places/garage";
+import { GARAGE_CLEAR, GARAGE_THINGS } from "shared/places/garageThings";
+import { ARRIVE, PLACES_TO_BE as TOW_SPOTS, STANDS, TOWYARD } from "shared/places/towyard";
+import { TOW_CLEAR, TOW_THINGS } from "shared/places/towyardThings";
 import { CRANE_WALK, DOCK, FOREMAN, GATEKEEPER, INSIDE } from "shared/jobs/payroll";
 import { BRANCHES, LEVERS, PLACES_TO_BE, START, STEELWORKS } from "shared/places/steelworks";
 import { STEEL_CLEAR, STEEL_THINGS } from "shared/places/steelworksThings";
@@ -45,6 +52,49 @@ describe("Things at Ironvale Steel", () => {
 
 	it("are of every kind somewhere", () => {
 		for (const [id] of pairs(BIG)) expect(STEEL_THINGS.some((each) => each.id === id)).toBe(true);
+	});
+});
+
+describe("Things at Hale and Sons", () => {
+	it("stand where there is room for them, and leave every way open", () => {
+		checkThings(TOWYARD.bounds, TOWYARD.solids, TOW_THINGS, TOW_CLEAR);
+		const walk = new Walk(TOWYARD.bounds, [...TOWYARD.solids, ...solidThings(TOW_THINGS)]).from(ARRIVE);
+		for (const [name, spot] of pairs(TOW_SPOTS)) if (!walk.canReach(spot)) throw `nobody gets to the ${name}`;
+	});
+
+	it("stand clear of every way a car has to take", () => {
+		for (const { at, toGate, toShutter } of STANDS) {
+			for (const way of [toGate, toShutter]) {
+				let from = at;
+				for (const to of way) {
+					for (const thing of solidThings(TOW_THINGS))
+						if (!isOpen(from, to, [thing], 3))
+							throw `${thing.name} is in the way from ${from.x}, ${from.z}`;
+					from = to;
+				}
+			}
+		}
+	});
+
+	it("are near wherever people fight", () => {
+		for (const { name, round } of [HALE, ...TOW_MEN])
+			for (const stop of round)
+				if (nearestTo(stop, TOW_THINGS) > TWO_STEPS) throw `nothing near ${name} at ${stop.x}, ${stop.z}`;
+	});
+});
+
+describe("Things at the Crown Garage", () => {
+	it("stand where there is room for them, and leave every way open", () => {
+		checkThings(GARAGE.bounds, GARAGE.solids, GARAGE_THINGS, GARAGE_CLEAR);
+		const walk = new Walk(GARAGE.bounds, [...GARAGE.solids, ...solidThings(GARAGE_THINGS)]).from(GARAGE_START);
+		for (const [name, spot] of pairs(GARAGE_SPOTS)) if (!walk.canReach(spot)) throw `nobody gets to the ${name}`;
+	});
+
+	it("are near wherever people fight, on both floors", () => {
+		for (const { name, round } of [NICO, VINCE, ...BELOW])
+			for (const stop of round)
+				if (nearestTo(stop, GARAGE_THINGS) > TWO_STEPS + 3)
+					throw `nothing near ${name} at ${stop.x}, ${stop.z}`;
 	});
 });
 

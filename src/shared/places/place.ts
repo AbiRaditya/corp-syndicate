@@ -117,10 +117,12 @@ export class Plan {
 		y: Span,
 		look: Look = "metal",
 		heap = false,
+		/** How deep every step is. Deep ones make a ramp that cars could use as well. */
+		run = RUN,
 	): number {
 		const steps = math.ceil((y[1] - y[0]) / RISE);
 		for (let i = 0; i < steps; i++) {
-			const [near, far] = [foot + way * i * RUN, foot + way * (i + 1) * RUN];
+			const [near, far] = [foot + way * i * run, foot + way * (i + 1) * run];
 			const along: Span = [math.min(near, far), math.max(near, far)];
 			const top = math.min(y[1], y[0] + (i + 1) * RISE);
 			// A heap is solid. Stairs are only where they are low, so that one can walk below the upper half.
@@ -130,11 +132,11 @@ export class Plan {
 		}
 		const middle = (across[0] + across[1]) / 2;
 		// From half a step before the first edge, so that the slope touches every edge.
-		const [start, finish] = [foot - way * RUN, foot + way * (steps - 1) * RUN];
+		const [start, finish] = [foot - way * run, foot + way * (steps - 1) * run];
 		const spot = (at: number, height: number) =>
 			axis === "z" ? new Vector3(middle, height, at) : new Vector3(at, height, middle);
 		this.slopes.push({ from: spot(start, y[0]), to: spot(finish, y[1]), width: across[1] - across[0] });
-		return steps * RUN;
+		return steps * run;
 	}
 }
 

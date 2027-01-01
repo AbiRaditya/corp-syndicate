@@ -9,8 +9,8 @@ import { SHAFT, SHAFT_TOP, TRUCK_COMES, TRUCK_GOES } from "shared/night/places/n
 import { RemoteName } from "shared/remotes";
 
 const M = Enum.Material;
-const STEEL = Color3.fromRGB(126, 132, 140);
-const CAGE = Color3.fromRGB(84, 88, 96);
+const STEEL = Color3.fromRGB(104, 110, 120);
+const CAGE = Color3.fromRGB(62, 66, 74);
 const CHAIN = Color3.fromRGB(70, 72, 80);
 const TRUCK = Color3.fromRGB(206, 158, 54);
 const COMES_AT = 26;
@@ -30,12 +30,12 @@ export class Shaft {
 	) {
 		const { x0, x1, z0, z1 } = SHAFT;
 		const middle = scene.place({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, SHAFT_TOP / 2);
-		const look = { color: STEEL, material: M.CorrodedMetal, solid: true };
+		const look = { color: STEEL, material: M.Metal, solid: true };
 		this.shutter = box("ShaftShutter", new Vector3(x1 - x0, SHAFT_TOP, z1 - z0), middle, look, level);
 		for (const part of level.GetChildren()) {
 			if (!part.IsA("BasePart") || part.Name !== "ShaftCage") continue;
 			part.Color = CAGE;
-			part.Material = M.CorrodedMetal;
+			part.Material = M.Metal;
 		}
 	}
 

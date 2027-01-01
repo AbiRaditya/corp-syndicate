@@ -58,7 +58,7 @@ describe("Hale & Sons, all of it", () => {
 	it("has both cars, and what is done outside, where one gets to without going in", () => {
 		const closed = [GATE, WAYS.boards, WAYS.wicket, WAYS.shutter, WAYS["back door"]];
 		const walk = new Walk(bounds, solids, closed).from(HALE.start);
-		for (const spot of [HALE.car.boot, HALE.secondCar.boot, BY_THE_BACK_DOOR, SHUTTER_OUTSIDE])
+		for (const spot of [HALE.car.trunk, HALE.secondCar.trunk, BY_THE_BACK_DOOR, SHUTTER_OUTSIDE])
 			expect(walk.canReach(spot)).toBe(true);
 	});
 

@@ -73,7 +73,7 @@ export class Tricks {
 		if (ground.plan.dark?.some((corner) => ground.isIn(at, corner)) === true) return true;
 		for (const [{ dark }, { till }] of this.busy)
 			if (till > 0 && dark !== undefined && ground.isIn(at, dark)) return true;
-		return this.on.combat.isDark(upright(at));
+		return this.ground.scene.isUnlit(at) || this.on.combat.isDark(upright(at));
 	}
 
 	/** Nothing of it goes home with anybody. */

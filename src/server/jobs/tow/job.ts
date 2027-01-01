@@ -31,6 +31,7 @@ import {
 	Apprentice,
 	BARKS_FOR,
 	clippingOf,
+	COMPANY,
 	DARK,
 	HALE,
 	HEAD_START,
@@ -45,6 +46,7 @@ import {
 	SURPRISES,
 	TEDDY,
 	TOW_MEN,
+	WAYS,
 } from "shared/jobs/tow";
 import {
 	ARRIVE,
@@ -109,6 +111,13 @@ const DRIVERS = [
 	{ name: "Cousin Hale", jacket: Color3.fromRGB(96, 70, 58) },
 ] as const;
 
+/** By the one that is shut tonight. */
+const WAYS_LEFT: Readonly<Record<string, string>> = {
+	none: "Get in: loose boards, or the little door",
+	boards: "Get in by the little door",
+	wicket: "Get in through the loose boards",
+};
+
 export class TowJob extends StagedJob<Stage> {
 	public readonly start = ARRIVE;
 	public readonly facing: Spot = { x: 0, z: -1 };
@@ -154,7 +163,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	protected readonly beats: Record<Stage, Beat> = {
 		in: {
-			task: "Get in: loose boards, or the little door",
+			task: () => WAYS_LEFT[this.scene.shut ?? "none"],
 			goal: () => ({ at: this.nearerWay(), label: "Way in" }),
 			from: { at: ARRIVE, facing: { x: 0, z: -1 } },
 			step: () => {
@@ -223,6 +232,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	private nearerWay(): Spot {
 		const boss = this.scene.boss();
+		if (this.scene.shut !== undefined) return this.scene.shut === "boards" ? WICKET : BOARDS;
 		const here = boss !== undefined ? this.scene.spotOf(boss) : ARRIVE;
 		return math.abs(here.x - BOARDS.x) < math.abs(here.x - WICKET.x) ? BOARDS : WICKET;
 	}
@@ -298,6 +308,8 @@ export class TowJob extends StagedJob<Stage> {
 			hiding: HIDING,
 			alarms: ALARMS,
 			gadgets: [RADIO],
+			ways: WAYS,
+			company: COMPANY,
 		});
 		scene.furnish(TOW_THINGS, { clear: TOW_CLEAR });
 		this.go("in");

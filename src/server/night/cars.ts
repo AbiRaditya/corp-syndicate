@@ -41,15 +41,15 @@ export class Cars {
 
 	private nearest(spot: Spot): number {
 		let best = 0;
-		this.berths.forEach(({ boot }, index) => {
-			if (distance(spot, boot) < distance(spot, this.berths[best].boot)) best = index;
+		this.berths.forEach(({ trunk }, index) => {
+			if (distance(spot, trunk) < distance(spot, this.berths[best].trunk)) best = index;
 		});
 		return best;
 	}
 
 	/** The trunk somebody at this spot would go to. */
-	public boot(spot: Spot): Spot {
-		return this.berths[this.nearest(spot)].boot;
+	public trunk(spot: Spot): Spot {
+		return this.berths[this.nearest(spot)].trunk;
 	}
 
 	/** Call it a few times a second. */
@@ -64,7 +64,7 @@ export class Cars {
 				carrier !== undefined
 					? this.scene.spotOf(carrier)
 					: { x: item.position.x - originX, z: item.position.z - originZ };
-			carry.aim(item.id, this.scene.world(this.boot(at)));
+			carry.aim(item.id, this.scene.world(this.trunk(at)));
 		}
 	}
 

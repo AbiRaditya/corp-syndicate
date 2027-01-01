@@ -6,7 +6,7 @@
 
 import { Clipping, Manner } from "shared/jobs/deeds";
 import { Rng } from "shared/rng";
-import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace } from "shared/watch/plan";
+import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace, WayIn } from "shared/watch/plan";
 import { Spot } from "shared/world/districtLayout";
 
 /** What happened to the apprentice. */
@@ -24,8 +24,11 @@ export interface Dog {
 	readonly awake: number;
 	/** Seconds she has been barking. */
 	readonly barked: number;
+	/** She has had her nap, and does not go back to sleep. */
+	readonly restless?: boolean;
 }
 export const ASLEEP: Dog = { mood: "sleeps", awake: 0, barked: 0 };
+export const RESTLESS: Dog = { mood: "listens", awake: 0.5, barked: 0, restless: true };
 export const FRIEND: Dog = { mood: "friend", awake: 1, barked: 0 };
 /** She lifts her head, and then there is still time to stand still. */
 const LISTENS_FROM = 0.45;
@@ -51,9 +54,10 @@ export function dogHears(gap: number, pace: number): number {
 export function heed(dog: Dog, hears: number, seconds: number): Dog {
 	if (dog.mood === "friend") return dog;
 	if (dog.mood === "barks") return { ...dog, barked: dog.barked + seconds };
-	const awake = math.clamp(dog.awake + (hears > 0 ? hears : -DOZES_OFF) * seconds, 0, 1);
-	if (awake >= 1) return { mood: "barks", awake: 1, barked: 0 };
-	return { mood: awake >= LISTENS_FROM ? "listens" : "sleeps", awake, barked: 0 };
+	const least = dog.restless === true ? LISTENS_FROM : 0;
+	const awake = math.clamp(dog.awake + (hears > 0 ? hears : -DOZES_OFF) * seconds, least, 1);
+	if (awake >= 1) return { ...dog, mood: "barks", awake: 1, barked: 0 };
+	return { ...dog, mood: awake >= LISTENS_FROM ? "listens" : "sleeps", awake, barked: 0 };
 }
 
 export const SANDWICH = ["Duchess", "One ham sandwich later, you are her oldest friend."] as const;
@@ -83,6 +87,7 @@ export function planTow(rng: Rng, stands: number): TowPlan {
 // ── Who is on tonight ──────────────────────────────────────────────────────
 export const HALE: GuardPlan = {
 	name: "Old Hale",
+	chief: true,
 	weapon: "crowbar",
 	health: 80,
 	round: [
@@ -124,6 +129,24 @@ export const HIDING: ReadonlyArray<HidingPlace> = [
 	{ x: -105, z: -94, where: "behind a stack of tires" },
 	{ x: -77, z: -96, where: "in an open trunk" },
 	{ x: -56, z: -134, where: "under a tarpaulin" },
+];
+export const WAYS: ReadonlyArray<WayIn> = [
+	{
+		name: "boards",
+		over: { x0: -122.6, x1: -117.8, z0: -32.5, z1: -29.5 },
+		top: 9,
+		says: "He's nailed the loose boards shut. The little door, then. Right under his window.",
+	},
+	{
+		name: "wicket",
+		over: { x0: -57.2, x1: -52.8, z0: -32.5, z1: -29.5 },
+		top: 9.5,
+		says: "There's a chain on the little door. It's the boards, at the far end.",
+	},
+];
+export const COMPANY: ReadonlyArray<Spot> = [
+	{ x: -84, z: -20 },
+	{ x: -88, z: -22 },
 ];
 export const ALARMS: ReadonlyArray<AlarmPoint> = [
 	{ x: -66, z: -46, kind: "phone" },

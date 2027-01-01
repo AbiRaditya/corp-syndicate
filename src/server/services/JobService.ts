@@ -38,6 +38,8 @@ const LEAVE_SECONDS = 1;
 /** Someone whose connection drops may come back to the same job for this long. */
 const GRACE_SECONDS = 30;
 
+/** After whoever sends you has had their say. */
+const HINT_SECONDS = 5;
 const NOT_TODAY = "Something is wrong with that place tonight. Nothing was lost. Try another one";
 
 type Ending = "left" | "left them" | "beaten" | "lost" | "disconnected";
@@ -259,6 +261,7 @@ export class JobService {
 			job.showing = false;
 			if (job.holdUntil === undefined) stages.setLive(job.stage, true);
 			scenario.onStage?.();
+			for (const hint of scene.hints) task.delay(HINT_SECONDS, () => scene.say("From out here", hint));
 			this.publish(job);
 		};
 		if (card === undefined) {
@@ -377,6 +380,7 @@ export class JobService {
 			if (job.asking) continue;
 			job.scene.moveAll();
 			if (job.showing) continue;
+			job.scene.stepDangers();
 			job.scenario.step?.();
 			if (job.scenario.exit() !== job.exit) this.moveExit(job);
 			const boss = fighters.get(bossId(job.family.id));

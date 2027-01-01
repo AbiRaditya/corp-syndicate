@@ -10,7 +10,7 @@ export interface Berth {
 	readonly at: Spot;
 	/** The way its nose points. */
 	readonly ahead: Spot;
-	readonly boot: Spot;
+	readonly trunk: Spot;
 }
 
 export interface RaidSite {

@@ -28,6 +28,7 @@ import {
 	BREAKER,
 	BRANCH_SPEED,
 	clippingOf,
+	COMPANY,
 	DARK,
 	DOCK,
 	FOREMAN,
@@ -46,6 +47,7 @@ import {
 	SURPRISES,
 	VALVE,
 	VENTS,
+	WAYS,
 	WHISTLE,
 } from "shared/jobs/payroll";
 import { peopleAt } from "shared/places/crowd";
@@ -138,7 +140,8 @@ export class SteelJob extends StagedJob<Stage> {
 
 	protected readonly beats: Record<Stage, Beat> = {
 		in: {
-			task: "Get in: with the shift, or over the coal",
+			task: () =>
+				this.scene.shut === "coal" ? "Get in with the shift" : "Get in: with the shift, or over the coal",
 			goal: { at: GATE, label: "Main gate" },
 			from: { at: START, facing: TOWARDS },
 			step: () => {
@@ -232,6 +235,8 @@ export class SteelJob extends StagedJob<Stage> {
 			clothes: OVERALLS,
 			crowd: () => peopleAt(STEEL_CROWD, Workspace.GetServerTimeNow()),
 			storeys: true,
+			ways: WAYS,
+			company: COMPANY,
 			onLoud: () => this.soundSiren(),
 		});
 		this.watch = watch;

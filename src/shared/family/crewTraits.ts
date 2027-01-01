@@ -441,6 +441,8 @@ export interface Skills {
 	readonly specialty: Specialty;
 	readonly garment?: GarmentId;
 	readonly gun?: GunId;
+	/** How many shots they brought. Without a number it is as many as a guard usually has. */
+	readonly rounds?: number;
 }
 
 /** Where somebody in their line of work puts their points, one after the other. */

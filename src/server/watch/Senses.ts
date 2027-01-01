@@ -10,7 +10,18 @@ import { isUp } from "shared/combat/combatRules";
 import { WALK_SPEED } from "shared/config/balance";
 import { Hint } from "shared/watch/attention";
 import { Conduct, countNear, FACE_REACH, standsOut } from "shared/watch/conduct";
-import { At, Eyes, FRONT, hearing, mightSee, NOISES, RAIN_SIGHT, RAIN_SOUND, seeing } from "shared/watch/senses";
+import {
+	At,
+	Eyes,
+	FRONT,
+	hearing,
+	inBeam,
+	mightSee,
+	NOISES,
+	RAIN_SIGHT,
+	RAIN_SOUND,
+	seeing,
+} from "shared/watch/senses";
 
 /** Faster than this is running. */
 const RUNNING = WALK_SPEED + 2;
@@ -43,6 +54,7 @@ export interface Seen {
 export class Senses {
 	private readonly rains: boolean;
 	private readonly carried: number;
+	private readonly torches: boolean;
 
 	constructor(
 		private readonly on: WatchTools,
@@ -53,6 +65,7 @@ export class Senses {
 	) {
 		this.rains = ground.scene.dangers.includes("rain");
 		this.carried = this.rains ? RAIN_SOUND : 1;
+		this.torches = ground.scene.dangers.includes("dark");
 	}
 
 	/** The Boss, and recruits who are out on their own. Whoever follows is where the Boss is. */
@@ -145,7 +158,9 @@ export class Senses {
 		head: Vector3,
 	): Hint | undefined {
 		if (hidden) return undefined;
-		const target = { at, dark, still: speed < STILL };
+		// Half the lamps are off tonight. Theirs are not.
+		const unseen = dark && !(this.torches && inBeam(eyes, at));
+		const target = { at, dark: unseen, still: speed < STILL };
 		if (!mightSee(eyes, target)) return undefined;
 		const given = this.tricks.hiding?.known === true && body.setup.isPlayer && apart(eyes.at, at) < FINDS_WITHIN;
 		const shown = given ? 1 : shownOf(this.on, head, body) * (crouched ? 0.5 : 1);

@@ -58,7 +58,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: "Vince",
 		weapon: "bat",
 		jacket: [58, 54, 70],
-		skills: { level: 4, trait: "loyal", specialty: "enforcer", garment: "padded" },
+		skills: { level: 3, trait: "loyal", specialty: "enforcer", garment: "padded" },
 		round: [
 			{ x: 22, y: DECK, z: -72, stays: 5, looksAt: { x: 20, z: -50 } },
 			{ x: -30, y: DECK, z: -76, stays: 3, looksAt: { x: -54, z: -60 } },
@@ -102,7 +102,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: "Ruby the valet",
 		weapon: "crowbar",
 		jacket: [150, 40, 58],
-		skills: { level: 3, trait: "quick", specialty: "driver" },
+		skills: { level: 2, trait: "quick", specialty: "driver" },
 		round: [
 			{ x: 56, y: DECK, z: -74, stays: 4, looksAt: { x: 72, z: -50 } },
 			{ x: 56, y: DECK, z: -122, stays: 4, looksAt: { x: 20, z: -130 } },
@@ -118,9 +118,9 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 ];
 
 export const NICO_HELPERS: ReadonlyArray<Pick<GuardPlan, "name" | "weapon" | "jacket" | "skills">> = [
-	{ name: "Cousin Enzo", weapon: "bat", skills: { level: 3, trait: "steady", specialty: "enforcer" } },
+	{ name: "Cousin Enzo", weapon: "bat", skills: { level: 2, trait: "steady", specialty: "enforcer" } },
 	{ name: "The tailor", weapon: "crowbar", skills: { level: 2, trait: "cautious", specialty: "driver" } },
-	{ name: "Cousin Gino", weapon: "fists", skills: { level: 3, trait: "quick", specialty: "enforcer" } },
+	{ name: "Cousin Gino", weapon: "fists", skills: { level: 2, trait: "quick", specialty: "enforcer" } },
 	{ name: "The tailor's brother", weapon: "bat", skills: { level: 2, trait: "steady", specialty: "driver" } },
 ];
 
@@ -193,15 +193,15 @@ export const CROWN_PLACE: RaidSite = {
 	start: { x: 44, z: -14 },
 	facing: { x: -0.7, z: -0.7 },
 	// The solid one that stands in the street already.
-	car: { at: { x: 65, z: -13.5 }, ahead: { x: 1, z: 0 }, boot: { x: 52, z: -14 } },
-	secondCar: { at: { x: 66, z: -82 }, ahead: { x: -1, z: 0 }, boot: { x: 74.5, z: -82 } },
+	car: { at: { x: 65, z: -13.5 }, ahead: { x: 1, z: 0 }, trunk: { x: 52, z: -14 } },
+	secondCar: { at: { x: 66, z: -82 }, ahead: { x: -1, z: 0 }, trunk: { x: 74.5, z: -82 } },
 	brief: "Till by the barrier. His case is upstairs, and so is a car he had parked on the lift. Ask yourself why.",
 	unseen: { x: -56, z: -142 },
 	farEnd: { x: -60, z: -140 },
 	lies: {
 		till: { x: -16, z: -40 },
 		[HIS_CASE]: { x: -9, y: DECK, z: -48.5 },
-		tyres: { x: 65, z: -142 },
+		tyres: { x: 60, z: -127 },
 		tools: { x: 5, z: -140.5 },
 	},
 	guards: GUARDS,

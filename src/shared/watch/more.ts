@@ -1,5 +1,6 @@
-/** Two more people on watch, for any place: they walk somebody else's round the other way. */
+/** What can make any watched place harder: two more people who walk somebody else's round the other way, or a gun for whoever runs it. */
 
+import { Skills } from "shared/family/crewTraits";
 import { GuardPlan, WatchPlan } from "shared/watch/plan";
 
 const NAMES: ReadonlyArray<string> = ["Overtime Ollie", "Double-shift Dot"];
@@ -15,4 +16,22 @@ export function withMoreGuards(plan: WatchPlan): WatchPlan {
 		more.push({ ...like, name, round: like.round.map((_, step) => like.round[last - step]) });
 	});
 	return { ...plan, guards: [...plan.guards, ...more] };
+}
+
+/** Good enough to hit something with it. */
+const ARMED: Skills = { level: 3, trait: "steady", specialty: "lookout", gun: "revolver", rounds: 3 };
+
+export function withArmedChief(plan: WatchPlan): WatchPlan {
+	return {
+		...plan,
+		guards: plan.guards.map((each) =>
+			each.chief === true
+				? {
+						...each,
+						health: undefined,
+						skills: { ...(each.skills ?? ARMED), gun: ARMED.gun, rounds: ARMED.rounds },
+					}
+				: each,
+		),
+	};
 }

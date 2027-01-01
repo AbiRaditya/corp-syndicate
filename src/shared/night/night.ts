@@ -260,7 +260,7 @@ export function endStop(night: Night, ending: StopEnd): void {
 	night.offers = offersFor(night);
 }
 
-/** Two that turn up there, are of use against tonight's rival, and are not in the boot yet. */
+/** Two that turn up there, are of use against tonight's rival, and are not in the trunk yet. */
 function findTricks(night: Night, { stop, seed }: Offer): Array<TrickId> | undefined {
 	const { soft } = RIVALS[night.rival];
 	const pool = TRICK_IDS.filter(

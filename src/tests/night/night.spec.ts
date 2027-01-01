@@ -91,7 +91,7 @@ describe("What a night offers", () => {
 	});
 });
 
-describe("The car and the boot", () => {
+describe("The car and its trunk", () => {
 	it("adds up what every stop paid, and a stop without a result pays nothing", () => {
 		const on = night(4);
 		const [first] = on.offers;
@@ -244,7 +244,7 @@ describe("Rivals", () => {
 				const use = TRICK_IDS.filter(
 					(id) => TRICKS[id].from.includes(stop) && RIVALS[rival].soft[id] !== undefined,
 				);
-				// Two are offered, and one may be in the boot already.
+				// Two are offered, and one may be in the trunk already.
 				expect(use.size() >= 3).toBe(true);
 			}
 		}

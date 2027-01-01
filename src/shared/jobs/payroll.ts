@@ -7,7 +7,7 @@
 import { Clipping, Manner } from "shared/jobs/deeds";
 import { Landing } from "shared/places/steelworks";
 import { High } from "shared/places/place";
-import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace, WorkClothes } from "shared/watch/plan";
+import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace, WorkClothes, WayIn } from "shared/watch/plan";
 import { Spot } from "shared/world/districtLayout";
 
 /** Where the case ends up decides who gets to see it. */
@@ -75,6 +75,7 @@ export const INSIDE: ReadonlyArray<GuardPlan> = [
 ];
 export const FOREMAN: GuardPlan = {
 	name: "Foreman Crane",
+	chief: true,
 	weapon: "crowbar",
 	round: [{ x: 32, y: 16, z: -94, looksAt: { x: 38, z: -130 } }],
 	knowsAll: true,
@@ -90,6 +91,22 @@ export const DOCK: ReadonlyArray<GuardPlan> = [
 		],
 	},
 	{ name: "Driver", weapon: "fists", health: TIRED, round: [{ x: 100, z: -76 }] },
+];
+
+/** Only the coal: the whole night shift has to get through the gate. */
+export const WAYS: ReadonlyArray<WayIn> = [
+	{
+		name: "coal",
+		over: { x0: -128, x1: -114, z0: -34.6, z1: -31.6 },
+		from: 14,
+		top: 26,
+		says: "They've put boards on top of the coal wall. It's the gate tonight.",
+	},
+];
+/** Another crew gets off the same bus. */
+export const COMPANY: ReadonlyArray<Spot> = [
+	{ x: -60, z: -15 },
+	{ x: -66, z: -17 },
 ];
 
 /** Who has the night off when somebody does their very first job here. */

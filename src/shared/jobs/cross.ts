@@ -7,7 +7,8 @@
 import { Clipping, Manner } from "shared/jobs/deeds";
 import { High } from "shared/places/place";
 import { DECK, NICO_CAR } from "shared/places/garage";
-import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace } from "shared/watch/plan";
+import { AlarmPoint, DarkCorner, Gadget, GuardPlan, HidingPlace, WayIn } from "shared/watch/plan";
+import { Spot } from "shared/world/districtLayout";
 
 /** What is in the case you bring. Nobody has to bring one. */
 export type Brought = "money" | "papers" | "nothing";
@@ -33,6 +34,7 @@ export function openAfter(brought: Brought): number {
 // ── Who is there ───────────────────────────────────────────────────────────
 export const NICO: GuardPlan = {
 	name: "Nico",
+	chief: true,
 	weapon: "fists",
 	round: [{ x: -12, y: DECK, z: -52, looksAt: { x: 6, z: -52 } }],
 	knowsAll: true,
@@ -96,6 +98,24 @@ export const HIDING: ReadonlyArray<HidingPlace> = [
 	{ x: 36, z: -116, where: "in a laundry cart" },
 	{ x: -36, y: DECK, z: -88, where: "behind the sedan" },
 	{ x: 64, y: DECK, z: -84, where: "behind the air duct" },
+];
+export const WAYS: ReadonlyArray<WayIn> = [
+	{
+		name: "drive-in",
+		over: { x0: -42, x1: -18, z0: -30.6, z1: -27.6 },
+		top: 13,
+		says: "They've let the big door down. Staff door, and up the back stairs.",
+	},
+	{
+		name: "back door",
+		over: { x0: 68, x1: 74, z0: -30.6, z1: -27.6 },
+		top: 9,
+		says: "Staff door's nailed shut. In with the cars, then, past Pops.",
+	},
+];
+export const COMPANY: ReadonlyArray<Spot> = [
+	{ x: -60, z: -14 },
+	{ x: -66, z: -16 },
 ];
 export const ALARMS: ReadonlyArray<AlarmPoint> = [
 	{ x: -10, z: -48, kind: "phone" },

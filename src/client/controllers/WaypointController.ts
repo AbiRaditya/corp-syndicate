@@ -43,6 +43,15 @@ interface Waypoint {
 	target: Vector3;
 }
 
+/** How far above a thing its mark hangs. */
+const OVER = 4;
+
+/** "the cash box" as it is written over it. */
+function called(title: string): string {
+	const name = title.gsub("^the ", "")[0];
+	return name.sub(1, 1).upper() + name.sub(2);
+}
+
 export class WaypointController {
 	private readonly gui = new Instance("ScreenGui");
 	private readonly waypoints = new Map<string, Waypoint>();
@@ -85,7 +94,12 @@ export class WaypointController {
 			const free = loot.filter((item) => item.state === "home" || item.state === "dropped");
 			if (me.holding === "") {
 				for (const item of free) {
-					show(tostring(item.id), job ? "Case" : LABELS[item.kind], item.position, 5);
+					show(
+						tostring(item.id),
+						job && item.kind !== "crate" ? called(item.title) : LABELS[item.kind],
+						item.position,
+						item.height + OVER,
+					);
 				}
 			}
 			const loaded = loot.some((item) => item.state === "delivered");

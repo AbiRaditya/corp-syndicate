@@ -5,7 +5,7 @@ import { mover } from "server/places/movers";
 import { box } from "server/world/JobProps";
 import { hasModel } from "server/world/Kit";
 import { distance } from "shared/carry/carryRules";
-import { ASLEEP, Dog, dogHears, DogMood, FRIEND, heed, THROW_REACH } from "shared/jobs/tow";
+import { ASLEEP, Dog, dogHears, DogMood, FRIEND, heed, RESTLESS, THROW_REACH } from "shared/jobs/tow";
 import { CHAIN, DUCHESS } from "shared/places/towyard";
 import { TOW_MOVERS, TowId } from "shared/places/towyardModels";
 import { Spot } from "shared/world/districtLayout";
@@ -57,6 +57,7 @@ export class Duchess {
 		private readonly scene: Scene,
 		private readonly level: Instance,
 	) {
+		if (scene.dangers.includes("dog")) this.dog = RESTLESS;
 		this.model.Name = "Duchess";
 		for (const [name, size, , , color] of PARTS) {
 			const id = DRAWN[name];

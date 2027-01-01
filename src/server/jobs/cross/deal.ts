@@ -140,13 +140,13 @@ export class CrossJob extends StagedJob<Stage> {
 					? { at: OUR_MARK, label: "The crown", height: DECK }
 					: { at: NICO_CAR, label: "Nico's car", height: DECK },
 			from: AT_THE_RAMP,
-			chores: (boss) => this.dealFor(boss) ?? this.trunkFor(boss) ?? this.liftFor(boss),
+			chores: (boss) => this.dealFor(boss) ?? this.trunkFor(boss) ?? this.lift.choreFor(boss),
 		},
 		swap: {
 			task: "Take the ledger, while he counts",
 			goal: { at: HIS_MARK, label: "The ledger", height: DECK },
 			from: ON_THE_DECK,
-			chores: (boss) => this.liftFor(boss),
+			chores: (boss) => this.lift.choreFor(boss),
 			step: () => {
 				if (this.isHeld()) this.go("fetch");
 			},
@@ -155,13 +155,13 @@ export class CrossJob extends StagedJob<Stage> {
 			task: () => (this.isUpstairs() ? "Down with it: ramp, stairs, lift or well" : "Get the ledger to your car"),
 			goal: () => this.ledgerGoal(),
 			from: ON_THE_DECK,
-			chores: (boss) => this.wellFor(boss) ?? this.shakeFor(boss) ?? this.liftFor(boss),
+			chores: (boss) => this.shakeFor(boss) ?? this.lift.choreFor(boss),
 		},
 		stop: {
 			task: "Nico has both cases. Stop him!",
 			goal: () => this.nicoGoal(),
 			from: AT_THE_RAMP,
-			chores: (boss) => this.liftFor(boss),
+			chores: (boss) => this.lift.choreFor(boss),
 			step: () => this.chaseNico(),
 		},
 		out: {
@@ -565,14 +565,9 @@ export class CrossJob extends StagedJob<Stage> {
 
 	// ── Ways down ──────────────────────────────────────────────────────────
 
-	private liftFor(boss: Body): Chore | undefined {
-		const { lift } = this;
-		if (lift.isMoving()) return undefined;
-		const onPlate = this.at(boss, { ...LIFT_MIDDLE, y: lift.isUp() ? DECK : 0 }, 7);
-		if (!onPlate && !this.at(boss, LIFT_SWITCH_UP) && !this.at(boss, LIFT_SWITCH_DOWN)) return undefined;
-		// With a case in hand, putting it down comes first anywhere but on the plate.
-		const label = onPlate ? (lift.isUp() ? "Ride down" : "Ride up") : "Call the lift";
-		return { key: "lift", label, seconds: 0.3, done: () => lift.send() };
+	/** Down the well, or down with the lift. Putting it down comes after that. */
+	public whileHolding(boss: Body): Chore | undefined {
+		return this.wellFor(boss) ?? (this.lift.carries(boss) ? this.lift.choreFor(boss) : undefined);
 	}
 
 	private wellFor(boss: Body): Chore | undefined {

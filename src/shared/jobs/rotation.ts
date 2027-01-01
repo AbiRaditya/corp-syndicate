@@ -90,6 +90,15 @@ function nextTwist(record: CallRecord, version: string): number {
 	return before % TWISTS;
 }
 
+/** They have got there. Returns whether it was for the first time ever. */
+export function noteVisit(state: FamilyState, job: JobId, version: string): boolean {
+	const record = recordOf(state, job);
+	record.runs ??= {};
+	const before = record.runs[version] ?? 0;
+	record.runs[version] = before + 1;
+	return before === 0;
+}
+
 /** Keep a failed setup, so it can be tried again as it was. */
 export function rememberFailure(state: FamilyState, job: JobId, setup: Setup): void {
 	recordOf(state, job).retry = setup;

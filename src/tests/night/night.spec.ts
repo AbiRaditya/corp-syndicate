@@ -18,7 +18,7 @@ import {
 	takeTrick,
 } from "shared/night/night";
 import { haulOf, RIVAL_IDS, RivalId, RIVALS } from "shared/night/rivals";
-import { DANGERS, dangersAt, MOST_DANGERS, STOP_IDS, STOPS, takeOf } from "shared/night/stops";
+import { BUILT_DANGERS, DANGERS, dangersAt, MOST_DANGERS, STOP_IDS, STOPS, takeOf } from "shared/night/stops";
 import { MOST_TRICKS, TRICK_IDS, TRICKS } from "shared/night/tricks";
 
 const LINEUP = { crew: [1, 2], managers: [] };
@@ -64,6 +64,12 @@ describe("What a night offers", () => {
 		const kinds = new Set<string>();
 		for (let seed = 1; seed <= 20; seed++) kinds.add(key(night(seed)));
 		expect(kinds.size() >= 18).toBe(true);
+	});
+
+	it("never offers a danger that no place does anything with yet", () => {
+		for (let seed = 1; seed <= 60; seed++)
+			for (const { dangers } of night(seed).offers)
+				for (const danger of dangers) expect(BUILT_DANGERS.includes(danger)).toBe(true);
 	});
 
 	it("begins with one easy stop on the very first night", () => {

@@ -42,6 +42,8 @@ const MOST_WALK_SECONDS = 14;
 /** Radians a second. Nobody spins round. */
 const TURNS_AT = 4.2;
 const SHOWS_STEPS = 50;
+/** How often somebody with something on their mind says so at a stop. */
+const MUTTERS = 0.45;
 const IDLES: ReadonlyArray<GestureId> = ["yawn", "stretch", "check watch", "hum", "tap foot"];
 
 /** One thing they do. */
@@ -249,8 +251,11 @@ export class Guard {
 		// Left, right and straight on again: whoever watches them knows when to go.
 		const side = this.rng.nextNumber() < 0.5 ? 1 : -1;
 		const share = math.max(0.8, stays / 4);
+		const { mutters, pace } = this.plan;
+		const says =
+			mutters !== undefined && this.rng.nextNumber() < MUTTERS ? pick(mutters, this.rng.nextNumber()) : undefined;
 		this.run([
-			{ to: at, pace: this.plan.pace, faces: ahead, act: undefined, seconds: share },
+			{ to: at, pace, faces: ahead, act: undefined, says, seconds: share },
 			{ faces: ahead, aside: 48 * side, seconds: share },
 			{ faces: ahead, aside: -48 * side, seconds: share },
 			{ faces: ahead, act: idle, seconds: share },

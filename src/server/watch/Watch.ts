@@ -102,6 +102,15 @@ export class Watch {
 		this.feel(guard, [{ adds: 1, at: footing(body), cause: "poke", sure: true }], 0);
 	}
 
+	/** Something up in the sky that nobody can help looking at. Whoever suspects nothing stands there for a while. */
+	public dazzle(at: Place, seconds: number, lines: ReadonlyArray<string>): void {
+		if (this.alarm.loud) return;
+		const faces = this.ground.world(at);
+		for (const guard of this.guards)
+			if (guard.isFree())
+				guard.run([{ faces, act: "peer", says: pick(lines, this.scene.rng.nextNumber()), seconds }]);
+	}
+
 	/** Everybody knows, for a reason only the job knows. */
 	public raise(why = "everybody knows"): void {
 		this.alarm.goLoud(undefined, why, true);
@@ -238,13 +247,14 @@ export class Watch {
 			looksAt: stop.looksAt !== undefined ? scene.world(stop.looksAt) : undefined,
 		}));
 		const [first, second] = [plan.round[0], plan.round[1] ?? plan.round[0]];
-		const { harmless, health, jacket, name, weapon } = plan;
+		const { harmless, health, jacket, name, skills, weapon } = plan;
 		const id = scene.hire([
 			{
 				name,
 				weapon: weapon ?? (harmless === true ? "fists" : "bat"),
-				jacket,
+				jacket: jacket !== undefined ? Color3.fromRGB(...jacket) : undefined,
 				health,
+				skills,
 				at: { ...first, y: first.y ?? 0 },
 				walksTo: second,
 				ready: (hired) => this.alarm.disarm(hired),

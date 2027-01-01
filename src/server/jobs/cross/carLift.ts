@@ -5,12 +5,15 @@ import { Body } from "server/services/FighterService";
 import { box } from "server/world/JobProps";
 import { wear } from "server/world/Kit";
 import { LIFT_SPEED } from "shared/jobs/cross";
-import { DECK, LIFT, LIFT_MIDDLE } from "shared/places/garage";
+import { Chore } from "server/services/HandsService";
+import { isAt } from "server/jobs/errands";
+import { DECK, LIFT, LIFT_MIDDLE, LIFT_SWITCH_DOWN, LIFT_SWITCH_UP } from "shared/places/garage";
 import { isUp } from "shared/combat/combatRules";
 
 const HAZARD = Color3.fromRGB(224, 166, 44);
 const PLATE = Color3.fromRGB(104, 108, 116);
 const THICK = 0.6;
+const REACH = 6;
 const WIDE = LIFT.x1 - LIFT.x0 - 0.6;
 const LONG = LIFT.z1 - LIFT.z0 - 0.6;
 /** From the floor to the middle of a body. */
@@ -60,6 +63,29 @@ export class CarLift {
 
 	public isUp(): boolean {
 		return this.height === DECK;
+	}
+
+	/** How high the plate is now. */
+	public floor(): number {
+		return this.height;
+	}
+
+	/** They stand on it. */
+	public carries(boss: Body): boolean {
+		const { x, z } = this.scene.spotOf(boss);
+		const floor = this.scene.on.fighters.standingAt(boss).y ?? 0;
+		return math.abs(floor - this.height) < 3 && x > LIFT.x0 && x < LIFT.x1 && z > LIFT.z0 && z < LIFT.z1;
+	}
+
+	/** From the plate, or by one of the two switches. */
+	public choreFor(boss: Body): Chore | undefined {
+		if (this.isMoving()) return undefined;
+		const { scene } = this;
+		const onPlate = this.carries(boss);
+		if (!onPlate && !isAt(scene, boss, LIFT_SWITCH_UP, REACH) && !isAt(scene, boss, LIFT_SWITCH_DOWN, REACH))
+			return undefined;
+		const label = onPlate ? (this.isUp() ? "Ride down" : "Ride up") : "Call the lift";
+		return { key: "lift", label, seconds: 0.3, done: () => this.send() };
 	}
 
 	/** To the other floor. Everybody on the plate comes along. */

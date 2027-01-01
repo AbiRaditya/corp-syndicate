@@ -272,7 +272,7 @@ export class TeamMind {
 				...threat,
 				wronged: this.fighters.get(threat.id)?.felled.has(boss.setup.team),
 			})),
-			cargo: this.cargo(team, boss, at, watch?.fetches),
+			cargo: this.cargo(team, boss, at, watch?.fetches, watch?.fetchesWithin?.()),
 			arriving: watch?.arriving?.(),
 			casualties: this.casualties(boss, mates),
 			shutters: watch?.shutters?.() ?? [],
@@ -312,7 +312,13 @@ export class TeamMind {
 	}
 
 	/** What is free to take, and what the Boss has opened the way to. */
-	private cargo(team: Team, boss: Body, at: Point, fetches: "source" | "item" | undefined): Array<Cargo> {
+	private cargo(
+		team: Team,
+		boss: Body,
+		at: Point,
+		fetches: "source" | "item" | undefined,
+		within = math.huge,
+	): Array<Cargo> {
 		const { permits } = team;
 		const out = new Array<Cargo>();
 		if (fetches === undefined) return out;
@@ -320,6 +326,7 @@ export class TeamMind {
 		for (const item of this.carry.board.all()) {
 			if (item.district !== boss.site || item.kind === "person" || item.state !== "home") continue;
 			if (item.team !== undefined && item.team !== boss.setup.team) continue;
+			if (distance(at, item.position) > within) continue;
 			if (fetches === "item") {
 				if (distance(at, item.position) <= BEGINS_WITHIN) permits.begin();
 				if (!permits.mayFetch(item.id)) continue;

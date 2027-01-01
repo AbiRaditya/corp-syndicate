@@ -110,6 +110,12 @@ export function rivalLock(records: RivalRecords, rival: RivalId): string | undef
 	return after !== undefined && (records[after]?.beaten ?? 0) === 0 ? `Beat ${RIVALS[after].title} first` : undefined;
 }
 
+/** Somebody who has never raided anybody finds them half asleep: fewer guards, and help only once. */
+export function isFirstRaid(records: RivalRecords): boolean {
+	for (const [, record] of pairs(records)) if (record.tried > 0) return false;
+	return true;
+}
+
 export interface NewNight {
 	readonly id: string;
 	readonly rival: RivalId;

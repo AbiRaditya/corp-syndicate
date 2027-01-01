@@ -2,6 +2,7 @@
 
 import { WeaponId } from "shared/combat/weapons";
 import { Outfit } from "shared/family/wardrobe/outfit";
+import { Skills } from "shared/family/crewTraits";
 import { NoiseKind } from "shared/watch/senses";
 import { Rect, Spot } from "shared/world/districtLayout";
 
@@ -21,7 +22,8 @@ export interface Stop extends Place {
 export interface GuardPlan {
 	readonly name: string;
 	readonly weapon?: WeaponId;
-	readonly jacket?: Color3;
+	/** Red, green and blue. */
+	readonly jacket?: readonly [number, number, number];
 	/** One stop is a post. Several are a round, over and over. */
 	readonly round: ReadonlyArray<Stop>;
 	/** Studs a second on their round. */
@@ -34,6 +36,10 @@ export interface GuardPlan {
 	readonly harmless?: boolean;
 	/** While this is so they are waiting for the Boss, and nothing about them is strange. */
 	readonly expects?: () => boolean;
+	/** They belong to a family, and are as good as anybody in yours. Missing for the people who only work somewhere. */
+	readonly skills?: Skills;
+	/** What they mutter on their round. Whoever listens learns something. */
+	readonly mutters?: ReadonlyArray<string>;
 }
 
 /** Too little light to see far. */

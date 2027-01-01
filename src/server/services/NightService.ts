@@ -20,6 +20,7 @@ import { leadsFor } from "shared/campaign/next";
 import { findRecruit, isHealthy } from "shared/family/familyRules";
 import { lineupOf } from "shared/family/operations";
 import { releasedVersions } from "shared/jobs/catalog";
+import { noteVisit } from "shared/jobs/rotation";
 import { bookNight, NightEnding } from "shared/night/booking";
 import {
 	ableCrew,
@@ -29,6 +30,7 @@ import {
 	DRIVE_SECONDS,
 	endRaid,
 	endStop,
+	isFirstRaid,
 	Night,
 	Offer,
 	rivalLock,
@@ -41,7 +43,7 @@ import {
 } from "shared/night/night";
 import { NightRequest } from "shared/night/requests";
 import { RivalId, RIVALS } from "shared/night/rivals";
-import { STOPS } from "shared/night/stops";
+import { DANGERS, STOPS } from "shared/night/stops";
 import { BESIDE_CAR } from "shared/places/roadside";
 import { Goods } from "shared/raid/raidRules";
 import { RemoteName } from "shared/remotes";
@@ -168,8 +170,11 @@ export class NightService {
 
 	private visit(trip: Trip, { dangers, seed, stop, twist }: Offer): void {
 		const [version] = releasedVersions(stop, true);
+		const isNew = noteVisit(hostOf(trip).state, stop, version.id);
+		const tonight = dangers.map((id) => DANGERS[id].title).join("  ·  ");
 		this.play(trip, {
 			title: STOPS[stop].title,
+			card: isNew ? undefined : { place: STOPS[stop].title, tonight: tonight !== "" ? tonight : "All quiet" },
 			setup: { version: version.id, seed, twist, dangers },
 			make: (scene) => makeScenario(stop, version.id, scene)!,
 			over: (how, ends) => this.stopOver(trip, how, ends),
@@ -178,17 +183,19 @@ export class NightService {
 
 	private raid(trip: Trip): void {
 		const { rival, seed, tricks } = nightOf(hostOf(trip));
+		const first = isFirstRaid(hostOf(trip).state.rivals);
 		let raid: RaidScenario;
 		this.play(trip, {
 			title: RIVALS[rival].title,
+			card: { place: RIVALS[rival].title, tonight: RIVALS[rival].boss },
 			setup: { version: rival, seed },
-			make: (scene) => (raid = makeRaid(scene, { rival, tricks })),
+			make: (scene) => (raid = makeRaid(scene, { rival, tricks, first })),
 			over: (how, ends) => this.raidOver(trip, how, ends, raid.taken()),
 		});
 	}
 
 	/** Yields while they are still on their way to the car. */
-	private play(trip: Trip, part: Pick<Part, "title" | "setup" | "make" | "over">): void {
+	private play(trip: Trip, part: Pick<Part, "title" | "card" | "setup" | "make" | "over">): void {
 		const arrivesAt = os.clock() + DRIVE_SECONDS;
 		while (trip.moving) task.wait();
 		if (!this.isOut(trip)) return;
@@ -202,7 +209,18 @@ export class NightService {
 			pickedUp,
 			arrivesAt,
 			arrived: () => this.leaveStreet(trip),
+			failed: () => this.turnBack(trip),
 		});
+	}
+
+	/** They never got in. It has cost them nothing but the drive. */
+	private turnBack(trip: Trip): void {
+		for (const family of trip.families) {
+			stepBack(nightOf(family));
+			this.tell(family, "No way through tonight. You're back where you were, and nothing is lost");
+		}
+		if (trip.stage === undefined && this.isOut(trip)) this.goOn(trip);
+		else this.keep(trip);
 	}
 
 	/** The very first thing a new family does: nobody is lost, and it can be tried as often as it takes. */

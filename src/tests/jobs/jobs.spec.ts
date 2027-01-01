@@ -2,7 +2,7 @@ import { describe, expect, it } from "../framework";
 import { knownFamily } from "../people";
 import { FamilyState } from "shared/family/familyTypes";
 import { JOB_ORDER, JobId, JOBS, releasedVersions } from "shared/jobs/catalog";
-import { choices, commit, recordOf, rememberFailure, retryOf } from "shared/jobs/rotation";
+import { choices, commit, noteVisit, recordOf, rememberFailure, retryOf } from "shared/jobs/rotation";
 import { onTrack, secondsFor, Track } from "shared/jobs/track";
 import { board, clues, jobLocks } from "shared/jobs/unlocks";
 import { Rng } from "shared/rng";
@@ -154,6 +154,18 @@ describe("Job versions", () => {
 
 	it("refuse versions that don't exist", () => {
 		expect(commit(settled(), "payroll", "nonsense", rng)).toBe(undefined);
+	});
+});
+
+describe("Visits", () => {
+	it("knows the first time at a place from every other, as a contract or on a night", () => {
+		const state = settled();
+		expect(noteVisit(state, "payroll", "line")).toBe(true);
+		expect(noteVisit(state, "payroll", "line")).toBe(false);
+		expect(noteVisit(state, "tow yard", "yard")).toBe(true);
+		const worked = settled();
+		commit(worked, "payroll", "line", new Rng(3));
+		expect(noteVisit(worked, "payroll", "line")).toBe(false);
 	});
 });
 

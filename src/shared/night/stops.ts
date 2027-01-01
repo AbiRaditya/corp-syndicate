@@ -59,13 +59,15 @@ export const DANGERS: Record<DangerId, DangerInfo> = {
 	foreman: { title: "An armed boss", text: "Whoever runs the place carries a gun", worth: 0.35 },
 };
 export const DANGER_IDS: ReadonlyArray<DangerId> = ["guards", "dog", "rain", "locked", "crew", "dark", "foreman"];
+/** What the places really do something with. Nothing else is offered, so nothing is paid for that is not there. */
+export const BUILT_DANGERS: ReadonlyArray<DangerId> = ["guards", "rain"];
 /** More than this at once is only a mess. */
 export const MOST_DANGERS = 3;
 /** Every stop already done makes the next one pay this much more. */
 export const LATER_PAYS = 0.25;
 
 export function dangersAt(stop: StopId): ReadonlyArray<DangerId> {
-	return DANGER_IDS.filter((id) => DANGERS[id].at?.includes(stop) ?? true);
+	return BUILT_DANGERS.filter((id) => DANGERS[id].at?.includes(stop) ?? true);
 }
 
 /** What a stop pays tonight. Cash in round tens, so that it can be read in passing. */

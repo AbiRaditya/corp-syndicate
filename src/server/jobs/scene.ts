@@ -11,13 +11,14 @@ import { CinematicService } from "server/services/CinematicService";
 import { CombatService } from "server/services/CombatService";
 import { bossId, CrewService } from "server/services/CrewService";
 import { Family, FamilyService } from "server/services/FamilyService";
-import { Body, FighterService } from "server/services/FighterService";
+import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { Stage, StageService } from "server/services/StageService";
 import { WatchService } from "server/services/WatchService";
 import { Watch } from "server/watch/Watch";
 import { distance } from "shared/carry/carryRules";
-import { WeaponId } from "shared/combat/weapons";
+import { GunId, GUNS, WeaponId } from "shared/combat/weapons";
+import { Skills, skilledStats } from "shared/family/crewTraits";
 import { clearTrack, frameOn, writeTrack } from "shared/jobs/moving";
 import { onTrack, Track } from "shared/jobs/track";
 import { RemoteName } from "shared/remotes";
@@ -34,6 +35,8 @@ import { ModelId } from "shared/world/models";
 import { Placement, toWorld } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
+/** What is in a gun somebody brings who belongs to a family. */
+const BROUGHT = 2;
 const GREY = Color3.fromRGB(84, 88, 98);
 const REACH = 7;
 
@@ -55,6 +58,8 @@ export interface Scenario {
 	readonly peaceful?: boolean;
 	/** On the button at the exit once the goal is met. */
 	readonly leave: string;
+	/** The same, when it changes with what is in the car. */
+	leaves?(): string;
 	build(): Instance;
 	/** Everyone is in place. */
 	begin(): void;
@@ -68,11 +73,15 @@ export interface Scenario {
 	units(): number;
 	goal?(): Goal | undefined;
 	choreFor?(boss: Body, here: Spot): Chore | undefined;
+	/** The same with their hands full, where it is more than putting it down. */
+	whileHolding?(boss: Body): Chore | undefined;
 	step?(): void;
 	delivered?(itemId: number): void;
 	hasRoom?(person: boolean): boolean;
 	/** A free recruit may fetch the cases here once the Boss has begun. Elsewhere the crew has parts of its own. */
 	readonly crewFetches?: boolean;
+	/** How far from the Boss they go for that just now. Anywhere when missing. */
+	fetchesWithin?(): number | undefined;
 	/** Where the next case is about to land. */
 	arriving?(): Spot | undefined;
 	/** A shutter that is stuck, and where to stand to free it. */
@@ -89,6 +98,8 @@ export interface Scenario {
 	finale?(over: () => void): void;
 	/** Everybody went down, for the first time. Where they begin again, and everything else is put back by then. */
 	secondChance?(): Comeback | undefined;
+	/** Somebody was carried to the car. True when they are on their feet again right there, and stay in it. */
+	tends?(fighterId: string): boolean;
 	/** What is left of it afterwards. */
 	aftermath?(): Aftermath;
 	/** Why the job is lost, once it is. */
@@ -127,10 +138,16 @@ export interface Rival {
 	readonly jacket?: Color3;
 	/** Less than usual for someone who isn't here to fight. */
 	readonly health?: number;
+	/** As good as somebody with a file, instead of one of a kind. */
+	readonly skills?: Skills;
 	/** Where they carry what they take. Without one they only defend their post. */
 	readonly van?: Spot;
 	/** They have a body now, and are where they belong. */
 	readonly ready?: (id: string) => void;
+}
+
+function armsOf(gun: GunId): Loadout {
+	return { gun, rounds: GUNS[gun].magazine * BROUGHT, policy: "will" };
 }
 
 interface Moving {
@@ -264,7 +281,7 @@ export class Scene {
 	/** Returns their ids. Their bodies take a moment longer. */
 	public hire(rivals: ReadonlyArray<Rival>): Array<string> {
 		const hired = new Array<string>();
-		for (const { name, weapon, at, walksTo, jacket, health, van, ready } of rivals) {
+		for (const { name, weapon, at, walksTo, jacket, health, skills, van, ready } of rivals) {
 			const id = `${this.hires}:${this.rivals.size()}`;
 			this.rivals.push(id);
 			hired.push(id);
@@ -279,6 +296,9 @@ export class Scene {
 					owner: 0,
 					slot: this.rivals.size(),
 					weapon,
+					stats: skills !== undefined ? skilledStats(skills) : undefined,
+					themselves: skills !== undefined,
+					arms: skills?.gun !== undefined ? armsOf(skills.gun) : undefined,
 					jacket: jacket ?? GREY,
 					at: post,
 					post,
@@ -286,7 +306,7 @@ export class Scene {
 					patience: this.easy ? EASY_PATIENCE : 1,
 					// Whoever is nearest on the first job teaches the guard.
 					teaches: this.tutorial,
-					tough: !this.easy && this.holds() >= TOUGH_FROM,
+					tough: !this.easy && (skills !== undefined || this.holds() >= TOUGH_FROM),
 				},
 				{
 					rescueAt: van !== undefined ? this.world(van) : post,

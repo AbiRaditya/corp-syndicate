@@ -3,7 +3,8 @@
 import { fall } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
 import { applyOutcome, Report } from "shared/family/operations";
-import { afterCaught, Night } from "shared/night/night";
+import { Clipping, plainClipping } from "shared/jobs/deeds";
+import { afterCaught, DoneStop, Night } from "shared/night/night";
 import { RIVALS } from "shared/night/rivals";
 import { STOPS } from "shared/night/stops";
 import { Goods } from "shared/raid/raidRules";
@@ -25,6 +26,15 @@ export interface NightReport extends Report {
 /** Listed minutes only decide what the businesses made meanwhile. */
 const MINUTES_A_STOP = 2;
 const MINUTES_A_RAID = 4;
+
+/** The Ledger has room for one thing, and the last one is the news. */
+function clippingOf(worked: ReadonlyArray<DoneStop>, won: boolean, hurt: boolean): Clipping {
+	for (let index = worked.size() - 1; index >= 0; index--) {
+		const clipping = worked[index].aftermath?.clipping;
+		if (won && clipping !== undefined) return clipping;
+	}
+	return plainClipping(won, hurt);
+}
 
 /** Books it all and clears the night away. Returns undefined when it had been booked already. */
 export function bookNight(
@@ -76,6 +86,7 @@ export function bookNight(
 	return {
 		...report,
 		rival: RIVALS[rival].title,
+		clipping: clippingOf(worked, won, out.size() + lost.size() > 0),
 		ending,
 		raided,
 		beaten,

@@ -130,6 +130,18 @@ describe("Coming home from a night", () => {
 		expect(state.cleared[two.stop] === undefined).toBe(true);
 	});
 
+	it("keeps the last thing the paper had to say, and only if it went well", () => {
+		const state = family();
+		const clipping = (headline: string) => ({ clipping: { headline, text: "b" } });
+		const night = out(state);
+		stop(night, { ...fine, aftermath: clipping("FIRST") });
+		stop(night, { ...fine, aftermath: clipping("SECOND") });
+		expect(bookNight(state, night, "home", quiet, new Rng(1))!.clipping!.headline).toBe("SECOND");
+		const again = out(state, "night:2");
+		stop(again, { ...fine, aftermath: clipping("THIRD") });
+		expect(bookNight(state, again, "caught", quiet, new Rng(1))!.clipping!.headline === "THIRD").toBe(false);
+	});
+
 	it("opens in a save that has never heard of nights", () => {
 		const state = family();
 		(state as Partial<FamilyState>).rivals = undefined;

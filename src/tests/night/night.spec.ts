@@ -3,12 +3,15 @@ import {
 	ableCrew,
 	afterCaught,
 	beginNight,
+	comeBack,
 	dropOut,
 	endStop,
 	Night,
 	offersFor,
 	rivalLock,
+	seenNight,
 	setOut,
+	spareAll,
 	startRaid,
 	stepBack,
 	StopEnd,
@@ -160,6 +163,52 @@ describe("The people along for the night", () => {
 		expect(on.now).toBe(undefined);
 		setOut(on, 1);
 		expect(dropOut(on)).toBe(false);
+	});
+});
+
+describe("Coming back to a night", () => {
+	it("changes nothing for whoever left while choosing, however often", () => {
+		const on = night(6);
+		for (let i = 0; i < 5; i++) expect(comeBack(on)).toBe("on");
+		expect(on.drops).toBe(0);
+	});
+
+	it("stands before the same stop once, and is caught the second time, with nobody lost for it", () => {
+		const on = night(6);
+		const before = on.offers;
+		const first = setOut(on, 1);
+		expect(comeBack(on)).toBe("again");
+		expect(on.offers).toEqual(before);
+		expect(setOut(on, 1)).toEqual(first);
+		expect(comeBack(on)).toBe("caught");
+		expect(on.phase).toBe("choose");
+		expect(on.lost).toEqual([]);
+	});
+
+	it("counts a raid like a stop, and may start it again", () => {
+		const on = night(6);
+		play(on);
+		startRaid(on);
+		expect(comeBack(on)).toBe("again");
+		expect(startRaid(on)).toBe(true);
+	});
+
+	it("only hurts people in the very first stop", () => {
+		const ending = spareAll({ ...fine, saved: [1], left: [1, 2] });
+		expect(ending.left).toEqual([]);
+		expect(ending.saved).toEqual([1, 2]);
+	});
+
+	it("tells a screen nothing about what is going to happen", () => {
+		const on = night(6);
+		setOut(on, 1);
+		on.notes.rescuers.push(1);
+		const seen = seenNight(on);
+		for (const each of [seen.now!, ...seen.offers]) expect(each.seed + each.twist).toBe(0);
+		expect(seen.seed).toBe(0);
+		expect(seen.notes.rescuers).toEqual([]);
+		expect(seen.offers.map((each) => each.take)).toEqual(on.offers.map((each) => each.take));
+		expect(on.offers[0].seed > 0).toBe(true);
 	});
 });
 

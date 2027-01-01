@@ -14,12 +14,15 @@ import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { Guard } from "server/watch/Guard";
 import { Watch } from "server/watch/Watch";
+import { drawCar } from "server/world/Dressing";
 import { buildLowLever, lightSwitch } from "server/world/JobProps";
 import { distance } from "shared/carry/carryRules";
 import { isUp } from "shared/combat/combatRules";
+import { Specialty } from "shared/family/familyTypes";
 import { Aftermath, mannerOf, QUIET, Tally } from "shared/jobs/deeds";
 import {
 	ALARMS,
+	ANSWERS,
 	BELL_AFTER,
 	BELL_LATEST,
 	BRANCH_SPEED,
@@ -27,6 +30,8 @@ import {
 	CRANE_WALK,
 	DARK,
 	DOCK,
+	DOCK_GATE,
+	DRIVES_IN,
 	FOREMAN,
 	FUSE,
 	GATEKEEPER,
@@ -37,6 +42,7 @@ import {
 	LINE_SPEED,
 	OVER_THE_RAILING,
 	OVERALLS,
+	SECOND_BOOT,
 	Share,
 	shareOf,
 	Surprise,
@@ -67,6 +73,17 @@ const Workspace = game.GetService("Workspace");
 
 type Stage = "in" | "up" | "lever" | "crane" | "follow" | "stuck" | "grab" | "out";
 
+interface Errand {
+	readonly who: Body;
+	readonly to: High;
+	readonly seconds: number;
+	readonly does: () => void;
+	since?: number;
+}
+const ERRAND_REACH = 10;
+const CAR_SPEED = 22;
+const OWN_COLOR = Color3.fromRGB(96, 34, 40);
+
 const LANDINGS: ReadonlyArray<Landing> = ["dock", "canteen", "coal"];
 const SIGNS: Record<Landing, string> = { dock: "DOCK", canteen: "CANTEEN", coal: "COAL" };
 const THROW: Record<Landing, string> = {
@@ -94,6 +111,8 @@ const STANDS_BY = 30;
 const BACK_AT_THE_GATE: Comeback = { at: { x: -23, z: -50 }, facing: { x: 0, z: -1 } };
 /** The line stops when the case is this far along its branch. */
 const STOPS_AFTER = 1.6;
+/** With somebody who sees him count, and puts him off. */
+const STOPS_LATER = 3.4;
 
 function endOf(landing: Landing): Spot {
 	const way = BRANCHES[landing];
@@ -126,6 +145,11 @@ export class SteelJob extends StagedJob<Stage> {
 	private leg = 0;
 	private legUntil: number | undefined;
 	private gave = false;
+	private car: Model | undefined;
+	private boot = CAR_BOOT;
+	private caseId: number | undefined;
+	/** Somebody from the crew on their way to do what they are good at. */
+	private errand: Errand | undefined;
 
 	constructor(scene: Scene) {
 		super(scene, STEELWORKS);
@@ -179,7 +203,7 @@ export class SteelJob extends StagedJob<Stage> {
 			chores: (boss, here) => this.hookFor(here) ?? this.valveFor(boss),
 			step: () => this.offerShare(),
 		},
-		out: { task: "Get in and drive off", goal: { at: CAR_BOOT, label: "Car" } },
+		out: { task: "Get in and drive off", goal: () => ({ at: this.boot, label: "Car" }) },
 	};
 
 	// ── Setting it up ──────────────────────────────────────────────────────
@@ -195,6 +219,12 @@ export class SteelJob extends StagedJob<Stage> {
 			this.levers.set(landing, buildLowLever(SIGNS[landing], scene.place({ x, z }, y), level));
 		}
 		VENTS.forEach((vent, index) => this.steam.push(new Steam(scene, vent, level, 5.5, 4 + index * 2.2)));
+		const at = scene.place(DRIVES_IN[0], 0.05);
+		const car = drawCar(CFrame.lookAt(at, at.sub(Vector3.xAxis)), OWN_COLOR);
+		// It is drawn with its nose behind it, and drives the other way.
+		car.WorldPivot = CFrame.lookAt(at, at.add(Vector3.xAxis));
+		car.Parent = level;
+		this.car = car;
 		this.leak = new Steam(scene, LEAK, level, LEAK_EVERY, 0);
 		this.hook = new Hook(scene, HOOK.from, HOOK.to, level);
 		this.dee = new Actor(
@@ -371,7 +401,7 @@ export class SteelJob extends StagedJob<Stage> {
 	private dropCase(at: Spot): void {
 		this.held?.Destroy();
 		this.held = undefined;
-		this.scene.putCase(at, CAR_BOOT, "the payroll");
+		this.caseId = this.scene.putCase(at, this.boot, "the payroll");
 		this.go("grab");
 	}
 
@@ -465,7 +495,12 @@ export class SteelJob extends StagedJob<Stage> {
 		scene.send(this.case!, BRANCHES[landing], BRANCH_SPEED, { arrived: () => this.land() });
 		if (!this.chosen) scene.say(FOREMAN.name, "Dock, as always. Like a clock.");
 		this.go("follow");
-		if (this.surprise === "siren") this.after(STOPS_AFTER, () => this.stop());
+		if (this.surprise === "siren") {
+			const lookout = scene.crew().find((body) => this.is(body, "lookout") && isUp(body.fighter));
+			if (lookout !== undefined)
+				scene.say(lookout.setup.name, "He's counting the hooks, Boss. He's getting to ours!");
+			this.after(lookout !== undefined ? STOPS_LATER : STOPS_AFTER, () => this.stop());
+		}
 		if (this.surprise === "steam") this.after(STOPS_AFTER, () => this.spring());
 	}
 
@@ -506,7 +541,7 @@ export class SteelJob extends StagedJob<Stage> {
 		const { scene, landing } = this;
 		this.case?.Destroy();
 		this.case = undefined;
-		scene.putCase(endOf(landing), CAR_BOOT, "the payroll");
+		this.caseId = scene.putCase(endOf(landing), this.boot, "the payroll");
 		if (landing === "dock") {
 			scene.say(DOCK[0].name, "That's... hey. HEY! Who are you?");
 			this.raiseAlarm("they were waiting for it");
@@ -522,12 +557,95 @@ export class SteelJob extends StagedJob<Stage> {
 		return { key: "hook", label: "Send the hook", seconds: 0.3, done: () => this.hook!.send() };
 	}
 
+	// ── What the crew is good at ───────────────────────────────────────────
+
+	private is(recruit: Body, specialty: Specialty): boolean {
+		return this.scene.on.families.recruitOf(this.scene.family, recruit.setup.id)?.specialty === specialty;
+	}
+
+	public pointed(recruit: Body, at: Spot): string | undefined {
+		const { scene } = this;
+		const go = (to: High, seconds: number, does: () => void, answer: string): string => {
+			const { x, z } = scene.world(to);
+			scene.on.crew.goHold(recruit.setup.id, { x, z }, to.y ?? 0);
+			this.errand = { who: recruit, to, seconds, does };
+			return answer;
+		};
+		if (this.is(recruit, "driver") && this.boot === CAR_BOOT && scene.near(at, DOCK_GATE, ERRAND_REACH))
+			return go(CAR_BOOT, 1, () => this.bringCar(), ANSWERS.driver);
+		if (this.is(recruit, "fixer") && scene.near(at, BREAKER, ERRAND_REACH))
+			return go(BREAKER, 1.5, () => this.beat === "stuck" && this.restart(), ANSWERS.fixer);
+		if (this.is(recruit, "enforcer") && scene.near(at, HOOK.lever, ERRAND_REACH))
+			return go(HOOK.lever, 0.5, () => this.minding.add(recruit.setup.id), ANSWERS.enforcer);
+		return undefined;
+	}
+	/** Whoever stays at the lever of the hook, and sends it when it pays. */
+	private readonly minding = new Set<string>();
+
+	private runErrand(): void {
+		const { errand } = this;
+		if (errand === undefined) return;
+		if (!isUp(errand.who.fighter)) {
+			this.errand = undefined;
+			return;
+		}
+		if (!this.isAt(errand.who, errand.to, 5)) return;
+		errand.since ??= this.scene.now();
+		if (this.scene.now() - errand.since < errand.seconds) return;
+		this.errand = undefined;
+		errand.does();
+	}
+
+	/** Round the corner and in by the dock gate. Everybody carries the case there from now on. */
+	private bringCar(): void {
+		const { scene, car } = this;
+		if (car === undefined) return;
+		const solid = this.level?.FindFirstChild("Car");
+		if (solid?.IsA("BasePart") === true) solid.CanCollide = false;
+		const way = DRIVES_IN.map(({ x, z }) => new Vector3(x, 0.05, z));
+		scene.send(car, way, CAR_SPEED, {
+			arrived: () => {
+				if (solid?.IsA("BasePart") === true) {
+					const stop = DRIVES_IN[DRIVES_IN.size() - 1];
+					solid.CFrame = new CFrame(scene.place(stop, 2.5)).mul(CFrame.Angles(0, math.pi / 2, 0));
+					solid.CanCollide = true;
+				}
+				this.boot = SECOND_BOOT;
+				if (this.caseId !== undefined) scene.on.carry.aim(this.caseId, scene.world(SECOND_BOOT));
+				scene.say("At the dock gate", "Trunk's open, Boss!");
+			},
+		});
+	}
+
+	private mindHook(): void {
+		if (this.minding.size() === 0 || !this.isLoud() || this.hook?.isReady() !== true) return;
+		const { scene } = this;
+		const there = [...this.minding].some((id) => {
+			const body = scene.on.fighters.get(id);
+			return body !== undefined && isUp(body.fighter) && this.isAt(body, HOOK.lever, 6);
+		});
+		if (!there) return;
+		const inTheWay = (body: Body) => {
+			const { x, z } = scene.spotOf(body);
+			return math.abs(x - HOOK.from.x) < 5 && z > HOOK.from.z && z < HOOK.to.z && isUp(body.fighter);
+		};
+		const boss = scene.boss();
+		const ours = (boss !== undefined && inTheWay(boss)) || scene.crew().some((body) => inTheWay(body));
+		const theirs = scene.rivals.some((id) => {
+			const body = scene.on.fighters.get(id);
+			return body !== undefined && inTheWay(body);
+		});
+		if (theirs && !ours) this.hook.send();
+	}
+
 	// ── While it runs ──────────────────────────────────────────────────────
 
 	public step(): void {
 		super.step();
 		this.dee?.step();
 		this.watchTheClock();
+		this.runErrand();
+		this.mindHook();
 		this.hook?.step();
 		// The dock only steams while somebody is there to see it.
 		if (this.isLoud()) for (const vent of this.steam) vent.step();
@@ -548,7 +666,7 @@ export class SteelJob extends StagedJob<Stage> {
 	}
 
 	public exit(): Spot {
-		return CAR_BOOT;
+		return this.boot;
 	}
 
 	protected putBack(): void {
@@ -581,7 +699,7 @@ export class SteelJob extends StagedJob<Stage> {
 			over();
 			return;
 		}
-		const car = scene.place(CAR_BOOT);
+		const car = scene.place(this.boot);
 		scene.on.cinematics.play(
 			"payroll getaway",
 			{ player: scene.family.player },

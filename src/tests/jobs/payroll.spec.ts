@@ -8,6 +8,7 @@ import {
 	clippingOf,
 	CRANE_WALK,
 	DOCK,
+	DRIVES_IN,
 	FOREMAN,
 	FUSE,
 	GATEKEEPER,
@@ -18,6 +19,7 @@ import {
 	LINE_SPEED,
 	OVER_THE_RAILING,
 	OVERALLS,
+	SECOND_BOOT,
 	shareOf,
 	SURPRISES,
 	VALVE,
@@ -74,6 +76,22 @@ describe("Payroll Run", () => {
 		if (!walk.canReach(VALVE)) throw "nobody gets to the valve";
 		if (!walk.canReach(OVER_THE_RAILING)) throw "nobody gets to what fell over the railing";
 		for (const { at } of CRANE_WALK) if (!walk.canReach(at)) throw `Crane cannot stop at ${at.x}, ${at.z}`;
+	});
+
+	it("has room for the car to come in by the dock gate", () => {
+		for (let i = 1; i < DRIVES_IN.size(); i++) {
+			const [a, b] = [DRIVES_IN[i - 1], DRIVES_IN[i]];
+			const leg = new Vector3(b.x - a.x, 0, b.z - a.z);
+			for (let step = 0; step <= leg.Magnitude; step++) {
+				const { X, Z } = new Vector3(a.x, 0, a.z).add(leg.Unit.mul(step));
+				const hit = solids.find(
+					({ name, x0, x1, z0, z1, y0, y1 }) =>
+						name !== "Car" && y1 > 1 && y0 < 5 && X > x0 - 4 && X < x1 + 4 && Z > z0 - 4 && Z < z1 + 4,
+				);
+				if (hit !== undefined) throw `the car hits ${hit.name} at ${X}, ${Z}`;
+			}
+		}
+		expect(walk.canReach(SECOND_BOOT)).toBe(true);
 	});
 
 	it("sends the case over everybody's heads, and through no wall without a slot", () => {

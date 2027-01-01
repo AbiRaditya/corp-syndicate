@@ -119,7 +119,7 @@ p.box("TruckNorth", "metal", [106, 116], [-164, -140], [0, 10], { unseen: true }
 p.box("TruckSouth", "metal", [106, 116], [-122, -98], [0, 10], { unseen: true });
 p.box("DockCrates", "metal", [66, 76], [-158, -150], [0, 5]);
 p.box("DockCoils", "metal", [88, 98], [-92, -84], [0, 5]);
-p.box("ForemansCar", "car", [106, 114], [-72, -55], [0, 5]);
+p.box("ForemansCar", "car", [106, 114], [-72, -55], [0, 5], { unseen: true });
 /** For another job. */
 p.box("VaultHouse", "concrete", [54, 128], [-248, -174], [0, 20]);
 p.box("SlagHeap", "concrete", [-128, 52], [-248, -200], [0, 20]);

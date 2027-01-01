@@ -148,6 +148,24 @@ export const FUSE: Gadget = {
 	says: ["Every night. Every single night.", "I'll just... put this back."],
 };
 
+/** A driver can bring the car into the dock yard. This way, nose first, and then it stands here. */
+export const DRIVES_IN: ReadonlyArray<Spot> = [
+	{ x: 105, z: -16 },
+	{ x: 116, z: -16 },
+	{ x: 118, z: -26 },
+	{ x: 82, z: -28 },
+	{ x: 82, z: -46 },
+	{ x: 82, z: -60 },
+];
+export const SECOND_BOOT: Spot = { x: 82, z: -47 };
+export const DOCK_GATE: Spot = { x: 82, z: -42 };
+/** What each of them answers when they are sent to the right spot. */
+export const ANSWERS = {
+	driver: "I'll bring her round to the dock.",
+	fixer: "Give me a second with the wires.",
+	enforcer: "I've always wanted to push that lever.",
+} as const;
+
 /** Three valves along the wall of the hall, and the hook that runs past them. */
 export const VENTS: ReadonlyArray<{ readonly at: High; readonly way: Spot; readonly reach: number }> = [
 	{ at: { x: 53, z: -146 }, way: { x: 1, z: 0 }, reach: 20 },

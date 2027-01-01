@@ -55,10 +55,10 @@ describe("The Crown, all of it", () => {
 	it("has both cars, the coat and the staff door where one can stand", () => {
 		const walk = new Walk(bounds, solids, [STAFF_DOOR, SHAFT]).from(CROWN_PLACE.start);
 		for (const spot of [
-			CROWN_PLACE.car.boot,
+			CROWN_PLACE.car.trunk,
 			CROWN_PLACE.clothes!.at,
 			BY_THE_STAFF_DOOR,
-			CROWN_PLACE.secondCar.boot,
+			CROWN_PLACE.secondCar.trunk,
 		])
 			if (!walk.canReach(spot)) throw `nobody gets to ${spot.x}, ${spot.z}`;
 		expect(walk.wayOut()).toBe(undefined);

@@ -43,8 +43,8 @@ export const RIVALS: Record<RivalId, RivalInfo> = {
 		guards: 4,
 		prizes: [
 			{ id: "box", title: "The cash box", kind: "cash", amount: 400 },
-			{ id: "drawer", title: "The fines drawer", kind: "cash", amount: 250 },
-			{ id: "trunk", title: "What fell out of a trunk", kind: "cash", amount: 250 },
+			{ id: "drawer", title: "The fines", kind: "cash", amount: 250 },
+			{ id: "trunk", title: "The shoe box", kind: "cash", amount: 350 },
 			{ id: "parts", title: "Engine parts", kind: "crate", amount: 1 },
 			{ id: "radios", title: "Car radios", kind: "crate", amount: 1 },
 		],
@@ -70,7 +70,7 @@ export const RIVALS: Record<RivalId, RivalInfo> = {
 		prizes: [
 			{ id: "till", title: "The booth's till", kind: "cash", amount: 300 },
 			{ id: "case", title: "Nico's case", kind: "cash", amount: 650 },
-			{ id: "trunk", title: "The trunk on the lift", kind: "cash", amount: 450 },
+			{ id: "trunk", title: "The bag from the trunk", kind: "cash", amount: 450 },
 			{ id: "tyres", title: "New tires", kind: "crate", amount: 1 },
 			{ id: "tools", title: "The good tools", kind: "crate", amount: 1 },
 		],

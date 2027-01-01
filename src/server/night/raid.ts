@@ -132,10 +132,14 @@ export abstract class NightRaid implements Scenario {
 
 	public onStage(): void {
 		const { plan, rival, scene, site } = this;
-		scene.say("What you know", site.brief);
+		// Somebody who does this for the first time is told. Everybody else has a look, or a plan.
+		const knows = plan.first || this.has("plan");
+		if (knows) scene.say("What you know", site.brief);
 		// Whoever found something on the way hears what it is good for, right where it is.
 		plan.tricks.forEach((trick, index) => {
-			this.after((index + 1.4) * LINE_SECONDS, () => scene.say(TRICKS[trick].title, `${rival.soft[trick]}.`));
+			this.after((index + (knows ? 1.4 : 0.2)) * LINE_SECONDS, () =>
+				scene.say(TRICKS[trick].title, `${rival.soft[trick]}.`),
+			);
 		});
 	}
 
@@ -156,7 +160,7 @@ export abstract class NightRaid implements Scenario {
 		const prize = this.rival.prizes.find((each) => each.id === id)!;
 		const world = { ...scene.world(at), y: at.y };
 		const pile = { place: "safe", kind: prize.kind, amount: prize.amount } as const;
-		const item = scene.on.carry.put(scene.site, pile, world, scene.world(site.car.boot), prize.title.lower());
+		const item = scene.on.carry.put(scene.site, pile, world, scene.world(site.car.trunk), prize.title.lower());
 		scene.on.carry.allow(scene.site, scene.family.team);
 		this.there.set(item, prize);
 		return item;
@@ -234,7 +238,7 @@ export abstract class NightRaid implements Scenario {
 
 	public exit(): Spot {
 		const boss = this.scene.boss();
-		return boss !== undefined ? this.cars.boot(this.scene.spotOf(boss)) : this.site.car.boot;
+		return boss !== undefined ? this.cars.trunk(this.scene.spotOf(boss)) : this.site.car.trunk;
 	}
 
 	public fetchesWithin(): number | undefined {

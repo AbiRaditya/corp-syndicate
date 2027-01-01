@@ -298,6 +298,8 @@ export function myBalance(): { cash: number; crates: number } {
 export interface LootView extends LootOption {
 	readonly amount: number;
 	readonly title: string;
+	/** Of the thing itself, on whatever floor it lies. */
+	readonly height: number;
 }
 
 /** The loot in the raid this player is in. */
@@ -314,6 +316,7 @@ export function raidLoot(): Array<LootView> {
 			amount: instance.GetAttribute(LootAttribute.Amount) as number,
 			title: instance.GetAttribute(LootAttribute.Title) as string,
 			position: flat((instance as BasePart).Position),
+			height: (instance as BasePart).Position.Y,
 		});
 	}
 	return out;

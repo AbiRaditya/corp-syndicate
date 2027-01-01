@@ -193,15 +193,15 @@ export const CROWN_PLACE: RaidSite = {
 	start: { x: 44, z: -14 },
 	facing: { x: -0.7, z: -0.7 },
 	// The solid one that stands in the street already.
-	car: { at: { x: 65, z: -13.5 }, ahead: { x: 1, z: 0 }, boot: { x: 52, z: -14 } },
-	secondCar: { at: { x: 66, z: -82 }, ahead: { x: -1, z: 0 }, boot: { x: 74.5, z: -82 } },
+	car: { at: { x: 65, z: -13.5 }, ahead: { x: 1, z: 0 }, trunk: { x: 52, z: -14 } },
+	secondCar: { at: { x: 66, z: -82 }, ahead: { x: -1, z: 0 }, trunk: { x: 74.5, z: -82 } },
 	brief: "Till by the barrier. His case is upstairs, and so is a car he had parked on the lift. Ask yourself why.",
 	unseen: { x: -56, z: -142 },
 	farEnd: { x: -60, z: -140 },
 	lies: {
 		till: { x: -16, z: -40 },
 		[HIS_CASE]: { x: -9, y: DECK, z: -48.5 },
-		tyres: { x: 65, z: -142 },
+		tyres: { x: 60, z: -127 },
 		tools: { x: 5, z: -140.5 },
 	},
 	guards: GUARDS,

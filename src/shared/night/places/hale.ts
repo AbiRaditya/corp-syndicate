@@ -33,7 +33,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: OLD_HALE,
 		weapon: "crowbar",
 		jacket: [96, 70, 58],
-		skills: { level: 3, trait: "greedy", specialty: "enforcer", garment: "padded" },
+		skills: { level: 4, trait: "greedy", specialty: "enforcer", garment: "padded" },
 		round: [
 			{ x: -66, z: -41, stays: 6, looksAt: { x: -66, z: -33 } },
 			{ x: -52, z: -54, stays: 9, looksAt: { x: -36, z: -40 } },
@@ -48,7 +48,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: "Knuckles",
 		weapon: "knuckles",
 		jacket: [70, 74, 84],
-		skills: { level: 3, trait: "hothead", specialty: "enforcer" },
+		skills: { level: 4, trait: "hothead", specialty: "enforcer", garment: "vest" },
 		round: [
 			{ x: -36, z: -60, stays: 4, looksAt: { x: -60, z: -58 } },
 			{ x: -44, z: -100, stays: 3, looksAt: { x: -32, z: -100 } },
@@ -65,7 +65,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: STRETCH,
 		weapon: "crowbar",
 		jacket: [92, 104, 84],
-		skills: { level: 2, trait: "chatterbox", specialty: "lookout" },
+		skills: { level: 3, trait: "chatterbox", specialty: "lookout", garment: "padded" },
 		round: [
 			{ x: -32, z: -120, stays: 6, looksAt: { x: -60, z: -120 } },
 			{ x: -26, z: -134, stays: 5, looksAt: { x: -36, z: -140 } },
@@ -80,7 +80,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		name: "Aunt Pearl",
 		weapon: "bat",
 		jacket: [128, 62, 84],
-		skills: { level: 3, trait: "loner", specialty: "lookout" },
+		skills: { level: 4, trait: "loner", specialty: "lookout", garment: "padded" },
 		round: [
 			{ x: -77, z: -62, stays: 4, looksAt: { x: -100, z: -60 } },
 			{ x: -105, z: -62, stays: 3, looksAt: { x: -120, z: -40 } },
@@ -160,8 +160,8 @@ export const HALE: RaidSite = {
 	place: HALE_YARD,
 	start: { x: -74, z: -16 },
 	facing: { x: 0, z: -1 },
-	car: { at: { x: -91, z: -15.5 }, ahead: { x: -1, z: 0 }, boot: { x: -82, z: -15.5 } },
-	secondCar: { at: { x: -36, z: -150 }, ahead: { x: -1, z: 0 }, boot: { x: -27, z: -150 } },
+	car: { at: { x: -91, z: -15.5 }, ahead: { x: -1, z: 0 }, trunk: { x: -82, z: -15.5 } },
+	secondCar: { at: { x: -36, z: -150 }, ahead: { x: -1, z: 0 }, trunk: { x: -27, z: -150 } },
 	brief: "Cash box in the office, fines in the workshop. And one of his cars has more in the trunk than a spare tire.",
 	unseen: { x: -36, z: -124 },
 	farEnd: { x: -120, z: -138 },

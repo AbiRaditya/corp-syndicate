@@ -50,5 +50,5 @@ export const TRICKS: Record<TrickId, TrickInfo> = {
 		from: ["double cross", "tow yard"],
 	},
 };
-/** The boot is full after this many. */
+/** The trunk is full after this many. */
 export const MOST_TRICKS = 3;

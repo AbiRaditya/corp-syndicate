@@ -28,7 +28,7 @@ interface SwitchProps {
 	readonly onPress: () => void;
 }
 
-function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
+export function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 	const { tap, compact } = useSizes();
 	const size = compact ? 32 : 44;
 	const middle = { anchor: new Vector2(0.5, 0.5), position: UDim2.fromScale(0.5, 0.5) };
@@ -158,8 +158,8 @@ export function NavBar() {
 							<Tab
 								key={title}
 								view={{ id, title }}
-								size={compact ? body - 1 : body + 1}
-								side={compact ? 9 : 17}
+								size={compact ? body - 3 : body + 1}
+								side={compact ? 6 : 17}
 								tall={compact ? 32 : 42}
 								on={place.tab === id || inside.includes(place.tab)}
 								onPress={() => start(id)}
@@ -183,13 +183,16 @@ export function NavBar() {
 						VerticalAlignment={Enum.VerticalAlignment.Center}
 					/>
 					{inOrder([
-						<Divider key="BeforeGear" />,
-						<Switch
-							key="Settings"
-							name="gear"
-							lit={place.tab === "settings"}
-							onPress={() => (place.tab === "settings" ? close() : goTo("settings"))}
-						/>,
+						// A phone has no room for it up here. There it is on the first page.
+						!compact && <Divider key="BeforeGear" />,
+						!compact && (
+							<Switch
+								key="Settings"
+								name="gear"
+								lit={place.tab === "settings"}
+								onPress={() => (place.tab === "settings" ? close() : goTo("settings"))}
+							/>
+						),
 						<Divider key="BeforeCash" />,
 						<Count key="Cash" text={money(cash)} />,
 						<Divider key="BeforeCrates" />,

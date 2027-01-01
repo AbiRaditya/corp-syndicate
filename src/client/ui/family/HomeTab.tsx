@@ -5,6 +5,7 @@ import { useDesk } from "client/ui/family/desk";
 import { Divider, Icon, Panel, Plaque, plaqueHeight, Rim } from "client/ui/family/enamel";
 import { HallPicture } from "client/ui/family/HallPicture";
 import { Button, Heading, Stack } from "client/ui/family/kit";
+import { Switch } from "client/ui/family/NavBar";
 import { useDeskArea } from "client/ui/family/Page";
 import { Face, picture } from "client/ui/family/portrait";
 import { ALERT, BRASS, ENAMEL, GAUGE, IVORY, PETROL, SAID, useSizes } from "client/ui/family/theme";
@@ -138,8 +139,8 @@ function ForTheBoss({ tall: room, wide }: { readonly tall: number; readonly wide
 
 /** Where the family is at home: the hall, whose it is, and what is being built. */
 function Hall() {
-	const { view } = useDesk();
-	const { compact, body, heading } = useSizes();
+	const { view, goTo } = useDesk();
+	const { compact, body, heading, tap } = useSizes();
 	const { state, saved } = view;
 	const tall = compact ? 32 : 48;
 	const edge = compact ? 10 : 24;
@@ -154,8 +155,20 @@ function Hall() {
 				BackgroundTransparency={1}
 				ZIndex={5}
 			>
-				<Plaque text={familyTitle(state)} size={heading + (compact ? 0 : 2)} />
+				<Plaque text={familyTitle(state)} size={heading + (compact ? 0 : 2)} fin={compact ? 12 : undefined} />
 			</frame>
+			{compact && (
+				<frame
+					key="Settings"
+					AnchorPoint={new Vector2(1, 0)}
+					Position={new UDim2(1, -6, 0, 6)}
+					Size={UDim2.fromOffset(tap, tap)}
+					BackgroundTransparency={1}
+					ZIndex={6}
+				>
+					<Switch name="gear" lit={false} ringed={true} onPress={() => goTo("settings")} />
+				</frame>
+			)}
 			<frame
 				key="Goal"
 				AnchorPoint={new Vector2(0.5, 1)}

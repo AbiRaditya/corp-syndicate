@@ -13,6 +13,8 @@ export type CarryAction = "pickup" | "deliver" | "none";
 export interface Point {
 	readonly x: number;
 	readonly z: number;
+	/** How high the floor is there. On the ground when that is missing. */
+	readonly y?: number;
 }
 
 export interface LootSetup {
@@ -42,6 +44,14 @@ export interface ActionResult {
 
 export function distance(a: Point, b: Point): number {
 	return math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
+}
+
+/** Floors are further apart than this, and steps are not. */
+const SAME_FLOOR = 6;
+
+/** Near enough to touch: close by, and not through a ceiling. */
+export function inReach(a: Point, b: Point, reach: number): boolean {
+	return distance(a, b) <= reach && math.abs((a.y ?? 0) - (b.y ?? 0)) < SAME_FLOOR;
 }
 
 function isFree(item: LootItem): boolean {
@@ -84,7 +94,7 @@ export class LootBoard {
 		const item = this.get(id);
 		if (item === undefined || !isFree(item) || this.carriedBy(carrier) !== undefined) return NOTHING;
 		if (item.team !== undefined && item.team !== team) return NOTHING;
-		if (distance(at, item.position) > PICKUP_REACH) return NOTHING;
+		if (!inReach(at, item.position, PICKUP_REACH)) return NOTHING;
 		item.state = "carried";
 		item.carrier = carrier;
 		return { action: "pickup", item };
@@ -92,7 +102,7 @@ export class LootBoard {
 
 	public deliver(carrier: string, at: Point, reach = VAN_REACH): ActionResult {
 		const held = this.carriedBy(carrier);
-		if (held === undefined || distance(at, held.van) > reach) return NOTHING;
+		if (held === undefined || !inReach(at, held.van, reach)) return NOTHING;
 		held.state = "delivered";
 		held.carrier = undefined;
 		held.position = held.van;

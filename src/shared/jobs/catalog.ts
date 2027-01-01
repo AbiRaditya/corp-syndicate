@@ -98,26 +98,14 @@ export const JOBS: Record<JobId, JobInfo> = {
 		caller: "A broker with two phones",
 		minutes: 4,
 		pay: { cash: 650, crates: 2 },
-		exit: "Your car on the parking deck",
+		exit: "Your car in the street",
 		helps: "lookout",
 		after: ["tow yard"],
 		versions: [
 			version(
-				"places",
-				"Trade places",
-				"One case for you, one for Nico on the deck across. Get yours to safety, take the lift over the wall and be at the toll counter before he has counted his coins.",
-				true,
-			),
-			version(
-				"down",
-				"Going down",
-				"Both cases are upstairs tonight. Put each on its own car lift, ride one down and turn the other round so they land together. Otherwise it comes out on Nico's side of the wall.",
-				true,
-			),
-			version(
-				"counter",
-				"Counteroffer",
-				"You have Nico's case and he has yours. Swap them at the ramp, grab both while he counts, or lose his down the return chute and let him go looking.",
+				"crown",
+				"Under the crown",
+				"One ledger, every name on Bell Street in it, and you're my only buyer. Top deck of the Crown Garage. Bring money. Or bring something that looks like it, I'm not your mother.",
 				true,
 			),
 		],
@@ -471,7 +459,7 @@ export function isJob(id: unknown): id is JobId {
 export const FIRST_TEST: Partial<Record<JobId, ReadonlyArray<string>>> = {
 	payroll: ["line"],
 	"tow yard": ["yard"],
-	"double cross": ["places", "down"],
+	"double cross": ["crown"],
 };
 
 /** `everything` is for testers who asked to see all of it. */

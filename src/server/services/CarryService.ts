@@ -3,7 +3,7 @@
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { partsOf, drawnSize, wear } from "server/world/Kit";
-import { ActionResult, distance, LootBoard, LootItem, LootKind, Point } from "shared/carry/carryRules";
+import { ActionResult, distance, inReach, LootBoard, LootItem, LootKind, Point } from "shared/carry/carryRules";
 import { PICKUP_REACH } from "shared/config/balance";
 import { Shutter } from "shared/crew/tasks";
 import { crateSpots } from "shared/defense/layout";
@@ -207,7 +207,10 @@ export class CarryService {
 			label: what,
 			seconds: person !== undefined ? body.stats.liftSeconds : body.stats.pickupSeconds,
 			done: () =>
-				this.apply(body, this.board.take(body.setup.id, item.id, this.fighters.pointOf(body), body.setup.team)),
+				this.apply(
+					body,
+					this.board.take(body.setup.id, item.id, this.fighters.standingAt(body), body.setup.team),
+				),
 		};
 	}
 
@@ -221,7 +224,7 @@ export class CarryService {
 	/** Put what they hold into the van, or bring a teammate to safety. */
 	public loadChore(body: Body): Chore | undefined {
 		const held = this.board.carriedBy(body.setup.id);
-		if (held === undefined || distance(this.fighters.pointOf(body), held.van) > body.stats.vanReach)
+		if (held === undefined || !inReach(this.fighters.standingAt(body), held.van, body.stats.vanReach))
 			return undefined;
 		const person = held.fighterId !== undefined;
 		return {
@@ -231,7 +234,10 @@ export class CarryService {
 			done: () => {
 				const hasRoom = this.watches.get(held.district)?.hasRoom;
 				if (hasRoom !== undefined && !hasRoom(person)) return;
-				this.apply(body, this.board.deliver(body.setup.id, this.fighters.pointOf(body), body.stats.vanReach));
+				this.apply(
+					body,
+					this.board.deliver(body.setup.id, this.fighters.standingAt(body), body.stats.vanReach),
+				);
 			},
 		};
 	}
@@ -282,7 +288,7 @@ export class CarryService {
 		if (item.state !== "home" && item.state !== "dropped") return false;
 		if (item.fighterId === body.setup.id || (item.team !== undefined && item.team !== body.setup.team))
 			return false;
-		return distance(this.fighters.pointOf(body), item.position) <= PICKUP_REACH;
+		return inReach(this.fighters.standingAt(body), item.position, PICKUP_REACH);
 	}
 
 	/** Where this one thing has to go now. */
@@ -298,7 +304,7 @@ export class CarryService {
 
 	/** An order, a choice or leaving: whatever is held is put down here. */
 	public forceDrop(body: Body): boolean {
-		const item = this.board.release(body.setup.id, this.fighters.pointOf(body));
+		const item = this.board.release(body.setup.id, this.fighters.standingAt(body));
 		if (item === undefined) return false;
 		this.show(item);
 		this.describeHands(body);
@@ -440,6 +446,7 @@ export class CarryService {
 			return;
 		}
 		part.Anchored = true;
-		part.CFrame = new CFrame(item.position.x, part.Size.Y / 2, item.position.z);
+		const { x, y = 0, z } = item.position;
+		part.CFrame = new CFrame(x, y + part.Size.Y / 2, z);
 	}
 }

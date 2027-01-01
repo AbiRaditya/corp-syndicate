@@ -1,0 +1,101 @@
+/** The car lift. Whoever stands on it goes along, and so does a case. The server holds people to it, so nobody falls through. */
+
+import { Scene } from "server/jobs/scene";
+import { Body } from "server/services/FighterService";
+import { box } from "server/world/JobProps";
+import { LIFT_SPEED } from "shared/jobs/cross";
+import { DECK, LIFT, LIFT_MIDDLE } from "shared/places/garage";
+import { isUp } from "shared/combat/combatRules";
+
+const HAZARD = Color3.fromRGB(224, 166, 44);
+const PLATE = Color3.fromRGB(104, 108, 116);
+const THICK = 0.6;
+const WIDE = LIFT.x1 - LIFT.x0 - 0.6;
+const LONG = LIFT.z1 - LIFT.z0 - 0.6;
+/** From the floor to the middle of a body. */
+const MIDDLE = 3.2;
+
+export class CarLift {
+	private readonly plate: Part;
+	private height = DECK;
+	private goal = DECK;
+	private riders = new Map<string, { readonly body: Body; readonly offset: Vector3 }>();
+	private arrived: (() => void) | undefined;
+
+	constructor(
+		private readonly scene: Scene,
+		level: Instance,
+	) {
+		this.plate = box(
+			"LiftPlate",
+			new Vector3(WIDE, THICK, LONG),
+			scene.place(LIFT_MIDDLE, DECK - THICK / 2),
+			{ color: PLATE, material: Enum.Material.DiamondPlate, solid: true },
+			level,
+		);
+		for (const z of [-1, 1]) {
+			const edge = box(
+				"LiftEdge",
+				new Vector3(WIDE, 0.1, 0.8),
+				this.plate.Position.add(new Vector3(0, THICK / 2, (z * (LONG - 0.8)) / 2)),
+				{ color: HAZARD },
+				this.plate,
+			);
+			edge.Anchored = false;
+			const weld = new Instance("WeldConstraint");
+			weld.Part0 = this.plate;
+			weld.Part1 = edge;
+			weld.Parent = edge;
+		}
+	}
+
+	public isMoving(): boolean {
+		return this.height !== this.goal;
+	}
+
+	public isUp(): boolean {
+		return this.height === DECK;
+	}
+
+	/** To the other floor. Everybody on the plate comes along. */
+	public send(arrived?: () => void): void {
+		if (this.isMoving()) return;
+		this.goal = this.height === DECK ? 0 : DECK;
+		this.arrived = arrived;
+		const { scene } = this;
+		const middle = this.plate.Position;
+		for (const id of scene.stage.people) {
+			const body = scene.on.fighters.get(id);
+			if (body === undefined || !isUp(body.fighter)) continue;
+			const offset = body.root.Position.sub(middle);
+			const over = offset.Y > 0 && offset.Y < MIDDLE + 3;
+			if (!over || math.abs(offset.X) > WIDE / 2 || math.abs(offset.Z) > LONG / 2) continue;
+			this.riders.set(id, { body, offset });
+			body.root.Anchored = true;
+		}
+	}
+
+	/** Every frame. */
+	public frame(seconds: number): void {
+		if (!this.isMoving()) return;
+		const way = math.sign(this.goal - this.height);
+		this.height += way * LIFT_SPEED * seconds;
+		if ((this.goal - this.height) * way <= 0) this.height = this.goal;
+		this.plate.Position = this.scene.place(LIFT_MIDDLE, this.height - THICK / 2 + (this.height === 0 ? 0.3 : 0));
+		for (const [, { body, offset }] of this.riders) {
+			if (body.root.Parent === undefined) continue;
+			const at = this.plate.Position.add(new Vector3(offset.X, MIDDLE + THICK / 2, offset.Z));
+			body.root.CFrame = body.root.CFrame.Rotation.add(at);
+		}
+		if (this.isMoving()) return;
+		this.letGo();
+		const { arrived } = this;
+		this.arrived = undefined;
+		arrived?.();
+	}
+
+	public letGo(): void {
+		for (const [, { body }] of this.riders) body.root.Anchored = false;
+		this.riders.clear();
+	}
+}

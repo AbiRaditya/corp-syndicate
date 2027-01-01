@@ -1142,6 +1142,9 @@ export class CrewService {
 		const out = new Array<LootOption>();
 		for (const item of this.carry.board.all()) {
 			if (item.district !== site || item.kind === "person" || item.team !== setup.team) continue;
+			// Nobody is sent to stand below something that lies a floor higher.
+			const floors = math.abs((item.position.y ?? 0) - (this.fighters.standingAt(member.body).y ?? 0));
+			if (item.state !== "carried" && floors > OTHER_FLOOR) continue;
 			out.push({ id: item.id, kind: item.kind as LootKind, position: item.position, state: item.state });
 		}
 		return out;

@@ -181,6 +181,10 @@ const SOUVENIRS: Partial<Record<JobId, Readonly<Record<string, Framed>>>> = {
 		hired: { text: "A broom with a bow on it", name: "Teddy's notice to Mr. Hale" },
 		left: { text: "Half a gate, signed by nobody", name: "property of Hale & Sons" },
 	},
+	"double cross": {
+		friend: { text: "Nico's second-best hat", name: "he says you've earned it" },
+		enemy: { text: "A sports section with a boot print", name: "Nico's, size eleven" },
+	},
 };
 
 /** Everything that hangs in the hall, newest last. The receipt keeps the best spot. */

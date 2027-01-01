@@ -23,6 +23,19 @@ describe("Carrying loot", () => {
 		expect(board.carriedBy("p7")?.id).toBe(1);
 	});
 
+	it("reaches nothing through a ceiling, and puts things down on the floor one stands on", () => {
+		const upstairs = { x: SAFE.x, z: SAFE.z, y: 18 };
+		expect(board.take("p7", 1, upstairs).action).toBe("none");
+		board.take("p7", 1, SAFE);
+		expect(board.release("p7", upstairs)?.position.y).toBe(18);
+		expect(board.take("p8", 1, SAFE).action).toBe("none");
+		// A step or a slope in between is no other floor.
+		expect(board.take("p8", 1, { ...upstairs, y: 14 }).action).toBe("pickup");
+		// The trunk is down in the street.
+		expect(board.deliver("p8", { ...VAN, y: 18 }).action).toBe("none");
+		expect(board.deliver("p8", VAN).action).toBe("deliver");
+	});
+
 	it("lets nobody take an item someone else is holding", () => {
 		board.take("p7", 1, SAFE);
 		expect(board.take("p8", 1, SAFE).action).toBe("none");

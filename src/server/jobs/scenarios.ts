@@ -1,14 +1,12 @@
 /** Which file plays which version of which job. */
 
+import { CrossJob } from "server/jobs/cross/deal";
 import { DoubleJob } from "server/jobs/chair/double";
 import { RollingJob } from "server/jobs/chair/rolling";
 import { WheelsJob } from "server/jobs/chair/wheels";
 import { CornerJob } from "server/jobs/benefit/corner";
 import { PurseJob } from "server/jobs/benefit/purse";
 import { RingJob } from "server/jobs/benefit/ring";
-import { CounterJob as OfferJob } from "server/jobs/cross/counter";
-import { DownJob } from "server/jobs/cross/down";
-import { PlacesJob } from "server/jobs/cross/places";
 import { MeterJob } from "server/jobs/fare/meter";
 import { ExtraJob } from "server/jobs/paid/extra";
 import { LiveJob } from "server/jobs/paid/live";
@@ -48,9 +46,7 @@ const MAKERS: Partial<Record<JobId, Record<string, Maker>>> = {
 		yard: (scene) => new TowJob(scene),
 	},
 	"double cross": {
-		places: (scene) => new PlacesJob(scene),
-		down: (scene) => new DownJob(scene),
-		counter: (scene) => new OfferJob(scene),
+		crown: (scene) => new CrossJob(scene),
 	},
 	"house cut": {
 		ring: (scene) => new RingJob(scene),

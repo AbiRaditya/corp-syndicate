@@ -25,6 +25,9 @@ import { homeSite, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
 import { FIGHTER_BODY, FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
 
+/** From the middle of a body down to the floor, and how high that has to be to count as another floor. */
+const FEET = 3.2;
+const UPSTAIRS = 4;
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const Workspace = game.GetService("Workspace");
@@ -356,6 +359,12 @@ export class FighterService {
 		return { x: body.root.Position.X, z: body.root.Position.Z };
 	}
 
+	/** The same, with the floor under them when that is not the ground. */
+	public standingAt(body: Body): Point {
+		const floor = body.root.Position.Y - FEET;
+		return floor > UPSTAIRS ? { ...this.pointOf(body), y: floor } : this.pointOf(body);
+	}
+
 	public setSprint(id: string, wants: boolean): void {
 		if (wants) this.wantsSprint.add(id);
 		else this.wantsSprint.delete(id);
@@ -508,7 +517,8 @@ export class FighterService {
 
 	/** Where somebody who is down can be reached. It stays put, however they roll. */
 	public restOf(body: Body): Point {
-		return body.rest ?? this.pointOf(body);
+		const { y } = this.standingAt(body);
+		return { ...(body.rest ?? this.pointOf(body)), y };
 	}
 
 	/**
@@ -618,7 +628,7 @@ export class FighterService {
 			return;
 		}
 		putInGroup(body.model, body.setup.isPlayer ? BOSS_GROUP : CREW_GROUP);
-		if (at !== undefined) this.place(id, at);
+		if (at !== undefined) this.place(id, at, at.y);
 		this.hold(body);
 	}
 

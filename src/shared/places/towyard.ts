@@ -87,7 +87,7 @@ export const STACKS: ReadonlyArray<Rect> = [
 	{ x0: -126, x1: -100, z0: -140, z1: -128 },
 	{ x0: -80, x1: -62, z0: -140, z1: -128 },
 ];
-for (const { x0, x1, z0, z1 } of STACKS) p.box("Wrecks", "metal", [x0, x1], [z0, z1], [0, 11]);
+for (const { x0, x1, z0, z1 } of STACKS) p.box("Wrecks", "metal", [x0, x1], [z0, z1], [0, 11], { unseen: true });
 p.box("CraneBase", "metal", [-94, -84], [-112, -102], [0, 8]);
 p.box("Crusher", "metal", [-30, -14], [-96, -72], [0, 9]);
 p.box("Pump", "metal", [-24, -20], [-46, -42], [0, 6]);

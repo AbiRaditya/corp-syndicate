@@ -86,8 +86,9 @@ export const HALE: GuardPlan = {
 	weapon: "crowbar",
 	health: 80,
 	round: [
-		{ x: -66, z: -41, stays: 9, looksAt: { x: -55, z: -43 } },
-		{ x: -54, z: -54, stays: 4, looksAt: { x: -40, z: -80 } },
+		// The radio first, then a look at the gate.
+		{ x: -66, z: -41, stays: 6, looksAt: { x: -66, z: -33 } },
+		{ x: -52, z: -54, stays: 9, looksAt: { x: -36, z: -40 } },
 	],
 };
 export const TOW_MEN: ReadonlyArray<GuardPlan> = [
@@ -96,9 +97,9 @@ export const TOW_MEN: ReadonlyArray<GuardPlan> = [
 		weapon: "fists",
 		round: [
 			{ x: -36, z: -60, stays: 4, looksAt: { x: -60, z: -58 } },
-			{ x: -64, z: -101, stays: 3 },
-			{ x: -90, z: -120, stays: 4, looksAt: { x: -112, z: -114 } },
-			{ x: -64, z: -101, stays: 1 },
+			{ x: -53, z: -100, stays: 3, looksAt: { x: -32, z: -100 } },
+			{ x: -57, z: -120, stays: 5, looksAt: { x: -30, z: -120 } },
+			{ x: -53, z: -100, stays: 1 },
 		],
 	},
 	{

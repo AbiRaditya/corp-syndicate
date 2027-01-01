@@ -46,6 +46,7 @@ import {
 import {
 	ARRIVE,
 	BOARDS,
+	CAR_AT,
 	FUEL,
 	HOME,
 	HUNTERS,
@@ -74,7 +75,7 @@ const TRUCK = Color3.fromRGB(38, 40, 46);
 const OTHER_TRUCK = Color3.fromRGB(44, 62, 92);
 const TOP_SPEED = 38;
 const INSIDE_FROM = -33;
-const LOOK_REACH = 9;
+const LOOK_REACH = 11;
 const LEVER_REACH = 4.5;
 const NEAR = 6;
 const PARKED = 12;
@@ -128,7 +129,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	protected readonly beats: Record<Stage, Beat> = {
 		in: {
-			task: "Get in: loose boards on the left, or the little door by the gate",
+			task: "Get in: loose boards, or the little door",
 			goal: () => ({ at: this.nearerWay(), label: "Way in" }),
 			from: { at: ARRIVE, facing: { x: 0, z: -1 } },
 			step: () => {
@@ -137,12 +138,12 @@ export class TowJob extends StagedJob<Stage> {
 			},
 		},
 		find: {
-			task: () => `Find Rosa's car. Hers has a brass horseshoe on the mirror (${this.looked.size()} of 3)`,
+			task: () => `Look for a horseshoe on the mirror (${this.looked.size()} of 3)`,
 			from: BY_THE_DOOR,
 			chores: (_, here) => this.lookInside(here) ?? this.alongTheWay(here),
 		},
 		lift: {
-			task: "Somebody put a wreck on her roof. Use the crane",
+			task: "A wreck on her roof. Use the crane",
 			goal: () => (this.magnet.isBusy() ? undefined : { at: LEVERS, label: "Crane" }),
 			chores: (_, here) => this.leverFor(here) ?? this.alongTheWay(here),
 		},
@@ -160,7 +161,7 @@ export class TowJob extends StagedJob<Stage> {
 					? "Get back in"
 					: this.ways.wound
 						? "Out through the workshop"
-						: "Ram the gate, or get out and wind up the shutter",
+						: "Ram the gate, or wind up the shutter",
 			goal: () => {
 				if (!this.car.isDriven()) return { at: this.car.where(), label: "Rosa's car" };
 				if (this.ways.wound) return { at: { x: -11, z: -120 }, label: "Shutter" };
@@ -369,7 +370,7 @@ export class TowJob extends StagedJob<Stage> {
 	private swing(where: Where): void {
 		const { scene, magnet } = this;
 		lightSwitch(this.levers.get(where)!, true);
-		scene.watch?.noise("hiss", LEVERS);
+		// They hear that crane every night.
 		if (this.apprentice === "left")
 			scene.say("Teddy", "You're not the Tuesday guy. ...I didn't see anything. I never do.");
 		magnet.lift(
@@ -395,9 +396,9 @@ export class TowJob extends StagedJob<Stage> {
 	}
 
 	private startTask(): string {
-		if (this.isDry()) return this.can ? "Pour it in" : "She's out of gas. Fill a can at the pump";
+		if (this.isDry()) return this.can ? "Pour it in" : "Out of gas. Fill a can at the pump";
 		if (this.keys) return "Get in. You have her keys";
-		return "Hot-wire her, or find her keys in the office";
+		return "Hot-wire her, or find her keys";
 	}
 
 	private startFor(boss: Body, here: Spot): Chore | undefined {
@@ -627,7 +628,7 @@ export class TowJob extends StagedJob<Stage> {
 	// ── What the job service asks ──────────────────────────────────────────
 
 	public exit(): Spot {
-		return this.beat === "home" ? HOME : ARRIVE;
+		return this.beat === "home" ? HOME : CAR_AT;
 	}
 
 	public exitReach(): number | undefined {

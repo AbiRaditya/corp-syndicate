@@ -5,7 +5,7 @@ import { useDesk, useKept } from "client/ui/family/desk";
 import type { BoardPage } from "client/ui/family/DistrictTab";
 import { Button, Heading, Kicker, Line, Rule, Tag, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
 import { StreetMap } from "client/ui/family/StreetMap";

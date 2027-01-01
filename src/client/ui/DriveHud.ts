@@ -1,24 +1,23 @@
-/** What a driver sees: pedals for thumbs, how fast and which way, and a way out when the car is stuck. */
+/** What a driver sees: how fast and which way, pedals for thumbs, and a way out when the car is stuck. */
 
-import { FADED, HEADING, isCompact, STRONG } from "client/ui/family/theme";
+import { BRASS, GAUGE, IVORY, STRONG } from "client/ui/family/theme";
 import { openScreen } from "client/ui/curtain";
-import { edged, outline, plate, Plate, round, words } from "client/ui/plates";
+import { isTouch, Stage } from "client/ui/field/Stage";
+import { BESIDE_DIAL, besideHealth } from "client/ui/field/Vitals";
+import { capsule, plate, Plate, words } from "client/ui/plates";
 import { DRIVE_CONTEXT, Pedal } from "shared/sim/driving";
 
-const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
-const UserInputService = game.GetService("UserInputService");
 
 /** Size, from the right and from the bottom, on a phone and on a tablet. */
 type Spot = readonly [number, number, number];
 const SPOTS: ReadonlyArray<readonly [Pedal, string, Spot, Spot]> = [
-	["Gas", "Gas", [86, 14, 12], [118, 40, 40]],
+	["Gas", "Gas", [84, 14, 12], [118, 40, 40]],
 	["Brake", "Brake", [70, 108, 12], [96, 172, 40]],
-	["Hand", "Hand\nbrake", [62, 74, 104], [82, 130, 172]],
-	["Horn", "Horn", [46, 14, 112], [60, 40, 186]],
-	["Lights", "Lights", [46, 14, 164], [60, 40, 256]],
+	["Hand", "Hand\nbrake", [64, 76, 104], [82, 130, 172]],
+	["Horn", "Horn", [48, 14, 106], [60, 40, 186]],
+	["Lights", "Lights", [48, 14, 162], [60, 40, 256]],
 ];
-
 export interface Reading {
 	readonly speed: number;
 	readonly backing: boolean;
@@ -31,53 +30,32 @@ export interface Reading {
 }
 
 export class DriveHud {
-	private readonly gui = new Instance("ScreenGui");
+	private readonly stage = new Stage("DriveHud");
 	private readonly pedals = new Map<Pedal, Plate>();
-	private readonly gauge = new Instance("Frame");
-	private readonly speed: TextLabel;
-	private readonly gear: TextLabel;
+	/** Beside health, where the weapon is on foot. */
+	private readonly plate = capsule(this.stage.frame, "Speed", false, 16);
+	private readonly number = words(this.plate, "Number", 34, GAUGE, IVORY);
+	private readonly line = words(this.plate, "Gear", 15, STRONG, BRASS);
 	private readonly recover: Plate;
 	private rolls = false;
 
 	constructor() {
-		this.gui.Name = "DriveHud";
-		this.gui.ResetOnSpawn = false;
-		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
-		this.gui.Enabled = false;
+		const { stage } = this;
+		stage.gui.Enabled = false;
 		for (const [pedal, text] of SPOTS) {
-			const each = plate(this.gui, pedal, text, 14);
+			const each = plate(stage.frame, pedal, text, 14);
 			each.button.AnchorPoint = new Vector2(1, 1);
-			round(each.button, new UDim(0.5, 0));
-			outline(each.button).Transparency = 0.45;
 			each.setMain(pedal === "Gas");
 			this.pedals.set(pedal, each);
 		}
-		this.recover = plate(this.gui, "Recover", "", 17);
+		this.recover = plate(stage.frame, "Recover", "", 18);
 		this.recover.setMain(true);
 		const { button } = this.recover;
 		button.AnchorPoint = new Vector2(0.5, 0.5);
-		button.Position = UDim2.fromScale(0.5, 0.3);
+		button.Position = UDim2.fromScale(0.5, 0.36);
 		button.Size = UDim2.fromOffset(250, 50);
 		button.Visible = false;
-		round(button, 4);
-
-		this.gauge.Size = UDim2.fromOffset(150, 44);
-		this.gauge.Name = "Speed";
-		this.gauge.BackgroundTransparency = 1;
-		this.gauge.Parent = this.gui;
-		this.speed = words(this.gauge, "Number", 46, HEADING);
-		this.speed.Size = UDim2.fromScale(0.45, 1);
-		this.gear = words(this.gauge, "Gear", 17, STRONG, FADED);
-		this.speed.TextXAlignment = Enum.TextXAlignment.Right;
-		this.gear.Position = UDim2.fromScale(0.52, 0);
-		this.gear.Size = UDim2.fromScale(0.6, 1);
-
-		edged(this.speed);
-		edged(this.gear);
-		this.layout();
-		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.layout());
-		UserInputService.GetPropertyChangedSignal("PreferredInput").Connect(() => this.layout());
-		this.gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
+		stage.onLayout(() => this.layout());
 		task.spawn(() => this.connect());
 	}
 
@@ -93,40 +71,46 @@ export class DriveHud {
 		press("Recover", this.recover.button);
 	}
 
-	private isTouch(): boolean {
-		return UserInputService.PreferredInput === Enum.PreferredInput.Touch;
-	}
-
 	private layout(): void {
-		const [small, touch] = [isCompact(this.gui.AbsoluteSize), this.isTouch()];
+		const { small } = this.stage;
+		const touch = isTouch();
 		for (const [pedal, , phone, tablet] of SPOTS) {
 			const { button } = this.pedals.get(pedal)!;
 			const [size, right, bottom] = small ? phone : tablet;
 			button.Size = UDim2.fromOffset(size, size);
 			button.Position = new UDim2(1, -right, 1, -bottom);
-			button.TextSize = pedal === "Horn" || pedal === "Lights" ? (small ? 12 : 15) : small ? 15 : 19;
+			button.TextSize = pedal === "Horn" || pedal === "Lights" ? (small ? 12 : 15) : small ? 15 : 20;
 			button.Visible = touch && !(this.rolls && pedal === "Gas");
 		}
-		// Where the health bar is on foot, so it covers nothing new.
-		this.gauge.AnchorPoint = small ? new Vector2(0, 0) : new Vector2(0.5, 1);
-		this.gauge.Position = small
-			? UDim2.fromOffset(GuiService.TopbarInset.Min.X + 8, 78)
-			: new UDim2(0.5, 0, 1, -14);
+		const { line, number, plate: holder } = this;
+		const { at, size } = besideHealth(this.stage);
+		holder.Position = at;
+		holder.Size = size;
+		const left = BESIDE_DIAL;
+		number.TextXAlignment = Enum.TextXAlignment.Center;
+		number.TextSize = small ? 22 : 34;
+		number.Position = UDim2.fromOffset(left, small ? 3 : 8);
+		number.Size = new UDim2(1, -left, 0, small ? 24 : 38);
+		line.TextXAlignment = Enum.TextXAlignment.Center;
+		line.TextSize = small ? 12 : 15;
+		line.Position = new UDim2(0, left, 1, small ? -18 : -30);
+		line.Size = new UDim2(1, -left, 0, small ? 14 : 20);
 		this.recover.button.Text = touch ? "Hold to get free" : "Hold R to get free";
 	}
 
 	/** Undefined when nobody drives. */
 	public show(reading: Reading | undefined): void {
-		openScreen(this.gui, reading !== undefined);
+		openScreen(this.stage.gui, reading !== undefined);
 		if (reading === undefined) return;
 		const { speed, backing, parked, rolls, stuck, gear } = reading;
-		const forward = gear !== undefined ? `Gear ${gear}` : "Forward";
 		if (rolls !== this.rolls) {
 			this.rolls = rolls;
 			this.layout();
 		}
-		this.speed.Text = tostring(math.floor(math.abs(speed) + 0.5));
-		this.gear.Text = parked ? "Brake on" : backing || speed < -0.5 ? "Reverse" : rolls ? "Rolling" : forward;
+		const { line, number } = this;
+		number.Text = `${math.floor(math.abs(speed) + 0.5)} MPH`;
+		const forward = gear !== undefined ? `Gear ${gear}` : "Forward";
+		line.Text = parked ? "Brake on" : backing || speed < -0.5 ? "Reverse" : rolls ? "Rolling" : forward;
 		// Without an engine there is a winch for that.
 		this.recover.button.Visible = stuck && !rolls;
 	}

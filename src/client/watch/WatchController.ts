@@ -1,13 +1,11 @@
 /** Sneaking, as the player sees and hears it: who wonders, what was tossed, whether they are out of sight, and when it gets loud. */
 
-import { isCalm } from "client/combat/comfort";
 import { NoiseName, playAt, playEverywhere } from "client/combat/sounds";
 import { CombatController } from "client/controllers/CombatController";
 import { bind } from "client/input";
-import { CREAM, HEADING, isCompact, STRONG } from "client/ui/family/theme";
+import { Shout } from "client/ui/field/Shout";
 import { Hud } from "client/ui/Hud";
-import { edged, words } from "client/ui/plates";
-import { Eye } from "client/watch/Eye";
+import { playTune } from "client/ui/tunes";
 import { Flight } from "client/watch/Flight";
 import { Marks } from "client/watch/Marks";
 import { FighterView, lookAlong, watchMood } from "client/world";
@@ -17,7 +15,6 @@ import { TOSS_AGAIN } from "shared/watch/toss";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
-const TweenService = game.GetService("TweenService");
 
 /** One for every step, so that a glance away costs nothing. */
 const STEPS: Partial<Record<WatchState, NoiseName>> = {
@@ -25,16 +22,13 @@ const STEPS: Partial<Record<WatchState, NoiseName>> = {
 	searching: "searches",
 	alarmed: "knows",
 };
-const LOUD_SECONDS = 2.2;
 
 export class WatchController {
 	private readonly gui = new Instance("ScreenGui");
 	private readonly marks = new Marks();
 	private readonly flight = new Flight();
 	private readonly states = new Map<string, WatchState>();
-	private readonly word = words(this.gui, "Loud", 52, HEADING, CREAM);
-	private readonly because = words(this.gui, "Why", 20, STRONG, CREAM);
-	private readonly hidden = new Instance("Frame");
+	private readonly shout = new Shout(this.gui);
 	private tossedAt = -math.huge;
 	private me: FighterView | undefined;
 
@@ -42,38 +36,10 @@ export class WatchController {
 		private readonly hud: Hud,
 		private readonly combat: CombatController,
 	) {
-		const { because, gui, hidden, word } = this;
+		const { gui } = this;
 		gui.Name = "Watch";
 		gui.ResetOnSpawn = false;
 		gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
-		for (const [label, y] of [
-			[word, 0.25],
-			[because, 0.25],
-		] as const) {
-			label.AnchorPoint = new Vector2(0.5, label === word ? 1 : 0);
-			label.Position = UDim2.fromScale(0.5, y);
-			label.Size = new UDim2(0.8, 0, 0, label === word ? 56 : 26);
-			label.TextXAlignment = Enum.TextXAlignment.Center;
-			label.Visible = false;
-			edged(label, 1.2);
-		}
-		// A shut eye and one word, out of the way at the top.
-		hidden.Name = "Hidden";
-		hidden.AnchorPoint = new Vector2(0.5, 0);
-		hidden.BackgroundTransparency = 1;
-		hidden.Size = UDim2.fromOffset(120, 44);
-		hidden.Position = UDim2.fromScale(0.5, 0.03);
-		hidden.Visible = false;
-		const eye = new Eye(hidden);
-		eye.frame.Position = new UDim2(0.5, 0, 0, 10);
-		eye.show(0, "calm");
-		const says = words(hidden, "Word", 17, STRONG);
-		says.Text = "Out of sight";
-		says.TextXAlignment = Enum.TextXAlignment.Center;
-		says.Position = UDim2.fromOffset(0, 20);
-		says.Size = new UDim2(1, 0, 0, 22);
-		edged(says);
-		hidden.Parent = gui;
 		gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 
 		const remote = waitForRemote(RemoteName.Watch);
@@ -88,7 +54,8 @@ export class WatchController {
 	public refresh(fighters: ReadonlyArray<FighterView>): void {
 		const quiet = watchMood() === "quiet";
 		this.me = fighters.find((each) => each.mine && each.slot === 0);
-		this.hidden.Visible = quiet && this.me?.hidden === true;
+		const mood = watchMood();
+		this.hud.setMood(mood === "quiet" && this.me?.hidden === true ? "hidden" : mood);
 		this.marks.refresh(fighters, quiet);
 		for (const { id, alert, root } of fighters) {
 			const before = this.states.get(id);
@@ -132,24 +99,8 @@ export class WatchController {
 
 	/** One word, and who told everybody. Then it is over with words. */
 	private getLoud({ bell, who, why }: Extract<WatchEvent, { kind: "loud" }>): void {
-		const { because, gui, word } = this;
-		const small = isCompact(gui.AbsoluteSize);
-		word.TextSize = small ? 38 : 52;
-		because.TextSize = small ? 16 : 20;
-		word.Text = "Loud";
-		because.Text = who !== undefined ? `${who} ${why}` : why;
+		this.shout.say("Loud!", who !== undefined ? `${who} ${why}` : why);
+		playTune("horn");
 		if (bell) for (let i = 0; i < 3; i++) task.delay(i * 0.8, () => playEverywhere("alarm"));
-		const fade = new TweenInfo(isCalm() ? 0 : 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In);
-		for (const label of [word, because]) {
-			label.Visible = true;
-			label.TextTransparency = 0;
-			const edge = label.FindFirstChildOfClass("UIStroke");
-			if (edge !== undefined) edge.Transparency = 0.3;
-			task.delay(LOUD_SECONDS, () => {
-				TweenService.Create(label, fade, { TextTransparency: 1 }).Play();
-				if (edge !== undefined) TweenService.Create(edge, fade, { Transparency: 1 }).Play();
-				task.delay(fade.Time, () => (label.Visible = false));
-			});
-		}
 	}
 }

@@ -1,22 +1,19 @@
 /**
- * How every page is laid out on the wall: what it is about hangs in the middle,
- * and the boards below hold where else to go on the left and the one decision on the right.
+ * How every page lies on the desk: one panel with the name of the place in front of half a sun, what it is about in the
+ * middle, and along its lower edge the way back, where else to go, and the one decision on the right.
  */
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Button, inOrder, Items, Placed, Text, Underline } from "client/ui/family/kit";
-import { BODY, COURSES, HEADING, ROOM, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
+import { Button, inOrder, Items, Text } from "client/ui/family/kit";
+import { Tabs, View } from "client/ui/family/Tabs";
+import { PANEL, STRONG, Tone, useSizes } from "client/ui/family/theme";
 
-export interface View {
-	readonly id: string;
-	readonly title: string;
-	/** Something there wants attention. */
-	readonly mark?: boolean;
-}
+export type { View } from "client/ui/family/Tabs";
 
 interface PageProps {
-	/** Left out when what hangs there says it already. */
+	/** Left out when what is there says it already. */
 	readonly title?: string;
 	/** What else matters about the whole page, in small print beside the title. */
 	readonly kicker?: string;
@@ -37,203 +34,145 @@ interface PageProps {
 	readonly note?: string;
 	/** Something else than going back one page. */
 	readonly onBack?: () => void;
-	/** The rooms themselves have nothing behind them. */
+	/** The stations themselves have nothing behind them. */
 	readonly noBack?: boolean;
 	readonly children?: React.ReactNode;
 }
 
-interface TabProps extends Placed {
-	readonly view: View;
-	readonly on: boolean;
-	readonly size: number;
-	readonly onPress: () => void;
+/** The whole page under the header, for whoever lays it out by itself. */
+export function useDeskArea(): {
+	readonly position: UDim2;
+	readonly size: UDim2;
+	readonly tall: number;
+	readonly wide: number;
+} {
+	const { margin, band, compact, screen } = useSizes();
+	const foot = compact ? 6 : 16;
+	return {
+		position: UDim2.fromOffset(margin, band),
+		size: new UDim2(1, -margin * 2, 1, -band - foot),
+		tall: screen.Y - band - foot,
+		wide: screen.X - margin * 2,
+	};
 }
 
-/** A word to go by. The one you are at has a pencil stroke under it. */
-export function Tab({ view, on, size, onPress, order }: TabProps) {
-	const { tap, compact } = useSizes();
-	const surface = useSurface();
-	const side = compact ? 10 : 13;
-	return (
-		<textbutton
-			LayoutOrder={order}
-			Size={UDim2.fromOffset(0, tap)}
-			AutomaticSize={Enum.AutomaticSize.X}
-			BackgroundTransparency={1}
-			FontFace={HEADING}
-			Text={view.title}
-			TextColor3={on ? surface.text : view.mark === true ? surface.accent : surface.faded}
-			TextSize={size}
-			Event={{ Activated: onPress }}
-		>
-			<uipadding
-				PaddingLeft={new UDim(0, side)}
-				PaddingRight={new UDim(0, side)}
-				PaddingTop={new UDim(0, math.floor(size * 0.2))}
-			/>
-			<uisizeconstraint MinSize={new Vector2(tap, tap)} />
-			{on && <Underline key="Here" />}
-			{/* A pin beside whatever wants the Boss. */}
-			{view.mark === true && (
-				<frame
-					key="Pin"
-					AnchorPoint={new Vector2(0, 0.5)}
-					Position={new UDim2(1, 2, 0.5, -6)}
-					Size={UDim2.fromOffset(7, 7)}
-					BackgroundColor3={surface.pencil}
-					BorderSizePixel={0}
-				>
-					<uicorner CornerRadius={new UDim(0.5, 0)} />
-				</frame>
-			)}
-		</textbutton>
-	);
-}
-
-function Title({ title, kicker, tag }: PageProps) {
-	const { margin, band, header, page, small, compact } = useSizes();
-	const top = band + COURSES + (compact ? 4 : 12);
-	return (
-		<frame
-			Position={UDim2.fromOffset(margin, top)}
-			Size={new UDim2(1, -margin * 2, 0, header - 4)}
-			BackgroundTransparency={1}
-		>
-			<uilistlayout
-				FillDirection={Enum.FillDirection.Horizontal}
-				SortOrder={Enum.SortOrder.LayoutOrder}
-				VerticalAlignment={Enum.VerticalAlignment.Bottom}
-				Padding={new UDim(0, compact ? 12 : 20)}
-			/>
-			{inOrder([
-				<textlabel
-					key="Title"
-					Size={UDim2.fromOffset(0, page)}
-					AutomaticSize={Enum.AutomaticSize.X}
-					BackgroundTransparency={1}
-					FontFace={HEADING}
-					Text={title ?? ""}
-					TextColor3={ROOM.text}
-					TextSize={page}
-				/>,
-				kicker !== undefined && <Aside key="Kicker" text={kicker} tone="faded" height={small + 9} />,
-				tag !== undefined && <Aside key="Tag" text={tag.text} tone={tag.tone ?? "good"} height={small + 9} />,
-			])}
-		</frame>
-	);
-}
-
-/** Small print on the same line as the title, at its foot. */
-function Aside(props: {
+/** Small print on the line of the title. */
+function Aside({
+	text,
+	tone,
+	right = false,
+}: {
 	readonly text: string;
 	readonly tone: Tone;
-	readonly height: number;
-	readonly order?: number;
+	readonly right?: boolean;
 }) {
-	return (
-		<frame
-			LayoutOrder={props.order}
-			Size={UDim2.fromOffset(0, props.height)}
-			AutomaticSize={Enum.AutomaticSize.X}
-			BackgroundTransparency={1}
-		>
-			<Word text={props.text} tone={props.tone} />
-		</frame>
-	);
-}
-
-function Word({ text, tone }: { readonly text: string; readonly tone: Tone }) {
 	const { small } = useSizes();
 	return (
 		<textlabel
-			Size={UDim2.fromOffset(0, small)}
-			AutomaticSize={Enum.AutomaticSize.X}
+			AnchorPoint={new Vector2(right ? 1 : 0, 0.5)}
+			Position={UDim2.fromScale(right ? 1 : 0, 0.5)}
+			Size={new UDim2(0.3, 0, 0, small * 2 + 6)}
 			BackgroundTransparency={1}
-			FontFace={BODY}
+			FontFace={STRONG}
 			Text={text}
-			TextColor3={ROOM[tone]}
+			TextColor3={PANEL[tone]}
 			TextSize={small}
+			TextWrapped={true}
+			TextXAlignment={right ? Enum.TextXAlignment.Right : Enum.TextXAlignment.Left}
 		/>
 	);
 }
 
-/** Where else to go on the left, to be swept sideways when there is a lot of it, and the decision on the right. */
-function Boards({ left, right, onBack, noBack, views, view, onView }: PageProps & { readonly onBack: () => void }) {
-	const { compact, tap, gap, foot, margin, zoom, body } = useSizes();
+/** Back, where else to go, and the decision. The same line on every page. */
+export function Dispatch({
+	left,
+	right,
+	onBack,
+	noBack,
+	views,
+	view,
+	onView,
+	room,
+}: PageProps & { readonly room: number }) {
+	const { tap, gap, zoom } = useSizes();
+	const { back } = useDesk();
 	const [rightWidth, setRightWidth] = React.useState(0);
-	const size = compact ? body + 1 : body + 3;
-	return (
+	const [leftWidth, setLeftWidth] = React.useState(0);
+	const row = (key: string, at: number, items: Items, onWide: (width: number) => void) => (
 		<frame
-			AnchorPoint={new Vector2(0, 1)}
-			Position={new UDim2(0, margin, 1, -math.floor((foot - tap) / 2) + (compact ? 1 : 0))}
-			Size={new UDim2(1, -margin * 2, 0, tap)}
+			key={key}
+			AnchorPoint={new Vector2(at, 0)}
+			Position={UDim2.fromScale(at, 0)}
+			Size={UDim2.fromScale(0, 1)}
+			AutomaticSize={Enum.AutomaticSize.X}
 			BackgroundTransparency={1}
+			Change={{ AbsoluteSize: (frame) => onWide(math.ceil(frame.AbsoluteSize.X / zoom)) }}
 		>
-			<frame
-				key="Right"
-				AnchorPoint={new Vector2(1, 0)}
-				Position={UDim2.fromScale(1, 0)}
-				Size={UDim2.fromScale(0, 1)}
-				AutomaticSize={Enum.AutomaticSize.X}
-				BackgroundTransparency={1}
-				Change={{ AbsoluteSize: (frame) => setRightWidth(math.ceil(frame.AbsoluteSize.X / zoom)) }}
-			>
-				<uilistlayout
-					FillDirection={Enum.FillDirection.Horizontal}
-					HorizontalAlignment={Enum.HorizontalAlignment.Right}
-					SortOrder={Enum.SortOrder.LayoutOrder}
-					Padding={new UDim(0, gap)}
-				/>
-				{inOrder(right)}
-			</frame>
-			<scrollingframe
-				key="Left"
-				Size={new UDim2(1, -rightWidth - gap, 1, 0)}
-				BackgroundTransparency={1}
-				BorderSizePixel={0}
-				ScrollBarThickness={0}
-				ScrollingDirection={Enum.ScrollingDirection.X}
-				AutomaticCanvasSize={Enum.AutomaticSize.X}
-				CanvasSize={UDim2.fromOffset(0, 0)}
-			>
-				<uilistlayout
-					FillDirection={Enum.FillDirection.Horizontal}
-					SortOrder={Enum.SortOrder.LayoutOrder}
-					Padding={new UDim(0, compact ? 2 : 6)}
-				/>
-				{inOrder([
-					noBack !== true && <Button key="Back" text="Back" width="text" onPress={onBack} />,
-					...(views ?? []).map((each) => (
-						<Tab
-							key={each.id}
-							view={each}
-							size={size}
-							on={each.id === view}
-							onPress={() => onView?.(each.id)}
-						/>
-					)),
-					...inOrder(left),
-				])}
-			</scrollingframe>
+			<uilistlayout
+				FillDirection={Enum.FillDirection.Horizontal}
+				SortOrder={Enum.SortOrder.LayoutOrder}
+				Padding={new UDim(0, gap)}
+			/>
+			{inOrder(items)}
+		</frame>
+	);
+	const begins = leftWidth > 0 ? leftWidth + gap : 0;
+	const free = room - begins - (rightWidth > 0 ? rightWidth + gap : 0);
+	const centered = rightWidth === 0 && leftWidth === 0;
+	return (
+		<frame Size={new UDim2(1, 0, 0, tap)} BackgroundTransparency={1} ZIndex={5}>
+			{row(
+				"Left",
+				0,
+				[noBack !== true && <Button key="Back" text="Back" width="text" onPress={onBack ?? back} />, left],
+				setLeftWidth,
+			)}
+			{row("Right", 1, right, setRightWidth)}
+			{views !== undefined && (
+				<frame
+					key="Views"
+					AnchorPoint={new Vector2(centered ? 0.5 : 0, 0)}
+					Position={centered ? UDim2.fromScale(0.5, 0) : UDim2.fromOffset(begins, 0)}
+					Size={UDim2.fromScale(0, 1)}
+					AutomaticSize={Enum.AutomaticSize.X}
+					BackgroundTransparency={1}
+				>
+					<Tabs views={views} view={view} onView={onView} room={free} />
+				</frame>
+			)}
 		</frame>
 	);
 }
 
 export function Page(props: PageProps) {
-	const { title, why, caution, note, children } = props;
-	const { compact, margin, band, header, foot, small, gap } = useSizes();
-	const { back } = useDesk();
+	const { title, kicker, tag, why, caution, note, left, right, views, noBack, children } = props;
+	const { compact, page, small, tap, pad } = useSizes();
+	const { position, size, wide } = useDeskArea();
 	const warned = why ?? caution;
 	const said = warned ?? note;
-	const top = band + COURSES + (title !== undefined ? header : 0) + (compact ? 9 : 22);
-	const below = foot + (said !== undefined ? small + 12 : compact ? 10 : 22);
+	const edge = pad + (compact ? 2 : 6);
+	const room = wide - edge * 2;
+	const head = title !== undefined ? plaqueHeight(page) + (compact ? 0 : 6) : 0;
+	const acts = noBack !== true || left !== undefined || right !== undefined || views !== undefined;
+	const foot = (acts ? tap + (compact ? 6 : 12) : 0) + (said !== undefined ? small + 6 : 0);
 	return (
-		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
-			{title !== undefined && <Title key="Title" {...props} />}
+		<Panel position={position} size={size} opens={true}>
+			{title !== undefined && (
+				<frame
+					key="Title"
+					Position={UDim2.fromOffset(edge, compact ? 6 : 12)}
+					Size={new UDim2(1, -edge * 2, 0, plaqueHeight(page))}
+					BackgroundTransparency={1}
+				>
+					{kicker !== undefined && <Aside key="Kicker" text={kicker} tone="faded" />}
+					<Plaque key="Name" text={title} size={page} />
+					{tag !== undefined && <Aside key="Tag" text={tag.text} tone={tag.tone ?? "good"} right={true} />}
+				</frame>
+			)}
 			<frame
 				key="Body"
-				Position={UDim2.fromOffset(margin, top)}
-				Size={new UDim2(1, -margin * 2, 1, -top - below)}
+				Position={UDim2.fromOffset(edge, edge - 2 + head)}
+				Size={new UDim2(1, -edge * 2, 1, -edge * 2 + 4 - head - foot)}
 				BackgroundTransparency={1}
 			>
 				{children}
@@ -242,8 +181,8 @@ export function Page(props: PageProps) {
 				<frame
 					key="Said"
 					AnchorPoint={new Vector2(0, 1)}
-					Position={new UDim2(0, margin, 1, -foot - math.floor(gap / 2))}
-					Size={new UDim2(1, -margin * 2, 0, small + 2)}
+					Position={new UDim2(0, edge, 1, -edge - (acts ? tap + 3 : 0))}
+					Size={new UDim2(1, -edge * 2, 0, small + 2)}
 					BackgroundTransparency={1}
 				>
 					<Text
@@ -256,7 +195,18 @@ export function Page(props: PageProps) {
 					/>
 				</frame>
 			)}
-			<Boards key="Boards" {...props} onBack={props.onBack ?? back} />
-		</frame>
+			{acts && (
+				<frame
+					key="Foot"
+					AnchorPoint={new Vector2(0, 1)}
+					Position={new UDim2(0, edge, 1, -edge + 2)}
+					Size={new UDim2(1, -edge * 2, 0, tap)}
+					BackgroundTransparency={1}
+					ZIndex={5}
+				>
+					<Dispatch {...props} room={room} />
+				</frame>
+			)}
+		</Panel>
 	);
 }

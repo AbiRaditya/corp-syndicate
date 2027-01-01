@@ -3,7 +3,7 @@
 import React from "@rbxts/react";
 import { Desk, useDesk } from "client/ui/family/desk";
 import { Button, Columns, Heading, Items, Kicker, Note, Rule, Text } from "client/ui/family/kit";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
@@ -97,7 +97,7 @@ export function PostView({ recruit, picked, onPick }: PostProps) {
 					<Retirement recruit={recruit} />
 				</Columns>
 			</Side>
-			<Side key={picked} on="paper" gap={7}>
+			<Side key={picked} on="panel" gap={7}>
 				<Kicker text={here ? "Where they are now" : "If you move them"} />
 				<Heading text={assignmentTitle(picked)} size="title" />
 				<Row label="From" value={assignmentTitle(recruit.assignment)} />

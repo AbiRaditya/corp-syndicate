@@ -1,13 +1,18 @@
-/** The pad beside the phone: who called, what they want and what it pays. Whoever comes along is clipped to it, so one look and one button are enough. */
+/**
+ * The dispatch desk. The city is the way to a job: a pin and its line in the list are the same thing. What it brings,
+ * who comes along and the starter stay in sight, whatever else is being looked at.
+ */
 
 import React, { useEffect, useState } from "@rbxts/react";
+import { CityMap } from "client/ui/family/CityMap";
 import { useDesk, useKept } from "client/ui/family/desk";
-import { Button, Heading, Kicker, Link, Note, Pencil, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
-import { Page } from "client/ui/family/Page";
-import { Sheet } from "client/ui/family/paper";
+import { Divider, Icon, Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
+import { Button, inOrder, Kicker, Link, Note, Placed, Quote, Scroll, Stack, Text } from "client/ui/family/kit";
+import { useDeskArea } from "client/ui/family/Page";
 import { Pick } from "client/ui/family/Pick";
-import { Hung, picture } from "client/ui/family/portrait";
-import { CANARY, CREAM, PAPER, STRONG, TYPED, Tone, useSizes } from "client/ui/family/theme";
+import { FreeSeat, picture, Seat } from "client/ui/family/portrait";
+import { BRASS, GAUGE, IVORY, useSizes } from "client/ui/family/theme";
+import { IconName } from "client/ui/pictures";
 import { crateCount, money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
 import { assignedTo, isHealthy, LIMITS, REVIVE_COST, REVIVE_SECONDS } from "shared/family/familyRules";
@@ -21,10 +26,13 @@ import { workAhead } from "shared/family/projects";
 import { JobId, JOBS } from "shared/jobs/catalog";
 import { choices, retryOf } from "shared/jobs/rotation";
 import { board, clues, jobLocks } from "shared/jobs/unlocks";
+import { JOB_PLACES, Pin } from "shared/ui/pins";
 
 /** Let the caller decide, or the setup they failed. Anything else is a version's id. */
 const SURPRISE = "surprise";
 const RETRY = "retry";
+/** As many as fit in the car beside the Boss. */
+const SEATS = 2;
 
 function versionsOf(state: FamilyState, job: JobId) {
 	const versions = choices(state, job);
@@ -37,143 +45,131 @@ function versionsOf(state: FamilyState, job: JobId) {
 	];
 }
 
-// ── The slip ───────────────────────────────────────────────────────────────
+// ── The dispatch window ────────────────────────────────────────────────────
 
-interface FigureProps extends Placed {
-	readonly value: string;
+interface FactProps extends Placed {
+	readonly icon: IconName;
 	readonly text: string;
-	readonly tone?: Tone;
+	readonly lit?: boolean;
 }
 
-/** One of the three things that decide whether to go. */
-function Figure({ value, text, tone = "text", order }: FigureProps) {
-	const { compact, page } = useSizes();
+/** One of the four things that decide whether to go. */
+function Sign({ icon, text, lit = false, order }: FactProps) {
+	const { compact, body } = useSizes();
+	const size = compact ? 20 : 40;
 	return (
-		<frame LayoutOrder={order} Size={UDim2.fromScale(1 / 3, 1)} BackgroundTransparency={1}>
-			<Stack gap={0}>
-				<Text text={value} face="heading" size={compact ? 23 : page - 6} tone={tone} cut={true} />
-				<Text text={text} size="small" />
-			</Stack>
+		<frame LayoutOrder={order} Size={new UDim2(0.25, -1, 1, 0)} BackgroundTransparency={1}>
+			<Icon
+				name={icon}
+				size={size}
+				color={lit ? BRASS : IVORY}
+				anchor={new Vector2(0.5, 0)}
+				position={UDim2.fromScale(0.5, 0)}
+			/>
+			<textlabel
+				key="Value"
+				AnchorPoint={new Vector2(0, 1)}
+				Position={UDim2.fromScale(0, 1)}
+				Size={new UDim2(1, 0, 0, body + 4)}
+				BackgroundTransparency={1}
+				FontFace={GAUGE}
+				Text={text}
+				TextColor3={lit ? BRASS : IVORY}
+				TextSize={compact ? 14 : body + 2}
+			/>
 		</frame>
 	);
 }
 
-/** The circle in front of a line that can be ticked off. */
-function Option({
-	title,
-	on,
-	onPress,
-	order,
-}: { readonly title: string; readonly on: boolean; readonly onPress: () => void } & Placed) {
-	const { compact, tap, body } = useSizes();
-	return (
-		<textbutton
-			LayoutOrder={order}
-			Size={new UDim2(1, 0, 0, compact ? tap - 6 : 40)}
-			BackgroundTransparency={1}
-			FontFace={STRONG}
-			Text={title}
-			TextColor3={PAPER.text}
-			TextSize={compact ? body - 1 : body}
-			TextXAlignment={Enum.TextXAlignment.Left}
-			Event={{ Activated: onPress }}
-		>
-			<uipadding PaddingLeft={new UDim(0, 30)} />
-			<frame
-				key="Box"
-				AnchorPoint={new Vector2(0, 0.5)}
-				Position={new UDim2(0, -30, 0.5, 0)}
-				Size={UDim2.fromOffset(16, 16)}
-				BackgroundTransparency={1}
-			>
-				<uistroke Color={PAPER.text} Thickness={1.5} />
-				{on && (
-					<frame
-						key="Tick"
-						Position={UDim2.fromOffset(0, -7)}
-						Size={UDim2.fromOffset(25, 21)}
-						BackgroundTransparency={1}
-					>
-						<Pencil mark="tick" />
-					</frame>
-				)}
-			</frame>
-		</textbutton>
-	);
-}
-
-interface SlipProps {
+interface DispatchProps {
+	readonly jobs: ReadonlyArray<JobId>;
 	readonly job: JobId;
 	readonly version: string;
 	readonly onVersion: (id: string) => void;
+	readonly onPick: (job: JobId) => void;
+	readonly solo: boolean;
+	readonly onSolo: () => void;
 }
 
-/** "While you were out": the message somebody took down. */
-function MessageSlip({ job, version, onVersion }: SlipProps) {
-	const { state } = useDesk().view;
-	const { compact, pad, small, page } = useSizes();
-	const { title, caller, minutes, pay, exit, highRisk = false, coop = false, versions } = JOBS[job];
-	const cleared = state.cleared[job] === true;
+/** What is asked, what it brings, and everything else that is waiting. */
+function DispatchWindow({ jobs, job, version, onVersion, onPick, solo, onSolo }: DispatchProps) {
+	const { view, goTo } = useDesk();
+	const { state } = view;
+	const { compact, heading } = useSizes();
+	const { title, caller, helps, minutes, pay, exit, highRisk = false, coop = false, versions } = JOBS[job];
 	const locks = jobLocks(state, job);
 	const options = versionsOf(state, job);
-	const heard = versions.find((each) => each.id === version) ?? (cleared ? undefined : versions[0]);
-	const words =
+	const heard =
+		versions.find((each) => each.id === version) ?? (state.cleared[job] === true ? undefined : versions[0]);
+	const pitch =
 		version === RETRY
 			? "Same place, same trouble. Think you've got it this time?"
 			: (heard?.pitch ?? "You know how this goes. I won't tell you which one it is.");
 	const income = expectedIncome(state, minutes);
 	const works = workAhead(state, true, assignedTo(state, "garage").size() > 0);
-	const side = compact ? pad : pad + 12;
-	const head = small + (compact ? 12 : 22);
-	const foot = compact ? 52 : 92;
+	const crew = going(state);
+	const helper = crew.find((each) => each.specialty === helps);
+	const specialty = SPECIALTIES[helps].title.lower();
+	const article = specialty.match("^[aeiou]")[0] !== undefined ? "An" : "A";
+	const [who] = caller.split(",");
+	const warnings = [
+		...crew.mapFiltered((each) => limitWarning(each)),
+		...crew.mapFiltered((each) => {
+			const { active } = historyOf(each);
+			return active !== undefined ? `${firstName(each.name)}: ${HABIT_INFO[active].title}` : undefined;
+		}),
+	];
+	const idea = pairIdea(state);
+	const { send } = useDesk();
+	const size = compact ? heading : heading + 4;
+	const top = plaqueHeight(size) + (compact ? 4 : 14);
+	const facts = compact ? 42 : 74;
+	const edge = compact ? 12 : 22;
 	return (
-		<Sheet color={CANARY} turned={compact ? 0 : -0.7}>
+		<Panel opens={true}>
 			<frame
-				key="Form"
-				Position={UDim2.fromOffset(side, 0)}
-				Size={new UDim2(1, -side * 2, 0, head)}
+				key="Title"
+				Position={UDim2.fromOffset(edge, compact ? 6 : 14)}
+				Size={new UDim2(1, -edge * 2, 0, plaqueHeight(size))}
 				BackgroundTransparency={1}
 			>
-				<textlabel
-					key="Printed"
-					Size={UDim2.fromScale(0.5, 1)}
-					BackgroundTransparency={1}
-					FontFace={STRONG}
-					Text="While you were out"
-					TextColor3={PAPER.text}
-					TextSize={small}
-					TextXAlignment={Enum.TextXAlignment.Left}
-				/>
-				<textlabel
-					key="Caller"
-					Position={UDim2.fromScale(0.4, 0)}
-					Size={UDim2.fromScale(0.6, 1)}
-					BackgroundTransparency={1}
-					FontFace={TYPED}
-					Text={caller}
-					TextColor3={PAPER.written}
-					TextSize={small}
-					TextXAlignment={Enum.TextXAlignment.Right}
-				/>
-				<frame
-					key="Line"
-					AnchorPoint={new Vector2(0, 1)}
-					Position={UDim2.fromScale(0, 1)}
-					Size={new UDim2(1, 0, 0, compact ? 2 : 3)}
-					BackgroundColor3={PAPER.text}
-					BorderSizePixel={0}
-				/>
+				<Plaque text={title} size={title.size() > 15 ? size - (compact ? 2 : 5) : size} />
 			</frame>
 			<frame
-				key="Message"
-				Position={UDim2.fromOffset(side - 2, head + (compact ? 4 : 14))}
-				Size={new UDim2(1, -side - (compact ? 4 : 12), 1, -head - foot - (compact ? 8 : 26))}
+				key="Facts"
+				Position={UDim2.fromOffset(edge, top + (compact ? 5 : 10))}
+				Size={new UDim2(1, -edge * 2, 0, facts)}
 				BackgroundTransparency={1}
 			>
-				<Scroll keep={`call ${job}`} gap={compact ? 4 : 9}>
-					<Heading text={title} size={compact ? page : page + 8} />
+				<uilistlayout
+					FillDirection={Enum.FillDirection.Horizontal}
+					VerticalAlignment={Enum.VerticalAlignment.Center}
+					SortOrder={Enum.SortOrder.LayoutOrder}
+				/>
+				{inOrder([
+					<Sign key="Cash" icon="cash" text={money(pay.cash)} />,
+					<Divider key="One" tall={0.8} />,
+					<Sign key="Parts" icon="crate" text={crateCount(pay.crates)} />,
+					<Divider key="Two" tall={0.8} />,
+					<Sign key="Time" icon="time" text={`${minutes} min`} />,
+					<Divider key="Three" tall={0.8} />,
+					<Sign
+						key="Risk"
+						icon={highRisk ? "alarm" : "shield"}
+						text={highRisk ? "Deadly" : "Safe"}
+						lit={highRisk}
+					/>,
+				])}
+			</frame>
+			<frame
+				key="Rest"
+				Position={UDim2.fromOffset(edge, top + facts + (compact ? 11 : 24))}
+				Size={new UDim2(1, -edge - 8, 1, -top - facts - (compact ? 18 : 42))}
+				BackgroundTransparency={1}
+			>
+				<Scroll keep={`call ${job}`} gap={compact ? 6 : 10}>
 					{locks.size() === 0 ? (
-						words !== "" && <Text text={words} face="hand" size={compact ? 16 : 25} tone="written" />
+						<Quote text={pitch} size={compact ? "small" : "body"} />
 					) : (
 						<Text text={`${locks.join(". ")} first.`} face="strong" tone="bad" />
 					)}
@@ -181,28 +177,67 @@ function MessageSlip({ job, version, onVersion }: SlipProps) {
 						<Text face="strong" text="Two Bosses. Tap another Boss's car on the Strip to ask them along." />
 					)}
 					{options.size() > 0 && (
-						<Stack gap={0}>
+						<Stack gap={5}>
 							{options.map((each) => (
-								<Option
+								<Pick
 									key={each.id}
 									title={each.title}
-									on={each.id === (options.some(({ id }) => id === version) ? version : SURPRISE)}
+									slim={true}
+									picked={each.id === (options.some(({ id }) => id === version) ? version : SURPRISE)}
 									onPress={() => onVersion(each.id)}
 								/>
 							))}
 						</Stack>
 					)}
-					<Note
-						text={`Ends at: ${exit.sub(1, 1).lower()}${exit.sub(2)}. Early or late, the pay is the same.`}
-					/>
-					<Note
+					{jobs.size() > 1 && <Kicker text="Also waiting" />}
+					{jobs
+						.filter((each) => each !== job)
+						.map((each) => {
+							const closed = jobLocks(state, each)[0];
+							return (
+								<Pick
+									key={`Job ${each}`}
+									title={JOBS[each].title}
+									note={closed?.gsub("^Clear ", "After ")[0]}
+									slim={true}
+									side={
+										<Icon name={closed !== undefined ? "lock" : "phone"} size={compact ? 18 : 24} />
+									}
+									sideWidth={compact ? 20 : 30}
+									onPress={() => onPick(each)}
+								/>
+							);
+						})}
+					<Kicker text={`About this one, from ${who}`} />
+					{warnings.map((warning) => (
+						<Text key={warning} size="small" tone="bad" text={`${warning}.`} />
+					))}
+					{assignedTo(state, "guard").size() < LIMITS.guard && (
+						<Text key="Cover" size="small" tone="bad" text={coverText(state)} />
+					)}
+					<Text
+						key="Helps"
+						size="small"
 						text={
-							highRisk
-								? `Anyone left behind can die. Carry them to the car before you leave.`
-								: "Whoever goes down misses two operations, or one if they are carried out."
+							helper !== undefined
+								? `${article} ${specialty} helps here, and ${firstName(helper.name)} is one.`
+								: `${article} ${specialty} would help here. ${SPECIALTIES[helps].text}.`
 						}
 					/>
 					<Note
+						key="Ends"
+						text={`Ends at: ${exit.sub(1, 1).lower()}${exit.sub(2)}. Early or late, the pay is the same.`}
+					/>
+					<Note
+						key="Risk"
+						text={
+							highRisk
+								? `Anyone left behind can die. ${REVIVE_SECONDS / 3600} hours to save them.`
+								: "Safe: nobody can be lost. Whoever goes down misses two operations, or one if they are carried out."
+						}
+					/>
+					<Note
+						key="Pocket"
 						text={`${money(minutes * WALLET_PER_MINUTE)} goes in your own pocket${income > 0 ? `, and the businesses bring in ${money(income)} meanwhile` : ""}.`}
 					/>
 					{works.map((work) => (
@@ -211,41 +246,23 @@ function MessageSlip({ job, version, onVersion }: SlipProps) {
 							text={`${work.title}: ${work.finishes ? "finished if you win" : `${work.project.done + work.adds} of ${work.need} if you win`}.`}
 						/>
 					))}
+					{clues(state).map((clue, index) => (
+						<Note key={`Clue${index}`} text={`Receipt book: ${clue}`} />
+					))}
+					{idea !== undefined && (
+						<Stack gap={0}>
+							<Note text={bondLine(state, idea[0], idea[1]) ?? ""} />
+							<Link
+								text={`Bring ${listNames(idea.map((each) => each.name))} together`}
+								onPress={() => send({ kind: "bring", ids: idea.map((each) => each.id) })}
+							/>
+						</Stack>
+					)}
+					{crew.size() > 0 && !coop && !solo && <Link key="Solo" text="Go alone" onPress={onSolo} />}
+					<Link key="Posts" text="Everybody's posts" onPress={() => goTo("district", "people")} />
 				</Scroll>
 			</frame>
-			<frame
-				key="Foot"
-				AnchorPoint={new Vector2(0, 1)}
-				Position={new UDim2(0, side, 1, 0)}
-				Size={new UDim2(1, -side * 2, 0, foot)}
-				BackgroundTransparency={1}
-			>
-				<frame key="Line" Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={PAPER.text} BorderSizePixel={0} />
-				<frame
-					key="Figures"
-					Position={UDim2.fromOffset(0, compact ? 6 : 12)}
-					Size={new UDim2(1, 0, 1, -6)}
-					BackgroundTransparency={1}
-				>
-					<uilistlayout
-						FillDirection={Enum.FillDirection.Horizontal}
-						SortOrder={Enum.SortOrder.LayoutOrder}
-					/>
-					<Figure
-						order={1}
-						value={money(pay.cash)}
-						text={`and ${crateCount(pay.crates)}${highRisk ? ", each case" : ""}`}
-					/>
-					<Figure order={2} value={`${minutes} min`} text="more or less" />
-					<Figure
-						order={3}
-						value={highRisk ? "Deadly" : "Safe"}
-						text={highRisk ? `${REVIVE_SECONDS / 3600} h to save them` : "nobody dies"}
-						tone={highRisk ? "bad" : "text"}
-					/>
-				</frame>
-			</frame>
-		</Sheet>
+		</Panel>
 	);
 }
 
@@ -260,158 +277,70 @@ const NOW: Partial<Record<Assignment, string>> = {
 	lead: "Project",
 };
 
-interface CrewProps {
-	readonly job: JobId;
-}
-
-/** Two places beside the Boss. Tap somebody at home to bring them, and again to leave them there. */
-function Crew({ job }: CrewProps) {
+/** Everybody who could come, whoever does first. Tap to take them along, and again to leave them at home. */
+function Seats() {
 	const { view, send, waiting } = useDesk();
-	const { compact, narrow, gap, small } = useSizes();
+	const { compact } = useSizes();
 	const { state } = view;
-	const { helps } = JOBS[job];
 	const crew = going(state);
 	const home = state.recruits.filter((each) => isHealthy(each) && each.assignment !== "field");
-	const idea = pairIdea(state);
-	const helper = crew.find((each) => each.specialty === helps);
-	const move = (each: Recruit, to: Assignment) => send({ kind: "assign", id: each.id, to });
-	const tall = compact ? 98 : 196;
-	const size = compact ? new Vector2(narrow ? 56 : 62, 78) : new Vector2(104, 132);
-	const warnings = [
-		...crew.mapFiltered((each) => limitWarning(each)),
-		...crew.mapFiltered((each) => {
-			const { active } = historyOf(each);
-			return active !== undefined ? `${firstName(each.name)}: ${HABIT_INFO[active].title}` : undefined;
-		}),
-	];
-	const specialty = SPECIALTIES[helps].title.lower();
-	const article = specialty.match("^[aeiou]")[0] !== undefined ? "An" : "A";
+	const size = compact ? 56 : 104;
+	const wide = compact ? 132 : 216;
+	const tap = (each: Recruit, along: boolean) => {
+		if (along) send({ kind: "assign", id: each.id, to: "reserve" });
+		// The car is full: whoever was asked last gives up the seat.
+		else if (crew.size() >= SEATS) send({ kind: "bring", ids: [crew[0].id, each.id] });
+		else send({ kind: "assign", id: each.id, to: "field" });
+	};
 	return (
-		<Scroll keep="crew" gap={compact ? 6 : 10}>
-			<Heading text="Who comes along?" size={compact ? 18 : 27} />
-			<frame Size={new UDim2(1, 0, 0, tall)} BackgroundTransparency={1}>
-				{[0, 1].map((seat) => {
-					const each = crew[seat] as Recruit | undefined;
-					const place = {
-						Position: new UDim2(seat / 2, seat === 1 ? gap / 2 : 0, 0, 0),
-						Size: new UDim2(0.5, -gap / 2, 1, 0),
-					};
-					return (
-						<frame key={`Seat${seat}`} {...place} BackgroundTransparency={1}>
-							{each !== undefined ? (
-								<Hung
-									name={firstName(each.name)}
-									look={each.look}
-									person={picture(each)}
-									disabled={waiting}
-									onPress={() => move(each, "reserve")}
-								>
-									<frame
-										key="Tick"
-										AnchorPoint={new Vector2(1, 1)}
-										Position={new UDim2(1, compact ? -10 : -18, 1, compact ? -10 : -18)}
-										Size={compact ? UDim2.fromOffset(22, 18) : UDim2.fromOffset(38, 30)}
-										BackgroundTransparency={1}
-										ZIndex={7}
-									>
-										<Pencil mark="tick" color={PAPER.pencil} />
-									</frame>
-								</Hung>
-							) : (
-								<frame
-									key="Free"
-									Size={UDim2.fromScale(1, 1)}
-									BackgroundColor3={CREAM}
-									BackgroundTransparency={0.9}
-									BorderSizePixel={0}
-								>
-									<frame
-										key="Words"
-										Position={UDim2.fromScale(0.1, 0.12)}
-										Size={UDim2.fromScale(0.8, 0.7)}
-										BackgroundTransparency={1}
-									>
-										<Note
-											text={
-												crew.size() === 0 && seat === 0
-													? "You can go alone"
-													: "One more could come"
-											}
-										/>
-									</frame>
-								</frame>
-							)}
-						</frame>
-					);
-				})}
-			</frame>
-			<Text
-				size="small"
-				text={
-					helper !== undefined
-						? `${article} ${specialty} helps here, and ${firstName(helper.name)} is one.`
-						: `${article} ${specialty} would help here. ${SPECIALTIES[helps].text}.`
-				}
+		<scrollingframe
+			Size={UDim2.fromScale(1, 1)}
+			BackgroundTransparency={1}
+			BorderSizePixel={0}
+			ScrollBarThickness={3}
+			ScrollBarImageColor3={BRASS}
+			ScrollingDirection={Enum.ScrollingDirection.X}
+			AutomaticCanvasSize={Enum.AutomaticSize.X}
+			CanvasSize={UDim2.fromOffset(0, 0)}
+		>
+			<uilistlayout
+				FillDirection={Enum.FillDirection.Horizontal}
+				VerticalAlignment={Enum.VerticalAlignment.Center}
+				SortOrder={Enum.SortOrder.LayoutOrder}
+				Padding={new UDim(0, compact ? 4 : 10)}
 			/>
-			{assignedTo(state, "guard").size() < LIMITS.guard && (
-				<Text size="small" tone="bad" text={coverText(state)} />
-			)}
-			{warnings.map((warning) => (
-				<Text key={warning} size="small" tone="bad" text={`${warning}.`} />
-			))}
-			{home.size() > 0 && <Kicker text="At home" />}
-			<frame Size={UDim2.fromScale(1, 0)} AutomaticSize={Enum.AutomaticSize.Y} BackgroundTransparency={1}>
-				<uilistlayout
-					FillDirection={Enum.FillDirection.Horizontal}
-					Wraps={true}
-					SortOrder={Enum.SortOrder.LayoutOrder}
-					Padding={new UDim(0, compact ? 7 : 12)}
-				/>
-				{home.map((each, index) => (
-					<frame
-						key={`Home${each.id}`}
-						LayoutOrder={index}
-						Size={UDim2.fromOffset(size.X, size.Y + small + 4)}
-						BackgroundTransparency={1}
-					>
-						<Hung
-							name={firstName(each.name)}
-							look={each.look}
-							person={picture(each)}
-							size={size}
-							disabled={waiting}
-							onPress={() => move(each, "field")}
-						/>
-						<frame
-							key="Now"
-							AnchorPoint={new Vector2(0, 1)}
-							Position={UDim2.fromScale(0, 1)}
-							Size={new UDim2(1, 0, 0, small)}
-							BackgroundTransparency={1}
-						>
-							<Note text={NOW[each.assignment] ?? SPECIALTIES[each.specialty].title} cut={true} />
-						</frame>
-					</frame>
-				))}
-			</frame>
-			{idea !== undefined && (
-				<Stack gap={0}>
-					<Note text={bondLine(state, idea[0], idea[1]) ?? ""} />
-					<Link
-						text={`Bring ${listNames(idea.map((each) => each.name))} together`}
-						onPress={() => send({ kind: "bring", ids: idea.map((each) => each.id) })}
+			{[...crew, ...home].map((each, index) => {
+				const along = index < crew.size();
+				return (
+					<Seat
+						key={`Seat${each.id}`}
+						order={along ? index : index + SEATS}
+						beside={true}
+						width={new UDim(0, wide)}
+						name={firstName(each.name)}
+						line={along ? SPECIALTIES[each.specialty].title : (NOW[each.assignment] ?? "Free")}
+						look={each.look}
+						person={picture(each)}
+						size={along ? size : size - (compact ? 8 : 16)}
+						picked={along}
+						disabled={waiting}
+						onPress={() => tap(each, along)}
 					/>
-				</Stack>
+				);
+			})}
+			{crew.size() + home.size() === 0 && (
+				<FreeSeat size={size - 20} text="You can go alone" width={new UDim(0, wide)} onPress={() => {}} />
 			)}
-		</Scroll>
+		</scrollingframe>
 	);
 }
 
 // ── The page ───────────────────────────────────────────────────────────────
 
 export function JobsTab() {
-	const { view, goTo, place, send, ask, waiting } = useDesk();
-	const { compact } = useSizes();
+	const { view, place, send, ask, waiting } = useDesk();
+	const { compact, narrow, gap } = useSizes();
+	const area = useDeskArea();
 	const { state } = view;
 	const jobs = board(state.everything);
 	const open = jobs.filter((job) => jobLocks(state, job).size() === 0);
@@ -419,7 +348,6 @@ export function JobsTab() {
 	const job = (jobs.find((each) => each === kept) ?? jobs[0]) as JobId;
 	const [version, setVersion] = useKept(`version ${job}`, SURPRISE);
 	const locked = jobLocks(state, job).size() > 0;
-	const found = clues(state);
 	const { title, highRisk = false, coop = false } = JOBS[job];
 	const crew = going(state);
 	// Leaving somebody at home is one request each, so going alone asks again after every answer.
@@ -452,80 +380,101 @@ export function JobsTab() {
 			request,
 		});
 	};
-	const gap = compact ? 12 : 30;
-	const shares = compact ? [0.25, 0.42, 0.33] : [0.25, 0.43, 0.32];
-	const column = (index: number): { Position: UDim2; Size: UDim2 } => {
-		const from = shares.reduce((sum, share, at) => (at < index ? sum + share : sum), 0);
-		const last = index === shares.size() - 1;
-		return { Position: UDim2.fromScale(from, 0), Size: new UDim2(shares[index], last ? 0 : -gap, 1, 0) };
-	};
+	const pins = jobs.map((each): Pin => {
+		const [lock] = jobLocks(state, each);
+		return { id: each, place: JOB_PLACES[each], title: JOBS[each].title, locked: lock };
+	});
+	const foot = compact ? 88 : 158;
+	const between = compact ? 6 : gap;
+	const window = compact ? (narrow ? 232 : 262) : 400;
+	const starter = compact ? 148 : 260;
+	const badge = compact ? 92 : 176;
+	const edge = compact ? 10 : 20;
 	return (
-		<Page
-			noBack={true}
-			left={[
-				<Button key="Posts" text="Everybody's posts" width="text" onPress={() => goTo("district", "people")} />,
-				crew.size() > 0 && !coop && !compact && (
-					<Button
-						key="Solo"
-						text="Go alone"
-						width="text"
-						disabled={solo}
-						sends={true}
-						onPress={() => setSolo(true)}
-					/>
-				),
-			]}
-			right={
-				!coop && (
-					<Button
-						kind="main"
-						sends={true}
-						text={version === RETRY ? "Try it again" : `Start ${title}`}
-						width="text"
-						disabled={locked}
-						onPress={start}
-					/>
-				)
-			}
-		>
-			<frame key="Calls" {...column(0)} BackgroundTransparency={1}>
-				<Scroll keep="phone" gap={0}>
-					{jobs.map((each) => {
-						const { title: name, caller, pay } = JOBS[each];
-						const closed = jobLocks(state, each)[0];
-						const [who] = caller.split(",");
-						return (
-							<Pick
-								key={name}
-								title={name}
-								note={
-									closed !== undefined
-										? closed.gsub("^Clear ", "After ")[0]
-										: `${money(pay.cash)} from ${who}`
+		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
+			<frame key="Window" Size={new UDim2(0, window, 1, -foot - between)} BackgroundTransparency={1}>
+				<DispatchWindow
+					key={job}
+					jobs={jobs}
+					job={job}
+					version={version}
+					onVersion={setVersion}
+					onPick={pick}
+					solo={solo}
+					onSolo={() => setSolo(true)}
+				/>
+			</frame>
+			<frame
+				key="City"
+				Position={UDim2.fromOffset(window + between, 0)}
+				Size={new UDim2(1, -window - between, 1, -foot - between)}
+				BackgroundTransparency={1}
+			>
+				<CityMap pins={pins} picked={job} onPick={pick} />
+			</frame>
+			<frame
+				key="Crew"
+				AnchorPoint={new Vector2(0, 1)}
+				Position={UDim2.fromScale(0, 1)}
+				Size={new UDim2(1, 0, 0, foot)}
+				BackgroundTransparency={1}
+			>
+				<Panel>
+					{coop ? (
+						<frame
+							key="Two"
+							Position={UDim2.fromOffset(edge * 2, edge)}
+							Size={new UDim2(1, -edge * 4, 1, -edge * 2)}
+							BackgroundTransparency={1}
+						>
+							<Text text="The other Boss brings one of theirs, and you bring one of yours." />
+						</frame>
+					) : (
+						<React.Fragment>
+							<frame
+								key="Badge"
+								AnchorPoint={new Vector2(0, 0.5)}
+								Position={new UDim2(0, edge - 2, 0.5, 0)}
+								Size={UDim2.fromOffset(badge, plaqueHeight(compact ? 13 : 20))}
+								BackgroundTransparency={1}
+							>
+								<Plaque text={`Crew ${crew.size()}/${SEATS}`} size={compact ? 13 : 20} />
+							</frame>
+							<frame
+								key="Seats"
+								Position={UDim2.fromOffset(edge + badge + (compact ? 4 : 12), compact ? 8 : 14)}
+								Size={
+									new UDim2(
+										1,
+										-edge * 2 - badge - starter - (compact ? 12 : 30),
+										1,
+										compact ? -16 : -28,
+									)
 								}
-								noteTone={closed !== undefined ? "faded" : "accent"}
-								picked={each === job}
-								slim={compact}
-								onPress={() => pick(each)}
-							/>
-						);
-					})}
-					{found.size() > 0 && <Kicker text="From the receipt book" />}
-					{found.map((clue, index) => (
-						<Note key={`Clue${index}`} text={clue} />
-					))}
-				</Scroll>
+								BackgroundTransparency={1}
+							>
+								<Seats />
+							</frame>
+							<frame
+								key="Starter"
+								AnchorPoint={new Vector2(1, 0.5)}
+								Position={new UDim2(1, -edge, 0.5, 0)}
+								Size={UDim2.fromOffset(starter, compact ? 62 : 100)}
+								BackgroundTransparency={1}
+							>
+								<Button
+									kind="main"
+									sends={true}
+									tall={compact ? 62 : 96}
+									text={version === RETRY ? "Try it again" : `Start\n${title}`}
+									disabled={locked}
+									onPress={start}
+								/>
+							</frame>
+						</React.Fragment>
+					)}
+				</Panel>
 			</frame>
-			<frame key="Slip" {...column(1)} BackgroundTransparency={1}>
-				<MessageSlip key={job} job={job} version={version} onVersion={setVersion} />
-			</frame>
-			<frame key="Crew" {...column(2)} BackgroundTransparency={1}>
-				{coop ? (
-					<Note text="The other Boss brings one of theirs, and you bring one of yours." />
-				) : (
-					<Crew job={job} />
-				)}
-			</frame>
-		</Page>
+		</frame>
 	);
 }

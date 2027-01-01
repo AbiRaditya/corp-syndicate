@@ -8,7 +8,7 @@ import { ArmsCard } from "client/ui/family/GearParts";
 import { GuardOrders } from "client/ui/family/GuardOrders";
 import { Button, Card, Heading, Items, Kicker, Note, Placed, Text, Warning } from "client/ui/family/kit";
 import { Page, View } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { MAP_SHAPE, pieceLock, planStatus, samePlan, toggleBarrier } from "shared/defense/editor";

@@ -1,4 +1,4 @@
-/** A row of buttons where the picked one is brass. */
+/** A row of switches where the picked one is lit and ticked. */
 
 import React from "@rbxts/react";
 import { Button, Columns, Placed, Stack, Text } from "client/ui/family/kit";

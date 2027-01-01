@@ -7,7 +7,7 @@ import { Page } from "client/ui/family/Page";
 import { Pick } from "client/ui/family/Pick";
 import { Likeness } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
-import { BRASS, CREAM, HEADING, INK, useSizes } from "client/ui/family/theme";
+import { BRASS, ENAMEL, HEADING, IGNITION, IVORY, NIGHT, PETROL, useSizes } from "client/ui/family/theme";
 import { cardItems, FamilyCard } from "shared/family/card";
 import { CardView, ChallengeRequest } from "shared/family/messages";
 import { PRIMER, styleItem } from "shared/family/style";
@@ -32,11 +32,11 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 				Rotation={90}
 				Color={
 					new ColorSequence([
-						new ColorSequenceKeypoint(0, Color3.fromRGB(58, 44, 82)),
-						new ColorSequenceKeypoint(0.45, Color3.fromRGB(186, 96, 84)),
-						new ColorSequenceKeypoint(0.62, Color3.fromRGB(244, 166, 96)),
-						new ColorSequenceKeypoint(0.63, Color3.fromRGB(44, 40, 44)),
-						new ColorSequenceKeypoint(1, INK),
+						new ColorSequenceKeypoint(0, PETROL),
+						new ColorSequenceKeypoint(0.45, ENAMEL),
+						new ColorSequenceKeypoint(0.62, IGNITION),
+						new ColorSequenceKeypoint(0.63, NIGHT),
+						new ColorSequenceKeypoint(1, PETROL),
 					])
 				}
 			/>
@@ -47,10 +47,10 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 					y={0.34 + (index % 3) * 0.06}
 					width={0.08}
 					height={0.29 - (index % 3) * 0.06}
-					color={Color3.fromRGB(46, 38, 58)}
+					color={NIGHT}
 				/>
 			))}
-			<Box key="Cabin" x={0.3} y={0.5} width={0.42} height={0.16} color={paint.Lerp(INK, 0.15)} radius={0.3}>
+			<Box key="Cabin" x={0.3} y={0.5} width={0.42} height={0.16} color={paint.Lerp(PETROL, 0.15)} radius={0.3}>
 				<Box x={0.08} y={0.2} width={0.38} height={0.6} color={GLASS} radius={0.12} />
 				<Box x={0.52} y={0.2} width={0.38} height={0.6} color={GLASS} radius={0.12} />
 			</Box>
@@ -60,8 +60,8 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 					Color={new ColorSequence(new Color3(1, 1, 1), Color3.fromRGB(120, 120, 130))}
 				/>
 				<Box x={0.02} y={0.28} width={0.05} height={0.24} color={BRASS} />
-				<Box x={0.94} y={0.28} width={0.04} height={0.24} color={Color3.fromRGB(196, 48, 40)} />
-				<Box x={0} y={0.62} width={1} height={0.07} color={CREAM} fade={0.2} />
+				<Box x={0.94} y={0.28} width={0.04} height={0.24} color={IGNITION} />
+				<Box x={0} y={0.62} width={1} height={0.07} color={IVORY} fade={0.2} />
 			</Box>
 			{[0.24, 0.74].map((x) => (
 				<frame
@@ -74,7 +74,7 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 				>
 					<uiaspectratioconstraint AspectRatio={1} />
 					<uicorner CornerRadius={new UDim(0.5, 0)} />
-					<Box x={0.25} y={0.25} width={0.5} height={0.5} color={CREAM.Lerp(BRASS, 0.4)} radius={0.5} />
+					<Box x={0.25} y={0.25} width={0.5} height={0.5} color={IVORY.Lerp(BRASS, 0.4)} radius={0.5} />
 				</frame>
 			))}
 			{card.friend !== undefined && (
@@ -97,7 +97,7 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 				BackgroundTransparency={1}
 				FontFace={HEADING}
 				Text={card.friend?.name ?? "Just the car"}
-				TextColor3={CREAM}
+				TextColor3={IVORY}
 				TextSize={heading}
 				TextTruncate={Enum.TextTruncate.AtEnd}
 				TextXAlignment={Enum.TextXAlignment.Left}

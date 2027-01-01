@@ -63,10 +63,10 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Put a stuck car back                         | Hold `R`                                                              | Hold Recover                              |
 | Manage the family                            | `B`                                                                   | Back room                                 |
 | Choose a raid                                | `T`                                                                   | Raids                                     |
-| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the red button                       |
-| Grab, flip, roll or slam what stands about   | `E`                                                                   | Red button                                |
-| Throw what you hold                          | `E` in a fight, `Z` while nobody knows                                | Red button, Toss                          |
-| Put down                                     | `E`                                                                   | Red button                                |
+| Take, load, lift, recover, open or drive off | Hold `E`                                                              | Hold the button beside Strike             |
+| Grab, flip, roll or slam what stands about   | `E`                                                                   | Button beside Strike                      |
+| Throw what you hold                          | `E` in a fight, `Z` while nobody knows                                | Button beside Strike, Toss                |
+| Put down                                     | `E`                                                                   | Button beside Strike                      |
 | Run                                          | Hold `Shift`                                                          | Run                                       |
 | Order a recruit                              | `1` or `2`, then click a part of the wheel. Or hold, point and let go | Tap a portrait, then a part of the wheel  |
 | Send everyone who is ready                   | `C`                                                                   | Go                                        |

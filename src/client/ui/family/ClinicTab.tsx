@@ -5,7 +5,7 @@ import { TabId, useDesk, useKept } from "client/ui/family/desk";
 import { familyViews } from "client/ui/family/familyViews";
 import { Button, Card, Heading, Kicker, Note, Rule, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Bar, NowAndThen } from "client/ui/family/paper";
+import { Bar, NowAndThen } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
@@ -91,7 +91,7 @@ export function ClinicTab() {
 						))}
 						<Note text="Every operation you finish brings each of them one closer. They return to reserve." />
 					</Side>
-					<Side on="paper" gap={8}>
+					<Side on="panel" gap={8}>
 						<Kicker text={built ? "Free / Treatment room" : "No clinic yet"} />
 						<Heading text={`Treat ${firstName(patient.name)}`} size="title" />
 						<NowAndThen

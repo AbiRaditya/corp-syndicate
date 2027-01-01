@@ -4,8 +4,8 @@ import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { Button, Heading, Kicker, Note, Rule, Stack, Text, Warning } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
-import { Photo, picture } from "client/ui/family/portrait";
+import { Row } from "client/ui/family/facts";
+import { picture, Stage } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { localDeadline, useNow } from "client/ui/family/time";
@@ -30,7 +30,7 @@ export function Vigil({ recruit }: { readonly recruit: Recruit }) {
 	const losses = atRisk(recruit);
 	return (
 		<Page
-			kicker="Family graveyard / Chair held"
+			kicker="Memorial / Chair held"
 			title={recruit.name}
 			why={
 				why !== undefined && short > 0 && !over
@@ -51,7 +51,7 @@ export function Vigil({ recruit }: { readonly recruit: Recruit }) {
 			]}
 		>
 			<Split shares={compact ? [0.3, 0.7] : [0.38, 0.62]}>
-				<Photo look={recruit.look} person={picture(recruit)} grey={true} />
+				<Stage person={picture(recruit)} grey={true} still={true} />
 				<Side on="panel" gap={compact ? 5 : 10}>
 					<Kicker text={`Time left / ${REVIVE_SECONDS / 3600} hour window`} />
 					<Heading text={over ? "Time has run out" : countdown(left)} size={compact ? "title" : "page"} />

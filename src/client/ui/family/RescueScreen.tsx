@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from "@rbxts/react";
-import { Beside, Button, Card, Dialog, Heading, Kicker, Note, Pair, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Dialog, Heading, Note, Pair, Text } from "client/ui/family/kit";
 import { Face } from "client/ui/family/portrait";
 import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
@@ -47,7 +47,7 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 		return (
 			<Dialog
 				key="Confirm"
-				warning={true}
+				title={`Leave without ${one ? names : "them"}?`}
 				footer={
 					<Pair>
 						<Button text={`Leave without ${names}`} disabled={waiting} onPress={() => answer("leave")} />
@@ -55,8 +55,7 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 					</Pair>
 				}
 			>
-				<Kicker text="At the car / Are you sure?" tone="bad" />
-				<Heading text={`Leave without ${names}?`} size="title" />
+				{!one && <Text face="strong" tone="bad" text={names} />}
 				<Text
 					text={`${one ? `${names} has` : "They each have"} ${hours} real hours. After that they're gone for good.`}
 				/>
@@ -78,7 +77,7 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 	return (
 		<Dialog
 			key="Choice"
-			warning={true}
+			title="At the car"
 			footer={[
 				<Button
 					key="Back"
@@ -98,7 +97,6 @@ export function RescueScreen({ prompt, onAnswer }: RescueProps) {
 				/>,
 			]}
 		>
-			<Kicker text="At the car" tone="bad" />
 			<Heading
 				size="title"
 				text={one ? `${names} is still in there` : `${people.size()} people are still in there`}

@@ -1,8 +1,10 @@
-/** One line of a list to choose from. The picked one lies on top, with the Boss's pencil down its left side. */
+/** One line of a list to choose from: a capsule of its own. The picked one is lit, and carries a tick. */
 
 import React from "@rbxts/react";
-import { Beside, Heading, Items, Note, On, Pad, Placed, Shadow, Stack, Text } from "client/ui/family/kit";
-import { MANILA, PAPER, RED, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { Rim, Tick } from "client/ui/family/enamel";
+import { Beside, Heading, Items, Note, On, Pad, Placed, Stack, Text } from "client/ui/family/kit";
+import { BRASS, ENAMEL, IGNITION, IVORY, LIT, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { playTune } from "client/ui/tunes";
 
 /** A price this long is written smaller. */
 const LONG_VALUE = 8;
@@ -29,35 +31,38 @@ export function Pick(props: PickProps) {
 	const { compact, pad, tap } = useSizes();
 	const surface = useSurface();
 	return (
-		<On surface={picked ? PAPER : surface}>
+		<On surface={picked ? LIT : surface}>
 			<textbutton
 				LayoutOrder={order}
 				Size={UDim2.fromScale(1, 0)}
 				AutomaticSize={Enum.AutomaticSize.Y}
-				BackgroundColor3={surface.dark ? MANILA : PAPER.track}
-				BackgroundTransparency={picked ? 0 : 1}
+				BackgroundColor3={picked ? IGNITION : ENAMEL}
+				BackgroundTransparency={picked ? 0 : 0.62}
 				BorderSizePixel={0}
+				AutoButtonColor={false}
 				Text=""
-				Event={{ Activated: onPress }}
+				Event={{
+					Activated: () => {
+						playTune("click");
+						onPress();
+					},
+				}}
 			>
 				<uisizeconstraint MinSize={new Vector2(0, tap)} />
-				{picked && surface.dark && <Shadow near={true} />}
-				<frame
-					key="Mark"
-					AnchorPoint={new Vector2(0, 1)}
-					Position={UDim2.fromScale(0, 1)}
-					Size={picked ? new UDim2(0, 5, 1, 0) : new UDim2(1, 0, 0, 1)}
-					BackgroundColor3={picked ? RED : surface.line}
-					BackgroundTransparency={picked ? 0 : 0.5}
-					BorderSizePixel={0}
+				<Rim
+					key="Rim"
+					radius={compact ? 14 : 18}
+					color={picked ? BRASS : IVORY.Lerp(ENAMEL, 0.45)}
+					thick={picked ? 2 : 1}
 				/>
+				{picked && <Tick key="Tick" size={compact ? 18 : 22} position={new UDim2(1, -8, 0, 4)} />}
 				<frame
 					key="Words"
 					Size={UDim2.fromScale(1, 0)}
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}
 				>
-					<Pad x={compact ? pad : pad - 4} y={compact ? 7 : slim ? 8 : 12} />
+					<Pad x={pad} y={compact ? 7 : slim ? 9 : 12} />
 					{side !== undefined ? (
 						<Beside sideWidth={sideWidth} side={side}>
 							<Words {...props} />
@@ -91,12 +96,6 @@ function Words({ title, note, noteTone, value, valueTone = "accent", slim, child
 function Value({ text, tone }: { readonly text: string; readonly tone: Tone }) {
 	const long = text.size() > LONG_VALUE;
 	return (
-		<Text
-			text={text}
-			tone={tone}
-			face={long ? "strong" : "heading"}
-			size={long ? "small" : "heading"}
-			right={true}
-		/>
+		<Text text={text} tone={tone} face={long ? "strong" : "gauge"} size={long ? "small" : "heading"} right={true} />
 	);
 }

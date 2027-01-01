@@ -1,7 +1,7 @@
 /** The district from above, with the entrance at the bottom and everything the plan puts on it. */
 
 import React from "@rbxts/react";
-import { BRASS, CREAM, FADED, GREEN, INK, STRONG, useSizes } from "client/ui/family/theme";
+import { BRASS, IVORY, DIM, ENAMEL, PETROL, STRONG, useSizes } from "client/ui/family/theme";
 import {
 	boxOnMap,
 	GuardIndex,
@@ -30,10 +30,11 @@ import { JEWELRY_SPOT, Rect, SAFE_SPOTS, Spot, TILL_SPOTS } from "shared/world/d
 
 /** Later ones are drawn over earlier ones. */
 const LAYERS = { street: 1, floor: 2, wall: 3, name: 4, piece: 5, guard: 6, tap: 7 };
-const WALLS = Color3.fromRGB(150, 88, 66);
-const GRASS = Color3.fromRGB(70, 84, 62);
-const STREET = Color3.fromRGB(62, 78, 74);
-const VAN = Color3.fromRGB(146, 40, 48);
+const WALLS = Color3.fromRGB(104, 168, 138);
+const GRASS = Color3.fromRGB(24, 92, 72);
+const STREET = Color3.fromRGB(44, 92, 94);
+const VAN = Color3.fromRGB(200, 68, 8);
+const FLOOR = Color3.fromRGB(9, 42, 48);
 
 /** Next to the thing they name, clear of posts and patrols. */
 const NAMES: ReadonlyArray<readonly [string, Spot]> = [
@@ -62,7 +63,7 @@ const PERCH_NAMES: Record<DefensePlan["perch"], Spot> = { road: { x: 15, z: -94 
 const NAME_WIDTH = 80;
 
 function colorOf({ block, layer }: MapBlock): Color3 {
-	if (layer === "floor") return Color3.fromRGB(40, 32, 30);
+	if (layer === "floor") return FLOOR;
 	if (layer === "street") return block.look === "grass" ? GRASS : STREET;
 	return block.look === "van" ? VAN : WALLS;
 }
@@ -111,9 +112,9 @@ function Name({ text, at, placed = false }: NameProps) {
 			BackgroundTransparency={1}
 			FontFace={STRONG}
 			Text={text}
-			TextColor3={placed ? BRASS : CREAM}
+			TextColor3={placed ? BRASS : IVORY}
 			TextSize={small}
-			TextStrokeColor3={INK}
+			TextStrokeColor3={PETROL}
 			TextStrokeTransparency={0.3}
 			ZIndex={placed ? LAYERS.piece : LAYERS.name}
 		/>
@@ -127,7 +128,7 @@ function Dot({ at, size, layer }: { readonly at: Spot; readonly size: number; re
 			AnchorPoint={new Vector2(0.5, 0.5)}
 			Position={UDim2.fromScale(x, y)}
 			Size={UDim2.fromOffset(size, size)}
-			BackgroundColor3={CREAM}
+			BackgroundColor3={IVORY}
 			BorderSizePixel={0}
 			ZIndex={layer}
 		>
@@ -193,7 +194,7 @@ function Bell({ at }: { readonly at: Spot }) {
 			BorderSizePixel={0}
 			FontFace={STRONG}
 			Text="Bell"
-			TextColor3={INK}
+			TextColor3={PETROL}
 			TextSize={small}
 			ZIndex={LAYERS.piece}
 		>
@@ -224,7 +225,7 @@ function Guard({ plan, index, state }: GuardProps) {
 					Position={UDim2.fromScale(line.x, line.y)}
 					Size={new UDim2(line.length, 0, 0, 2)}
 					Rotation={line.turn}
-					BackgroundColor3={CREAM}
+					BackgroundColor3={IVORY}
 					BackgroundTransparency={faint}
 					BorderSizePixel={0}
 				/>
@@ -236,17 +237,17 @@ function Guard({ plan, index, state }: GuardProps) {
 				AnchorPoint={new Vector2(0.5, 0.5)}
 				Position={UDim2.fromScale(x, y)}
 				Size={UDim2.fromOffset(small + 6, small + 6)}
-				BackgroundColor3={CREAM}
+				BackgroundColor3={IVORY}
 				BackgroundTransparency={faint}
 				BorderSizePixel={0}
 				FontFace={STRONG}
 				Text={`${index + 1}`}
-				TextColor3={INK}
+				TextColor3={PETROL}
 				TextSize={small}
 				ZIndex={2}
 			>
 				<uicorner CornerRadius={new UDim(0, small)} />
-				<uistroke Color={INK} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+				<uistroke Color={PETROL} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
 			</textlabel>
 		</frame>
 	);
@@ -284,11 +285,11 @@ function Site({ site, up, disabled, onTap }: SiteProps) {
 				AnchorPoint={new Vector2(0.5, 0.5)}
 				Position={UDim2.fromScale(0.5, 0.5)}
 				Size={across ? UDim2.fromOffset(24, 10) : UDim2.fromOffset(10, 24)}
-				BackgroundColor3={up ? BRASS : INK}
+				BackgroundColor3={up ? BRASS : PETROL}
 				BorderSizePixel={0}
 			>
 				<uicorner CornerRadius={new UDim(0, 3)} />
-				<uistroke Color={disabled ? FADED : BRASS} Thickness={2} Transparency={disabled ? 0.5 : 0} />
+				<uistroke Color={disabled ? DIM : BRASS} Thickness={2} Transparency={disabled ? 0.5 : 0} />
 			</frame>
 		</textbutton>
 	);
@@ -309,7 +310,7 @@ export function AreaMap({ plan, state, width, height, onBarrier }: AreaMapProps)
 	return (
 		<frame
 			Size={UDim2.fromOffset(width, height)}
-			BackgroundColor3={GREEN}
+			BackgroundColor3={ENAMEL}
 			BorderSizePixel={0}
 			ClipsDescendants={true}
 		>

@@ -5,7 +5,7 @@ import { useDesk } from "client/ui/family/desk";
 import type { BoardPage } from "client/ui/family/DistrictTab";
 import { Button, Heading, Kicker, Note, Rule, Stack, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Row, Steps } from "client/ui/family/paper";
+import { Row, Steps } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
@@ -79,7 +79,7 @@ export function NextView({ page }: { readonly page: BoardPage }) {
 						);
 					})}
 				</Side>
-				<Side on="paper" gap={compact ? 5 : 8}>
+				<Side on="panel" gap={compact ? 5 : 8}>
 					<Kicker text="Result preview" />
 					<Heading text="On a win" size="title" />
 					{ahead.map((work) => (

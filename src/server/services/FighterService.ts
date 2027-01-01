@@ -120,49 +120,71 @@ export interface Body {
 	returns: boolean;
 }
 
+/** How wide the bar over a head is, in pixels. */
+const PLATE_WIDE = 76;
+const PLATE = {
+	ivory: Color3.fromRGB(255, 241, 201),
+	night: Color3.fromRGB(2, 20, 25),
+	mint: Color3.fromRGB(164, 242, 196),
+	brass: Color3.fromRGB(246, 191, 85),
+};
+
 /** Name and health over someone's head. Each player's screen turns their rivals' red. */
 function buildPlate(name: string, head: Instance, hideFrom: Player | undefined): void {
 	const gui = new Instance("BillboardGui");
 	gui.Name = "Plate";
 	gui.PlayerToHideFrom = hideFrom;
-	gui.Size = UDim2.fromOffset(84, 26);
+	gui.Size = UDim2.fromOffset(104, 32);
 	gui.StudsOffset = new Vector3(0, 1.9, 0);
+	gui.LightInfluence = 0;
 	gui.MaxDistance = 120;
 	const label = new Instance("TextLabel");
-	label.Size = UDim2.fromScale(1, 0.62);
+	label.Size = UDim2.fromScale(1, 0.6);
 	label.BackgroundTransparency = 1;
-	// The same painted letters as on the signs and in the back room.
-	label.FontFace = new Font("rbxasset://fonts/families/JosefinSans.json", Enum.FontWeight.Bold);
-	label.TextSize = 16;
-	label.TextColor3 = Color3.fromRGB(255, 240, 214);
+	// The same letters, rims and mint as on the instruments of every screen.
+	label.FontFace = new Font("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.Bold);
+	label.TextSize = 17;
+	label.TextColor3 = PLATE.ivory;
 	label.Text = name;
 	const edge = new Instance("UIStroke");
-	edge.Color = Color3.fromRGB(27, 20, 15);
-	edge.Thickness = 1.6;
-	edge.Transparency = 0.3;
+	edge.Color = PLATE.night;
+	edge.Thickness = 1.8;
+	edge.Transparency = 0.1;
 	edge.Parent = label;
 	label.Parent = gui;
+	const capsule = (frame: Frame, y: number, wide: number, tall: number) => {
+		frame.AnchorPoint = new Vector2(0.5, 0);
+		frame.Position = new UDim2(0.5, 0, 0, y);
+		frame.Size = UDim2.fromOffset(wide, tall);
+		frame.BorderSizePixel = 0;
+		const corner = new Instance("UICorner");
+		corner.CornerRadius = new UDim(0.5, 0);
+		corner.Parent = frame;
+	};
 	// Only there once it says something: whoever is unhurt needs no bar.
 	const back = new Instance("Frame");
-	back.Position = UDim2.fromScale(0.15, 0.8);
-	back.Size = UDim2.fromScale(0.7, 0.13);
-	back.BackgroundColor3 = Color3.fromRGB(27, 20, 15);
+	capsule(back, 22, PLATE_WIDE, 7);
+	back.BackgroundColor3 = PLATE.night;
 	back.Visible = false;
-	back.BorderSizePixel = 0;
+	const line = new Instance("UIStroke");
+	line.Color = PLATE.ivory;
+	line.Thickness = 1.5;
+	line.Parent = back;
 	back.Parent = gui;
 	const bar = new Instance("Frame");
 	bar.Name = "Bar";
 	bar.Size = UDim2.fromScale(1, 1);
 	bar.BorderSizePixel = 0;
-	bar.BackgroundColor3 = Color3.fromRGB(245, 235, 212);
+	bar.BackgroundColor3 = PLATE.mint;
+	const tip = new Instance("UICorner");
+	tip.CornerRadius = new UDim(0.5, 0);
+	tip.Parent = bar;
 	bar.Parent = back;
 	// What the vest still takes. Without one there is nothing to see.
 	const vest = new Instance("Frame");
 	vest.Name = "Vest";
-	vest.Position = UDim2.fromScale(0.15, 0.66);
-	vest.Size = UDim2.fromScale(0.7, 0.09);
-	vest.BorderSizePixel = 0;
-	vest.BackgroundColor3 = Color3.fromRGB(150, 176, 190);
+	capsule(vest, 17, PLATE_WIDE, 3);
+	vest.BackgroundColor3 = PLATE.brass;
 	vest.Visible = false;
 	vest.Parent = gui;
 	gui.Parent = head;
@@ -447,7 +469,10 @@ export class FighterService {
 		const vest = bar?.Parent?.Parent?.FindFirstChild("Vest") as Frame | undefined;
 		if (vest !== undefined) {
 			vest.Visible = fighter.armor > 0;
-			vest.Size = UDim2.fromScale((0.7 * fighter.armor) / math.max(1, fighter.maxArmor), vest.Size.Y.Scale);
+			vest.Size = UDim2.fromOffset(
+				(PLATE_WIDE * fighter.armor) / math.max(1, fighter.maxArmor),
+				vest.Size.Y.Offset,
+			);
 		}
 
 		if (!up || this.rooted.has(id)) humanoid.WalkSpeed = 0;

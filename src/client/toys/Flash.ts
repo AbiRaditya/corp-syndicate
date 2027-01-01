@@ -2,7 +2,7 @@
 
 import { isCalm } from "client/combat/comfort";
 import { openScreen } from "client/ui/curtain";
-import { CREAM, HEADING } from "client/ui/family/theme";
+import { GAUGE, IVORY } from "client/ui/family/theme";
 import { edged, words } from "client/ui/plates";
 
 const Debris = game.GetService("Debris");
@@ -15,7 +15,7 @@ const SMOKE = "rbxasset://textures/particles/smoke_main.dds";
 
 export class Flash {
 	private readonly sign = new Instance("BillboardGui");
-	private readonly number = words(this.sign, "Number", 54, HEADING, CREAM);
+	private readonly number = words(this.sign, "Number", 54, GAUGE, IVORY);
 	private readonly gui = new Instance("ScreenGui");
 	private readonly white = new Instance("Frame");
 

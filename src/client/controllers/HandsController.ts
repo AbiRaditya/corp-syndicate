@@ -1,5 +1,6 @@
 /** The one action button, running, and the lines at the top of the screen. */
 
+import { actionPlace } from "client/controllers/actionPlace";
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
 import { crateCount, FighterView, LootView, money, myBalance, myRaid, raidLoot, RaidView } from "client/world";
@@ -91,7 +92,7 @@ export class HandsController {
 		if (me === undefined) return;
 		this.hud.setRun(this.running, me.holding === "");
 		if (me.down || me.offer === "") this.hud.setContext("", false);
-		else this.hud.setContext(me.offer, true, me.offerHeld);
+		else this.hud.setContext(me.offer, true, me.offerHeld, actionPlace(me, fighters));
 		this.hud.setProgress(me.progress);
 	}
 

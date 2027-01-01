@@ -1,6 +1,7 @@
 /** Markers for what others have seen for you: rivals your Lookout spotted, and the bay Dock watch is calling about. */
 
-import { BRASS, HEADING, INK } from "client/ui/family/theme";
+import { BRASS, PETROL, STRONG } from "client/ui/family/theme";
+import { capsule, words } from "client/ui/plates";
 import { FighterView } from "client/world";
 import { EffectName, RemoteName, waitForRemote } from "shared/remotes";
 import { FighterAttribute, FIGHTERS_FOLDER } from "shared/tags";
@@ -28,18 +29,16 @@ export class MarkController {
 		holder.Name = "DockMark";
 		holder.WorldPosition = at;
 		const gui = new Instance("BillboardGui");
-		gui.Size = UDim2.fromOffset(150, 34);
+		gui.Size = UDim2.fromOffset(166, 40);
 		gui.AlwaysOnTop = true;
 		gui.Adornee = holder;
-		const label = new Instance("TextLabel");
+		const sign = capsule(gui, "Sign");
+		sign.Position = UDim2.fromOffset(3, 3);
+		sign.Size = new UDim2(1, -6, 1, -6);
+		const label = words(sign, "Word", 17, STRONG, BRASS);
 		label.Size = UDim2.fromScale(1, 1);
-		label.BackgroundColor3 = INK;
-		label.BorderSizePixel = 0;
-		label.FontFace = HEADING;
+		label.TextXAlignment = Enum.TextXAlignment.Center;
 		label.Text = "Crate taken here";
-		label.TextColor3 = BRASS;
-		label.TextSize = 19;
-		label.Parent = gui;
 		gui.Parent = holder;
 		holder.Parent = Workspace.Terrain;
 		task.delay(DOCK_SECONDS, () => holder.Destroy());
@@ -83,7 +82,7 @@ export class MarkController {
 		shape.BackgroundColor3 = BRASS;
 		shape.BorderSizePixel = 0;
 		const edge = new Instance("UIStroke");
-		edge.Color = INK;
+		edge.Color = PETROL;
 		edge.Thickness = 2;
 		edge.Parent = shape;
 		shape.Parent = gui;

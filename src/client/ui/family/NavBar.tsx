@@ -1,14 +1,18 @@
-/** The painted band over every room: the six rooms by name, what is in the till, and the way out. */
+/** The header over every page: the six stations, the switches, what is in the till, and the way back to the street. */
 
 import React from "@rbxts/react";
 import { TabId, useDesk } from "client/ui/family/desk";
+import { Divider, Fins, Icon, Rim } from "client/ui/family/enamel";
 import { inOrder } from "client/ui/family/kit";
-import { Tab } from "client/ui/family/Page";
-import { HEADING, BODY, ROOM, useSizes } from "client/ui/family/theme";
-import { crateCount, money } from "client/world";
+import { Tab } from "client/ui/family/Tabs";
+import { BRASS, GAUGE, IGNITION, IVORY, NIGHT, PETROL, useSizes } from "client/ui/family/theme";
+import { unfold } from "client/ui/motion";
+import { IconName } from "client/ui/pictures";
+import { playTune } from "client/ui/tunes";
+import { money } from "client/world";
 
-const ROOMS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly inside: ReadonlyArray<TabId> }> = [
-	{ id: "home", title: "Home", inside: ["settings"] },
+const STATIONS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly inside: ReadonlyArray<TabId> }> = [
+	{ id: "home", title: "Home", inside: [] },
 	{ id: "family", title: "Family", inside: ["hire", "business", "clinic", "history", "memorial", "person"] },
 	{ id: "jobs", title: "Jobs", inside: [] },
 	{ id: "district", title: "District", inside: ["plan", "defense", "gear"] },
@@ -16,135 +20,186 @@ const ROOMS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonl
 	{ id: "strip", title: "The Strip", inside: ["style", "house", "club", "offers"] },
 ];
 
-/** What is in the till. On a phone the crates stand under the cash. */
-function Till({ width }: { readonly width: number }) {
-	const { view } = useDesk();
-	const { compact, band, body, small } = useSizes();
-	const { cash, crates } = view.spendable;
-	const line = (name: string, text: string, font: Font, size: number, color: Color3, at: UDim2, across: UDim2) => (
-		<textlabel
-			key={name}
-			Position={at}
-			Size={across}
-			BackgroundTransparency={1}
-			FontFace={font}
-			Text={text}
-			TextColor3={color}
-			TextSize={size}
-			TextXAlignment={Enum.TextXAlignment.Right}
-		/>
-	);
-	const half = UDim2.fromScale(1, 0.5);
-	return (
-		<frame Size={UDim2.fromOffset(width, band)} BackgroundTransparency={1}>
-			{compact
-				? [
-						line("Cash", money(cash), HEADING, body + 1, ROOM.accent, UDim2.fromOffset(0, 5), half),
-						line("Parts", crateCount(crates), BODY, small - 1, ROOM.faded, UDim2.fromScale(0, 0.46), half),
-					]
-				: [
-						line(
-							"Cash",
-							money(cash),
-							HEADING,
-							body + 5,
-							ROOM.accent,
-							UDim2.fromOffset(0, 4),
-							UDim2.fromScale(1, 1),
-						),
-						line(
-							"Parts",
-							crateCount(crates),
-							BODY,
-							small,
-							ROOM.faded,
-							UDim2.fromScale(-0.55, 0),
-							UDim2.fromScale(1, 1),
-						),
-					]}
-		</frame>
-	);
+interface SwitchProps {
+	readonly name: IconName;
+	readonly lit: boolean;
+	/** A ring around it, for the way out. */
+	readonly ringed?: boolean;
+	readonly order?: number;
+	readonly onPress: () => void;
 }
 
-/** Straight back to the street, from anywhere. */
-function Leave() {
-	const { close } = useDesk();
-	const { tap, band } = useSizes();
-	const stroke = (turned: number) => (
-		<frame
-			key={`Stroke${turned}`}
-			AnchorPoint={new Vector2(0.5, 0.5)}
-			Position={UDim2.fromScale(0.5, 0.5)}
-			Size={UDim2.fromOffset(22, 3)}
-			Rotation={turned}
-			BackgroundColor3={ROOM.text}
-			BorderSizePixel={0}
-		/>
-	);
+function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
+	const { tap, compact } = useSizes();
+	const size = compact ? 32 : 38;
+	const middle = { anchor: new Vector2(0.5, 0.5), position: UDim2.fromScale(0.5, 0.5) };
 	return (
 		<textbutton
-			AnchorPoint={new Vector2(1, 0.5)}
-			Position={UDim2.fromScale(1, 0.5)}
-			Size={UDim2.fromOffset(tap, math.min(tap, band))}
+			LayoutOrder={order}
+			Size={UDim2.fromOffset(tap, tap)}
 			BackgroundTransparency={1}
+			AutoButtonColor={false}
 			Text=""
-			Event={{ Activated: close }}
+			Event={{
+				Activated: () => {
+					playTune("click");
+					onPress();
+				},
+			}}
 		>
-			{stroke(45)}
-			{stroke(-45)}
+			<frame
+				AnchorPoint={middle.anchor}
+				Position={middle.position}
+				Size={UDim2.fromOffset(size, size)}
+				BackgroundColor3={lit ? IGNITION : NIGHT}
+				BackgroundTransparency={lit || ringed ? 0 : 1}
+				BorderSizePixel={0}
+			>
+				{(ringed || lit) && <Rim color={lit ? BRASS : IGNITION} thick={compact ? 2 : 3} />}
+				<Icon
+					name={name}
+					size={math.floor(size * (ringed ? 0.46 : 0.62))}
+					behind={lit ? IGNITION : ringed ? NIGHT : PETROL}
+					{...middle}
+				/>
+			</frame>
 		</textbutton>
 	);
 }
 
-export function NavBar() {
-	const { place, start } = useDesk();
-	const { margin, menu, band, compact, body, tap } = useSizes();
-	const left = math.max(margin - (compact ? 10 : 13), menu + 2);
-	const till = compact ? 78 : 200;
-	const beside = tap + till + (compact ? 4 : 14);
+/** An amount in the header. It is only there to be read. */
+function Count({ text, icon, order }: { readonly text: string; readonly icon?: IconName; readonly order?: number }) {
+	const { compact, body } = useSizes();
+	const size = compact ? body - 1 : body + 2;
+	const sign = icon !== undefined ? size + 4 : 0;
 	return (
-		<frame
-			Position={UDim2.fromOffset(left, 0)}
-			Size={new UDim2(1, -left - margin + 10, 0, band)}
+		<textlabel
+			LayoutOrder={order}
+			Size={new UDim2(0, 0, 1, 0)}
+			AutomaticSize={Enum.AutomaticSize.X}
 			BackgroundTransparency={1}
+			FontFace={GAUGE}
+			Text={text}
+			TextColor3={IVORY}
+			TextSize={size}
 		>
-			<scrollingframe
-				key="Rooms"
-				Size={new UDim2(1, -beside - 8, 1, 0)}
-				BackgroundTransparency={1}
-				BorderSizePixel={0}
-				ScrollBarThickness={0}
-				ScrollingDirection={Enum.ScrollingDirection.X}
-				AutomaticCanvasSize={Enum.AutomaticSize.X}
-				CanvasSize={UDim2.fromOffset(0, 0)}
-			>
-				<uilistlayout
-					FillDirection={Enum.FillDirection.Horizontal}
-					SortOrder={Enum.SortOrder.LayoutOrder}
-					VerticalAlignment={Enum.VerticalAlignment.Center}
+			<uipadding
+				PaddingLeft={new UDim(0, (compact ? 5 : 14) + sign + (sign > 0 ? 4 : 0))}
+				PaddingRight={new UDim(0, compact ? 5 : 14)}
+			/>
+			{icon !== undefined && (
+				<Icon
+					name={icon}
+					size={sign}
+					color={BRASS}
+					anchor={new Vector2(1, 0.5)}
+					position={new UDim2(0, -5, 0.5, 0)}
 				/>
-				{inOrder(
-					ROOMS.map(({ id, title, inside }) => (
-						<Tab
-							key={title}
-							view={{ id, title }}
-							size={compact ? body + 2 : body + 5}
-							on={place.tab === id || inside.includes(place.tab)}
-							onPress={() => start(id)}
-						/>
-					)),
-				)}
-			</scrollingframe>
+			)}
+		</textlabel>
+	);
+}
+
+export function NavBar() {
+	const { place, start, goTo, close, view } = useDesk();
+	const { margin, menu, band, compact, body, screen } = useSizes();
+	const bar = React.useRef<Frame>();
+	React.useEffect(() => {
+		if (bar.current !== undefined) unfold(bar.current);
+		const ticks = [0, 0.08, 0.16].map((after) => task.delay(after, () => playTune("click")));
+		return () => ticks.forEach((each) => coroutine.status(each) === "suspended" && task.cancel(each));
+	}, []);
+	const fin = compact ? 0 : 34;
+	// Roblox's own buttons keep their corner.
+	const left = math.max(margin, menu + 6) + fin;
+	const wide = screen.X - left - margin - fin;
+	const tall = compact ? 44 : 50;
+	const { cash, crates } = view.spendable;
+	return (
+		<frame Size={new UDim2(1, 0, 0, band)} BackgroundTransparency={1}>
+			{!compact &&
+				(["left", "right"] as const).map((side) => (
+					<frame
+						key={`Fins ${side}`}
+						AnchorPoint={new Vector2(side === "left" ? 1 : 0, 0.5)}
+						Position={new UDim2(0, side === "left" ? left - 4 : left + wide + 4, 0.5, -3)}
+						Size={UDim2.fromOffset(fin - 6, 14)}
+						BackgroundTransparency={1}
+					>
+						<Fins side={side} long={fin - 6} />
+					</frame>
+				))}
 			<frame
-				key="Till"
-				AnchorPoint={new Vector2(1, 0)}
-				Position={new UDim2(1, -tap - (compact ? 2 : 14), 0, 0)}
-				Size={UDim2.fromOffset(till, band)}
+				key="Place"
+				Position={new UDim2(0, left, 0.5, -tall / 2 - 3)}
+				Size={UDim2.fromOffset(wide, tall)}
 				BackgroundTransparency={1}
 			>
-				<Till width={till} />
+				<frame
+					key="Bar"
+					ref={bar}
+					AnchorPoint={new Vector2(0.5, 0)}
+					Position={UDim2.fromScale(0.5, 0)}
+					Size={UDim2.fromScale(1, 1)}
+					BackgroundColor3={PETROL}
+					BorderSizePixel={0}
+				>
+					<Rim double={!compact} />
+				</frame>
+				<frame key="Stations" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={2}>
+					<uipadding PaddingLeft={new UDim(0, compact ? 6 : 18)} />
+					<uilistlayout
+						FillDirection={Enum.FillDirection.Horizontal}
+						SortOrder={Enum.SortOrder.LayoutOrder}
+						VerticalAlignment={Enum.VerticalAlignment.Center}
+					/>
+					{inOrder(
+						STATIONS.map(({ id, title, inside }, index) => [
+							index > 0 && !compact && <Divider key={`Before ${title}`} />,
+							<Tab
+								key={title}
+								view={{ id, title }}
+								size={compact ? body - 3 : body}
+								side={compact ? 6 : 15}
+								tall={compact ? 30 : 36}
+								on={place.tab === id || inside.includes(place.tab)}
+								onPress={() => start(id)}
+							/>,
+						]),
+					)}
+				</frame>
+				<frame
+					key="Till"
+					AnchorPoint={new Vector2(1, 0)}
+					Position={UDim2.fromScale(1, 0)}
+					Size={UDim2.fromScale(0, 1)}
+					AutomaticSize={Enum.AutomaticSize.X}
+					BackgroundTransparency={1}
+					ZIndex={2}
+				>
+					<uipadding PaddingRight={new UDim(0, compact ? 0 : 6)} />
+					<uilistlayout
+						FillDirection={Enum.FillDirection.Horizontal}
+						SortOrder={Enum.SortOrder.LayoutOrder}
+						VerticalAlignment={Enum.VerticalAlignment.Center}
+					/>
+					{inOrder([
+						<Divider key="BeforeGear" />,
+						<Switch
+							key="Settings"
+							name="gear"
+							lit={place.tab === "settings"}
+							onPress={() => (place.tab === "settings" ? close() : goTo("settings"))}
+						/>,
+						<Divider key="BeforeCash" />,
+						<Count key="Cash" text={money(cash)} />,
+						<Divider key="BeforeCrates" />,
+						<Count key="Crates" text={`${crates}`} icon="crate" />,
+						<Divider key="BeforeLeave" />,
+						<Switch key="Leave" name="cross" lit={false} ringed={true} onPress={close} />,
+					])}
+				</frame>
 			</frame>
-			<Leave key="Leave" />
 		</frame>
 	);
 }

@@ -1,70 +1,62 @@
-/** Receipts, quotes and records: sheets of paper on the wall, and the lines filled in on them. */
+/** What is known, line by line: facts with their sign, figures and sums, bars, and the cutting from the Ledger. */
 
 import React from "@rbxts/react";
-import { Items, On, Placed, Scroll, Shadow, Stack, Text } from "client/ui/family/kit";
-import { BODY, BRASS, MANILA, PAPER, STRONG, Surface, Tone, useSizes, useSurface } from "client/ui/family/theme";
-import { lay } from "client/ui/motion";
+import { Icon } from "client/ui/family/enamel";
+import { Items, On, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import { BODY, BRASS, GAUGE, NEWSPRINT, PRINT, STRONG, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { arrive } from "client/ui/motion";
+import { IconName } from "client/ui/pictures";
 import { Figure } from "shared/raid/raidText";
 
-interface SheetProps {
-	readonly color?: Color3;
-	readonly surface?: Surface;
-	/** Degrees. Nobody pins a slip up straight. */
+interface CuttingProps extends Placed {
+	readonly children?: Items;
+	readonly gap?: number;
+	/** Remembers how far it was scrolled, by this name. */
+	readonly keep?: string;
+	/** Degrees. Nobody tears out a story straight. */
 	readonly turned?: number;
-	readonly children?: React.ReactNode;
 }
 
-/** A sheet of paper that fills the room it is given. It is put down when it first shows. */
-export function Sheet({ color = MANILA, surface = PAPER, turned = 0, children }: SheetProps) {
+/** Torn out of the Ironvale Ledger. The only paper left on the desk. It is fed out from under the desk. */
+export function Cutting({ children, gap = 6, keep, turned = 0 }: CuttingProps) {
+	const { pad, compact } = useSizes();
+	const room = pad + (compact ? 0 : 8);
 	const sheet = React.useRef<Frame>();
 	React.useEffect(() => {
-		if (sheet.current !== undefined) lay(sheet.current);
+		if (sheet.current !== undefined) arrive(sheet.current, new Vector2(0, 90));
 	}, []);
 	return (
-		<On surface={surface}>
+		<On surface={PRINT}>
 			<frame
 				ref={sheet}
 				Size={UDim2.fromScale(1, 1)}
 				Rotation={turned}
-				BackgroundColor3={color}
+				BackgroundColor3={NEWSPRINT}
 				BorderSizePixel={0}
 			>
-				<Shadow />
-				{children}
+				<uishadow
+					Color={new Color3(0, 0, 0)}
+					Transparency={0.5}
+					BlurRadius={new UDim(0, 16)}
+					Offset={UDim2.fromOffset(0, 8)}
+				/>
+				<frame
+					key="Written"
+					Position={UDim2.fromOffset(room, room)}
+					Size={new UDim2(1, -room - (compact ? 5 : 12), 1, -room)}
+					BackgroundTransparency={1}
+				>
+					<Scroll gap={gap} keep={keep}>
+						{children}
+					</Scroll>
+				</frame>
 			</frame>
 		</On>
 	);
 }
 
-interface PaperProps extends Placed {
-	readonly children?: Items;
-	readonly gap?: number;
-	readonly color?: Color3;
-	/** Remembers how far it was scrolled, by this name. */
-	readonly keep?: string;
-}
-
-/** A written page that scrolls when there is more on it. */
-export function FullPaper({ children, gap = 6, color, keep }: PaperProps) {
-	const { pad, compact } = useSizes();
-	const room = pad + (compact ? 2 : 6);
-	return (
-		<Sheet color={color}>
-			<frame
-				key="Written"
-				Position={UDim2.fromOffset(room, room)}
-				Size={new UDim2(1, -room - (compact ? 5 : 12), 1, -room)}
-				BackgroundTransparency={1}
-			>
-				<Scroll gap={gap} keep={keep}>
-					{children}
-				</Scroll>
-			</frame>
-		</Sheet>
-	);
-}
-
 interface FactProps extends Placed {
+	readonly icon?: IconName;
 	readonly label: string;
 	/** What matters about it, in a few words. */
 	readonly title?: string;
@@ -76,11 +68,12 @@ interface FactProps extends Placed {
 	readonly sideWidth?: number;
 }
 
-/** One line of a form: what it asks in small print, and beside it what somebody filled in. */
-export function Fact({ label, title, text, tone = "text", side, sideWidth = 0, order }: FactProps) {
+/** One line of a record: its sign, what it is about in brass, and what is so. */
+export function Fact({ icon, label, title, text, tone = "text", side, sideWidth = 0, order }: FactProps) {
 	const { compact, narrow, small, body } = useSizes();
 	const surface = useSurface();
-	const asks = compact ? (narrow ? 62 : 74) : 128;
+	const sign = icon !== undefined ? (compact ? 26 : 44) : 0;
+	const asks = (compact ? (narrow ? 62 : 74) : 132) + sign;
 	return (
 		<frame
 			LayoutOrder={order}
@@ -88,15 +81,24 @@ export function Fact({ label, title, text, tone = "text", side, sideWidth = 0, o
 			AutomaticSize={Enum.AutomaticSize.Y}
 			BackgroundTransparency={1}
 		>
-			<frame key="Line" Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={surface.line} BorderSizePixel={0} />
+			<frame
+				key="Line"
+				Size={new UDim2(1, 0, 0, 1)}
+				BackgroundColor3={surface.text}
+				BackgroundTransparency={0.6}
+				BorderSizePixel={0}
+			/>
+			{icon !== undefined && (
+				<Icon key="Sign" name={icon} size={compact ? 18 : 28} position={UDim2.fromOffset(0, compact ? 7 : 9)} />
+			)}
 			<frame
 				key="Label"
-				Position={UDim2.fromOffset(0, compact ? 7 : 13)}
-				Size={UDim2.fromOffset(asks, 0)}
+				Position={UDim2.fromOffset(sign, compact ? 8 : 14)}
+				Size={UDim2.fromOffset(asks - sign, 0)}
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
-				<Text text={label} size="small" tone="faded" />
+				<Text text={label} face="heading" size={compact ? 13 : 16} tone="accent" />
 			</frame>
 			<frame
 				key="Filled"
@@ -110,7 +112,7 @@ export function Fact({ label, title, text, tone = "text", side, sideWidth = 0, o
 					{title !== undefined && (
 						<Text text={title} face="strong" size={compact ? body - 1 : body + 1} tone={tone} />
 					)}
-					{text !== undefined && <Text text={text} size={compact ? small : small + 1} tone="text" />}
+					{text !== undefined && <Text text={text} size={small} tone="faded" />}
 				</Stack>
 			</frame>
 			{side !== undefined && (
@@ -166,7 +168,7 @@ export function Row({ label, value, tone = "text", sum = false, bare = false, or
 					Size={UDim2.fromScale(0.43, 0)}
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}
-					FontFace={STRONG}
+					FontFace={GAUGE}
 					Text={value}
 					TextColor3={surface[tone]}
 					TextSize={sum ? heading : size}
@@ -240,7 +242,7 @@ interface BarProps extends Placed {
 	readonly tone?: Tone;
 }
 
-export function Bar({ share, more = 0, height = 7, tone = "good", order }: BarProps) {
+export function Bar({ share, more = 0, height = 9, tone = "good", order }: BarProps) {
 	const surface = useSurface();
 	return (
 		<frame
@@ -249,15 +251,21 @@ export function Bar({ share, more = 0, height = 7, tone = "good", order }: BarPr
 			BackgroundColor3={surface.track}
 			BorderSizePixel={0}
 		>
+			<uicorner CornerRadius={new UDim(0.5, 0)} />
+			<uistroke Color={surface.line} Thickness={1} />
 			{more > 0 && (
 				<frame
 					key="More"
 					Size={UDim2.fromScale(math.min(1, share + more), 1)}
 					BackgroundColor3={BRASS}
 					BorderSizePixel={0}
-				/>
+				>
+					<uicorner CornerRadius={new UDim(0.5, 0)} />
+				</frame>
 			)}
-			<frame key="Now" Size={UDim2.fromScale(share, 1)} BackgroundColor3={surface[tone]} BorderSizePixel={0} />
+			<frame key="Now" Size={UDim2.fromScale(share, 1)} BackgroundColor3={surface[tone]} BorderSizePixel={0}>
+				<uicorner CornerRadius={new UDim(0.5, 0)} />
+			</frame>
 		</frame>
 	);
 }

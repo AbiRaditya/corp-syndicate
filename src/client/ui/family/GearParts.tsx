@@ -5,9 +5,8 @@ import { Choice } from "client/ui/family/Choice";
 import { useDesk, useKept } from "client/ui/family/desk";
 import { FilePage, FileProps } from "client/ui/family/File";
 import { Button, Card, Heading, Kicker, Note, Placed, Rule, Stack, Text } from "client/ui/family/kit";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
-import { Photo, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
@@ -85,7 +84,7 @@ export function GearQuote({ who, item }: QuoteProps) {
 	const [armor, speed] = [change(now.armor, later.armor), change(now.sprint, later.sprint)];
 	const left = spendable.cash - cost;
 	return (
-		<Side key={`${who} ${item}`} on="paper" gap={compact ? 5 : 8}>
+		<Side key={`${who} ${item}`} on="panel" gap={compact ? 5 : 8}>
 			<Kicker text={`${owned ? "Owned" : "Quote"} / ${name}`} />
 			<Heading text={title} size="title" />
 			<Text size="small" text={`${text}.`} />
@@ -190,6 +189,7 @@ export function KitView({ who, file }: KitViewProps) {
 	return (
 		<FilePage
 			{...file}
+			wide={true}
 			why={why}
 			left={compact ? false : <Button text="Nell's counter" width="text" onPress={() => goTo("gear")} />}
 			right={
@@ -209,18 +209,11 @@ export function KitView({ who, file }: KitViewProps) {
 				/>
 			}
 		>
-			<Split shares={compact ? [0.5, 0.5] : [0.26, 0.38, 0.36]}>
-				{!compact && (
-					<Side>
-						<frame Size={new UDim2(1, 0, 0, 300)} BackgroundTransparency={1}>
-							<Photo look={recruit.look} person={picture(recruit)} />
-						</frame>
-						<Note text={riskText(state, who) ?? "Nothing of value goes with them yet."} />
-					</Side>
-				)}
+			<Split shares={[0.5, 0.5]}>
 				<Side keep="locker">
 					<Kicker text="One garment and one accessory at a time" />
 					<GearPicks who={who} items={LOCKER} picked={item} onPick={pick} />
+					<Note text={riskText(state, who) ?? "Nothing of value goes with them yet."} />
 				</Side>
 				<GearQuote who={who} item={item} />
 			</Split>

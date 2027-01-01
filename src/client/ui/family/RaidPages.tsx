@@ -4,7 +4,7 @@ import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { useFolded } from "client/ui/family/folded";
 import { Beside, Button, Card, Heading, Kicker, Note, Placed, Quote, Rule, Text } from "client/ui/family/kit";
-import { Figures } from "client/ui/family/paper";
+import { Figures } from "client/ui/family/facts";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
@@ -107,7 +107,7 @@ function Timeline({ log, order }: { readonly log: ReadonlyArray<LogLine> } & Pla
 				<Beside
 					key={`Moment${index}`}
 					sideWidth={44}
-					side={<Text size="figure" face="typed" tone="accent" text={clockText(line.at)} />}
+					side={<Text size="figure" face="gauge" tone="accent" text={clockText(line.at)} />}
 				>
 					<Text size="small" text={line.text} />
 				</Beside>
@@ -163,7 +163,7 @@ function Money({ report }: { readonly report: RaidReport }) {
 	const { attackStrength, districtStrength, recovered } = report;
 	const shots = shotsLine(report);
 	return (
-		<Side on="paper" gap={compact ? 5 : 8}>
+		<Side on="panel" gap={compact ? 5 : 8}>
 			<Kicker text={defending ? "Neighbors' collection and losses" : "The outfitter and the haul"} />
 			<Heading text="Family cash" size={compact ? "heading" : "title"} />
 			<Figures lines={moneyLines(report)} />
@@ -204,7 +204,7 @@ function Practice({ outcome }: { readonly outcome: RaidOutcome }) {
 				<Kicker text="On guard" />
 				{people(outcome.guards, outcome.at, true, friendly, "Nobody was on guard.")}
 			</Side>
-			<Side on="paper" gap={8}>
+			<Side on="panel" gap={8}>
 				<Kicker text="Copies only" />
 				<Heading text="Nothing changed" size="title" />
 				<Text text="Everything you saw was a copy, and nobody was really hurt." />

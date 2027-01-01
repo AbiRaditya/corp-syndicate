@@ -1,44 +1,46 @@
 /**
- * The one look of every screen: the back wall of the pool hall, around 1950. What is printed on a form is always the
- * same, what is typed was filled in by somebody, and whatever the Boss decides is in red pencil.
+ * The one look of every screen: the dispatch desk of a night garage. Petrol enamel, ivory letters, brass rims, and one
+ * orange button that starts the engine. What is measured sits on a dial, and the city itself is the way to a job.
  */
 
 import React from "@rbxts/react";
 
-/** Warm black, and the white of old photographs and painted letters. */
-export const INK = Color3.fromRGB(27, 20, 15);
-export const CREAM = Color3.fromRGB(245, 235, 212);
-/** Paper, and the yellow pad beside the phone. */
-export const MANILA = Color3.fromRGB(235, 222, 192);
-export const CANARY = Color3.fromRGB(238, 216, 146);
-/** The plaster under the lamps, the boards below it, and the picture frames. */
-export const PLASTER = Color3.fromRGB(112, 82, 52);
-export const OAK = Color3.fromRGB(50, 30, 19);
-export const FRAME = Color3.fromRGB(33, 20, 13);
-/** The paint outside: bottle green, and the gold for lettering and whatever wants a look. */
-export const GREEN = Color3.fromRGB(32, 49, 38);
-export const BRASS = Color3.fromRGB(243, 199, 116);
-/** The Boss's pencil, and the one button that decides. */
-export const RED = Color3.fromRGB(180, 54, 41);
-export const BRICK = Color3.fromRGB(104, 30, 23);
-export const GOOD = Color3.fromRGB(188, 214, 150);
-export const BAD = Color3.fromRGB(252, 172, 144);
-export const FADED = Color3.fromRGB(219, 201, 166);
-/** Thin lines on anything dark, and the empty part of a bar. */
-export const EDGE = Color3.fromRGB(146, 114, 76);
-export const TRACK = Color3.fromRGB(56, 38, 26);
-export const STONE = Color3.fromRGB(96, 94, 90);
+/** The desk at night, the wells cut into it, and the enamel of whatever stands out from it. */
+export const PETROL = Color3.fromRGB(3, 31, 37);
+export const NIGHT = Color3.fromRGB(2, 20, 25);
+export const ENAMEL = Color3.fromRGB(17, 70, 76);
+/** Letters, instruments that are well, and the metal around everything. */
+export const IVORY = Color3.fromRGB(255, 241, 201);
+export const MINT = Color3.fromRGB(164, 242, 196);
+export const BRASS = Color3.fromRGB(246, 191, 85);
+/** The one button that decides, the plate under it, and the end of a scale nobody wants to reach. */
+export const IGNITION = Color3.fromRGB(200, 68, 8);
+export const EMBER = Color3.fromRGB(110, 36, 8);
+export const ALERT = Color3.fromRGB(255, 146, 102);
+/** Less important, thin lines, and the empty part of a scale. */
+export const DIM = Color3.fromRGB(178, 196, 180);
+export const RULE = Color3.fromRGB(122, 108, 66);
+export const TRACK = Color3.fromRGB(14, 48, 54);
+/** Somebody who is not here any more. */
+export const ASH = Color3.fromRGB(84, 98, 98);
+
+/** Rims are never thinner than this, or they are gone in the sun. */
+export const RIM = 2;
+/** From the outer line of a double rim to the inner one. */
+export const INSET = 5;
 
 const FAMILIES = "rbxasset://fonts/families/";
-/** Signs and names: the geometric letters on shop fronts of the time. */
+/** Station names and tabs: the geometric letters on shop fronts of the time. Always capitals. */
 export const HEADING = new Font(`${FAMILIES}JosefinSans.json`, Enum.FontWeight.Bold);
-/** Print: a plain newspaper gothic. */
+/** Gauges, ammunition, amounts and short commands. */
+export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold);
+/** One word shouted in a fight. */
+export const SHOUT = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold, Enum.FontStyle.Italic);
+/** The brief, captions and everything to be read. */
 export const BODY = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Regular);
-export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Bold);
-/** The typewriter on the desk. */
-export const TYPED = new Font(`${FAMILIES}SpecialElite.json`);
-/** Somebody's own hand. */
-export const HAND = new Font(`${FAMILIES}Kalam.json`, Enum.FontWeight.Regular);
+export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold);
+/** In somebody's own words. */
+export const SAID = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold, Enum.FontStyle.Italic);
 
 /** Words change color with what they are written on. */
 export interface Surface {
@@ -49,47 +51,47 @@ export interface Surface {
 	readonly accent: Color3;
 	readonly good: Color3;
 	readonly bad: Color3;
-	/** Typewriter ribbon and fountain pens. */
-	readonly written: Color3;
-	/** The Boss's pencil. */
-	readonly pencil: Color3;
 	readonly line: Color3;
 	readonly track: Color3;
-	/** Something to press that is not the decision. */
-	readonly plain: Color3;
 }
 
-/** Painted on the wall. */
-export const ROOM: Surface = {
+/** On the desk, which is almost everything. */
+export const PANEL: Surface = {
 	dark: true,
-	text: CREAM,
-	faded: FADED,
+	text: IVORY,
+	faded: DIM,
 	accent: BRASS,
-	good: GOOD,
-	bad: BAD,
-	written: CREAM,
-	pencil: Color3.fromRGB(226, 92, 70),
-	line: EDGE,
+	good: MINT,
+	bad: ALERT,
+	line: RULE,
 	track: TRACK,
-	plain: Color3.fromRGB(82, 54, 36),
 };
-/** Written on paper. */
-export const PAPER: Surface = {
+/** On the orange of whatever is picked. */
+export const LIT: Surface = {
+	dark: true,
+	text: IVORY,
+	faded: Color3.fromRGB(255, 226, 184),
+	accent: IVORY,
+	good: IVORY,
+	bad: IVORY,
+	line: BRASS,
+	track: EMBER,
+};
+/** The Ironvale Ledger, and nothing else. */
+export const NEWSPRINT = Color3.fromRGB(240, 230, 204);
+export const PRINT: Surface = {
 	dark: false,
-	text: Color3.fromRGB(39, 31, 24),
-	faded: Color3.fromRGB(102, 82, 56),
-	accent: Color3.fromRGB(150, 42, 31),
-	good: Color3.fromRGB(34, 84, 50),
-	bad: Color3.fromRGB(150, 42, 31),
-	written: Color3.fromRGB(38, 48, 84),
-	pencil: RED,
-	line: Color3.fromRGB(190, 168, 124),
-	track: Color3.fromRGB(207, 189, 150),
-	plain: Color3.fromRGB(217, 200, 162),
+	text: PETROL,
+	faded: Color3.fromRGB(74, 84, 78),
+	accent: Color3.fromRGB(140, 46, 6),
+	good: Color3.fromRGB(14, 84, 62),
+	bad: Color3.fromRGB(150, 42, 10),
+	line: Color3.fromRGB(150, 140, 112),
+	track: Color3.fromRGB(214, 202, 172),
 };
-export const SurfaceContext = React.createContext<Surface>(ROOM);
+export const SurfaceContext = React.createContext<Surface>(PANEL);
 
-export type Tone = Exclude<keyof Surface, "line" | "track" | "dark" | "pencil" | "plain">;
+export type Tone = Exclude<keyof Surface, "line" | "track" | "dark">;
 
 /** Phones get smaller sizes, but never text under 12 or anything to tap under 44. */
 export interface Sizes {
@@ -105,14 +107,14 @@ export interface Sizes {
 	readonly heading: number;
 	readonly title: number;
 	readonly page: number;
-	/** Typed, and small headings. */
+	/** Amounts and short commands. */
 	readonly figure: number;
 	readonly gap: number;
 	readonly pad: number;
 	readonly tap: number;
 	/** Between the page and the edge of the screen. */
 	readonly margin: number;
-	/** The painted band at the top with the six rooms, the title under it if there is one, and the boards at the bottom. */
+	/** The header with the six stations, the title under it if there is one, and the dispatch bar at the bottom. */
 	readonly band: number;
 	readonly header: number;
 	readonly foot: number;
@@ -122,37 +124,35 @@ export interface Sizes {
 
 /** Roblox's own buttons sit above this line, in the top left corner. */
 export const TOPBAR = 58;
-/** The gold and the red line under the band, as on the front of the building. */
-export const COURSES = 7;
 
 const PHONE = {
 	compact: true,
 	small: 14,
 	body: 16,
-	heading: 20,
-	title: 27,
-	page: 27,
-	figure: 14,
-	gap: 10,
+	heading: 17,
+	title: 22,
+	page: 21,
+	figure: 15,
+	gap: 8,
 	pad: 12,
-	margin: 12,
-	band: 46,
-	header: 34,
-	foot: 54,
+	margin: 8,
+	band: 50,
+	header: 30,
+	foot: 60,
 };
 const LARGE = {
 	compact: false,
 	small: 17,
 	body: 19,
-	heading: 25,
-	title: 38,
-	page: 44,
-	figure: 18,
-	gap: 16,
+	heading: 22,
+	title: 31,
+	page: 30,
+	figure: 19,
+	gap: 14,
 	pad: 20,
-	margin: 60,
-	band: 56,
-	header: 66,
+	margin: 24,
+	band: 66,
+	header: 46,
 	foot: 84,
 };
 const TAP = 44;
@@ -169,7 +169,7 @@ export function sizesFor(pixels: Vector2, menuEnd = 0): Sizes {
 	const zoom = compact ? 1 : math.clamp(fit, 0.76, 2);
 	const screen = new Vector2(math.floor(pixels.X / zoom), math.floor(pixels.Y / zoom));
 	const base = compact ? PHONE : LARGE;
-	const margin = compact ? base.margin : math.max(24, math.floor((screen.X - 1160) / 2));
+	const margin = compact ? base.margin : math.max(base.margin, math.floor((screen.X - 1232) / 2));
 	return {
 		...base,
 		narrow: screen.X < 760,
@@ -191,19 +191,19 @@ export function useSurface(): Surface {
 	return React.useContext(SurfaceContext);
 }
 
-/** The painted cloth a photographer hangs behind somebody. */
-const BACKDROPS: ReadonlyArray<readonly [number, number, number]> = [
-	[150, 112, 72],
-	[98, 112, 92],
-	[134, 92, 78],
-	[92, 104, 122],
-	[146, 122, 84],
-	[108, 98, 110],
-	[120, 104, 84],
-	[84, 108, 108],
+/** The light in somebody's window, so nobody is mistaken for anybody else. */
+const WINDOWS: ReadonlyArray<readonly [number, number, number]> = [
+	[38, 104, 108],
+	[62, 122, 104],
+	[120, 92, 50],
+	[46, 92, 124],
+	[92, 118, 78],
+	[86, 92, 116],
+	[126, 104, 66],
+	[40, 116, 124],
 ];
 
 export function backdropOf(look: number): Color3 {
-	const [r, g, b] = BACKDROPS[look % BACKDROPS.size()];
+	const [r, g, b] = WINDOWS[look % WINDOWS.size()];
 	return Color3.fromRGB(r, g, b);
 }

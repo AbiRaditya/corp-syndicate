@@ -1,7 +1,8 @@
 /** Short notices, what people say, and the few buttons that only matter in the seconds before a raid. */
 
-import { BODY, FADED, isCompact, MANILA, PAPER, STRONG } from "client/ui/family/theme";
-import { edged, pad, panel, plate, round, words } from "client/ui/plates";
+import { BODY, isCompact, STRONG } from "client/ui/family/theme";
+import { arrive } from "client/ui/motion";
+import { capsule, fins, plate, words } from "client/ui/plates";
 
 const Players = game.GetService("Players");
 const UserInputService = game.GetService("UserInputService");
@@ -13,15 +14,69 @@ const READ_PER_LETTER = 0.035;
 const GLANCE_SECONDS = 2.2;
 /** After this long they say it anyway: it may be about the work. */
 const MOST_HUSHED_SECONDS = 10;
+/** Names in brass, inside a line of speech. */
+const NAME_COLOR = "#f6bf55";
+/** Room at both ends of a capsule. */
+const PAD = 24;
+
+/** A capsule that is as large as the words in it. */
+class Sign {
+	public readonly frame: Frame;
+	private readonly label: TextLabel;
+	private readonly wings: ReadonlyArray<Frame>;
+	private most = 400;
+	private bounds = Vector2.zero;
+
+	constructor(parent: Instance, name: string) {
+		this.frame = capsule(parent, name, false, 22);
+		this.frame.Visible = false;
+		this.wings = [fins(this.frame, "left"), fins(this.frame, "right")];
+		this.label = words(this.frame, "Words", 18, STRONG);
+		this.label.RichText = true;
+		this.label.TextWrapped = true;
+		this.label.TextXAlignment = Enum.TextXAlignment.Center;
+		this.label.Position = UDim2.fromOffset(PAD, 0);
+		this.label.Size = new UDim2(1, -PAD * 2, 1, 0);
+		// Words that were still loading change their size once.
+		this.label.GetPropertyChangedSignal("TextBounds").Connect(() => {
+			if (this.label.TextBounds.sub(this.bounds).Magnitude > 1) this.fit();
+		});
+	}
+
+	public place(at: UDim2, most: number, size: number, winged: boolean): void {
+		this.frame.Position = at;
+		this.most = most;
+		this.label.TextSize = size;
+		for (const wing of this.wings) wing.Visible = winged;
+		this.fit();
+	}
+
+	public say(text: string): void {
+		this.label.Text = text;
+		this.fit();
+		if (!this.frame.Visible) arrive(this.frame, new Vector2(0, 10));
+		this.frame.Visible = true;
+	}
+
+	private fit(): void {
+		const { frame, label, most } = this;
+		// All the width there is, to see how much of it the words take.
+		frame.Size = UDim2.fromOffset(most, 200);
+		this.bounds = label.TextBounds;
+		const { X, Y } = this.bounds;
+		const tall = label.TextSize * 1.9;
+		frame.Size = UDim2.fromOffset(math.min(most, X + PAD * 2 + 4), math.max(tall, Y + label.TextSize * 0.8));
+	}
+}
 
 export class AlertButtons {
 	private readonly gui = new Instance("ScreenGui");
 	/** Below the menus, so nobody talks over a page. Alarms stay above them. */
 	private readonly speech = new Instance("ScreenGui");
-	private readonly notice: TextLabel;
-	private readonly alarm = panel(this.gui, "Alarm");
+	private readonly notice = new Sign(this.gui, "Notice");
+	private readonly alarm = capsule(this.gui, "Alarm", true, 22);
 	private noticeId = 0;
-	private readonly caption: TextLabel;
+	private readonly caption = new Sign(this.speech, "Caption");
 	/** Lines still to be shown, so nobody is cut off by the next one. */
 	private readonly lines = new Array<string>();
 	private speaking = false;
@@ -40,7 +95,6 @@ export class AlertButtons {
 		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
 
 		this.entry = plate(this.gui, "Entry", "", 17).button;
-		round(this.entry, 4);
 		this.entry.AnchorPoint = new Vector2(0.5, 0);
 		this.entry.Position = new UDim2(0.5, 0, 0, 126);
 		this.entry.Size = UDim2.fromOffset(330, 44);
@@ -48,62 +102,36 @@ export class AlertButtons {
 
 		this.alarm.AnchorPoint = new Vector2(0.5, 0);
 		this.alarm.Position = new UDim2(0.5, 0, 0, 82);
-		this.alarm.Size = UDim2.fromOffset(380, 124);
-		this.alarm.BackgroundTransparency = 0;
+		this.alarm.Size = UDim2.fromOffset(382, 136);
 		this.alarm.Visible = false;
-		const warning = words(this.alarm, "Warning", 15, BODY, FADED);
-		warning.Position = UDim2.fromOffset(16, 8);
-		warning.Size = new UDim2(1, -28, 0, 60);
+		const warning = words(this.alarm, "Warning", 15, BODY);
+		warning.Position = UDim2.fromOffset(20, 12);
+		warning.Size = new UDim2(1, -40, 0, 58);
 		warning.TextWrapped = true;
 		warning.Text =
 			"Fight beside your guards and any you can't carry out in 30 seconds may die. Stay away and they only get hurt.";
 		const join = plate(this.alarm, "Join", "Defend it myself", 17);
 		join.setMain(true);
-		join.button.Position = UDim2.fromOffset(16, 72);
+		join.button.Position = UDim2.fromOffset(16, 76);
 		join.button.Size = UDim2.fromOffset(170, 44);
-		round(join.button, 4);
 		join.button.Activated.Connect(() => {
 			this.answered = true;
 			this.onDefend();
 		});
 		const { button: stay } = plate(this.alarm, "Stay", "Leave it to them", 17);
-		stay.Position = UDim2.fromOffset(196, 72);
+		stay.Position = UDim2.fromOffset(196, 76);
 		stay.Size = UDim2.fromOffset(170, 44);
-		round(stay, 4);
 		stay.Activated.Connect(() => (this.answered = true));
 
-		this.notice = words(this.gui, "Notice", 17, STRONG);
-		this.notice.AnchorPoint = new Vector2(0.5, 0);
-		this.notice.Size = UDim2.fromOffset(520, 0);
-		this.notice.AutomaticSize = Enum.AutomaticSize.Y;
-		this.notice.TextWrapped = true;
-		this.notice.TextXAlignment = Enum.TextXAlignment.Center;
-		this.notice.BackgroundColor3 = MANILA;
-		this.notice.BackgroundTransparency = 0;
-		this.notice.TextColor3 = PAPER.text;
-		this.notice.Visible = false;
-		const under = new Instance("UIShadow");
-		under.BlurRadius = new UDim(0, 14);
-		under.Offset = UDim2.fromOffset(0, 6);
-		under.Transparency = 0.5;
-		under.Parent = this.notice;
-		pad(this.notice, 18, 12);
-
+		this.notice.frame.AnchorPoint = new Vector2(0.5, 0);
 		this.speech.Name = "Speech";
 		this.speech.ResetOnSpawn = false;
 		this.speech.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
-		this.caption = words(this.speech, "Caption", 16, STRONG);
-		this.caption.TextWrapped = true;
-		this.caption.TextXAlignment = Enum.TextXAlignment.Center;
 		// Low, like subtitles: the top is where signs and landmarks are.
-		this.caption.AnchorPoint = new Vector2(0.5, 1);
+		this.caption.frame.AnchorPoint = new Vector2(0.5, 1);
 		this.placeCaption();
 		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.placeCaption());
 		UserInputService.GetPropertyChangedSignal("PreferredInput").Connect(() => this.placeCaption());
-		this.caption.AutomaticSize = Enum.AutomaticSize.Y;
-		this.caption.RichText = true;
-		this.caption.Visible = false;
-		edged(this.caption, 1.2);
 		const screens = Players.LocalPlayer.WaitForChild("PlayerGui");
 		this.gui.Parent = screens;
 		this.speech.Parent = screens;
@@ -124,23 +152,17 @@ export class AlertButtons {
 	private placeCaption(): void {
 		const small = isCompact(this.gui.AbsoluteSize);
 		const touch = UserInputService.PreferredInput === Enum.PreferredInput.Touch;
-		this.caption.TextSize = small ? 15 : 19;
-		this.notice.TextSize = small ? 15 : 18;
-		this.notice.Position = new UDim2(0.5, 0, 0, small ? 52 : 68);
-		if (small) {
-			this.caption.Position = new UDim2(0.445, 0, 1, -76);
-			this.caption.Size = UDim2.fromOffset(266, 0);
-		} else {
-			// Thumbs on a tablet need more room on the right.
-			this.caption.Position = new UDim2(touch ? 0.42 : 0.5, 0, 1, touch ? -176 : -152);
-			this.caption.Size = UDim2.fromOffset(touch ? 400 : 500, 0);
-		}
+		const across = this.gui.AbsoluteSize.X;
+		this.notice.place(new UDim2(0.5, 0, 0, small ? 112 : 96), math.min(across - 40, 560), small ? 15 : 19, !small);
+		// Between the two thumbs on a phone, and between the dial and the keys anywhere else.
+		if (small) this.caption.place(new UDim2(0.43, 0, 1, -8), 312, 16, false);
+		else this.caption.place(new UDim2(touch ? 0.42 : 0.5, 0, 1, -26), touch ? 420 : 560, 21, true);
 	}
 
 	/** The job is over, and so is whatever was being said. */
 	public clearCaptions(): void {
 		this.lines.clear();
-		this.caption.Visible = false;
+		this.caption.frame.Visible = false;
 	}
 
 	public setHushed(on: boolean): void {
@@ -149,7 +171,7 @@ export class AlertButtons {
 
 	/** Someone speaks. Lines wait their turn. */
 	public showCaption(who: string, line: string): void {
-		this.lines.push(`<font color="#f3c774">${who}</font>  ${line}`);
+		this.lines.push(`<font color="${NAME_COLOR}">${who}:</font> ${line}`);
 		if (this.speaking) return;
 		this.speaking = true;
 		task.spawn(() => {
@@ -158,25 +180,23 @@ export class AlertButtons {
 				while (this.hushed && os.clock() - waitedFrom < MOST_HUSHED_SECONDS) task.wait(0.1);
 				const text = this.lines.remove(0);
 				if (text === undefined) break;
-				this.caption.Text = text;
-				this.caption.Visible = true;
+				this.caption.say(text);
 				const since = os.clock();
 				const enough = math.min(READ_SECONDS + text.size() * READ_PER_LETTER, 7);
 				// Something new to say cuts an old line short, but never before it can be glanced at.
 				while (os.clock() - since < (this.lines.size() > 0 ? math.min(enough, GLANCE_SECONDS) : enough))
 					task.wait();
 			}
-			this.caption.Visible = false;
+			this.caption.frame.Visible = false;
 			this.speaking = false;
 		});
 	}
 
 	public showNotice(message: string): void {
 		const id = ++this.noticeId;
-		this.notice.Text = message;
-		this.notice.Visible = true;
+		this.notice.say(message);
 		task.delay(NOTICE_SECONDS, () => {
-			if (id === this.noticeId) this.notice.Visible = false;
+			if (id === this.noticeId) this.notice.frame.Visible = false;
 		});
 	}
 }

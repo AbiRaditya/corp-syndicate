@@ -5,14 +5,28 @@
  */
 
 import { isScreenOpen, openScreen } from "client/ui/curtain";
-import { BODY, BRASS, CREAM, EDGE, FADED, GREEN, HEADING, INK, isCompact, STRONG } from "client/ui/family/theme";
-import { outline, pad, panel, Plate, plate, round, words } from "client/ui/plates";
+import {
+	BODY,
+	BRASS,
+	DIM,
+	HEADING,
+	IGNITION,
+	isCompact,
+	IVORY,
+	NIGHT,
+	PETROL,
+	RULE,
+	STRONG,
+} from "client/ui/family/theme";
+import { capitals } from "client/ui/letters";
+import { strike } from "client/ui/motion";
+import { IconName } from "client/ui/pictures";
+import { CAPSULE, capsule, icon, pad, Plate, plate, rim, showIcon, words } from "client/ui/plates";
 import { Command, COMMAND_NAMES, sectorAt, WHEEL } from "shared/crew/commands";
 
 const Players = game.GetService("Players");
 const UserInputService = game.GetService("UserInputService");
 
-const ON_BRASS = Color3.fromRGB(34, 26, 14);
 /** The middle, as a share of the whole. */
 const MIDDLE = 0.4;
 /** How far a mouse has to go for a flick, when it is nowhere near the wheel. */
@@ -33,60 +47,15 @@ export interface WheelView {
 	readonly canWait: boolean;
 }
 
-/** A small drawing made of plain parts, so nothing has to be uploaded. */
-function icon(parent: Instance, command: Command): Frame {
-	const holder = new Instance("Frame");
-	holder.Name = "Icon";
-	holder.Size = UDim2.fromOffset(26, 26);
-	holder.AnchorPoint = new Vector2(0.5, 1);
-	holder.Position = new UDim2(0.5, 0, 0.5, 0);
-	holder.BackgroundTransparency = 1;
-	holder.Parent = parent;
-	const piece = (x: number, y: number, wide: number, tall: number, solid = true, corner = 1) => {
-		const part = new Instance("Frame");
-		part.Name = "Ink";
-		part.Position = UDim2.fromOffset(x, y);
-		part.Size = UDim2.fromOffset(wide, tall);
-		part.BackgroundColor3 = CREAM;
-		part.BorderSizePixel = 0;
-		part.BackgroundTransparency = solid ? 0 : 1;
-		if (!solid) outline(part, CREAM, 2);
-		round(part, corner);
-		part.Parent = holder;
-	};
-	if (command === "hold") {
-		piece(5, 2, 3, 23);
-		piece(8, 3, 15, 10);
-	} else if (command === "cover") {
-		piece(4, 3, 18, 14, false, 3);
-		piece(8, 17, 10, 6, false, 5);
-	} else if (command === "collect") {
-		piece(2, 9, 22, 14, false, 2);
-		piece(9, 4, 8, 5, false, 2);
-		piece(2, 15, 22, 2);
-	} else if (command === "rescue") {
-		piece(10, 3, 6, 20);
-		piece(3, 10, 20, 6);
-	} else {
-		piece(9, 2, 8, 8, true, 4);
-		piece(6, 12, 14, 11, true, 5);
-		piece(1, 14, 3, 3);
-		piece(22, 14, 3, 3);
-	}
-	return holder;
-}
-
-function tint(holder: Instance, color: Color3, faded: boolean): void {
-	for (const part of holder.GetDescendants()) {
-		if (part.IsA("UIStroke")) {
-			part.Color = color;
-			part.Transparency = faded ? 0.55 : 0;
-		} else if (part.IsA("Frame") && part.FindFirstChildOfClass("UIStroke") === undefined) {
-			part.BackgroundColor3 = color;
-			part.BackgroundTransparency = faded ? 0.55 : 0;
-		}
-	}
-}
+/** What each order looks like. */
+const SIGNS: Partial<Record<Command, IconName>> = {
+	hold: "lock",
+	cover: "shield",
+	collect: "crate",
+	rescue: "bandage",
+	regroup: "regroup",
+};
+const SIGN = 26;
 
 export class CommandWheel {
 	private readonly gui = new Instance("ScreenGui");
@@ -98,10 +67,10 @@ export class CommandWheel {
 		{ readonly icon: Frame; readonly label: TextLabel; readonly note: TextLabel }
 	>();
 	private readonly name: TextLabel;
-	private readonly info = panel(this.gui, "Info");
+	private readonly info = capsule(this.gui, "Info", false, 16);
 	private readonly title = words(this.info, "Title", 17, STRONG, BRASS);
 	private readonly line = words(this.info, "Line", 17, BODY);
-	private readonly modes = panel(this.gui, "Modes", false);
+	private readonly modes = capsule(this.gui, "Modes");
 	private readonly now: Plate;
 	private readonly later: Plate;
 	private lit: Command | undefined;
@@ -125,11 +94,10 @@ export class CommandWheel {
 		face.Text = "";
 		face.AutoButtonColor = false;
 		face.AnchorPoint = new Vector2(0.5, 0.5);
-		face.BackgroundColor3 = GREEN;
-		face.BackgroundTransparency = 0.12;
+		face.BackgroundColor3 = PETROL;
+		face.BackgroundTransparency = 0.04;
 		face.BorderSizePixel = 0;
-		round(face, new UDim(0.5, 0));
-		outline(face, BRASS, 2);
+		rim(face, CAPSULE);
 		face.Parent = gui;
 
 		// The lit part: a fan of thin strips, because nothing round can be cut to a slice.
@@ -149,7 +117,7 @@ export class CommandWheel {
 			ray.Rotation = turn;
 			const strip = new Instance("Frame");
 			strip.Size = UDim2.fromScale(1, (1 - MIDDLE) / 2 + 0.02);
-			strip.BackgroundColor3 = BRASS;
+			strip.BackgroundColor3 = IGNITION;
 			strip.BorderSizePixel = 0;
 			strip.Parent = ray;
 			ray.Parent = slice;
@@ -168,7 +136,7 @@ export class CommandWheel {
 			spoke.Rotation = middle + PART / 2;
 			const line = new Instance("Frame");
 			line.Size = UDim2.fromScale(1, (1 - MIDDLE) / 2);
-			line.BackgroundColor3 = EDGE;
+			line.BackgroundColor3 = RULE;
 			line.BorderSizePixel = 0;
 			line.Parent = spoke;
 			spoke.ZIndex = 3;
@@ -185,13 +153,15 @@ export class CommandWheel {
 			spot.Position = UDim2.fromScale(0.5 + math.sin(turn) * out, 0.5 - math.cos(turn) * out);
 			spot.ZIndex = 4;
 			spot.Parent = face;
-			const drawing = icon(spot, command);
+			const drawing = icon(spot, SIGNS[command] ?? "arrow", SIGN);
+			drawing.AnchorPoint = new Vector2(0.5, 1);
+			drawing.Position = UDim2.fromScale(0.5, 0.5);
 			const label = words(spot, "Name", 18, HEADING);
-			label.Text = COMMAND_NAMES[command];
+			label.Text = capitals(COMMAND_NAMES[command]);
 			label.TextXAlignment = Enum.TextXAlignment.Center;
 			label.Size = new UDim2(1, 0, 0, 20);
 			label.Position = new UDim2(0, 0, 0.5, 3);
-			const note = words(spot, "Note", 14, BODY, FADED);
+			const note = words(spot, "Note", 14, BODY, DIM);
 			note.TextXAlignment = Enum.TextXAlignment.Center;
 			note.Size = new UDim2(1, 0, 0, 13);
 			note.Position = new UDim2(0, 0, 0.5, 22);
@@ -205,18 +175,17 @@ export class CommandWheel {
 		hub.AnchorPoint = new Vector2(0.5, 0.5);
 		hub.Position = UDim2.fromScale(0.5, 0.5);
 		hub.Size = UDim2.fromScale(MIDDLE, MIDDLE);
-		hub.BackgroundColor3 = INK;
+		hub.BackgroundColor3 = NIGHT;
 		hub.BorderSizePixel = 0;
 		hub.ZIndex = 5;
-		round(hub, new UDim(0.5, 0));
-		outline(hub, BRASS);
+		rim(hub, CAPSULE, false);
 		hub.Parent = face;
 		this.name = words(hub, "Name", 20, HEADING);
 		this.name.TextXAlignment = Enum.TextXAlignment.Center;
 		this.name.Size = new UDim2(1, 0, 0, 24);
 		this.name.Position = new UDim2(0, 0, 0.5, -20);
 		this.name.ZIndex = 6;
-		const cancel = words(hub, "Cancel", 15, BODY, FADED);
+		const cancel = words(hub, "Cancel", 15, BODY, DIM);
 		cancel.TextXAlignment = Enum.TextXAlignment.Center;
 		cancel.Text = "never mind";
 		cancel.Size = new UDim2(1, 0, 0, 14);
@@ -237,7 +206,6 @@ export class CommandWheel {
 		pad(this.modes, 4, 4);
 		this.now = plate(this.modes, "Now", "Now", 18);
 		this.later = plate(this.modes, "OnSignal", "On my signal", 18);
-		for (const { button } of [this.now, this.later]) round(button, 3);
 		this.later.button.Position = UDim2.fromScale(0.5, 0);
 		for (const { button } of [this.now, this.later]) button.Size = UDim2.fromScale(0.5, 1);
 		this.now.button.Activated.Connect(() => this.onMode(false));
@@ -293,6 +261,7 @@ export class CommandWheel {
 		this.openedAt = this.isTouch() ? undefined : this.mouse();
 		this.layout();
 		openScreen(this.gui, true);
+		strike(this.face, 0.8);
 	}
 
 	public close(): void {
@@ -309,17 +278,22 @@ export class CommandWheel {
 
 	public show(view: WheelView): void {
 		const { lit } = this;
-		this.name.Text = view.name;
+		this.name.Text = capitals(view.name);
 		this.title.Text = view.title;
 		this.line.Text = view.line;
 		for (const [command, { icon: drawing, label, note }] of this.parts) {
 			const off = view.problems[command] !== undefined;
 			const on = command === lit && !off;
-			const color = on ? ON_BRASS : CREAM;
-			label.TextColor3 = color;
+			label.TextColor3 = off ? DIM : IVORY;
 			label.TextTransparency = off ? 0.55 : 0;
-			note.TextColor3 = on ? ON_BRASS : FADED;
-			tint(drawing, color, off);
+			note.TextColor3 = on ? IVORY : DIM;
+			// A sign that cannot be used has no light behind it.
+			if (drawing.GetAttribute("Off") !== off) {
+				drawing.SetAttribute("Off", off);
+				drawing.SetAttribute("Sign", undefined);
+				showIcon(drawing, SIGNS[command] ?? "arrow", off ? RULE : BRASS);
+				for (const part of drawing.GetDescendants()) if (part.IsA("GuiObject")) part.ZIndex = 4;
+			}
 		}
 		const usable = lit !== undefined && view.problems[lit] === undefined;
 		this.slice.Visible = usable;

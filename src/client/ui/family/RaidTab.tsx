@@ -6,7 +6,7 @@ import { newestFirst } from "client/ui/family/HistorySections";
 import { Button, Card, Heading, Kicker, Line, Note, Rule, Tag, Text } from "client/ui/family/kit";
 import { Outfitter } from "client/ui/family/Outfitter";
 import { Page, View } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { RaidPages } from "client/ui/family/RaidPages";
 import { Side, Split } from "client/ui/family/Split";
@@ -51,7 +51,7 @@ function Locked() {
 						);
 					})}
 				</Side>
-				<Side on="paper" gap={8}>
+				<Side on="panel" gap={8}>
 					<Kicker text="Both ways, or not at all" />
 					<Heading text="Hold the whole district" size="title" />
 					<Text text="Raids open once all five areas are yours. Until then nobody can raid you either." />

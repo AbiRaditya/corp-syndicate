@@ -5,7 +5,7 @@ import { TabId, useDesk, useKept } from "client/ui/family/desk";
 import { familyViews } from "client/ui/family/familyViews";
 import { Beside, Button, Heading, Kicker, Line, Note, Rule, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { NowAndThen, Row } from "client/ui/family/paper";
+import { NowAndThen, Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
@@ -74,7 +74,7 @@ function Quote({ manager }: { readonly manager: Recruit }) {
 	const name = firstName(manager.name);
 	const { cash } = view.spendable;
 	return (
-		<Side on="paper" gap={7}>
+		<Side on="panel" gap={7}>
 			<Kicker text={tier !== undefined ? "Investment preview" : "All set"} />
 			<Heading text={tier !== undefined ? tier.title : "Nothing left to improve"} size="title" />
 			{tier !== undefined ? (
@@ -200,7 +200,7 @@ export function BusinessTab() {
 			]}
 		>
 			{closed ? (
-				<Side key="Closed" on="paper">
+				<Side key="Closed" on="panel">
 					{choice}
 					<Kicker text="Garage / Closed" />
 					<Heading text="The shutter is still down" size="title" />
@@ -223,7 +223,7 @@ export function BusinessTab() {
 						))}
 						{people.size() === 0 && <Note text="Nobody healthy is free. Recovering people can't work." />}
 					</Side>
-					<Side on="paper">
+					<Side on="panel">
 						<Kicker text={`${shop} / Every 2 minutes of paid work`} />
 						<Heading text={runner !== undefined ? runner.name : "Nobody yet"} size="title" />
 						<NowAndThen

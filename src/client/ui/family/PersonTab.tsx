@@ -10,7 +10,6 @@ import { Button, Card, Heading, Note } from "client/ui/family/kit";
 import { Mirror } from "client/ui/family/Mirror";
 import { Page } from "client/ui/family/Page";
 import { PostView } from "client/ui/family/PostView";
-import { Photo, picture } from "client/ui/family/portrait";
 import { Back, Front } from "client/ui/family/RecordView";
 import { Side } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
@@ -38,7 +37,7 @@ export function PersonTab() {
 				<Side>
 					<Card shade="panel">
 						<Heading text="They're no longer in the family" />
-						<Note text="Anyone who left or was lost is remembered in the graveyard." />
+						<Note text="Anyone who left or was lost is remembered in Memorial." />
 					</Card>
 				</Side>
 			</Page>
@@ -68,7 +67,7 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 	const [post, setPost] = useState<Assignment>(recruit.assignment);
 	const [back, turn] = useState(false);
 	const ready = isReady(recruit);
-	const file = { name: compact ? name : recruit.name, sheet, onSheet: show, ready };
+	const file = { recruit, sheet, onSheet: show, ready };
 
 	if (sheet === "style") return <Mirror recruit={recruit} file={file} />;
 	if (sheet === "gear") return <KitView who={recruit.id} file={file} />;
@@ -78,6 +77,7 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 		return (
 			<FilePage
 				{...file}
+				wide={true}
 				why={here ? undefined : move.blocked}
 				right={
 					!here && (
@@ -102,6 +102,7 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 		return (
 			<FilePage
 				{...file}
+				wide={true}
 				left={
 					!onPerks &&
 					promotion.used > 0 && <Button text="Undo" width="text" onPress={() => promotion.setSpend({})} />
@@ -165,31 +166,17 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 	return (
 		<FilePage
 			{...file}
-			beside={<Photo look={recruit.look} person={picture(recruit)} zoom={0.98} />}
-			left={
-				<Button
-					key="Turn"
-					text={back ? "Turn it back" : "Turn it over"}
-					width="text"
-					onPress={() => turn(!back)}
-				/>
-			}
+			left={<Button key="Turn" text={back ? "Record" : "Story"} width="text" onPress={() => turn(!back)} />}
 			right={[
 				<Button
 					key="Talk"
 					kind={hasDecision(state, recruit) ? "picked" : "plain"}
-					text={`Talk to ${name}`}
+					text={compact ? "Talk" : `Talk to ${name}`}
 					width="text"
 					onPress={() => send({ kind: "talk", id: recruit.id })}
 				/>,
 				ready ? (
-					<Button
-						key="Main"
-						kind="main"
-						text={`Promote ${name}`}
-						width="text"
-						onPress={() => show("promote")}
-					/>
+					<Button key="Main" kind="main" text="Promote" width="text" onPress={() => show("promote")} />
 				) : (
 					<Button key="Main" kind="main" text="Change post" width="text" onPress={() => show("post")} />
 				),

@@ -5,6 +5,7 @@ import { Crowd, Whereabouts, whereIs } from "shared/places/crowd";
 import { CROWD_ATTRIBUTE, CROWD_TAG, CROWDS, FRIENDS_ATTRIBUTE } from "shared/places/crowds";
 import { plainOf, workerOf } from "shared/places/workers";
 
+const ContentProvider = game.GetService("ContentProvider");
 const CollectionService = game.GetService("CollectionService");
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
@@ -95,6 +96,8 @@ class Gathering {
 export function startCrowds(): void {
 	const gatherings = new Map<Instance, Gathering>();
 	const come = (place: Instance) => {
+		// A few seconds of arrival are enough to fetch what is behind the next door.
+		task.spawn(() => ContentProvider.PreloadAsync(place.GetDescendants().filter((each) => each.IsA("MeshPart"))));
 		const crowd = CROWDS[place.GetAttribute(CROWD_ATTRIBUTE) as string] as Crowd | undefined;
 		const origin = place.GetAttribute("Origin");
 		if (crowd !== undefined && typeIs(origin, "Vector3"))

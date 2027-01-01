@@ -183,31 +183,31 @@ export const STEEL_MODELS: ReadonlyArray<Standing<SteelId>> = [
 
 export const STEEL_LAMPS: ReadonlyArray<PlaceLamp> = [
 	// Gate sign.
-	{ at: [-23, 20.5, -23.5], to: [-23, 8, -34], angle: 125, range: 44, color: [255, 184, 107], brightness: 1.74 },
+	{ at: [-23, 20.5, -23.5], to: [-23, 8, -34], angle: 125, range: 44, color: [255, 207, 168], brightness: 0.85 },
 	// Gatehouse window.
-	{ at: [4, 8.2, -28.6], range: 22, color: [255, 184, 107], brightness: 0.83 },
+	{ at: [4, 8.2, -28.6], range: 22, color: [255, 207, 168], brightness: 0.45 },
 	// Hall door.
-	{ at: [-22, 25, -72], to: [-22, 0, -66], angle: 110, range: 44, color: [255, 184, 107], brightness: 1.34 },
+	{ at: [-22, 25, -72], to: [-22, 0, -66], angle: 110, range: 44, color: [255, 207, 168], brightness: 0.68 },
 	// Furnace mouth.
-	{ at: [-5, 7.5, -164], range: 60, color: [255, 128, 46], brightness: 2.4 },
+	{ at: [-5, 7.5, -164], range: 60, color: [255, 178, 138], brightness: 1.15 },
 	// Hall middle.
-	{ at: [-12, 22.5, -112], range: 60, color: [255, 184, 107], brightness: 2.17 },
+	{ at: [-12, 22.5, -112], range: 60, color: [255, 207, 168], brightness: 1.04 },
 	// Hall west, stairs.
-	{ at: [-46, 23, -104], range: 46, color: [255, 184, 107], brightness: 1.6 },
+	{ at: [-46, 23, -104], range: 46, color: [255, 207, 168], brightness: 0.79 },
 	// Hall east, machines.
-	{ at: [31, 23, -134], range: 48, color: [255, 184, 107], brightness: 1.74 },
+	{ at: [31, 23, -134], range: 48, color: [255, 207, 168], brightness: 0.85 },
 	// Switch cabin.
-	{ at: [-55, 24, -138], range: 20, color: [255, 184, 107], brightness: 0.73 },
+	{ at: [-55, 24, -138], range: 20, color: [255, 207, 168], brightness: 0.41 },
 	// Pay office.
-	{ at: [35, 24.4, -90], range: 24, color: [255, 204, 133], brightness: 0.81 },
+	{ at: [35, 24.4, -90], range: 24, color: [255, 217, 181], brightness: 0.44 },
 	// Dock door.
-	{ at: [57.5, 18.5, -120], to: [66, 0, -120], angle: 125, range: 48, color: [255, 184, 107], brightness: 1.81 },
+	{ at: [57.5, 18.5, -120], to: [66, 0, -120], angle: 125, range: 48, color: [255, 207, 168], brightness: 0.88 },
 	// Crane lamp.
-	{ at: [98, 21, -96], to: [92, 0, -100], angle: 130, range: 56, color: [255, 184, 107], brightness: 1.89 },
+	{ at: [98, 21, -96], to: [92, 0, -100], angle: 130, range: 56, color: [255, 207, 168], brightness: 0.91 },
 	// Canteen.
-	{ at: [-64, 9.8, -61], range: 32, color: [255, 184, 107], brightness: 1.11 },
+	{ at: [-64, 9.8, -61], range: 32, color: [255, 207, 168], brightness: 0.57 },
 	// Boiler grates.
-	{ at: [-108, 6.5, -162], range: 40, color: [255, 128, 46], brightness: 1.06 },
+	{ at: [-108, 6.5, -162], range: 40, color: [255, 178, 138], brightness: 0.55 },
 	// Boiler house sign.
-	{ at: [-109, 19.5, -133], to: [-110, 0, -118], angle: 125, range: 48, color: [255, 184, 107], brightness: 1.67 },
+	{ at: [-109, 19.5, -133], to: [-110, 0, -118], angle: 125, range: 48, color: [255, 207, 168], brightness: 0.82 },
 ];

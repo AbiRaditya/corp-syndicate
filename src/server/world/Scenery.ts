@@ -112,7 +112,8 @@ export function drawPieces(pieces: ReadonlyArray<Piece>, origin: CFrame): Array<
 	const parts = new Array<BasePart>();
 	for (const piece of pieces) {
 		if (isReplaced(piece)) continue;
-		const made = modelFor(piece, origin.mul(middleOf(piece)));
+		const paint = FINISHES[isYardPaint(piece.paint) ? piece.paint : "concrete"].color;
+		const made = modelFor(piece, origin.mul(middleOf(piece)), paint);
 		if (made !== undefined) {
 			const all = partsOf(made);
 			const lamp = lampOf(made);

@@ -11,9 +11,12 @@ import { Placement } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
 const SLOPE_THICK = 1;
-const GLASS = Color3.fromRGB(150, 178, 184);
+const GLASS = Color3.fromRGB(96, 118, 130);
 
-/** A plate that feet walk on, with its upper side through both ends. */
+/**
+ * A plate that feet walk on, with its upper side through both ends. The steps below it stay solid:
+ * without them nobody who looks for a way finds the stairs.
+ */
 function buildSlope({ from, to, width }: Slope, origin: Vector3, parent: Instance): void {
 	const way = to.sub(from);
 	const part = new Instance("Part");
@@ -86,12 +89,11 @@ export function raise(
 			part.Material = Enum.Material.SmoothPlastic;
 			if (finished.seenThrough.has(solid.name)) part.Transparency = 1;
 		}
-		if (solid.step === true) part.CanCollide = false;
 		if (solid.clear === true) {
 			part.CanQuery = false;
 			part.CastShadow = false;
 			const railing = covered ? 1 : 0;
-			part.Transparency = solid.y1 - solid.y0 > 5 ? 0.75 : railing;
+			part.Transparency = solid.y1 - solid.y0 > 5 ? 0.9 : railing;
 			if (solid.y1 - solid.y0 > 5) part.Color = GLASS;
 		}
 		if (solid.unseen === true) {

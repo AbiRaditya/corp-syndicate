@@ -23,6 +23,8 @@ export interface Going {
 	/** Whom it has met, and what there is to do once. */
 	readonly met: Set<string>;
 	struck: boolean;
+	/** When a jet of water last pushed. */
+	beat: number;
 	/** What a barrel runs into at the end. */
 	readonly into?: Instance;
 	readonly bumps?: boolean;

@@ -71,14 +71,16 @@ describe("Things in a raid", () => {
 	});
 
 	it("do not stand in what the street is dressed with", () => {
+		const wrong = new Array<string>();
 		for (const placed of STREET_THINGS) {
 			if (placed.there === true || placed.y !== undefined) continue;
 			const box = footprint(placed);
 			const hit = DISTRICT_DRESSING.find(
 				(piece) => piece.y0 < 3 && piece.y1 > 0.6 && piece.unless === undefined && overlaps(box, piece),
 			);
-			if (hit !== undefined) throw `${placed.id} at (${placed.x}, ${placed.z}) stands in ${hit.name}`;
+			if (hit !== undefined) wrong.push(`${placed.id} at (${placed.x}, ${placed.z}) stands in ${hit.name}`);
 		}
+		if (wrong.size() > 0) throw wrong.join(", ");
 	});
 
 	it("keep their distance from everything a family can build, and from its posts", () => {

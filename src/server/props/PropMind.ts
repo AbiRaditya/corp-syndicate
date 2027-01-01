@@ -7,14 +7,14 @@ import { Body } from "server/services/FighterService";
 import { Point } from "shared/carry/carryRules";
 import { isGun } from "shared/combat/weapons";
 import { isInReach } from "shared/props/choose";
-import { HELD } from "shared/props/held";
+import { HELD, isHeld } from "shared/props/held";
 import { fancies, SIDE_WAITS, tasteOf, THINKS_AGAIN, USED_LATELY } from "shared/props/tastes";
 
 const FLAT = new Vector3(1, 0, 1);
 const FEET = new Vector3(0, -3, 0);
 /** With somebody this close nobody turns away for something that is not right beside them. */
-const IN_THEIR_FACE = 6.5;
-const RIGHT_HERE = 4;
+const IN_THEIR_FACE = 5;
+const RIGHT_HERE = 6;
 /** They give up on it after this, or when they are hit on the way. */
 const ON_THE_WAY = 3;
 /** The first idea comes a moment into the fight. */
@@ -71,8 +71,8 @@ export class PropMind {
 			const { at } = going.thing;
 			if (!isInReach(body.root.Position.add(FEET), going.thing)) return { x: at.X, z: at.Z };
 			idea.going = undefined;
-			// By now they may have walked away from where it would go.
-			if (!room.wouldMeet(going.thing, body, foe)) return undefined;
+			// By now they may have walked away from where it would go, or it is somebody else's turn.
+			if (!room.wouldMeet(going.thing, body, foe) || (!turn && !isHeld(going.thing.id))) return undefined;
 			if (room.use(body, going.thing)) {
 				idea.grabbedAt = now;
 				idea.throws = math.random() < taste.throws;
@@ -81,7 +81,7 @@ export class PropMind {
 			}
 			return undefined;
 		}
-		if (now < idea.nextAt || !turn || isGun(body.fighter.weapon)) return undefined;
+		if (now < idea.nextAt || isGun(body.fighter.weapon)) return undefined;
 		idea.nextAt = now + THINKS_AGAIN;
 		if (now < (this.sides.get(body.setup.team) ?? 0) || math.random() > taste.eager) return undefined;
 		const close = gap < IN_THEIR_FACE || !roam;
@@ -89,8 +89,9 @@ export class PropMind {
 		const options = new Array<Thing>();
 		for (const thing of room.things) {
 			const walk = thing.at.sub(feet);
-			if (math.abs(walk.Y) > 4 || walk.Magnitude > (close ? RIGHT_HERE + 1 : 16)) continue;
-			if (room.isUsable(thing, body)) options.push(thing);
+			if (math.abs(walk.Y) > 4 || walk.Magnitude > (close ? RIGHT_HERE : 16)) continue;
+			// Whoever waits for their turn has time to look for something. Setting something off is an attack.
+			if ((turn || isHeld(thing.id)) && room.isUsable(thing, body)) options.push(thing);
 		}
 		const pick = fancies(
 			taste,

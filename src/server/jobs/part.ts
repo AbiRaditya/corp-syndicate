@@ -18,6 +18,11 @@ import { isUp } from "shared/combat/combatRules";
 /** "dropped": the Boss lost the connection and did not come back, so nothing of it counts. */
 export type PartEnding = "left" | "beaten" | "dropped";
 
+export interface ArrivalCard {
+	readonly place: string;
+	readonly tonight: string;
+}
+
 export interface Part {
 	/** Never the same twice. Somebody hired for it who is late is not mistaken for anybody of the next one. */
 	readonly id: string;
@@ -30,9 +35,13 @@ export interface Part {
 	readonly conditionsOf: (family: Family) => Readonly<Record<string, Condition>>;
 	/** Everybody has been picked up once already. */
 	readonly pickedUp: boolean;
+	/** What it says on the way in. Missing for whoever has never been there: they get to see all of it. */
+	readonly card?: ArrivalCard;
 	/** Nobody gets there before this, by os.clock(). */
 	readonly arrivesAt: number;
 	readonly arrived: () => void;
+	/** The place could not be put together. Everybody is where they were before, or has nowhere to stand. */
+	readonly failed: () => void;
 	/**
 	 * Told once, for every family that was there. They are still standing in the place, and all the others are gone. May
 	 * yield until they have been taken somewhere else. Then the place is taken down.

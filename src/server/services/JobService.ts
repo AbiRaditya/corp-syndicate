@@ -38,6 +38,8 @@ const LEAVE_SECONDS = 1;
 /** Someone whose connection drops may come back to the same job for this long. */
 const GRACE_SECONDS = 30;
 
+const NOT_TODAY = "Something is wrong with that place tonight. Nothing was lost. Try another one";
+
 type Ending = "left" | "left them" | "beaten" | "lost" | "disconnected";
 
 /** What is going to be done, and for whom. */
@@ -48,6 +50,12 @@ interface Work {
 	/** Which contract. Missing for a part of something bigger. */
 	readonly kind?: JobId;
 	readonly part?: Part;
+}
+
+/** As far as it got, for when it gets no further. */
+interface Made {
+	scenario?: Scenario;
+	stage?: Stage;
 }
 
 interface Job extends Work {
@@ -115,14 +123,14 @@ export class JobService {
 		family.state.works.extra = undefined;
 		this.on.families.publish(family);
 		const make = (scene: Scene) => makeScenario(kind, setup.version, scene)!;
-		task.spawn(() => this.begin(family, { title: JOBS[kind].title, setup, make, kind }));
+		task.spawn(() => this.tryToBegin(family, { title: JOBS[kind].title, setup, make, kind }));
 		return undefined;
 	}
 
 	/** One part of something bigger. Whoever asks has made sure that the family is free for it. */
 	public play(family: Family, part: Part): void {
 		const { make, setup, title } = part;
-		task.spawn(() => this.begin(family, { title, setup, make, part }));
+		task.spawn(() => this.tryToBegin(family, { title, setup, make, part }));
 	}
 
 	public answer(family: Family, answer: RescueAnswer): void {
@@ -148,8 +156,30 @@ export class JobService {
 
 	// ── Setting up ─────────────────────────────────────────────────────────
 
+	/** A mistake in one place must never leave a Boss standing nowhere with everything locked. */
+	private tryToBegin(family: Family, work: Work): void {
+		const made: Made = {};
+		const [ok, why] = pcall(() => this.begin(family, work, made));
+		if (ok) return;
+		warn(`[Job] ${work.title} could not be put together: ${why}`);
+		this.jobs.delete(family.id);
+		const { scenario, stage } = made;
+		if (scenario !== undefined) pcall(() => scenario.close?.());
+		stakeOut(jobSite(family.home), undefined);
+		if (work.part !== undefined) {
+			work.part.failed();
+			if (stage !== undefined) this.on.stages.close(stage, []);
+			return;
+		}
+		if (stage !== undefined) this.on.stages.close(stage, [family]);
+		family.activity = undefined;
+		this.on.families.syncCrew(family);
+		this.on.families.publish(family);
+		if (!family.gone) this.on.remotes.get(RemoteName.Notice)!.FireClient(family.player, NOT_TODAY);
+	}
+
 	/** Yields while the place is built and the crew arrives. */
-	private begin(family: Family, work: Work): void {
+	private begin(family: Family, work: Work, made: Made): void {
 		const { families, stages, carry } = this.on;
 		const { kind, part, setup } = work;
 		const site = jobSite(family.home);
@@ -159,9 +189,11 @@ export class JobService {
 		const { dangers, seed, twist } = setup;
 		const scene = new Scene(this.on, family, site, seed, alone || first, first, twist, dangers, part?.id);
 		const scenario = work.make(scene);
+		made.scenario = scenario;
 		const start = scene.world(scenario.start);
 		const stage = stages.open(site, family, () => scenario.build(), start);
 		scene.stage = stage;
+		made.stage = stage;
 		families.muster(family, start);
 		while (part !== undefined && os.clock() < part.arrivesAt && !family.gone) task.wait();
 		// They may have disconnected while the place loaded.
@@ -210,7 +242,8 @@ export class JobService {
 			if (scenario.peaceful === true) this.on.fighters.draw(id, false);
 		});
 		part?.arrived();
-		if (scenario.overture === undefined) {
+		const card = part?.card;
+		if (scenario.overture === undefined && card === undefined) {
 			stages.setLive(job.stage, true);
 			scenario.begin();
 			this.publish(job);
@@ -219,13 +252,25 @@ export class JobService {
 		// Everybody is there already, and nobody moves until it has been seen.
 		job.showing = true;
 		scenario.begin();
-		scenario.overture(() => {
+		const begins = () => {
 			if (this.jobs.get(family.id) !== job) return;
 			job.showing = false;
 			if (job.holdUntil === undefined) stages.setLive(job.stage, true);
 			scenario.onStage?.();
 			this.publish(job);
-		});
+		};
+		if (card === undefined) {
+			scenario.overture?.(begins);
+			return;
+		}
+		const at = scene.place(scenario.start);
+		const way = new Vector3(scenario.facing.x, 0, scenario.facing.z);
+		this.on.cinematics.play(
+			"night arrival",
+			family,
+			{ places: { start: CFrame.lookAt(at, at.add(way)) }, cast: {}, words: { ...card } },
+			begins,
+		);
 	}
 
 	/** The Boss first, then the crew on either side. */

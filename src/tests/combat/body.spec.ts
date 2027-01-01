@@ -3,6 +3,7 @@ import {
 	BodyState,
 	FALL_SECONDS,
 	fallReach,
+	hasFallenOut,
 	isTimeToSit,
 	LEAST_FALL_SECONDS,
 	nextState,
@@ -23,6 +24,13 @@ const ALL: ReadonlyArray<WeaponId> = [
 	"sawnoff",
 	"shotgun",
 ];
+
+describe("Somebody who falls out of the world", () => {
+	it("is caught far below every floor, and nobody on a stair or in a pit is", () => {
+		for (const height of [40, 3, 0, -5, -12]) expect(hasFallenOut(height)).toBe(false);
+		for (const height of [-31, -200, -499]) expect(hasFallenOut(height)).toBe(true);
+	});
+});
 
 describe("A body that is hit", () => {
 	it("gives way a little to a light hit, on the side it came from", () => {

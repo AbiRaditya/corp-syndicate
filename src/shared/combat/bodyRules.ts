@@ -9,6 +9,14 @@ import { Joint } from "shared/combat/poses";
 import { isGun, WeaponId } from "shared/combat/weapons";
 import { FALL_REACH, HEAVY_FALL, MOST_FALL_REACH } from "shared/config/balance";
 
+/** No floor anywhere is this low. */
+const NO_FLOOR = -30;
+
+/** They have slipped out of the place they were in, and nobody can get to them there. */
+export function hasFallenOut(height: number): boolean {
+	return height < NO_FLOOR;
+}
+
 export type BodyState = "animated" | "reactive" | "powered" | "passive" | "seated";
 export type Yielding = Exclude<Joint, "RightWrist">;
 

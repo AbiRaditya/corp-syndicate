@@ -6,6 +6,7 @@
 import { CarryService } from "server/services/CarryService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Point } from "shared/carry/carryRules";
+import { hasFallenOut } from "shared/combat/bodyRules";
 import { Doing } from "shared/family/people/history";
 import {
 	applyDamage,
@@ -753,6 +754,7 @@ export class CombatService {
 			const { fighter } = body;
 			const { phase } = fighter.stance;
 			settle(fighter.stance, now);
+			if (!body.setup.isPlayer && hasFallenOut(body.root.Position.Y)) this.catchThem(body);
 			if (!body.setup.isPlayer && fighter.encounter !== 0)
 				body.record.SetAttribute(
 					FighterAttribute.Balance,
@@ -765,6 +767,14 @@ export class CombatService {
 				this.fighters.place(body.setup.id, body.returnTo);
 			}
 		}
+	}
+
+	/** Out of the world. They lie where their side can get to them, and in a fight that is where they went down. */
+	private catchThem(body: Body): void {
+		const { fighter, rescueAt, setup } = body;
+		this.fighters.place(setup.id, rescueAt, rescueAt.y);
+		body.root.AssemblyLinearVelocity = Vector3.zero;
+		if (fighter.encounter !== 0) this.hurt(body, fighter.maxHealth + fighter.maxArmor);
 	}
 
 	/** Can these two see each other, ignoring people and loot? */

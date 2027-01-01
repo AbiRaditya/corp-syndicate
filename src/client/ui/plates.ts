@@ -6,7 +6,7 @@
 import { BODY, BRASS, EMBER, GAUGE, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM } from "client/ui/family/theme";
 import { LAMP } from "client/ui/likeness";
 import { move, SINK } from "client/ui/motion";
-import { cellOf, DRAWN, IconName, ICONS, ICON_GRID, SHEETS } from "client/ui/pictures";
+import { AnyIcon, cellOf, DRAWN, IconName, ICONS, ICON_GRID, SHEETS } from "client/ui/pictures";
 
 /** As round as it can be. */
 export const CAPSULE = new UDim(0.5, 0);
@@ -122,7 +122,7 @@ export function words(parent: Instance, name: string, size: number, font = BODY,
 }
 
 /** A flat sign: painted once there is a sheet, and drawn from a few shapes until then. */
-export function icon(parent: Instance, name: IconName, size: number, color = IVORY, behind = PETROL): Frame {
+export function icon(parent: Instance, name: AnyIcon, size: number, color = IVORY, behind = PETROL): Frame {
 	const holder = new Instance("Frame");
 	holder.Name = "Icon";
 	holder.BackgroundTransparency = 1;
@@ -133,12 +133,13 @@ export function icon(parent: Instance, name: IconName, size: number, color = IVO
 }
 
 /** Another sign in the same place. */
-export function showIcon(holder: Frame, name: IconName, color = IVORY, behind = PETROL): void {
+export function showIcon(holder: Frame, name: AnyIcon, color = IVORY, behind = PETROL): void {
 	if (holder.GetAttribute("Sign") === name) return;
 	holder.SetAttribute("Sign", name);
 	holder.ClearAllChildren();
-	if (SHEETS.icons !== "") {
-		const { offset, size } = cellOf(ICONS.indexOf(name), ICON_GRID);
+	const index = ICONS.indexOf(name as IconName);
+	if (SHEETS.icons !== "" && index >= 0) {
+		const { offset, size } = cellOf(index, ICON_GRID);
 		const painted = new Instance("ImageLabel");
 		painted.BackgroundTransparency = 1;
 		painted.Size = UDim2.fromScale(1, 1);

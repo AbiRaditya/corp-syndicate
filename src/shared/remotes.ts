@@ -50,7 +50,9 @@ export const enum RemoteName {
 	Family = "Family",
 	/** Client → server: ManageRequest. A refusal comes back as a Notice. */
 	Manage = "Manage",
-	/** Server → client: the Report of a finished job or raid. */
+	/** Client → server: a NightRequest. Everything about a night comes back with the FamilyView, and a refusal as a Notice. */
+	Night = "Night",
+	/** Server → client: the Report of a finished job or raid, or the NightReport of a whole night. */
 	Report = "Report",
 	/** Server → client: RescuePrompt, or nothing to close it. Client → server: RescueAnswer. */
 	Rescue = "Rescue",
@@ -120,6 +122,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Notice,
 	RemoteName.Family,
 	RemoteName.Manage,
+	RemoteName.Night,
 	RemoteName.Report,
 	RemoteName.Rescue,
 	RemoteName.Screen,

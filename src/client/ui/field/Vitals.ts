@@ -22,8 +22,8 @@ const SIGNS: Partial<Record<WeaponId, IconName>> = {
 	sawnoff: "shotgun",
 };
 const MOST_PIPS = 3;
-const LARGE = { dial: 148, thick: 15, wide: 172, tall: 122, number: 44, weapon: 138, low: 82 };
-const PHONE = { dial: 66, thick: 7, wide: 82, tall: 56, number: 23, weapon: 104, low: 46 };
+const LARGE = { dial: 148, thick: 15, wide: 172, tall: 122, number: 52, weapon: 138, low: 82 };
+const PHONE = { dial: 66, thick: 7, wide: 82, tall: 56, number: 25, weapon: 104, low: 46 };
 
 /** How far the plate goes under the dial, so the two are one instrument. */
 export const BESIDE_DIAL = 18;
@@ -182,8 +182,8 @@ export class Vitals {
 		this.holds.TextSize = small ? 14 : 20;
 		this.holds.Position = new UDim2(0, tuck, 1, small ? -21 : -33);
 		this.holds.Size = new UDim2(1, -tuck, 0, small ? 18 : 26);
-		this.vest.TextSize = small ? 12 : 15;
-		this.vest.Position = new UDim2(0, 0, 1, small ? -12 : -25);
+		this.vest.TextSize = small ? 12 : 17;
+		this.vest.Position = new UDim2(0, 0, 1, small ? -12 : -27);
 		this.vest.Size = UDim2.fromOffset(size.wide, small ? 12 : 18);
 		const pip = small ? 18 : 26;
 		this.pips.forEach((each, index) => {

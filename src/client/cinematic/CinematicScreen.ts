@@ -82,6 +82,7 @@ export class CinematicScreen {
 
 		for (const gui of this.guis) {
 			gui.ResetOnSpawn = false;
+			gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
 			gui.Enabled = false;
 			gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 		}

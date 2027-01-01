@@ -32,6 +32,9 @@ export const ICONS = [
 	...(["people", "map", "raid", "shop", "arrow", "star"] as const),
 ] as const;
 export type IconName = (typeof ICONS)[number];
+/** Signs that are on no sheet yet, and always drawn. */
+type DrawnName = "paw" | "rain" | "moon" | "key" | "truck" | "overalls" | "cutters";
+export type AnyIcon = IconName | DrawnName;
 
 export const ORNAMENTS = ["fins", "sun", "rim", "scale", "pointer", "corner", "spotlight", "slip"] as const;
 
@@ -79,7 +82,7 @@ const disc = (x: number, y: number, size: number, cut = false): Piece => ({
 });
 const SMALL_TICK: ReadonlyArray<Piece> = [bar(45, 7.5, 11.5, 5, 2), bar(-48, 9.8, 10, 8, 2)];
 
-export const DRAWN: Record<IconName, ReadonlyArray<Piece>> = {
+export const DRAWN: Record<AnyIcon, ReadonlyArray<Piece>> = {
 	cash: [
 		{ at: [2, 7, 20, 13], round: [2, 2], line: 2 },
 		disc(9, 10.5, 6),
@@ -196,6 +199,22 @@ export const DRAWN: Record<IconName, ReadonlyArray<Piece>> = {
 	],
 	arrow: [box(2, 10.6, 16, 2.8), bar(45, 12, 7.2, 10, 2.8), bar(-45, 12, 14, 10, 2.8)],
 	star: [0, 36, 72, 108, 144].map((turn) => bar(turn, 10.4, 1, 3.2, 22)),
+	paw: [disc(2, 7, 5), disc(7, 2.4, 5.2), disc(12, 2.4, 5.2), disc(17, 7, 5), { at: [6, 11, 12, 10], round: [6, 4] }],
+	rain: [
+		...[disc(3, 6, 9), disc(8, 2.6, 11), { at: [4, 8, 17, 6.4], round: [3, 3] } satisfies Piece],
+		...[bar(20, 6, 16, 2, 6), bar(20, 11, 16, 2, 6), bar(20, 16, 16, 2, 6)],
+	],
+	moon: [disc(3, 3, 18), disc(8.4, 0.4, 16, true)],
+	key: [ring(1.6, 7, 10, 2.6), box(11, 10.8, 12, 2.6), box(17, 12, 2.4, 5), box(20.6, 12, 2.4, 4)],
+	truck: [
+		...[{ at: [14, 7, 8, 10], round: [3, 1] } satisfies Piece, box(1, 12, 14, 4), bar(-34, 2, 7.4, 13, 2.2)],
+		...[{ at: [16.4, 9, 4, 3.4], cut: true } satisfies Piece, disc(3, 14, 6), disc(14.6, 14, 6)],
+	],
+	overalls: [
+		...[box(6, 2, 2.4, 7), box(15.6, 2, 2.4, 7), { at: [6, 7.4, 12, 9], round: [1, 0] } satisfies Piece],
+		...[box(5, 13, 6, 9), box(13, 13, 6, 9), { at: [9.4, 9.4, 5.2, 3.6], cut: true } satisfies Piece],
+	],
+	cutters: [bar(28, 8, 1, 3, 15), bar(-28, 13, 1, 3, 15), ring(3, 14, 7, 2.2), ring(14, 14, 7, 2.2)],
 };
 
 /** Fetched before the first page opens, so that nobody sees an empty room. */

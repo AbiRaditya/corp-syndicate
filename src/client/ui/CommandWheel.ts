@@ -360,7 +360,7 @@ export class CommandWheel {
 		this.info.Size = UDim2.fromOffset(math.max(200, room), 48);
 		this.info.Position = new UDim2(1, -right - wide - 18, 1, small ? -10 : -84);
 		const share = wide / 292;
-		for (const [, { label }] of this.parts) label.TextSize = math.clamp(math.floor(17 * share), 15, 22);
+		for (const [, { label }] of this.parts) label.TextSize = math.clamp(math.floor(14 * share), 13, 19);
 		this.name.TextSize = math.clamp(math.floor(19 * share), 17, 25);
 	}
 }

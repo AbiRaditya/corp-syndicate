@@ -7,7 +7,9 @@ import { strike, unfold } from "client/ui/motion";
 import { capsule, fins, icon, measured, rim, round, showIcon, words } from "client/ui/plates";
 
 /** Longer than this is a sentence, and is set like one. */
-const SHORT = 27;
+const SHORT = 36;
+/** And a name longer than this is set smaller. */
+const LONG = 24;
 const PAD = { x: 22, y: 7 };
 const SETTLED = 0.3;
 
@@ -86,7 +88,7 @@ export class Objective {
 		this.wide = most;
 		const { small, zoom } = this.stage;
 		const short = this.title.Text.size() <= SHORT;
-		const size = small ? 16 : short ? 23 : 18;
+		const size = small ? 15 : short ? (this.title.Text.size() > LONG ? 19 : 24) : 18;
 		this.title.FontFace = short ? HEADING : STRONG;
 		this.title.TextSize = size;
 		this.under.TextSize = small ? 13 : 15;

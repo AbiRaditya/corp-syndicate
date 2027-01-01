@@ -90,6 +90,7 @@ export class Action {
 		word.Visible = !touch;
 		tip.Visible = !touch;
 		button.Text = touch ? said : "";
+		word.Text = said;
 		this.plate.setMain(false);
 		if (touch) {
 			const size = small ? 64 : 84;

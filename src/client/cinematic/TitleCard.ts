@@ -13,7 +13,7 @@ const DEPTH = 3;
 const RAYS = [-74, -62, -50, -38, 38, 50, 62, 74];
 const MARKS = 13;
 /** Letters this tall, as a share of the screen, unless the name is too long for that. */
-const TALL = 0.25;
+const TALL = 0.44;
 const WIDE = 0.86;
 
 export class TitleCard {
@@ -79,7 +79,7 @@ export class TitleCard {
 		sun.Name = "Sun";
 		sun.BackgroundTransparency = 1;
 		sun.AnchorPoint = new Vector2(0.5, 0.5);
-		sun.Position = UDim2.fromScale(0.5, 0.52);
+		sun.Position = UDim2.fromScale(0.5, 0.56);
 		sun.Size = UDim2.fromScale(0.94, 0.94);
 		sun.ZIndex = 2;
 		const shape = new Instance("UIAspectRatioConstraint");

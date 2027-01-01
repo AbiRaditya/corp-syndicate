@@ -2,10 +2,9 @@
 
 import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Beside, Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
+import { Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
 import { Bar } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
-import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { BODY, IVORY, STRONG, useSizes, useSurface } from "client/ui/family/theme";
 import { perkChoice } from "shared/family/crewTraits";
@@ -157,7 +156,6 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 	const shown = previewOf(recruit, picked, math.max(points, recruit.points > 0 ? 1 : 0), gearOf(view.state, recruit));
 	const { now, later, where, note } = shown;
 	const canAdd = left > 0 && score + (points + 1) * POINT <= MOST;
-	const size = compact ? 40 : 64;
 	const change = (by: number) => setSpend({ ...plan, [picked]: points + by });
 	const target = math.min(MOST, score + math.max(1, points) * POINT);
 	return (
@@ -186,13 +184,8 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 				<Note text={`Each point adds ${POINT}. ${discoveryText(recruit)}`} />
 			</Side>
 			<Side on="panel" gap={compact ? 5 : 8}>
-				<Beside
-					sideWidth={size}
-					side={<Face name={recruit.name} look={recruit.look} person={picture(recruit)} size={size} />}
-				>
-					<Kicker text={recruit.points > 0 ? `Preview / ${score} to ${target}` : `Now ${score}`} />
-					<Heading text={ATTRIBUTE_INFO[picked].title} size={compact ? "heading" : "title"} />
-				</Beside>
+				<Kicker text={recruit.points > 0 ? `Preview / ${score} to ${target}` : `Now ${score}`} />
+				<Heading text={ATTRIBUTE_INFO[picked].title} size="heading" />
 				<Text size="small" text={ATTRIBUTE_INFO[picked].text} />
 				{recruit.talents.includes(picked) && (
 					<Text size="small" tone="good" text="A hidden talent that came out." />

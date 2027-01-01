@@ -20,6 +20,8 @@ import { leadsOf, placeOf } from "shared/family/leads";
 import { OperationReport } from "shared/family/messages";
 import { ReportLine } from "shared/family/operations";
 import { plainClipping } from "shared/jobs/deeds";
+import { NightReport } from "shared/night/booking";
+import { goodsText } from "shared/ui/nightText";
 
 /** Whoever a line is about, so their face can stand beside it. */
 function about(state: FamilyState, line: ReportLine): Recruit | undefined {
@@ -195,6 +197,18 @@ interface ReportProps {
 	readonly report: OperationReport;
 }
 
+function jobVerdict(success: boolean, paid: boolean): string {
+	if (!success) return "It fell apart";
+	return paid ? "Job complete" : "It's done";
+}
+
+/** A whole night in three words at most. */
+function verdictOf({ beaten, ending, raided }: NightReport): string {
+	if (ending === "caught") return "Caught";
+	if (beaten) return "Beaten";
+	return raided ? "Home by morning" : "Home early";
+}
+
 /** The big word over everything, in front of the sun. */
 function Verdict({ text }: { readonly text: string }) {
 	const { compact } = useSizes();
@@ -231,7 +245,9 @@ export function ReportScreen({ report }: ReportProps) {
 			close();
 		} else goTo(step.tab, step.about);
 	};
-	const verdict = success ? (paid ? "Job complete" : "It's done") : "It fell apart";
+	const night = "ending" in report ? (report as NightReport) : undefined;
+	const verdict = night !== undefined ? verdictOf(night) : jobVerdict(success, paid);
+	const missing = night?.missing ?? { cash: 0, crates: 0 };
 	const big = compact ? 20 : 40;
 	const top = plaqueHeight(big) + (compact ? 2 : 16);
 	const edge = pad + (compact ? 0 : 6);
@@ -300,7 +316,7 @@ export function ReportScreen({ report }: ReportProps) {
 									<Fact
 										key="Take"
 										icon="cash"
-										label="Job take"
+										label={night !== undefined ? "The car" : "Job take"}
 										sideWidth={change}
 										side={figure(money(pay.cash))}
 									/>,
@@ -311,6 +327,15 @@ export function ReportScreen({ report }: ReportProps) {
 										sideWidth={change}
 										side={figure(pay.crates > 0 ? crateCount(pay.crates) : "None")}
 									/>,
+									missing.cash + missing.crates > 0 && (
+										<Fact
+											key="Missing"
+											icon="alarm"
+											label="Taken from you"
+											sideWidth={change + 60}
+											side={<Amount text={goodsText(missing)} right={true} tone="bad" />}
+										/>
+									),
 									<Fact
 										key="Cut"
 										icon="cash"

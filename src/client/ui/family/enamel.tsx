@@ -5,7 +5,7 @@ import { BRASS, HEADING, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM, useSizes } 
 import { capitals } from "client/ui/letters";
 import { arrive } from "client/ui/motion";
 import { playTune } from "client/ui/tunes";
-import { cellOf, DRAWN, ICON_GRID, IconName, ICONS, Piece, SHEETS } from "client/ui/pictures";
+import { AnyIcon, cellOf, DRAWN, ICON_GRID, IconName, ICONS, Piece, SHEETS } from "client/ui/pictures";
 
 const ROUND = new UDim(0.5, 0);
 
@@ -185,7 +185,7 @@ export function Panel({ children, position, size, radius, opens = false, layer }
 }
 
 interface IconProps {
-	readonly name: IconName;
+	readonly name: AnyIcon;
 	readonly size: number;
 	readonly color?: Color3;
 	/** What it is drawn on. */
@@ -231,7 +231,8 @@ function Shape({ piece, unit, color, behind }: ShapeProps) {
 
 /** A flat sign: painted once there is a sheet, and drawn from a few shapes until then. */
 export function Icon({ name, size, color = IVORY, behind = PETROL, order, position, anchor }: IconProps) {
-	const cell = cellOf(ICONS.indexOf(name), ICON_GRID);
+	const index = ICONS.indexOf(name as IconName);
+	const cell = cellOf(index, ICON_GRID);
 	return (
 		<frame
 			LayoutOrder={order}
@@ -240,7 +241,7 @@ export function Icon({ name, size, color = IVORY, behind = PETROL, order, positi
 			Size={UDim2.fromOffset(size, size)}
 			BackgroundTransparency={1}
 		>
-			{SHEETS.icons !== "" ? (
+			{SHEETS.icons !== "" && index >= 0 ? (
 				<imagelabel
 					key="Painted"
 					Size={UDim2.fromScale(1, 1)}

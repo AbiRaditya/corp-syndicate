@@ -4,7 +4,7 @@ import React from "@rbxts/react";
 import { Divider, Rim } from "client/ui/family/enamel";
 import { Button, inOrder, Placed } from "client/ui/family/kit";
 import { BRASS, HEADING, IGNITION, IVORY, PETROL, useSizes } from "client/ui/family/theme";
-import { capitals } from "client/ui/letters";
+import { capitals, signWidth } from "client/ui/letters";
 import { unfold } from "client/ui/motion";
 import { playTune } from "client/ui/tunes";
 
@@ -14,9 +14,6 @@ export interface View {
 	/** Something there wants attention. */
 	readonly mark?: boolean;
 }
-
-/** How wide a sign letter is on average, as a share of its height. */
-const LETTER = 0.72;
 
 interface TabProps extends Placed {
 	readonly view: View;
@@ -36,20 +33,17 @@ interface TabProps extends Placed {
 export function Tab({ view, on, size, side, tall, rimmed = false, width, onPress, order }: TabProps) {
 	const { tap } = useSizes();
 	const lit = React.useRef<Frame>();
+	const word = capitals(view.title);
 	React.useEffect(() => {
 		if (on && lit.current !== undefined) unfold(lit.current);
 	}, [on]);
 	return (
 		<textbutton
 			LayoutOrder={order}
-			Size={new UDim2(width ?? new UDim(0, 0), new UDim(0, tap))}
-			AutomaticSize={width === undefined ? Enum.AutomaticSize.X : Enum.AutomaticSize.None}
+			Size={new UDim2(width ?? new UDim(0, math.max(tap, signWidth(word, size) + side * 2)), new UDim(0, tap))}
 			BackgroundTransparency={1}
 			AutoButtonColor={false}
-			FontFace={HEADING}
-			Text={capitals(view.title)}
-			TextTransparency={1}
-			TextSize={size}
+			Text=""
 			Event={{
 				Activated: () => {
 					if (on) return;
@@ -58,49 +52,44 @@ export function Tab({ view, on, size, side, tall, rimmed = false, width, onPress
 				},
 			}}
 		>
-			<uipadding PaddingLeft={new UDim(0, side)} PaddingRight={new UDim(0, side)} />
-			<uisizeconstraint MinSize={new Vector2(tap, tap)} />
-			{/* Exactly as wide as the word, or the button would grow with every layout. */}
-			<frame key="Word width" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
-				{(on || rimmed) && (
-					<frame
-						key="Lit"
-						ref={lit}
-						AnchorPoint={new Vector2(0.5, 0.5)}
-						Position={UDim2.fromScale(0.5, 0.5)}
-						Size={new UDim2(1, side * 2 - 4, 0, tall)}
-						BackgroundColor3={on ? IGNITION : PETROL}
-						BorderSizePixel={0}
-					>
-						<Rim color={on ? BRASS : IVORY} thick={on ? 2 : 1.5} />
-					</frame>
-				)}
-				<textlabel
-					key="Word"
-					Position={UDim2.fromOffset(-side, math.floor(size * 0.16))}
-					Size={new UDim2(1, side * 2, 1, -math.floor(size * 0.16))}
-					BackgroundTransparency={1}
-					FontFace={HEADING}
-					Text={capitals(view.title)}
-					TextColor3={view.mark === true && !on ? BRASS : IVORY}
-					TextSize={size}
+			{(on || rimmed) && (
+				<frame
+					key="Lit"
+					ref={lit}
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={UDim2.fromScale(0.5, 0.5)}
+					Size={new UDim2(1, -4, 0, tall)}
+					BackgroundColor3={on ? IGNITION : PETROL}
+					BorderSizePixel={0}
+				>
+					<Rim color={on ? BRASS : IVORY} thick={on ? 2 : 1.5} />
+				</frame>
+			)}
+			<textlabel
+				key="Word"
+				Position={UDim2.fromOffset(0, math.floor(size * 0.16))}
+				Size={new UDim2(1, 0, 1, -math.floor(size * 0.16))}
+				BackgroundTransparency={1}
+				FontFace={HEADING}
+				Text={word}
+				TextColor3={view.mark === true && !on ? BRASS : IVORY}
+				TextSize={size}
+				ZIndex={2}
+			/>
+			{/* A lamp beside whatever wants the Boss. */}
+			{view.mark === true && !on && (
+				<frame
+					key="Lamp"
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={new UDim2(1, -side * 0.55, 0.5, -math.floor(size * 0.5))}
+					Size={UDim2.fromOffset(8, 8)}
+					BackgroundColor3={IGNITION}
+					BorderSizePixel={0}
 					ZIndex={2}
-				/>
-				{/* A lamp beside whatever wants the Boss. */}
-				{view.mark === true && !on && (
-					<frame
-						key="Lamp"
-						AnchorPoint={new Vector2(0.5, 0.5)}
-						Position={new UDim2(1, side * 0.45, 0.5, -math.floor(size * 0.5))}
-						Size={UDim2.fromOffset(8, 8)}
-						BackgroundColor3={IGNITION}
-						BorderSizePixel={0}
-						ZIndex={2}
-					>
-						<Rim color={BRASS} thick={1} />
-					</frame>
-				)}
-			</frame>
+				>
+					<Rim color={BRASS} thick={1} />
+				</frame>
+			)}
 		</textbutton>
 	);
 }
@@ -113,9 +102,8 @@ interface TabsProps {
 	readonly room: number;
 }
 
-/** About as wide as the word will be. */
 function widthOf({ title }: View, size: number, side: number): number {
-	return title.size() * size * LETTER + side * 2;
+	return signWidth(capitals(title), size) + side * 2;
 }
 
 /** The pages of one subject, in a capsule of their own. */

@@ -29,7 +29,7 @@ import { Hud } from "client/ui/Hud";
 import { loadPictures } from "client/ui/pictures";
 import { loadTunes } from "client/ui/tunes";
 import { WatchController } from "client/watch/WatchController";
-import { allFighters, colorPlates, residents } from "client/world";
+import { allFighters, colorPlates, residents, stackPlates } from "client/world";
 
 const RunService = game.GetService("RunService");
 const REFRESH_SECONDS = 0.05;
@@ -86,4 +86,5 @@ RunService.Heartbeat.Connect((dt) => {
 	watch.refresh(fighters);
 	toys.refresh(fighters);
 	colorPlates(fighters);
+	stackPlates(fighters);
 });

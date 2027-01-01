@@ -14,7 +14,7 @@ import { money } from "client/world";
 const STATIONS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly inside: ReadonlyArray<TabId> }> = [
 	{ id: "home", title: "Home", inside: [] },
 	{ id: "family", title: "Family", inside: ["hire", "business", "clinic", "history", "memorial", "person"] },
-	{ id: "jobs", title: "Jobs", inside: [] },
+	{ id: "night", title: "Tonight", inside: ["jobs"] },
 	{ id: "district", title: "District", inside: ["plan", "defense", "gear"] },
 	{ id: "raid", title: "Raids", inside: [] },
 	{ id: "strip", title: "The Strip", inside: ["style", "house", "club", "offers"] },

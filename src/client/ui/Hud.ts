@@ -6,6 +6,7 @@
 import { BRASS, DIM, HEADING, IVORY, SHOUT, STRONG } from "client/ui/family/theme";
 import { openScreen } from "client/ui/curtain";
 import { Action } from "client/ui/field/Action";
+import { Cargo, cargoPlace } from "client/ui/field/Cargo";
 import { Crew, CrewCard, Known } from "client/ui/field/Crew";
 import { Danger } from "client/ui/field/Danger";
 import { Keys, Setting } from "client/ui/field/Keys";
@@ -18,6 +19,7 @@ import { strike } from "client/ui/motion";
 import { capsule, edged, keyCap, measured, plate, words } from "client/ui/plates";
 import { FighterView } from "client/world";
 import { GunId, isGun } from "shared/combat/weapons";
+import { Night } from "shared/night/night";
 
 const RunService = game.GetService("RunService");
 const StarterGui = game.GetService("StarterGui");
@@ -42,6 +44,7 @@ export class Hud {
 	private readonly objective = new Objective(this.stage);
 	private readonly keys = new Keys(this.stage);
 	private readonly danger = new Danger(this.stage);
+	private readonly cargo = new Cargo(this.stage);
 
 	public readonly context = this.action.button;
 	public readonly fire = this.thumbs.button("Strike");
@@ -179,6 +182,11 @@ export class Hud {
 	/** Whether anybody knows yet. Missing where nobody is on watch. */
 	public setMood(mood: Mood | undefined): void {
 		this.objective.setMood(mood);
+	}
+
+	/** What is in the car, on a night. */
+	public setNight(night: Night | undefined): void {
+		this.cargo.show(night);
 	}
 
 	/** Say it once more, for somebody who has just been looking at something else. */
@@ -363,13 +371,15 @@ export class Hud {
 		const touch = isTouch();
 		const top = UNDER_MENU.large;
 		const driving = this.setting === "wheel" || this.setting === "rolling";
-		objective.layout(460);
+		objective.layout(580);
 		// The mirror has the middle during a chase.
 		objective.frame.AnchorPoint = new Vector2(driving ? 1 : 0.5, 0);
 		objective.frame.Position = driving ? new UDim2(1, -edge, 0, 12) : new UDim2(0.5, 0, 0, 12);
 		crew.frame.AnchorPoint = Vector2.zero;
 		crew.frame.Position = UDim2.fromOffset(edge, top);
 		const under = top + crew.size().Y + 14;
+		this.cargo.layout();
+		this.cargo.frame.Position = cargoPlace(stage, under);
 		const { anchor, at } = healthPlace(stage);
 		vitals.frame.AnchorPoint = anchor;
 		vitals.frame.Position = at;
@@ -397,6 +407,8 @@ export class Hud {
 		const { crew, go, objective, regroup, room, stage, vitals } = this;
 		const { small: edge } = EDGE;
 		const row = UNDER_MENU.small;
+		this.cargo.layout();
+		this.cargo.frame.Position = cargoPlace(stage, 0);
 		const menu = math.max(stage.menuEnd() + 8, edge);
 		const { X: across, Y: tall } = crew.size();
 		const aside = this.wheelOpen ? 320 : edge;

@@ -40,6 +40,7 @@ export class WatchController {
 		gui.Name = "Watch";
 		gui.ResetOnSpawn = false;
 		gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
 		gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 
 		const remote = waitForRemote(RemoteName.Watch);

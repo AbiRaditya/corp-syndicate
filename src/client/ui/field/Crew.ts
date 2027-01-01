@@ -28,7 +28,7 @@ export interface Known {
 }
 
 /** The capsule, its window, the letters and the room between two of them. */
-const LARGE = { wide: 262, tall: 52, window: 58, name: 19, line: 15, gap: 14 };
+const LARGE = { wide: 330, tall: 52, window: 58, name: 19, line: 15, gap: 14 };
 const PHONE = { wide: 146, tall: 50, window: 50, name: 15, line: 12, gap: 8 };
 const GREY = Color3.fromRGB(120, 130, 130);
 const WHITE = new Color3(1, 1, 1);
@@ -134,7 +134,7 @@ class Card {
 		key.Size = UDim2.fromOffset(0, 20);
 		key.Position = UDim2.fromOffset(left, 6);
 		const beside = keyed ? 28 : 0;
-		const meter = small ? 0 : 74;
+		const meter = small ? 0 : 92;
 		name.TextSize = size.name;
 		name.Position = UDim2.fromOffset(left + beside, small ? 6 : 8);
 		name.Size = UDim2.fromOffset(room - beside - (meter > 0 ? meter + 6 : 0), size.name);

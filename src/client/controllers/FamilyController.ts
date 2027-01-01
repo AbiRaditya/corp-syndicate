@@ -24,6 +24,8 @@ import { firstName } from "shared/family/familyText";
 import { Conversation, isGame } from "shared/family/home/talk";
 import { dressOf } from "shared/family/people/looks";
 import { firstLookProblem } from "shared/family/style";
+import { NightRequest } from "shared/night/requests";
+import { PlayerAttribute } from "shared/tags";
 import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "shared/remotes";
 
 const GuiService = game.GetService("GuiService");
@@ -64,6 +66,7 @@ export class FamilyController {
 	private readonly listRemote = waitForRemote(RemoteName.RaidList);
 	private readonly challengeRemote = waitForRemote(RemoteName.Challenge);
 	private readonly raidRemote = waitForRemote(RemoteName.RaidStart);
+	private readonly nightRemote = waitForRemote(RemoteName.Night);
 	private view: FamilyView | undefined;
 	private report: OperationReport | undefined;
 	private rescue: RescuePrompt | undefined;
@@ -87,6 +90,8 @@ export class FamilyController {
 	private waiting: number | undefined;
 	private asked = 0;
 	private covered = false;
+	/** A night is under way, and nobody is playing right now. */
+	private onRoad = false;
 
 	constructor(private readonly hud: Hud) {
 		this.gui.Name = "FamilyScreens";
@@ -110,6 +115,8 @@ export class FamilyController {
 		waitForRemote(RemoteName.Family).OnClientEvent.Connect((view) => {
 			this.view = view as FamilyView;
 			this.waiting = undefined;
+			const { night } = this.view.state;
+			hud.setNight(night);
 			hud.setFaces(
 				this.view.state.recruits.map((each) => ({
 					name: firstName(each.name),
@@ -178,6 +185,7 @@ export class FamilyController {
 			}
 			this.render();
 		});
+		Players.LocalPlayer.GetAttributeChangedSignal(PlayerAttribute.RaidRole).Connect(() => this.render());
 		this.challengeRemote.OnClientEvent.Connect((invitation) => {
 			this.invitation = invitation as Invitation | undefined;
 			this.render();
@@ -231,17 +239,26 @@ export class FamilyController {
 	}
 
 	private request(request: ManageRequest): void {
+		this.sent(() => this.manage.FireServer(request));
+	}
+
+	private sent(fire: () => void): void {
 		if (this.waiting !== undefined || os.clock() - this.askedAt < DOUBLE_TAP_SECONDS) return;
 		this.askedAt = os.clock();
 		const asked = ++this.asked;
 		this.waiting = asked;
-		this.manage.FireServer(request);
+		fire();
 		task.delay(ANSWER_SECONDS, () => {
 			if (this.waiting !== asked) return;
 			this.waiting = undefined;
 			this.render();
 		});
 		this.render();
+	}
+
+	/** On a night every answer is the next view, so it waits for that as well. */
+	private askNight(request: NightRequest): void {
+		this.sent(() => this.nightRemote.FireServer(request));
 	}
 
 	/** Go on from a report to a place in the back room, or back to the street. */
@@ -270,7 +287,9 @@ export class FamilyController {
 		const plays = this.talk !== undefined && isGame(this.talk);
 		this.plays = plays;
 		this.hud.setShown(!plays && this.closeUp.target() === undefined, "close up");
-		this.clearTheWay(this.open || (this.isReading() && !plays));
+		const playing = Players.LocalPlayer.GetAttribute(PlayerAttribute.RaidRole) !== undefined;
+		this.onRoad = this.view?.state.night !== undefined && !playing;
+		this.clearTheWay(this.open || this.onRoad || (this.isReading() && !plays));
 		const app = React.createElement(App, {
 			screen: this.gui.AbsoluteSize,
 			menuEnd: GuiService.TopbarInset.Min.X,
@@ -327,6 +346,8 @@ export class FamilyController {
 			onChallenge: (request: ChallengeRequest) => this.challengeRemote.FireServer(request),
 			onScout: () => this.scout(),
 			onRaid: (request: RaidRequest) => this.raidRemote.FireServer(request),
+			onNight: (request: NightRequest) => this.askNight(request),
+			onRoad: this.onRoad,
 		});
 		this.root.render(createPortal(app, this.gui));
 	}

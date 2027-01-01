@@ -24,7 +24,7 @@ import {
 	useSizes,
 	useSurface,
 } from "client/ui/family/theme";
-import { capitals } from "client/ui/letters";
+import { capitals, signWidth } from "client/ui/letters";
 import { arrive, sink, SINK } from "client/ui/motion";
 import { playTune } from "client/ui/tunes";
 
@@ -408,6 +408,8 @@ interface ButtonProps extends Placed {
 	readonly disabled?: boolean;
 	/** Asks the server for something, so it waits for the last answer first. */
 	readonly sends?: boolean;
+	/** What it comes to, in a second line. Only on a tall one. */
+	readonly under?: string;
 	/** Taller than usual, for the one that starts the engine. */
 	readonly tall?: number;
 	/** Pixels, as wide as its words, or the full width when left out. */
@@ -424,6 +426,7 @@ export function Button({
 	sends = false,
 	width,
 	tall,
+	under,
 	order,
 }: ButtonProps) {
 	const { tap, compact, pad, body, zoom } = useSizes();
@@ -435,23 +438,22 @@ export function Button({
 	const picked = kind === "picked";
 	const words = width === "text";
 	const size = (compact ? body - 1 : body + (main ? 2 : 0)) + (tall !== undefined ? (compact ? 1 : 6) : 0);
-	const across = typeIs(width, "number") ? new UDim(0, width) : words ? new UDim(0, 0) : new UDim(1, 0);
 	const said = capitals(waiting ? "One moment" : text);
 	const sides = words ? pad + (compact ? 2 : main ? 10 : 4) : 0;
+	const across = typeIs(width, "number")
+		? new UDim(0, width)
+		: words
+			? new UDim(0, signWidth(said, size) + sides * 2)
+			: new UDim(1, 0);
 	const drop = math.floor(size * 0.17);
 	const button = (
 		<textbutton
 			key="Button"
 			Size={new UDim2(across, new UDim(0, tall ?? tap))}
-			AutomaticSize={words ? Enum.AutomaticSize.X : Enum.AutomaticSize.None}
 			BackgroundTransparency={1}
 			Active={!off}
 			AutoButtonColor={false}
-			FontFace={HEADING}
-			// Only gives the button its width. What is read lies on the face, which can sink.
-			Text={said}
-			TextTransparency={1}
-			TextSize={size}
+			Text=""
 			LayoutOrder={why === undefined ? order : 1}
 			Event={{
 				Activated: () => {
@@ -462,58 +464,57 @@ export function Button({
 				},
 			}}
 		>
-			<uipadding PaddingLeft={new UDim(0, sides)} PaddingRight={new UDim(0, sides)} />
-			{/* Exactly as wide as the word. Anything wider in here would make the button grow with every layout. */}
-			<frame key="Word width" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+			{main && (
 				<frame
-					key="Place"
-					Position={UDim2.fromOffset(-sides, 0)}
-					Size={new UDim2(1, sides * 2, 1, 0)}
-					BackgroundTransparency={1}
+					key="Plate"
+					Position={UDim2.fromOffset(0, SINK)}
+					Size={new UDim2(1, 0, 1, -2)}
+					BackgroundColor3={EMBER}
+					BorderSizePixel={0}
 				>
-					{main && (
-						<frame
-							key="Plate"
-							Position={UDim2.fromOffset(0, SINK)}
-							Size={new UDim2(1, 0, 1, -2)}
-							BackgroundColor3={EMBER}
-							BorderSizePixel={0}
-						>
-							<uicorner CornerRadius={new UDim(0.5, 0)} />
-						</frame>
-					)}
-					<frame
-						key="Face"
-						ref={face}
-						Size={new UDim2(1, 0, 1, -2)}
-						BackgroundColor3={main || picked ? IGNITION : PETROL}
-						BorderSizePixel={0}
-					>
-						<Rim
-							color={off ? PANEL.line : main || picked ? BRASS : IVORY}
-							double={main}
-							thick={main ? 2 : 1.5}
-						/>
-						<textlabel
-							key="Word"
-							Position={UDim2.fromOffset(8, drop)}
-							Size={new UDim2(1, -16, 1, -drop)}
-							BackgroundTransparency={1}
-							FontFace={HEADING}
-							Text={said}
-							TextColor3={off ? PANEL.faded : IVORY}
-							TextTransparency={off ? 0.35 : 0}
-							TextSize={size}
-							TextScaled={!words}
-							TextWrapped={!words}
-							ZIndex={2}
-						>
-							{/* Long words on a narrow button get smaller instead of spilling over. The limit is in pixels of the screen. */}
-							{!words && <uitextsizeconstraint MaxTextSize={math.floor(size * zoom)} MinTextSize={12} />}
-						</textlabel>
-						{picked && <Tick key="Tick" size={compact ? 18 : 22} position={new UDim2(1, -6, 0, 3)} />}
-					</frame>
+					<uicorner CornerRadius={new UDim(0.5, 0)} />
 				</frame>
+			)}
+			<frame
+				key="Face"
+				ref={face}
+				Size={new UDim2(1, 0, 1, -2)}
+				BackgroundColor3={main || picked ? IGNITION : PETROL}
+				BorderSizePixel={0}
+			>
+				<Rim color={off ? PANEL.line : main || picked ? BRASS : IVORY} double={main} thick={main ? 2 : 1.5} />
+				<textlabel
+					key="Word"
+					Position={UDim2.fromOffset(8, drop)}
+					Size={new UDim2(1, -16, under !== undefined ? 0.6 : 1, -drop)}
+					BackgroundTransparency={1}
+					FontFace={HEADING}
+					Text={said}
+					TextColor3={off ? PANEL.faded : IVORY}
+					TextTransparency={off ? 0.35 : 0}
+					TextSize={size}
+					TextScaled={!words}
+					TextWrapped={!words}
+					ZIndex={2}
+				>
+					{/* Long words on a narrow button get smaller instead of spilling over. The limit is in pixels of the screen. */}
+					{!words && <uitextsizeconstraint MaxTextSize={math.floor(size * zoom)} MinTextSize={12} />}
+				</textlabel>
+				{under !== undefined && (
+					<textlabel
+						key="Under"
+						Position={new UDim2(0, 14, 0.56, 0)}
+						Size={new UDim2(1, -28, 0.3, 0)}
+						BackgroundTransparency={1}
+						FontFace={GAUGE}
+						Text={under}
+						TextColor3={off ? PANEL.faded : IVORY}
+						TextSize={compact ? 14 : body}
+						TextTruncate={Enum.TextTruncate.AtEnd}
+						ZIndex={2}
+					/>
+				)}
+				{picked && <Tick key="Tick" size={compact ? 18 : 22} position={new UDim2(1, -6, 0, 3)} />}
 			</frame>
 		</textbutton>
 	);

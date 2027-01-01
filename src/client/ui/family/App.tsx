@@ -19,6 +19,8 @@ import { JobsTab } from "client/ui/family/JobsTab";
 import { Button, Dialog, Pair, Text } from "client/ui/family/kit";
 import { MemorialTab } from "client/ui/family/MemorialTab";
 import { NavBar } from "client/ui/family/NavBar";
+import { NightScreen } from "client/ui/night/NightScreen";
+import { NightTab } from "client/ui/night/NightTab";
 import { OffersTab } from "client/ui/family/OffersTab";
 import { PersonTab } from "client/ui/family/PersonTab";
 import { PlanTab } from "client/ui/family/PlanTab";
@@ -44,6 +46,7 @@ import {
 	RescueAnswer,
 	RescuePrompt,
 } from "shared/family/messages";
+import { NightRequest } from "shared/night/requests";
 import { RaidBoard, RaidRequest } from "shared/remotes";
 
 export interface AppProps {
@@ -77,6 +80,9 @@ export interface AppProps {
 	readonly onChallenge: (request: ChallengeRequest) => void;
 	readonly onScout: () => void;
 	readonly onRaid: (request: RaidRequest) => void;
+	readonly onNight: (request: NightRequest) => void;
+	/** A night is under way, and right now nobody is playing: a choice, or the road. */
+	readonly onRoad: boolean;
 }
 
 const PAGES: Record<TabId, () => React.Element> = {
@@ -89,6 +95,7 @@ const PAGES: Record<TabId, () => React.Element> = {
 	memorial: MemorialTab,
 	person: PersonTab,
 	jobs: JobsTab,
+	night: NightTab,
 	district: DistrictTab,
 	plan: PlanTab,
 	defense: DefenseTab,
@@ -190,6 +197,7 @@ export function App(props: AppProps) {
 		board: props.board,
 		scout: props.onScout,
 		raid: props.onRaid,
+		night: props.onNight,
 	};
 	// A report has nothing behind it: every way out of it closes it first.
 	const reading = (tab: TabId, done: (goTo?: Place) => void): Desk | undefined =>
@@ -239,6 +247,13 @@ export function App(props: AppProps) {
 								))}
 							</Dialog>
 						)}
+					</Hall>
+				</DeskContext.Provider>
+			)}
+			{props.onRoad && quiet && desk !== undefined && (
+				<DeskContext.Provider key="Night" value={desk}>
+					<Hall sizes={sizes}>
+						<NightScreen />
 					</Hall>
 				</DeskContext.Provider>
 			)}

@@ -3,11 +3,11 @@
  * and an exclamation mark when they know. The strokes and the sign say it, the color only says it louder.
  */
 
-import { ALERT, BRASS, HEADING, IVORY, NIGHT, PETROL } from "client/ui/family/theme";
-import { edged, outline, round, words } from "client/ui/plates";
+import { ALERT, BRASS, IVORY, NIGHT, PETROL } from "client/ui/family/theme";
+import { icon, outline, round, showIcon } from "client/ui/plates";
 import { WatchState } from "shared/watch/events";
 
-const SIZE = 38;
+const SIZE = 30;
 const STROKES = 3;
 /** Degrees between two strokes, and how far out they are. */
 const APART = 38;
@@ -17,7 +17,8 @@ export class Doubt {
 	public readonly frame = new Instance("Frame");
 	public readonly scale = new Instance("UIScale");
 	private readonly strokes = new Array<Frame>();
-	private readonly sign: TextLabel;
+	private readonly back: Frame;
+	private readonly front: Frame;
 	private lit = -1;
 	private state: WatchState | undefined;
 
@@ -41,11 +42,17 @@ export class Doubt {
 			stroke.Parent = frame;
 			this.strokes.push(stroke);
 		}
-		this.sign = words(frame, "Sign", 38, HEADING);
-		this.sign.TextXAlignment = Enum.TextXAlignment.Center;
-		this.sign.Position = UDim2.fromOffset(0, 3);
-		this.sign.Size = UDim2.fromScale(1, 1);
-		edged(this.sign, 1.6);
+		// Twice, a little larger and dark behind, so it can be read against any wall.
+		this.back = icon(frame, "question", SIZE + 7, NIGHT, NIGHT);
+		this.front = icon(frame, "question", SIZE, IVORY, NIGHT);
+		for (const [part, order] of [
+			[this.back, 1],
+			[this.front, 2],
+		] as const) {
+			part.AnchorPoint = new Vector2(0.5, 0.5);
+			part.Position = UDim2.fromScale(0.5, 0.5);
+			part.ZIndex = order;
+		}
 		frame.Parent = parent;
 	}
 
@@ -56,17 +63,19 @@ export class Doubt {
 		if (lit === this.lit && state === this.state) return;
 		this.lit = lit;
 		this.state = state;
-		this.sign.Text = sure ? "!" : "?";
-		this.sign.TextColor3 = sure ? ALERT : IVORY;
+		const name = sure ? "alarm" : "question";
+		showIcon(this.back, name, NIGHT, NIGHT);
+		this.front.SetAttribute("Sign", undefined);
+		showIcon(this.front, name, sure ? ALERT : lit > 0 ? BRASS : IVORY, NIGHT);
 		this.strokes.forEach((stroke, index) => {
 			const on = index < lit;
-			stroke.Size = on ? UDim2.fromOffset(6, 13) : UDim2.fromOffset(4, 8);
+			stroke.Size = on ? UDim2.fromOffset(8, 15) : UDim2.fromOffset(5, 10);
 			stroke.BackgroundColor3 = on ? (lit === STROKES ? ALERT : BRASS) : PETROL;
 		});
 	}
 
 	/** Left and right, for somebody who is looking for you. */
 	public lookAside(share: number): void {
-		this.sign.Rotation = share * 14;
+		for (const part of [this.back, this.front]) part.Rotation = share * 14;
 	}
 }

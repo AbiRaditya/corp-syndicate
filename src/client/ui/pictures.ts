@@ -6,21 +6,21 @@
 /** Painted sheets, as "rbxassetid://...". Empty means drawn from plain shapes. */
 export const SHEETS = {
 	/** The city from above, 1024 x 1024, edge to edge. */
-	map: "",
+	map: "rbxassetid://73612557978252",
 	/** Nine places lit up, three by three, in the order of LANDMARKS. */
-	landmarks: "",
+	landmarks: "rbxassetid://110167969842237",
 	/** Flat ivory signs, six by six, in the order of ICONS. */
-	icons: "",
+	icons: "rbxassetid://91931495469501",
 	/** Fins, sun, rim, scale, pointer, corner, spotlight and slip, four by two. */
-	ornaments: "",
+	ornaments: "rbxassetid://85342685834818",
 	/** The pool hall at night, without anybody in it. */
-	hall: "",
+	hall: "rbxassetid://72957193355698",
 	/** A lamp, its light and a round stage, for whoever stands in front of it. */
-	dressing: "",
+	dressing: "rbxassetid://76369686069317",
 	/** The picture in the Ledger. */
-	cutting: "",
+	cutting: "rbxassetid://97304514054959",
 	/** Roofs and chimneys along the bottom of a page, on nothing. */
-	skyline: "",
+	skyline: "rbxassetid://70706287345988",
 };
 
 export const ICONS = [

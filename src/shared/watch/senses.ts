@@ -16,17 +16,19 @@ export const DARK_SIGHT = 15;
 /** Half of what is in front of them: 110 degrees in all. */
 export const FRONT = math.rad(55);
 /** To the sides they only notice what is this near. */
-export const SIDES = math.rad(100);
+export const SIDES = math.rad(95);
 export const SIDE_SIGHT = 7;
 /** Up and down. Somebody who is looking for you lifts their head. */
 export const STEEP = math.rad(40);
 export const STEEP_SEARCHING = math.rad(58);
 /** Seconds until they are sure, right in front of them and at the far end. */
-const SURE_NEAR = 0.7;
-const SURE_FAR = 3.8;
+const SURE_NEAR = 1;
+const SURE_FAR = 6.5;
 /** Nearer than this it makes no more difference. */
 const RIGHT_THERE = 6;
 const IN_THE_DARK = 0.45;
+/** Out of the corner of an eye. */
+const ASIDE = 0.5;
 /** Somebody who stands still is easier to miss. */
 const STILL = 0.7;
 /** Less of somebody than this, over the top of something, is a hat on a crate. */
@@ -69,9 +71,9 @@ export function mightSee(eyes: Eyes, { at, dark }: Sighted): boolean {
 /** How much surer they get in a second of looking. `shown` is how much of somebody can be seen past everything else. */
 export function seeing(eyes: Eyes, target: Sighted, shown: number): number {
 	if (shown < LEAST_SHOWN || !mightSee(eyes, target)) return 0;
-	const { gap } = bearing(eyes, target.at);
+	const { gap, off } = bearing(eyes, target.at);
 	const far = math.clamp((gap - RIGHT_THERE) / (SIGHT - RIGHT_THERE), 0, 1);
-	const light = target.dark ? IN_THE_DARK : 1;
+	const light = (target.dark ? IN_THE_DARK : 1) * (off > FRONT ? ASIDE : 1);
 	return (shown * light * (target.still ? STILL : 1)) / (SURE_NEAR + (SURE_FAR - SURE_NEAR) * far);
 }
 

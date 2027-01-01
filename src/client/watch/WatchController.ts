@@ -29,7 +29,7 @@ const LOUD_SECONDS = 2.2;
 
 export class WatchController {
 	private readonly gui = new Instance("ScreenGui");
-	private readonly marks = new Marks(this.gui);
+	private readonly marks = new Marks();
 	private readonly flight = new Flight();
 	private readonly states = new Map<string, WatchState>();
 	private readonly word = words(this.gui, "Loud", 52, HEADING, CREAM);
@@ -47,8 +47,8 @@ export class WatchController {
 		gui.ResetOnSpawn = false;
 		gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
 		for (const [label, y] of [
-			[word, 0.3],
-			[because, 0.3],
+			[word, 0.25],
+			[because, 0.25],
 		] as const) {
 			label.AnchorPoint = new Vector2(0.5, label === word ? 1 : 0);
 			label.Position = UDim2.fromScale(0.5, y);
@@ -62,7 +62,7 @@ export class WatchController {
 		hidden.AnchorPoint = new Vector2(0.5, 0);
 		hidden.BackgroundTransparency = 1;
 		hidden.Size = UDim2.fromOffset(120, 44);
-		hidden.Position = UDim2.fromScale(0.5, 0.14);
+		hidden.Position = UDim2.fromScale(0.5, 0.03);
 		hidden.Visible = false;
 		const eye = new Eye(hidden);
 		eye.frame.Position = new UDim2(0.5, 0, 0, 10);
@@ -127,7 +127,7 @@ export class WatchController {
 	}
 
 	private ring(at: Vector3, seconds: number): void {
-		for (let after = 0; after < seconds; after += 1.6) task.delay(after, () => playAt("phone", at));
+		for (let after = 0; after < seconds; after += 2.8) task.delay(after, () => playAt("phone", at));
 	}
 
 	/** One word, and who told everybody. Then it is over with words. */

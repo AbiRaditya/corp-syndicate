@@ -62,6 +62,25 @@ describe("The wheel", () => {
 	});
 });
 
+describe("Pointing at somebody on watch", () => {
+	const sid = { name: "Sid", position: { x: 20, z: 20 }, y: 16 };
+
+	it("means him, with Hold and with Cover alike, and on his own floor", () => {
+		for (const command of ["hold", "cover"] as const) {
+			const request = targetOf(command, choices({ quiet: [sid] }), { x: 21, y: 18, z: 21 }) as CommandRequest;
+			expect(request.kind).toBe("hold");
+			expect(request.at?.Y).toBe(16);
+			expect(request.at?.X).toBe(20);
+		}
+	});
+
+	it("is an ordinary order anywhere else, and with nobody on watch", () => {
+		expect((targetOf("hold", choices({ quiet: [sid] }), { x: 40, z: 21 }) as CommandRequest).at?.X).toBe(40);
+		expect((targetOf("hold", choices(), { x: 21, z: 21 }) as CommandRequest).at?.X).toBe(21);
+		expect((targetOf("cover", choices({ quiet: [sid] }), { x: 4, z: 4 }) as CommandRequest).ally).toBe("lou");
+	});
+});
+
 describe("What an order is about", () => {
 	it("is clear when there is only one", () => {
 		expect((targetOf("collect", choices({ loot: [bag] }), undefined) as CommandRequest).loot).toBe(1);

@@ -38,12 +38,12 @@ export const NOISES = {
 	alarm: { ids: [12221990], volume: 0.9, speed: 0.8 },
 	// Sneaking: a bolt on a stone floor, a receiver, and how worried somebody is.
 	bolt: { ids: [9113105142, 9113105344], volume: 0.7, speed: 0.8 },
-	phone: { ids: [12221990], volume: 0.5, speed: 1.5 },
 	steam: { ids: [9125579343, 9125579780, 9125580555], volume: 0.6, speed: 1.1, cut: 1.6 },
 	chain: { ids: [9113760343, 9116791182], volume: 0.8, speed: 1.1 },
-	hiss: { ids: [9113661517], volume: 0.5, speed: 1 },
-	wonders: { ids: [9113439770], volume: 0.6, speed: 0.75 },
-	searches: { ids: [9113439770], volume: 0.9, speed: 0.55 },
+	phone: { ids: [9117304268], volume: 0.8, speed: 1 },
+	hiss: { ids: [4772620521], volume: 0.5, speed: 1 },
+	wonders: { ids: [9119978223, 9119979594], volume: 0.7, speed: 1 },
+	searches: { ids: [9119978222, 9119981671], volume: 1, speed: 0.72 },
 	knows: { ids: [9119072660], volume: 0.9, speed: 0.6 },
 } satisfies Record<string, Noise>;
 export type NoiseName = keyof typeof NOISES;

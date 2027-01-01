@@ -17,6 +17,7 @@ import { Guard } from "server/watch/Guard";
 import { Senses } from "server/watch/Senses";
 import { apart, footing, speedOf, upright, WatchTools } from "server/watch/tools";
 import { Sound, Tricks } from "server/watch/Tricks";
+import { isGun } from "shared/combat/weapons";
 import { PlayerAttribute } from "shared/tags";
 import { Cause, Hint } from "shared/watch/attention";
 import { WatchMood } from "shared/watch/events";
@@ -25,6 +26,8 @@ import { Place, Tally, WatchPlan } from "shared/watch/plan";
 import { At, NoiseKind } from "shared/watch/senses";
 
 const HIDING_NEAR = 24;
+/** After a swing it takes this long until a weapon goes away again. */
+const ARMED_SECONDS = 3;
 /** These were meant to be heard. Nobody counts them against you. */
 const MEANT: ReadonlyArray<Cause> = ["toss", "noise", "sleeper", "fallen"];
 
@@ -46,6 +49,8 @@ export class Watch {
 	private shots = 0;
 	private steppedAt = os.clock();
 	private rope = "";
+	private armed: boolean | undefined;
+	private swungAt = -math.huge;
 
 	constructor(
 		private readonly on: WatchTools,
@@ -123,6 +128,7 @@ export class Watch {
 		tricks.watchHands(boss);
 		tricks.watchHiding(boss);
 		this.leadCrew(boss);
+		this.showArms(now, boss);
 		this.errands.step(now);
 		const people = this.senses.people(boss, now);
 		const sounds = [...this.sounds];
@@ -142,7 +148,21 @@ export class Watch {
 		this.chatter.startChats(now);
 	}
 
+	/** Nobody sneaks with a bat over their shoulder. It comes out as soon as there is somebody to stop. */
+	private showArms(now: number, boss: Body | undefined): void {
+		const { fighters } = this.on;
+		const armed =
+			now - this.swungAt < ARMED_SECONDS ||
+			(boss !== undefined && isGun(boss.fighter.weapon)) ||
+			this.guards.some((guard) => guard.mind.alert === "alarmed" && guard.isAwake());
+		if (armed === this.armed) return;
+		this.armed = armed;
+		for (const body of [boss, ...this.scene.crew()]) if (body !== undefined) fighters.draw(body.setup.id, armed);
+	}
+
 	private stopSneaking(): void {
+		for (const body of [this.scene.boss(), ...this.scene.crew()])
+			if (body !== undefined && !this.scene.stage.closed) this.on.fighters.draw(body.setup.id, true);
 		this.tricks.letGo();
 		this.tricks.comeOut();
 		this.errands.endAll();
@@ -295,6 +315,7 @@ export class Watch {
 		const ours = by.setup.team === this.scene.family.team;
 		if (ours && kind === "shot") this.shots += 1;
 		if (this.alarm.loud) return;
+		if (ours) this.swungAt = os.clock();
 		const at = footing(by);
 		this.hear({ kind, at, cause: kind === "shot" ? "shot" : "fight" });
 		if (!ours || kind !== "swing") return;

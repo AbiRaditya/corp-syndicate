@@ -27,10 +27,10 @@ describe("What somebody on watch sees", () => {
 	it("takes longer the farther away it is, and leaves time to step back", () => {
 		const [near, middle, far] = [-5, -20, -40].map((z) => seconds(AHEAD, at(0, 0, z)));
 		expect(near < middle && middle < far).toBe(true);
-		expect(near).toBeGreaterThan(0.6);
+		expect(near).toBeGreaterThan(0.9);
 		// A third of it is when they turn round.
-		expect(middle / 3).toBeGreaterThan(0.5);
-		expect(far).toBeLessThan(4);
+		expect(middle / 3).toBeGreaterThan(0.9);
+		expect(far).toBeLessThan(7);
 	});
 
 	it("takes longer in the dark, behind something and when nothing moves", () => {

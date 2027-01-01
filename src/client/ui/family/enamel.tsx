@@ -3,7 +3,7 @@
 import React from "@rbxts/react";
 import { BRASS, HEADING, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM, useSizes } from "client/ui/family/theme";
 import { capitals } from "client/ui/letters";
-import { unfold } from "client/ui/motion";
+import { arrive } from "client/ui/motion";
 import { cellOf, DRAWN, ICON_GRID, IconName, ICONS, Piece, SHEETS } from "client/ui/pictures";
 
 const ROUND = new UDim(0.5, 0);
@@ -146,7 +146,7 @@ interface PanelProps {
 	readonly position?: UDim2;
 	readonly size?: UDim2;
 	readonly radius?: number;
-	/** Opens sideways when it first shows. */
+	/** Slides into place when it first shows. Its size stays, or everything in it would be laid out again every frame. */
 	readonly opens?: boolean;
 	readonly layer?: number;
 }
@@ -156,7 +156,7 @@ export function Panel({ children, position, size, radius, opens = false, layer }
 	const { compact } = useSizes();
 	const ref = React.useRef<Frame>();
 	React.useEffect(() => {
-		if (opens && ref.current !== undefined) unfold(ref.current);
+		if (opens && ref.current !== undefined) arrive(ref.current);
 	}, []);
 	return (
 		<frame

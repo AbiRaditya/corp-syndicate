@@ -49,7 +49,8 @@ export function move<T extends Instance>(what: T, beat: Beat, goal: Goal<T>): vo
 
 /** A scale of its own, so nothing that is laid out by others is pushed around. */
 export function scaleOf(what: GuiObject): UIScale {
-	const known = what.FindFirstChild("Beat") as UIScale | undefined;
+	// Only one of them counts, so whatever is there already is used.
+	const known = what.FindFirstChildOfClass("UIScale");
 	if (known !== undefined) return known;
 	const scale = new Instance("UIScale");
 	scale.Name = "Beat";

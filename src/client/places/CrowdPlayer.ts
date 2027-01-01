@@ -3,7 +3,7 @@
 import { Figure } from "client/places/figure";
 import { Crowd, Whereabouts, whereIs } from "shared/places/crowd";
 import { CROWD_ATTRIBUTE, CROWD_TAG, CROWDS } from "shared/places/crowds";
-import { workerOf } from "shared/places/workers";
+import { plainOf, workerOf } from "shared/places/workers";
 
 const CollectionService = game.GetService("CollectionService");
 const RunService = game.GetService("RunService");
@@ -64,7 +64,7 @@ class Gathering {
 			if (member.figure === undefined) {
 				if (made >= PER_FRAME) return;
 				made += 1;
-				member.figure = new Figure(workerOf(member.look), this.folder);
+				member.figure = new Figure(workerOf(member.look), plainOf(member.look), this.folder);
 			} else if (far > NEAR && (this.frame + index) % SELDOM !== 0) return;
 			member.figure.hide(false);
 			const { look, chore, seated } = member;

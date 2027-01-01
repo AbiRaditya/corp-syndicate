@@ -5,7 +5,7 @@
  * canteen, where it belongs.
  */
 
-import { Comeback, Scene } from "server/jobs/scene";
+import { Comeback, Goal, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
 import { Actor } from "server/jobs/tuesday/actor";
 import { Hook, Steam } from "server/places/hazards";
@@ -21,16 +21,21 @@ import {
 	BELL_LATEST,
 	BRANCH_SPEED,
 	clippingOf,
+	CRANE_WALK,
 	DOCK,
 	FOREMAN,
 	GATEKEEPER,
 	Guard,
 	HOOK,
 	INSIDE,
+	LEAK,
 	LINE_SPEED,
+	OVER_THE_RAILING,
+	Share,
 	shareOf,
 	Surprise,
 	SURPRISES,
+	VALVE,
 	VENTS,
 } from "shared/jobs/payroll";
 import { CROWD_ATTRIBUTE, CROWD_TAG } from "shared/places/crowds";
@@ -49,7 +54,7 @@ import {
 import { STEEL_PIECES } from "shared/places/steelworksPieces";
 import { Spot } from "shared/world/districtLayout";
 
-type Stage = "in" | "up" | "lever" | "follow" | "stuck" | "grab" | "out";
+type Stage = "in" | "up" | "lever" | "crane" | "follow" | "stuck" | "grab" | "out";
 
 const LANDINGS: ReadonlyArray<Landing> = ["dock", "canteen", "coal"];
 const SIGNS: Record<Landing, string> = { dock: "DOCK", canteen: "CANTEEN", coal: "COAL" };
@@ -65,6 +70,12 @@ const GATE: Spot = { x: -23, z: -29 };
 const BREAKER: Spot = { x: -38, z: -175 };
 const BREAKER_REACH = 9;
 const LEVER_REACH = 5;
+const VALVE_REACH = 6;
+/** Crane looks round when somebody is this close. */
+const CRANE_NOTICES = 9;
+/** Bringing the case this near to the tables is as good as an invitation. */
+const TABLE_REACH = 9;
+const LEAK_EVERY = 0.9;
 const BACK_AT_THE_GATE: Comeback = { at: { x: -23, z: -50 }, facing: { x: 0, z: -1 } };
 /** The line stops when the case is this far along its branch. */
 const STOPS_AFTER = 1.6;
@@ -94,6 +105,12 @@ export class SteelJob extends StagedJob<Stage> {
 	private loaded = 0;
 	private loud = false;
 	private foreman: string | undefined;
+	private leak: Steam | undefined;
+	private leaking = false;
+	private held: BasePart | undefined;
+	private leg = 0;
+	private legUntil: number | undefined;
+	private gave = false;
 
 	constructor(scene: Scene) {
 		super(scene, STEELWORKS);
@@ -124,7 +141,13 @@ export class SteelJob extends StagedJob<Stage> {
 			goal: () => (this.chosen ? undefined : { at: LEVERS.canteen, label: "Levers", height: GALLERY }),
 			chores: (boss) => this.leverFor(boss),
 		},
+		crane: {
+			task: "Crane has the case himself. Stop him before his car",
+			goal: () => this.craneGoal(),
+			step: () => this.followCrane(),
+		},
 		follow: {
+			chores: (boss) => this.valveFor(boss),
 			task: () => `Be there when it lands: ${this.landing === "coal" ? "the coal yard" : `the ${this.landing}`}`,
 			goal: () => ({ at: endOf(this.landing), label: "It lands here" }),
 		},
@@ -136,7 +159,11 @@ export class SteelJob extends StagedJob<Stage> {
 					? { key: "breaker", label: "Throw the breaker", seconds: 1.1, done: () => this.restart() }
 					: undefined,
 		},
-		grab: { task: "Get the case to the car", chores: (_, here) => this.hookFor(here) },
+		grab: {
+			task: "Get the case to the car",
+			chores: (boss, here) => this.hookFor(here) ?? this.valveFor(boss),
+			step: () => this.offerShare(),
+		},
 		out: { task: "Get in and drive off", goal: { at: CAR_BOOT, label: "Car" } },
 	};
 
@@ -153,6 +180,7 @@ export class SteelJob extends StagedJob<Stage> {
 			this.levers.set(landing, buildLowLever(SIGNS[landing], scene.place({ x, z }, y), level));
 		}
 		VENTS.forEach((vent, index) => this.steam.push(new Steam(scene, vent, level, 5.5, 4 + index * 2.2)));
+		this.leak = new Steam(scene, LEAK, level, LEAK_EVERY, 0);
 		this.hook = new Hook(scene, HOOK.from, HOOK.to, level);
 		this.dee = new Actor(
 			scene,
@@ -238,14 +266,127 @@ export class SteelJob extends StagedJob<Stage> {
 		const due = this.galleryAt !== undefined ? this.galleryAt + BELL_AFTER : this.openedAt + BELL_LATEST;
 		if (now < due) return;
 		this.rang = true;
+		if (this.surprise === "foreman") {
+			this.scene.say(FOREMAN.name, "That's the bell. Not on the line, not tonight. Tonight I carry it myself.");
+			this.giveCase();
+			this.go("crane");
+			return;
+		}
 		this.scene.say(FOREMAN.name, "That's the bell. Up she goes, and nobody look up.");
 		this.sendCase();
 	}
 
-	private sendCase(): void {
-		const { scene, level } = this;
-		if (level === undefined) return;
-		const at = MAIN_LINE[0];
+	// ── Crane carries it himself ───────────────────────────────────────────
+
+	private crane(): Body | undefined {
+		return this.foreman !== undefined ? this.scene.on.fighters.get(this.foreman) : undefined;
+	}
+
+	private craneGoal(): Goal | undefined {
+		const crane = this.crane();
+		if (crane === undefined) return undefined;
+		const height = math.max(0, crane.root.Position.Y - 3);
+		return { at: this.scene.spotOf(crane), label: "Foreman Crane", height };
+	}
+
+	private giveCase(): void {
+		const hand = this.crane()?.model.FindFirstChild("RightHand");
+		if (hand === undefined || !hand.IsA("BasePart")) return;
+		const part = this.makeCase(hand.CFrame.mul(new CFrame(0, -1.4, 0)));
+		part.Anchored = false;
+		part.Massless = true;
+		const weld = new Instance("WeldConstraint");
+		weld.Part0 = hand;
+		weld.Part1 = part;
+		weld.Parent = part;
+		this.held = part;
+		this.sendCrane();
+	}
+
+	private sendCrane(): void {
+		const { at } = CRANE_WALK[this.leg];
+		if (this.foreman !== undefined) this.scene.on.crew.repost(this.foreman, { ...this.scene.world(at), floor: 0 });
+	}
+
+	private followCrane(): void {
+		const { scene } = this;
+		const crane = this.crane();
+		if (crane === undefined || !isUp(crane.fighter)) {
+			const upstairs = crane !== undefined && crane.root.Position.Y > GALLERY / 2;
+			if (upstairs) scene.say(FOREMAN.name, "My case! It went over the railing!");
+			this.dropCase(crane === undefined || upstairs ? OVER_THE_RAILING : scene.spotOf(crane));
+			return;
+		}
+		const here = scene.spotOf(crane);
+		const boss = scene.boss();
+		if (!this.loud && boss !== undefined && boss.root.Position.sub(crane.root.Position).Magnitude < CRANE_NOTICES) {
+			scene.say(FOREMAN.name, "Hey! Hands off my... off the company's case!");
+			this.raiseAlarm();
+		}
+		const { at, waits } = CRANE_WALK[this.leg];
+		if (!scene.near(here, at, 4) || crane.root.Position.Y > GALLERY / 2) return;
+		if (this.leg === CRANE_WALK.size() - 1) {
+			scene.say(FOREMAN.name, "In the trunk. Nobody touches my car.");
+			this.raiseAlarm();
+			this.dropCase(at);
+			return;
+		}
+		const now = scene.now();
+		this.legUntil ??= now + waits;
+		if (now < this.legUntil) return;
+		this.legUntil = undefined;
+		this.leg += 1;
+		this.sendCrane();
+	}
+
+	private dropCase(at: Spot): void {
+		this.held?.Destroy();
+		this.held = undefined;
+		this.scene.putCase(at, CAR_BOOT, "the payroll");
+		this.go("grab");
+	}
+
+	/** Whoever walks into the canteen with it has made up their mind. */
+	private offerShare(): void {
+		const { scene } = this;
+		const boss = scene.boss();
+		if (this.gave || this.landing === "canteen" || boss === undefined) return;
+		if (scene.on.carry.board.carriedBy(boss.setup.id) === undefined) return;
+		if (scene.near(scene.spotOf(boss), endOf("canteen"), TABLE_REACH)) this.share();
+	}
+
+	private share(): void {
+		this.gave = true;
+		this.level?.SetAttribute("Feast", this.scene.now());
+		this.scene.say("The canteen", "It's raining wages! ...Leave the boss their half, lads. Fair's fair.");
+	}
+
+	private shareNow(): Share {
+		return this.gave ? "shared" : shareOf(this.landing);
+	}
+
+	// ── The pipe ───────────────────────────────────────────────────────────
+
+	private spring(): void {
+		this.leaking = true;
+		this.scene.say(
+			DEE,
+			"That pipe by the stairs just let go! Wait for it to breathe in, or find the wheel up there.",
+		);
+	}
+
+	private valveFor(boss: Body): Chore | undefined {
+		if (!this.leaking || !this.isAt(boss, VALVE, VALVE_REACH)) return undefined;
+		const shut = () => {
+			this.leaking = false;
+			this.leak?.shut();
+		};
+		return { key: "valve", label: "Shut the valve", seconds: 1, done: shut };
+	}
+
+	// ── The case on the line ───────────────────────────────────────────────
+
+	private makeCase(at: CFrame): BasePart {
 		const part = new Instance("Part");
 		part.Name = "PayCase";
 		part.Anchored = true;
@@ -253,9 +394,16 @@ export class SteelJob extends StagedJob<Stage> {
 		part.CanQuery = false;
 		part.Size = new Vector3(3.2, 2.2, 1.4);
 		part.Color = Color3.fromRGB(104, 60, 38);
-		part.CFrame = new CFrame(scene.place({ x: at.X, z: at.Z }, at.Y));
+		part.CFrame = at;
+		part.Parent = this.level;
+		return part;
+	}
+
+	private sendCase(): void {
+		const { scene } = this;
+		const { X, Y, Z } = MAIN_LINE[0];
+		const part = this.makeCase(new CFrame(scene.place({ x: X, z: Z }, Y)));
 		part.SetAttribute("Hanging", true);
-		part.Parent = level;
 		this.case = part;
 		scene.send(part, MAIN_LINE, LINE_SPEED, { arrived: () => this.takeBranch() });
 	}
@@ -289,6 +437,7 @@ export class SteelJob extends StagedJob<Stage> {
 		if (!this.chosen) scene.say(FOREMAN.name, "Dock, as always. Like a clock.");
 		this.go("follow");
 		if (this.surprise === "siren") this.after(STOPS_AFTER, () => this.stop());
+		if (this.surprise === "steam") this.after(STOPS_AFTER, () => this.spring());
 	}
 
 	/** First surprise: somebody has counted the hooks, and pulls the stop. */
@@ -329,8 +478,7 @@ export class SteelJob extends StagedJob<Stage> {
 			this.raiseAlarm();
 			scene.alert(endOf(landing));
 		} else if (landing === "canteen") {
-			this.level?.SetAttribute("Feast", scene.now());
-			scene.say("The canteen", "It's raining wages! ...Leave the boss their half, lads. Fair's fair.");
+			this.share();
 		} else scene.say(DEE, "Soft as a pillow. A dirty, dirty pillow.");
 		this.go("grab");
 	}
@@ -349,6 +497,7 @@ export class SteelJob extends StagedJob<Stage> {
 		this.hook?.step();
 		// The dock only steams while somebody is there to see it.
 		if (this.loud) for (const vent of this.steam) vent.step();
+		if (this.leaking) this.leak?.step();
 	}
 
 	public delivered(): void {
@@ -388,7 +537,7 @@ export class SteelJob extends StagedJob<Stage> {
 	}
 
 	public aftermath(): Aftermath {
-		const share = shareOf(this.landing);
+		const share = this.shareNow();
 		return { deed: share, clipping: clippingOf(share, mannerOf(this.tally())) };
 	}
 
@@ -408,7 +557,7 @@ export class SteelJob extends StagedJob<Stage> {
 				cast: { boss },
 				words: {
 					last:
-						shareOf(this.landing) === "shared"
+						this.shareNow() === "shared"
 							? "Forty men in there will swear they never saw you. Best soup of their lives."
 							: "Crane's still counting hooks. Drive, before he runs out of fingers.",
 				},

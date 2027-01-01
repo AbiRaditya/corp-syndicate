@@ -72,6 +72,10 @@ export type JacketId =
 	| "waistcoat"
 	| "leather"
 	| "work"
+	| "work shirt"
+	| "boiler"
+	| "apron"
+	| "uniform"
 	| "suit"
 	| "belted"
 	| "trench"
@@ -88,6 +92,10 @@ export const JACKETS: ReadonlyArray<Piece<JacketId>> = [
 	{ id: "waistcoat", title: "Waistcoat" },
 	{ id: "leather", title: "Leather jacket" },
 	{ id: "work", title: "Dock jacket" },
+	{ id: "work shirt", title: "Work shirt" },
+	{ id: "boiler", title: "Boiler suit" },
+	{ id: "apron", title: "Apron" },
+	{ id: "uniform", title: "Uniform jacket" },
 	{ id: "suit", title: "Suit" },
 	{ id: "belted", title: "Belted jacket" },
 	{ id: "trench", title: "Trench coat" },
@@ -107,13 +115,16 @@ export const PATTERNS: ReadonlyArray<Piece<PatternId>> = [
 	{ id: "herring", title: "Herringbone" },
 ];
 
-export type LegsId = "trousers" | "turn-ups" | "wide" | "skirt" | "pleated";
+export type LegsId = "trousers" | "turn-ups" | "wide" | "skirt" | "pleated" | "overalls" | "boiler" | "uniform";
 export const LEGS: ReadonlyArray<Piece<LegsId>> = [
 	{ id: "trousers", title: "Pressed trousers" },
 	{ id: "turn-ups", title: "Turn-ups" },
 	{ id: "wide", title: "Wide trousers" },
 	{ id: "skirt", title: "Straight skirt" },
 	{ id: "pleated", title: "Pleated skirt" },
+	{ id: "overalls", title: "Overalls" },
+	{ id: "boiler", title: "Boiler suit" },
+	{ id: "uniform", title: "Uniform trousers" },
 ];
 
 export type ShoeId = "oxfords" | "two-tone" | "loafers" | "boots" | "heels";
@@ -125,7 +136,17 @@ export const SHOES: ReadonlyArray<Piece<ShoeId>> = [
 	{ id: "heels", title: "Low heels" },
 ];
 
-export type HatId = "none" | "fedora" | "flat cap" | "cap" | "beanie" | "headscarf" | "pillbox" | "homburg";
+export type HatId =
+	| "none"
+	| "fedora"
+	| "flat cap"
+	| "cap"
+	| "beanie"
+	| "headscarf"
+	| "pillbox"
+	| "homburg"
+	| "work cap"
+	| "hard hat";
 export const HATS: ReadonlyArray<Piece<HatId>> = [
 	{ id: "none", title: "No hat" },
 	{ id: "fedora", title: "Fedora" },
@@ -134,6 +155,8 @@ export const HATS: ReadonlyArray<Piece<HatId>> = [
 	{ id: "beanie", title: "Docker's knit cap" },
 	{ id: "headscarf", title: "Headscarf" },
 	{ id: "pillbox", title: "Pillbox hat" },
+	{ id: "work cap", title: "Work cap" },
+	{ id: "hard hat", title: "Hard hat" },
 	{ id: "homburg", title: "Homburg", from: CAPO },
 ];
 
@@ -163,10 +186,11 @@ export const LAPEL: ReadonlyArray<Piece<LapelId>> = [
 	{ id: "pin", title: "Family pin", from: SOLDIER },
 ];
 
-export type HandsId = "none" | "gloves" | "ring";
+export type HandsId = "none" | "gloves" | "work gloves" | "ring";
 export const HANDS: ReadonlyArray<Piece<HandsId>> = [
 	{ id: "none", title: "Nothing" },
 	{ id: "gloves", title: "Gloves" },
+	{ id: "work gloves", title: "Work gloves" },
 	{ id: "ring", title: "Signet ring", from: CAPO },
 ];
 

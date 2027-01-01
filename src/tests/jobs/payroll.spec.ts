@@ -5,14 +5,18 @@ import { Manner } from "shared/jobs/deeds";
 import {
 	BELL_AFTER,
 	clippingOf,
+	CRANE_WALK,
 	DOCK,
 	FOREMAN,
 	GATEKEEPER,
 	HOOK,
 	INSIDE,
+	LEAK,
 	LINE_SPEED,
+	OVER_THE_RAILING,
 	shareOf,
 	SURPRISES,
+	VALVE,
 	VENTS,
 } from "shared/jobs/payroll";
 import { TWISTS } from "shared/jobs/rotation";
@@ -58,6 +62,9 @@ describe("Payroll Run", () => {
 			if (!walk.canReach(LEVERS[landing])) throw `nobody gets to the lever for the ${landing}`;
 		}
 		if (!walk.canReach(HOOK.lever)) throw "nobody gets to the lever of the hook";
+		if (!walk.canReach(VALVE)) throw "nobody gets to the valve";
+		if (!walk.canReach(OVER_THE_RAILING)) throw "nobody gets to what fell over the railing";
+		for (const { at } of CRANE_WALK) if (!walk.canReach(at)) throw `Crane cannot stop at ${at.x}, ${at.z}`;
 	});
 
 	it("sends the case over everybody's heads, and through no wall without a slot", () => {
@@ -75,7 +82,7 @@ describe("Payroll Run", () => {
 	it("has room for the hook to swing, and for steam to blow", () => {
 		const low = (x: number, z: number) => new Vector3(x, 6, z);
 		expect(meets([low(HOOK.from.x, HOOK.from.z), low(HOOK.to.x, HOOK.to.z)], 2, 5)).toBe(undefined);
-		for (const { at, way, reach } of VENTS) {
+		for (const { at, way, reach } of [...VENTS, LEAK]) {
 			const from = low(at.x + way.x * 2, at.z + way.z * 2);
 			expect(meets([from, low(at.x + way.x * reach, at.z + way.z * reach)], 1, 5)).toBe(undefined);
 		}

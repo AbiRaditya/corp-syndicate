@@ -54,6 +54,11 @@ export type ModelId =
 	| "wall/yard left"
 	| "wall/yard right"
 	| "car/alderman"
+	| "car/sedan"
+	| "car/cab"
+	| "car/coupe"
+	| "car/tow truck"
+	| "car/delivery truck"
 	| "weapon/bat"
 	| "weapon/crowbar"
 	| "weapon/pistol"
@@ -137,6 +142,11 @@ export const MODELS: Record<ModelId, Credit> = {
 	"wall/yard left": OWN,
 	"wall/yard right": OWN,
 	"car/alderman": ALDERMAN,
+	"car/sedan": OWN,
+	"car/cab": OWN,
+	"car/coupe": OWN,
+	"car/tow truck": OWN,
+	"car/delivery truck": OWN,
 	"weapon/bat": OWN,
 	"weapon/crowbar": OWN,
 	"weapon/pistol": OWN,

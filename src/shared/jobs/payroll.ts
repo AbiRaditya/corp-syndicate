@@ -84,6 +84,17 @@ export const VENTS: ReadonlyArray<{ readonly at: High; readonly way: Spot; reado
 	{ at: { x: 53, z: -104 }, way: { x: 1, z: 0 }, reach: 20 },
 	{ at: { x: 69, z: -62 }, way: { x: 1, z: 0 }, reach: 18 },
 ];
+/** Second surprise: where Crane goes with the case, and how long he stops there to count it again. */
+export const CRANE_WALK: ReadonlyArray<{ readonly at: Spot; readonly waits: number }> = [
+	{ at: { x: 16, z: -120 }, waits: 5 },
+	{ at: { x: 44, z: -119 }, waits: 4 },
+	{ at: { x: 90, z: -76 }, waits: 0 },
+];
+/** If he drops it upstairs it goes over the railing, and lands here. */
+export const OVER_THE_RAILING: Spot = { x: 30, z: -112 };
+/** Third surprise: a pipe lets go across the foot of the stairs, and the wheel that shuts it is up on the gallery. */
+export const LEAK = { at: { x: -69, z: -118 }, way: { x: 1, z: 0 }, reach: 21 } as const;
+export const VALVE: High = { x: -65, y: 16, z: -112 };
 export const HOOK = { from: { x: 82, z: -160 }, to: { x: 82, z: -60 }, lever: { x: 62, z: -134 } } as const;
 
 const LEDGER: Record<Share, Record<Manner, Clipping>> = {

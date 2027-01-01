@@ -257,12 +257,19 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 }
 
 const CAR_HEIGHT = 5.6;
+/** Anything else is as large as the parking bay. */
+const CAR_SIZES: Partial<Record<ModelId, Vector3>> = {
+	"car/cab": new Vector3(8, 6.24, 18),
+	"car/coupe": new Vector3(7.6, 5.2, 17),
+	"car/tow truck": new Vector3(8.5, 9, 22),
+	"car/delivery truck": new Vector3(9, 10, 24),
+};
 
 /** A saloon standing at `at`, nose towards its +z. With a model, that car instead of a plain one. */
-export function drawCar(at: CFrame, color: Color3, id?: ModelId): Model {
-	if (id !== undefined && hasModel(id)) {
-		const size = new Vector3(CAR_SIZE.width, CAR_HEIGHT, CAR_SIZE.length);
-		const made = fromKit(id, size, at.mul(new CFrame(0, CAR_HEIGHT / 2, 0)), color);
+export function drawCar(at: CFrame, color: Color3, id: ModelId = "car/sedan"): Model {
+	if (hasModel(id)) {
+		const size = CAR_SIZES[id] ?? new Vector3(CAR_SIZE.width, CAR_HEIGHT, CAR_SIZE.length);
+		const made = fromKit(id, size, at.mul(new CFrame(0, size.Y / 2, 0)), color);
 		if (made?.IsA("Model") === true) {
 			made.AddTag(DECOR);
 			return made;

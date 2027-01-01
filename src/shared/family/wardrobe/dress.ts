@@ -7,7 +7,7 @@
 import { Rgb } from "shared/family/style";
 import { CLOTH, COMPLEXION_COLORS, HAIR_COLORS, HairId, HatId } from "shared/family/wardrobe/items";
 import { hasWardrobe, Person, wearing } from "shared/family/wardrobe/finished";
-import { hang, LAYER } from "shared/family/wardrobe/garments";
+import { hang, hasGarment, LAYER } from "shared/family/wardrobe/garments";
 import { Outfit, swatch } from "shared/family/wardrobe/outfit";
 
 export type V3 = readonly [number, number, number];
@@ -359,8 +359,11 @@ const FIGURE: ReadonlyArray<readonly [string, V3, V3]> = [
 	["RightFoot", [1, 0.31, 1], [0.498, -0.086, 0]],
 ];
 
-/** Somebody to look at, facing -Z with their feet near zero. Joints are where they are on a real body, or sleeves would not meet. Only head and shoulders for a portrait. */
-export function buildFigure(person: Person, whole: boolean): Model {
+/**
+ * Somebody to look at, facing -Z with their feet near zero. Joints are where they are on a real body, or sleeves would not meet. Only head and shoulders for a portrait.
+ * `plain` is a whole person in one light model, for a crowd. Without it they get dressed like anybody else.
+ */
+export function buildFigure(person: Person, whole: boolean, plain?: string): Model {
 	const model = new Instance("Model");
 	for (const [name, size, at] of FIGURE) {
 		if (!whole && at[1] < 3) continue;
@@ -381,6 +384,10 @@ export function buildFigure(person: Person, whole: boolean): Model {
 		face.Face = Enum.NormalId.Front;
 		face.Parent = part;
 	}
-	dressBody(model, person);
+	if (plain !== undefined && hasGarment(plain)) {
+		const d = new Dresser(model, LAYER);
+		hang(model, d.layer, { garments: [{ model: plain }], colors: {} });
+		d.done();
+	} else dressBody(model, person);
 	return model;
 }

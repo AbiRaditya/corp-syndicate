@@ -16,7 +16,7 @@ export interface Person {
 }
 
 /** Jackets that come with a tie. With any other neckwear, or none, the tie stays in the drawer. */
-const WITH_TIE: ReadonlyArray<JacketId> = ["suit", "double", "three piece", "waistcoat", "vest", "draped"];
+const WITH_TIE: ReadonlyArray<JacketId> = ["suit", "double", "three piece", "waistcoat", "vest", "draped", "uniform"];
 /** Cut from leather, knitted or woven, whatever pattern was chosen. */
 const ALWAYS: Partial<Record<JacketId, string>> = {
 	leather: "leather",
@@ -24,6 +24,9 @@ const ALWAYS: Partial<Record<JacketId, string>> = {
 	vest: "knit",
 	cardigan: "knit",
 	bowling: "cotton",
+	"work shirt": "cotton",
+	boiler: "cotton",
+	apron: "cotton",
 	none: "cotton",
 };
 const SUITS: ReadonlyArray<JacketId> = ["suit", "double", "three piece", "draped"];
@@ -72,8 +75,8 @@ export function wearing({ outfit, complexion, face }: Person, bare = false): Wea
 	add(pick(`legs/${legs}`, "legs/trousers"), matching ? { trousers: woven } : undefined);
 	add(pick(`feet/${outfit.shoes}`, "feet/oxfords"));
 	// Gloves are cut from the same leather as the shoes.
-	if (outfit.hands === "gloves")
-		add(pick("hand/gloves", "body/hands"), undefined, { band: cloth(outfit.shoesColor) });
+	if (outfit.hands === "gloves" || outfit.hands === "work gloves")
+		add(pick(`hand/${outfit.hands}`, "body/hands"), undefined, { band: cloth(outfit.shoesColor) });
 	else add("body/hands");
 	if (outfit.hands === "ring") add(pick("hand/ring"));
 	if (outfit.neck !== "none" && !tie) add(pick(`neck/${outfit.neck}`));

@@ -148,9 +148,10 @@ export class Figure {
 
 	constructor(
 		person: Person,
+		plain: string,
 		private readonly parent: Instance,
 	) {
-		this.model = buildFigure(person, true);
+		this.model = buildFigure(person, true, plain);
 		this.model.Name = "Worker";
 		const bodies = new Array<{ readonly name: string; readonly at: Vector3 }>();
 		for (const [name] of BONES) {
@@ -159,6 +160,11 @@ export class Figure {
 		}
 		for (const part of this.model.GetDescendants()) {
 			if (!part.IsA("BasePart")) continue;
+			// The body under the clothes.
+			if (part.Transparency === 1) {
+				part.Destroy();
+				continue;
+			}
 			part.Anchored = true;
 			part.CanCollide = false;
 			part.CanQuery = false;
@@ -169,6 +175,8 @@ export class Figure {
 			// What hangs on a body belongs to the nearest part of it.
 			const bone = own ?? this.nearest(bodies, part.Position);
 			for (const each of part.GetChildren()) if (each.IsA("WeldConstraint")) each.Destroy();
+			// The trunk and the legs are enough of a shadow.
+			part.CastShadow = bone.name.sub(-5) === "Torso" || bone.name.sub(-3) === "Leg";
 			this.parts.push({ part, bone: bone.name, rest: part.CFrame });
 		}
 		this.model.Parent = parent;

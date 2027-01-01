@@ -74,6 +74,12 @@ export class Steam {
 		this.next = scene.now() + first;
 	}
 
+	/** Nothing comes out of it any more. */
+	public shut(): void {
+		this.blowsAt = undefined;
+		this.next = math.huge;
+	}
+
 	/** Somebody turned the wheel: it goes off now. */
 	public burst(): void {
 		if (this.blowsAt === undefined) this.next = this.scene.now();

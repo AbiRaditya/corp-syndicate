@@ -116,14 +116,15 @@ export class Plan {
 		way: 1 | -1,
 		y: Span,
 		look: Look = "metal",
+		heap = false,
 	): number {
 		const steps = math.ceil((y[1] - y[0]) / RISE);
 		for (let i = 0; i < steps; i++) {
 			const [near, far] = [foot + way * i * RUN, foot + way * (i + 1) * RUN];
 			const along: Span = [math.min(near, far), math.max(near, far)];
 			const top = math.min(y[1], y[0] + (i + 1) * RISE);
-			// Solid to the ground only where it is low, so that one can walk below the upper half.
-			const rise: Span = [top - y[0] < 7 ? y[0] : top - 1.4, top];
+			// A heap is solid. Stairs are only where they are low, so that one can walk below the upper half.
+			const rise: Span = [heap || top - y[0] < 7 ? y[0] : top - 1.4, top];
 			if (axis === "z") this.box(name, look, across, along, rise, { step: true });
 			else this.box(name, look, along, across, rise, { step: true });
 		}

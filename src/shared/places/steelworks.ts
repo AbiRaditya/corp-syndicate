@@ -15,6 +15,8 @@ export const GALLERY = 16;
 const WALLS = 22;
 /** Where the coal has piled up to the top of the wall. */
 const CREST = 16;
+/** As much of the wall along the street as anybody sees. */
+const FRONT = 16;
 const HALL = 42;
 
 const p = new Plan();
@@ -33,17 +35,20 @@ p.wall("BackWall", "x", -250, [-128, 128], WALLS);
 
 // ── Front: the main gate, the dock gate, and a coal heap that somebody let grow too high ─
 p.wall("FrontLow", "x", -34, [-128, -114], CREST);
-p.wall("Front", "x", -34, [-114, 128], WALLS, [
+// From the street one sees the works over it, and still nobody gets across.
+p.wall("Front", "x", -34, [-114, 128], FRONT, [
 	{ from: -34, to: -12, height: 14 },
 	{ from: 72, to: 92, height: 14 },
 ]);
+p.box("FrontStop", "brick", [-114, 128], [-34, -32], [FRONT, WALLS], { unseen: true });
+p.box("GateLeaf", "metal", [-36.4, -34.2], [-45.2, -34], [0, 13], { unseen: true });
 p.box("Gatehouse", "brick", [-10, 2], [-46, -34], [0, 11]);
-p.stairs("CoalHeap", [-32, -20], -100, "x", -1, [0, CREST], "roof");
+p.stairs("CoalHeap", [-32, -20], -100, "x", -1, [0, CREST], "roof", true);
 p.box("CoalCrest", "roof", [-128, -124], [-34, -20], [0, CREST]);
 
 // ── Coal yard, on the left ─────────────────────────────────────────────────
 p.wall("CoalEast", "z", -90, [-138, -46], WALLS);
-p.stairs("CoalInside", [-128, -114], -58, "z", 1, [0, CREST], "roof");
+p.stairs("CoalInside", [-128, -114], -58, "z", 1, [0, CREST], "roof", true);
 p.box("CoalBunker", "concrete", [-128, -112], [-112, -84], [0, 7]);
 p.box("CoalCarts", "metal", [-104, -96], [-72, -60], [0, 5]);
 
@@ -63,6 +68,16 @@ p.rail("BoilerRail", "x", -156, [-82, -72], GALLERY);
 p.wall("CanteenSouth", "x", -48, [-88, -46], 13);
 p.wall("CanteenEast", "z", -48, [-78, -46], 13, [{ from: -68, to: -54, height: 11 }]);
 p.box("CanteenRoof", "roof", [-88, -46], [-78, -46], [13, 14]);
+for (const [x, z] of [
+	[-63.5, -73.2],
+	[-53.6, -73.2],
+	[-67, -52.6],
+	[-56.4, -52.6],
+]) {
+	p.box("Table", "garage", [x - 4.5, x + 4.5], [z - 1.4, z + 1.4], [0, 2.7]);
+	for (const side of [-2.5, 2.5])
+		p.box("TableBench", "garage", [x - 4.5, x + 4.5], [z + side - 0.5, z + side + 0.5], [0, 1.5]);
+}
 p.box("CanteenCounter", "garage", [-86, -78], [-74, -52], [0, 4]);
 
 // ── Yard ───────────────────────────────────────────────────────────────────
@@ -79,11 +94,18 @@ p.wall("HallWest", "z", -72, [-198, -78], HALL - GALLERY + 1, [{ from: -156, to:
 });
 p.wall("HallEast", "z", 50, [-198, -78], HALL, [{ from: -128, to: -112, height: 14 }]);
 p.box("HallRoof", "roof", [-72, 52], [-198, -78], [HALL, HALL + 1]);
-p.box("Furnace", "brick", [-28, 18], [-196, -172], [0, HALL]);
+p.box("Furnace", "brick", [-28, 18], [-196, -172], [0, 14]);
+p.box("Furnace", "brick", [-18, 8], [-194, -175], [14, 32]);
+p.box("Furnace", "brick", [-12, 2], [-191, -177], [32, HALL]);
 p.box("MouldsNorth", "metal", [-46, -24], [-156, -148], [0, 5]);
 p.box("MouldsSouth", "metal", [-46, -24], [-126, -118], [0, 5]);
-p.box("RollingMill", "garage", [12, 40], [-162, -150], [0, 9]);
-p.box("Press", "garage", [12, 34], [-136, -126], [0, 9]);
+// Machines are open at the sides, so what stops people is not what one sees.
+p.box("RollingMill", "garage", [12, 40], [-162, -150], [0, 9], { unseen: true });
+p.box("MillBed", "garage", [17, 35], [-160, -154], [0, 8]);
+p.box("Press", "garage", [12, 34], [-136, -126], [0, 9], { unseen: true });
+p.box("PressBack", "garage", [13, 25], [-135.5, -132.5], [0, 11]);
+p.box("PressBed", "garage", [13, 25], [-132.5, -127], [0, 4]);
+p.box("PressPump", "garage", [27, 33], [-135.5, -129], [0, 7]);
 for (const x of [-30, 4]) for (const z of [-104, -140]) p.box("Column", "metal", [x, x + 3], [z, z + 3], [0, HALL]);
 
 // ── Gallery ────────────────────────────────────────────────────────────────
@@ -126,7 +148,8 @@ p.box("SlagHeap", "concrete", [-128, 52], [-248, -200], [0, 20]);
 
 // ── Street ─────────────────────────────────────────────────────────────────
 p.box("Car", "car", [96, 114], [-20, -12], [0, 5], { unseen: true });
-p.box("BusShelter", "metal", [-88, -74], [-8, -4], [0, 9]);
+p.box("BusShelter", "metal", [-88, -74], [-8, -4], [0, 9], { unseen: true });
+p.box("Bench", "metal", [-98.7, -91.3], [-4.8, -2.4], [0, 1.6], { unseen: true });
 
 export const STEELWORKS: Place = {
 	name: "Ironvale Steel",

@@ -66,6 +66,7 @@ import {
 	STEELWORKS,
 	TOWARDS,
 } from "shared/places/steelworks";
+import { STEEL_LAMPS, STEEL_MODELS } from "shared/places/steelworksModels";
 import { STEEL_PIECES } from "shared/places/steelworksPieces";
 import { Spot } from "shared/world/districtLayout";
 
@@ -210,7 +211,10 @@ export class SteelJob extends StagedJob<Stage> {
 
 	protected raise(): Instance {
 		const { scene } = this;
-		const level = raise(STEELWORKS, STEEL_PIECES, scene.placement);
+		const level = raise(STEELWORKS, STEEL_PIECES, scene.placement, {
+			models: STEEL_MODELS,
+			lamps: STEEL_LAMPS,
+		});
 		level.SetAttribute(CROWD_ATTRIBUTE, "steelworks");
 		level.SetAttribute("Origin", scene.place({ x: 0, z: 0 }));
 		level.AddTag(CROWD_TAG);

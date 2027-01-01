@@ -1,9 +1,12 @@
 /** Turns the plain data of a place into the place itself. Finished models lie over the solid parts, where there are any. */
 
+import { asDrawn } from "server/world/Kit";
 import { drawPieces } from "server/world/Scenery";
 import { buildBlock } from "server/world/WorldBuilder";
+import { Finish, PlaceLamp } from "shared/places/models";
 import { Place, Slope } from "shared/places/place";
 import { Piece } from "shared/world/dressingLayout";
+import { ModelId } from "shared/world/models";
 import { Placement } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
@@ -26,17 +29,68 @@ function buildSlope({ from, to, width }: Slope, origin: Vector3, parent: Instanc
 	part.Parent = parent;
 }
 
-export function raise(place: Place, pieces: ReadonlyArray<Piece>, placement: Placement): Folder {
+/** What lies under a finished surface, where the two do not quite meet. */
+const UNDER = Color3.fromRGB(38, 35, 40);
+
+function putLamp({ at, to, angle = 90, range, color, brightness }: PlaceLamp, origin: Vector3, parent: Instance): void {
+	const part = new Instance("Part");
+	part.Name = "Lamp";
+	part.Anchored = true;
+	part.CanCollide = false;
+	part.CanQuery = false;
+	part.CanTouch = false;
+	part.Transparency = 1;
+	part.Size = Vector3.one;
+	const here = origin.add(new Vector3(...at));
+	part.CFrame = to !== undefined ? CFrame.lookAt(here, origin.add(new Vector3(...to))) : new CFrame(here);
+	const light = to !== undefined ? new Instance("SpotLight") : new Instance("PointLight");
+	if (light.IsA("SpotLight")) light.Angle = angle;
+	light.Range = math.min(60, range);
+	light.Brightness = brightness;
+	light.Color = Color3.fromRGB(...color);
+	light.Shadows = false;
+	light.Parent = part;
+	part.Parent = parent;
+}
+
+/** Lays the finished models over it. Returns whether there were any. */
+function finish({ models, lamps }: Finish<ModelId>, origin: Vector3, parent: Instance): boolean {
+	let any = false;
+	for (const { id, mid, at = [[0, 0, 0, 0] as const] } of models) {
+		for (const [x, y, z, turn] of at) {
+			const frame = new CFrame(origin.add(new Vector3(x, y, z))).mul(CFrame.Angles(0, math.rad(turn), 0));
+			for (const part of asDrawn(id, frame, mid)) {
+				part.Parent = parent;
+				any = true;
+			}
+		}
+	}
+	for (const lamp of lamps) putLamp(lamp, origin, parent);
+	return any;
+}
+
+export function raise(
+	place: Place,
+	pieces: ReadonlyArray<Piece>,
+	placement: Placement,
+	finished?: Finish<ModelId>,
+): Folder {
 	const folder = new Instance("Folder");
 	folder.Name = place.name;
 	const origin = new Vector3(placement.originX, 0, placement.originZ);
+	const covered = finished !== undefined && finish(finished, origin, folder);
 	for (const solid of place.solids) {
 		const part = buildBlock(solid, placement, folder);
+		if (covered) {
+			part.Color = UNDER;
+			part.Material = Enum.Material.SmoothPlastic;
+		}
 		if (solid.step === true) part.CanCollide = false;
 		if (solid.clear === true) {
 			part.CanQuery = false;
 			part.CastShadow = false;
-			part.Transparency = solid.y1 - solid.y0 > 5 ? 0.75 : 0;
+			const railing = covered ? 1 : 0;
+			part.Transparency = solid.y1 - solid.y0 > 5 ? 0.75 : railing;
 			if (solid.y1 - solid.y0 > 5) part.Color = GLASS;
 		}
 		if (solid.unseen === true) {

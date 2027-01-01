@@ -4,7 +4,9 @@
  * them everything is drawn from plain blocks, as it always was.
  */
 
-export type ModelId =
+import { SteelId } from "shared/places/steelworksModels";
+
+type OwnId =
 	| "street/lamp"
 	| "street/bin"
 	| "street/hydrant"
@@ -72,6 +74,9 @@ export type ModelId =
 	| "hall/stool"
 	| "hall/lamp";
 
+/** Models of a whole place come as one list, from the workshop. */
+export type ModelId = OwnId | SteelId;
+
 export interface Credit {
 	/** Who made it. */
 	readonly by: string;
@@ -85,7 +90,7 @@ export interface Credit {
 const OWN: Credit = { by: "this project", license: "own work" };
 
 /** Whoever adds a model says here where it is from. The credits in the README follow this. */
-export const MODELS: Record<ModelId, Credit> = {
+export const MODELS: Record<OwnId, Credit> = {
 	"street/lamp": OWN,
 	"street/bin": OWN,
 	"street/hydrant": OWN,

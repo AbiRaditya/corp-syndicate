@@ -71,6 +71,14 @@ export function fromKit(id: ModelId, size: Vector3, at: CFrame, color?: Color3):
 	return made;
 }
 
+/** One that was drawn in the studs of its own place, as large as it was drawn. `mid` is its middle. */
+export function asDrawn(id: ModelId, origin: CFrame, [x, y, z]: readonly [number, number, number]): Array<BasePart> {
+	const known = kept(id);
+	if (known === undefined) return [];
+	const made = fromKit(id, sizeOf(known), origin.mul(new CFrame(x, y, z)));
+	return made !== undefined ? partsOf(made) : [];
+}
+
 /** The same, fixed to a part that moves: something carried, or held in a hand. */
 export function wear(
 	id: ModelId,

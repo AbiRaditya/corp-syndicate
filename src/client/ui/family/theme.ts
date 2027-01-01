@@ -142,8 +142,8 @@ const PHONE = {
 };
 const LARGE = {
 	compact: false,
-	small: 17,
-	body: 19,
+	small: 18,
+	body: 20,
 	heading: 22,
 	title: 31,
 	page: 30,

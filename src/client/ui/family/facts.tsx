@@ -73,7 +73,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 	const { compact, narrow, small, body } = useSizes();
 	const surface = useSurface();
 	const sign = icon !== undefined ? (compact ? 26 : 44) : 0;
-	const asks = (compact ? (narrow ? 76 : 88) : 150) + sign;
+	const asks = (compact ? (narrow ? 76 : 88) : 166) + sign;
 	return (
 		<frame
 			LayoutOrder={order}
@@ -98,7 +98,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
-				<Text text={label} face="heading" size={compact ? 13 : 18} tone="accent" />
+				<Text text={label} face="heading" size={compact ? 13 : 20} tone="accent" />
 			</frame>
 			<frame
 				key="Between"
@@ -118,7 +118,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				<uipadding PaddingTop={new UDim(0, compact ? 6 : 11)} PaddingBottom={new UDim(0, compact ? 7 : 12)} />
 				<Stack gap={1}>
 					{title !== undefined && (
-						<Text text={title} face="strong" size={compact ? body - 1 : body + 2} tone={tone} />
+						<Text text={title} face="strong" size={compact ? body : body + 3} tone={tone} />
 					)}
 					{text !== undefined && <Text text={text} size={small} tone="faded" />}
 				</Stack>

@@ -6,7 +6,8 @@ const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
 const UserInputService = game.GetService("UserInputService");
 
-const DESIGN = new Vector2(1280, 720);
+/** Smaller than the one the pages are made for: what hangs in the field has to be read while running. */
+const DESIGN = new Vector2(1120, 630);
 const LEAST = 0.82;
 const MOST = 1.8;
 

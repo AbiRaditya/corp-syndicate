@@ -371,7 +371,7 @@ export class Hud {
 		const touch = isTouch();
 		const top = UNDER_MENU.large;
 		const driving = this.setting === "wheel" || this.setting === "rolling";
-		objective.layout(580);
+		objective.layout(470);
 		// The mirror has the middle during a chase.
 		objective.frame.AnchorPoint = new Vector2(driving ? 1 : 0.5, 0);
 		objective.frame.Position = driving ? new UDim2(1, -edge, 0, 12) : new UDim2(0.5, 0, 0, 12);

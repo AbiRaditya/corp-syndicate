@@ -151,14 +151,14 @@ interface SeatProps extends Omit<FaceProps, "size"> {
 
 /** How much room the name under a window takes. */
 export function seatHeight(size: number, compact: boolean, lined = false): number {
-	return size + (compact ? 19 : 28) + (lined ? (compact ? 14 : 20) : 0);
+	return size + (compact ? 19 : 31) + (lined ? (compact ? 14 : 21) : 0);
 }
 
 /** Somebody in their window, with their name. All of it can be tapped. */
 export function Seat(props: SeatProps) {
 	const { beside = false, disabled = false, line, mark = false, name, onPress, order, size, width } = props;
 	const { compact, body, small } = useSizes();
-	const usual = compact ? body : beside ? body + 1 : body + 4;
+	const usual = compact ? body : beside ? body + 1 : body + 5;
 	const room = (width?.Offset ?? 0) - size - (compact ? 9 : 14);
 	// A whole name in smaller letters says more than half of one in large letters.
 	const text =

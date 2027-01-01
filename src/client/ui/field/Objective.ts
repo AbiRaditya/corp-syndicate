@@ -112,9 +112,11 @@ export class Objective {
 
 	private layoutTab(): void {
 		const { small } = this.stage;
-		const wide = this.mood === "hidden" ? 152 : 104;
-		this.tab.Size = UDim2.fromOffset(small ? wide - 12 : wide, small ? 26 : 30);
+		const loud = this.mood === "loud";
+		const wide = this.mood === "hidden" ? 152 : loud ? 116 : 104;
+		const tall = small ? 26 : loud ? 36 : 30;
+		this.tab.Size = UDim2.fromOffset(small ? wide - 12 : wide, tall);
 		this.tab.Position = new UDim2(0.5, 0, 1, small ? 4 : -2);
-		this.word.TextSize = small ? 15 : 17;
+		this.word.TextSize = small ? 15 : loud ? 21 : 17;
 	}
 }

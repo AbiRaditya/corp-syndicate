@@ -56,15 +56,17 @@ interface FinsProps {
 
 /** Three short lines beside an instrument, longest at the top. */
 export function Fins({ side, long, color = BRASS, order, apart = 7 }: FinsProps) {
+	// The large ones are cut from thicker metal.
+	const thick = long >= 40 ? FIN + 1 : FIN;
 	const left = side === "left";
 	return (
-		<frame LayoutOrder={order} Size={UDim2.fromOffset(long, apart * 2 + FIN)} BackgroundTransparency={1}>
+		<frame LayoutOrder={order} Size={UDim2.fromOffset(long, apart * 2 + thick)} BackgroundTransparency={1}>
 			{FINS.map((share, index) => (
 				<frame
 					key={`Fin${index}`}
 					AnchorPoint={new Vector2(left ? 1 : 0, 0)}
 					Position={new UDim2(left ? 1 : 0, 0, 0, index * apart)}
-					Size={new UDim2(share, 0, 0, FIN)}
+					Size={new UDim2(share, 0, 0, thick)}
 					BackgroundColor3={color}
 					BorderSizePixel={0}
 				/>

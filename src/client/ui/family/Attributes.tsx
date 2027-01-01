@@ -197,8 +197,8 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 				{note !== undefined && <Text size="small" tone="bad" text={note} />}
 				{recruit.points > 0 && (
 					<Columns count={2} gap={8}>
-						<Button text="Take back" disabled={points === 0} onPress={() => change(-1)} />
-						<Button text="Add a point" disabled={!canAdd} onPress={() => change(1)} />
+						<Button text="Undo" disabled={points === 0} onPress={() => change(-1)} />
+						<Button text="Add" disabled={!canAdd} onPress={() => change(1)} />
 					</Columns>
 				)}
 				{recruit.points > 0 && !canAdd && (

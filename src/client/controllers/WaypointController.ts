@@ -15,6 +15,8 @@ const Workspace = game.GetService("Workspace");
 const HIDE_WITHIN = 14;
 /** Share of the screen kept free on each side: left, right, top, bottom. The HUD lives there. */
 const EDGE = { left: 0.14, right: 0.14, top: 0.24, bottom: 0.36 };
+/** The corner where the crew is, as a part of the screen. Nothing else is drawn there. */
+const CREW = { wide: 0.38, tall: 0.42 };
 
 const LABELS: Record<LootKind, string> = { cash: "Cash", crate: "Crate", jewel: "Jewelry" };
 
@@ -101,10 +103,9 @@ export class WaypointController {
 			const behind = seen.Z < 0;
 			const x = behind ? (seen.X < width / 2 ? width : 0) : seen.X;
 			const y = behind ? height : seen.Y;
-			const at = new Vector2(
-				math.clamp(x, width * EDGE.left, width * (1 - EDGE.right)),
-				math.clamp(y, height * EDGE.top, height * (1 - EDGE.bottom)),
-			);
+			const across = math.clamp(x, width * EDGE.left, width * (1 - EDGE.right));
+			const top = across < width * CREW.wide ? CREW.tall : EDGE.top;
+			const at = new Vector2(across, math.clamp(y, height * top, height * (1 - EDGE.bottom)));
 			holder.Position = UDim2.fromOffset(at.X, at.Y);
 			const off = new Vector2(x, y).sub(at);
 			const aside = off.Magnitude > 1;

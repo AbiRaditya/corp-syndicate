@@ -567,7 +567,7 @@ export class TowJob extends StagedJob<Stage> {
 		}
 		go();
 		scene.say(
-			ROSA,
+			ON_THE_RADIO,
 			this.crushed ? "One truck's flat and the other one's angry. DRIVE!" : "Both trucks! Use the alleys, DRIVE!",
 		);
 	}
@@ -583,7 +583,7 @@ export class TowJob extends StagedJob<Stage> {
 			const over = streets.pursuit?.hunt.isOver() === true;
 			if (over && this.beat === "chase") {
 				scene.say(
-					ROSA,
+					ON_THE_RADIO,
 					"Listen to that. Nothing! Nice and slow now, you're scratching my paint just by breathing.",
 				);
 				this.go("home");

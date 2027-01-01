@@ -35,8 +35,8 @@ import { RemoteName } from "shared/remotes";
 import { DECOR } from "shared/sim/sight";
 import { Rect, Spot } from "shared/world/districtLayout";
 
-/** Where people wait who are not to be seen: in a car, for all anybody knows. */
-export const PEN: Spot = { x: -172, z: -40 };
+/** Where people wait who are not to be seen: in a car, for all anybody knows. Too far off for any camera in the streets. */
+export const PEN: Spot = { x: -345, z: -150 };
 const DOOR = { full: DOOR_HEIGHT, drops: DOOR_DROPS, stays: DOOR_STAYS, rises: DOOR_RISES };
 const DIRT = Color3.fromRGB(116, 86, 60);
 const LOOKS = {

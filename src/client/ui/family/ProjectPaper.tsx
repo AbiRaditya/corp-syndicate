@@ -3,7 +3,7 @@
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { Heading, Items, Kicker, Note, Rule, Text } from "client/ui/family/kit";
-import { Row, Steps } from "client/ui/family/paper";
+import { Row, Steps } from "client/ui/family/facts";
 import { Side } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
@@ -40,7 +40,7 @@ export function ProjectPaper({ what, kicker, text, children }: ProjectProps) {
 	const [cash, crates] = [spendable.cash - cost.cash, spendable.crates - cost.crates];
 	const missing = [...(cash < 0 ? [money(-cash)] : []), ...(crates < 0 ? [crateCount(-crates)] : [])].join(" and ");
 	return (
-		<Side key={what} on="paper" gap={compact ? 5 : 8}>
+		<Side key={what} on="panel" gap={compact ? 5 : 8}>
 			<Kicker text={`${kicker} / ${done ? "Finished" : plural(need, "work point")}`} />
 			<Heading text={projectTitle(state, what)} size="title" />
 			<Text size="small" text={`${text}.`} />

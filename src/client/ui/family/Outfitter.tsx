@@ -5,7 +5,7 @@ import { useDesk } from "client/ui/family/desk";
 import { ArmsCard, riskText } from "client/ui/family/GearParts";
 import { Beside, Button, Card, Heading, Kicker, Note, Placed, Text, Warning } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Figures } from "client/ui/family/paper";
+import { Figures } from "client/ui/family/facts";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
@@ -174,7 +174,7 @@ export function Outfitter({ card, onBack }: { readonly card: RivalCard; readonly
 						})}
 					<ArmsCard side="field" />
 				</Side>
-				<Side on="paper" gap={compact ? 5 : 8}>
+				<Side on="panel" gap={compact ? 5 : 8}>
 					<Kicker text="Outfitter / One raid" />
 					<Heading text="Preparation costs" size={compact ? "heading" : "title"} />
 					<Figures lines={bill.lines} />

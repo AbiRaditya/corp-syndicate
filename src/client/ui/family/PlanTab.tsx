@@ -88,7 +88,7 @@ function Planning({ street, people, company, onTactic }: PlanningProps) {
 						})}
 				</Card>
 			</Side>
-			<Side on="paper" gap={compact ? 5 : 8}>
+			<Side on="panel" gap={compact ? 5 : 8}>
 				<Kicker
 					text={rival !== undefined ? `Held by / ${rival}` : stand ? "The last local crew" : "The fight for"}
 				/>

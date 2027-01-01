@@ -3,11 +3,12 @@
 import React, { useState } from "@rbxts/react";
 import { Choice } from "client/ui/family/Choice";
 import { TabId, useDesk } from "client/ui/family/desk";
-import { Button, Card, Columns, Kicker, Note, Placed, Shadow } from "client/ui/family/kit";
+import { Rim } from "client/ui/family/enamel";
+import { Button, Card, Columns, Kicker, Note, Placed } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { Side, Split } from "client/ui/family/Split";
 import { stripViews } from "client/ui/family/StripTab";
-import { BRASS, CREAM, HEADING, INK, useSizes } from "client/ui/family/theme";
+import { IVORY, HEADING, PETROL, useSizes } from "client/ui/family/theme";
 import { firstName } from "shared/family/familyText";
 import { House, HOUSE_COLORS, HOUSE_NAMES, houseColor } from "shared/family/house";
 import { BLOCK_CAPTAIN_AT, ROOFTOP_SIGN_AT, SHOP_SIGN_AT } from "shared/family/reputation";
@@ -26,23 +27,28 @@ function Signboard({ house, order }: { readonly house: House } & Placed) {
 		<frame
 			LayoutOrder={order}
 			Size={new UDim2(1, 0, 0, compact ? 76 : 150)}
-			BackgroundColor3={accent.Lerp(INK, 0.74)}
+			BackgroundColor3={accent.Lerp(PETROL, 0.74)}
 			BorderSizePixel={0}
 		>
-			<Shadow />
-			<uistroke Color={BRASS} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
-			<frame key="Main" Size={new UDim2(1, 0, 0, 7)} BackgroundColor3={main} BorderSizePixel={0} />
+			<Rim radius={10} double={true} />
+			<frame
+				key="Main"
+				Position={UDim2.fromOffset(12, 9)}
+				Size={new UDim2(1, -24, 0, 6)}
+				BackgroundColor3={main}
+				BorderSizePixel={0}
+			/>
 			<frame
 				key="Accent"
-				Position={UDim2.fromOffset(0, 7)}
-				Size={new UDim2(1, 0, 0, 5)}
+				Position={UDim2.fromOffset(12, 16)}
+				Size={new UDim2(1, -24, 0, 4)}
 				BackgroundColor3={accent}
 				BorderSizePixel={0}
 			/>
 			<textlabel
 				key="Name"
-				Position={UDim2.fromOffset(12, 16)}
-				Size={new UDim2(1, -24, 1, -22)}
+				Position={UDim2.fromOffset(16, 26)}
+				Size={new UDim2(1, -32, 1, -36)}
 				BackgroundTransparency={1}
 				FontFace={HEADING}
 				Text={house.name}
@@ -73,12 +79,12 @@ function Colors({ title, picked, onPick, order }: ColorsProps) {
 						BorderSizePixel={0}
 						FontFace={HEADING}
 						Text={name}
-						TextColor3={color[0] + color[1] + color[2] > 400 ? INK : CREAM}
+						TextColor3={color[0] + color[1] + color[2] > 400 ? PETROL : IVORY}
 						TextSize={small + 2}
 						Event={{ Activated: () => onPick(id) }}
 					>
 						{id === picked && (
-							<uistroke Color={CREAM} Thickness={3} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+							<uistroke Color={IVORY} Thickness={3} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
 						)}
 					</textbutton>
 				))}

@@ -6,7 +6,7 @@ import { useDesk, useKept } from "client/ui/family/desk";
 import { ArmsCard, gearAction, GearPicks, GearQuote, riskText } from "client/ui/family/GearParts";
 import { Button, Card, Heading, Kicker, Note, Text } from "client/ui/family/kit";
 import { Page, View } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
@@ -112,7 +112,7 @@ export function GearTab() {
 						))}
 						<Note text="Rounds go into one shared stock. Nobody is armed until you say so." />
 					</Side>
-					<Side on="paper" gap={7}>
+					<Side on="panel" gap={7}>
 						<Kicker text="A separate decision" />
 						<Heading text={title} size="title" />
 						<Row label="In stock" value={plural(state.ammo[gun], unit)} />

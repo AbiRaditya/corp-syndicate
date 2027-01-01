@@ -1,8 +1,9 @@
 /** What is on screen at the pool table: who has what, where the cue meets the white ball, how hard, and a way out. */
 
 import { openScreen } from "client/ui/curtain";
-import { BAD, BODY, BRASS, CREAM, EDGE, FADED, HEADING, INK, STRONG } from "client/ui/family/theme";
-import { outline, pad, panel, plate, round, words } from "client/ui/plates";
+import { BODY, BRASS, DIM, GAUGE, HEADING, IGNITION, IVORY, PETROL, STRONG } from "client/ui/family/theme";
+import { capitals } from "client/ui/letters";
+import { capsule, outline, pad, plate, rim, round, words } from "client/ui/plates";
 import { EIGHT } from "shared/family/pool/physics";
 import { groupOf, ownBalls, Turn } from "shared/family/pool/rules";
 import { PoolView } from "shared/family/pool/view";
@@ -10,10 +11,10 @@ import { PoolView } from "shared/family/pool/view";
 const GuiService = game.GetService("GuiService");
 const Players = game.GetService("Players");
 const UserInputService = game.GetService("UserInputService");
-const IVORY = Color3.fromRGB(232, 226, 210);
+const WHITE = Color3.fromRGB(232, 226, 210);
 /** By number, and again for the striped ones. */
 const PAINT: ReadonlyArray<Color3> = [
-	...[IVORY, Color3.fromRGB(230, 180, 52), Color3.fromRGB(52, 88, 180), Color3.fromRGB(198, 54, 48)],
+	...[WHITE, Color3.fromRGB(230, 180, 52), Color3.fromRGB(52, 88, 180), Color3.fromRGB(198, 54, 48)],
 	...[Color3.fromRGB(104, 68, 150), Color3.fromRGB(226, 112, 46), Color3.fromRGB(58, 168, 78)],
 	...[Color3.fromRGB(132, 44, 44), Color3.fromRGB(92, 90, 98)],
 ];
@@ -43,9 +44,9 @@ function block(parent: Instance, name: string, color: Color3): Frame {
 
 export class PoolHud {
 	private readonly gui = new Instance("ScreenGui");
-	private readonly talk = panel(this.gui, "Talk", false);
+	private readonly talk = capsule(this.gui, "Talk");
 	private readonly note = words(this.talk, "Note", 18, STRONG);
-	private readonly plays = words(this.talk, "Plays", 15, BODY, FADED);
+	private readonly plays = words(this.talk, "Plays", 15, BODY, DIM);
 	private readonly mine = this.side("You", 0);
 	private readonly theirs = this.side("Them", 1);
 	private readonly otherPlate = plate(this.gui, "Other", "", 20);
@@ -53,8 +54,8 @@ export class PoolHud {
 	public readonly track = this.trackButton();
 	private readonly fill = block(this.track, "Fill", BRASS);
 	private readonly stick = block(this.track, "Stick", Color3.fromRGB(196, 156, 100));
-	private readonly pull = words(this.track, "Pull", 13, STRONG, CREAM);
-	private readonly spin = words(this.gui, "Spin", 13, STRONG, CREAM);
+	private readonly pull = words(this.track, "Pull", 13, GAUGE, IVORY);
+	private readonly spin = words(this.gui, "Spin", 13, STRONG, IVORY);
 	/** The white ball from behind, with a dot where the tip is going to be. */
 	public readonly tip = this.ballButton("Tip", 58);
 	private readonly tipDot = this.dotOn(this.tip);
@@ -112,13 +113,11 @@ export class PoolHud {
 		button.Name = "Power";
 		button.Text = "";
 		button.AutoButtonColor = false;
-		button.BackgroundColor3 = INK;
-		button.BackgroundTransparency = 0.14;
+		button.BackgroundColor3 = PETROL;
 		button.BorderSizePixel = 0;
 		button.ClipsDescendants = true;
 		button.Parent = this.gui;
-		round(button, 8);
-		outline(button, EDGE, 2);
+		rim(button, 16, false);
 		return button;
 	}
 
@@ -127,12 +126,12 @@ export class PoolHud {
 		button.Name = name;
 		button.Text = "";
 		button.AutoButtonColor = false;
-		button.BackgroundColor3 = IVORY;
+		button.BackgroundColor3 = WHITE;
 		button.BorderSizePixel = 0;
 		button.Size = UDim2.fromOffset(size, size);
 		button.Parent = this.gui;
 		round(button, new UDim(0.5, 0));
-		outline(button, INK, 3);
+		outline(button, PETROL, 3);
 		for (const across of [true, false]) {
 			const line = block(button, "Cross", Color3.fromRGB(176, 168, 150));
 			line.AnchorPoint = new Vector2(0.5, 0.5);
@@ -152,11 +151,11 @@ export class PoolHud {
 
 	/** One in each corner, so faces and what people say stay free in the middle. */
 	private side(name: string, index: number): Side {
-		const frame = panel(this.gui, name, false);
+		const frame = capsule(this.gui, name, false, 20);
 		frame.AnchorPoint = new Vector2(index, 0);
-		pad(frame, 8, 4);
-		const stroke = outline(frame, BRASS, 3);
-		const label = words(frame, "Name", 18, HEADING, CREAM);
+		pad(frame, 16, 7);
+		const stroke = outline(frame, IVORY, 4);
+		const label = words(frame, "Name", 18, HEADING, IVORY);
 		label.Size = new UDim2(0.5, 0, 0, 20);
 		label.TextTruncate = Enum.TextTruncate.AtEnd;
 		const group = words(frame, "Group", 15, STRONG, BRASS);
@@ -164,18 +163,18 @@ export class PoolHud {
 		group.Position = UDim2.fromScale(0.5, 0);
 		group.TextXAlignment = Enum.TextXAlignment.Right;
 		const dots = [...SEVEN, 7].map((i): Dot => {
-			const ball = block(frame, `Ball${i + 1}`, IVORY);
+			const ball = block(frame, `Ball${i + 1}`, WHITE);
 			ball.AnchorPoint = new Vector2(0.5, 1);
 			ball.Position = new UDim2((i + 0.5) / 8, 0, 1, 0);
 			round(ball, new UDim(0.5, 0));
 			// A striped one is white above and below.
 			const stripes = [0, 1].map((edge) => {
-				const white = block(ball, "White", IVORY);
+				const white = block(ball, "White", WHITE);
 				white.Size = new UDim2(0.62, 0, 0.2, 0);
 				white.Position = UDim2.fromScale(0.19, edge * 0.8);
 				return white;
 			});
-			const number = words(ball, "Number", 12, STRONG, IVORY);
+			const number = words(ball, "Number", 12, STRONG, WHITE);
 			number.Size = UDim2.fromScale(1, 1);
 			number.TextXAlignment = Enum.TextXAlignment.Center;
 			number.ZIndex = 3;
@@ -188,12 +187,12 @@ export class PoolHud {
 		const { X, Y } = this.gui.AbsoluteSize;
 		const small = Y < 500;
 		const wide = math.min(small ? 194 : 270, X * 0.36);
-		const dot = math.floor((wide - 16) / 8) - 2;
+		const dot = math.floor((wide - 32) / 8) - 2;
 		for (const [side, edge] of [
 			[this.mine, 0],
 			[this.theirs, 1],
 		] as const) {
-			side.frame.Size = UDim2.fromOffset(wide, dot + 32);
+			side.frame.Size = UDim2.fromOffset(wide, dot + 38);
 			side.frame.Position = new UDim2(edge, edge === 0 ? 16 : -16, 0, small ? 4 : 12);
 			for (const { ball, number } of side.dots) {
 				ball.Size = UDim2.fromOffset(dot, dot);
@@ -257,7 +256,7 @@ export class PoolHud {
 		frame: PoolView["frame"],
 		on: boolean,
 	): void {
-		name.Text = who;
+		name.Text = capitals(who);
 		stroke.Enabled = on;
 		const has = frame.groups?.[turn];
 		// Nobody has pocketed anything yet, and that decides it.
@@ -272,7 +271,7 @@ export class PoolHud {
 			// What is gone leaves only an empty place.
 			ball.BackgroundTransparency = there ? 0 : 1;
 			number.Text = there ? `${id}` : "";
-			number.TextColor3 = id === 1 || id === EIGHT + 1 ? INK : IVORY;
+			number.TextColor3 = id === 1 || id === EIGHT + 1 ? PETROL : WHITE;
 			for (const each of stripes) {
 				each.Visible = groupOf(id) === "stripes";
 				each.BackgroundTransparency = there ? 0 : 1;
@@ -282,7 +281,7 @@ export class PoolHud {
 
 	public setPower(share: number): void {
 		this.fill.Size = UDim2.fromScale(1, share);
-		this.fill.BackgroundColor3 = BRASS.Lerp(BAD, share);
+		this.fill.BackgroundColor3 = BRASS.Lerp(IGNITION, share);
 		this.fill.BackgroundTransparency = 0.35;
 		this.stick.Size = new UDim2(0, 9, 0.86, 0);
 		this.stick.Position = UDim2.fromScale(0.5, 0.04 + share * 0.9);

@@ -3,11 +3,11 @@
 import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
 import { Beside, Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
-import { Bar } from "client/ui/family/paper";
+import { Bar } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
-import { BODY, CREAM, STRONG, useSizes, useSurface } from "client/ui/family/theme";
+import { BODY, IVORY, STRONG, useSizes, useSurface } from "client/ui/family/theme";
 import { perkChoice } from "shared/family/crewTraits";
 import { gearOf } from "shared/family/familyRules";
 import { firstName, plural } from "shared/family/familyText";
@@ -79,7 +79,7 @@ function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps)
 		<textbutton
 			LayoutOrder={order}
 			Size={new UDim2(1, 0, 0, compact ? tap : 62)}
-			BackgroundColor3={CREAM}
+			BackgroundColor3={IVORY}
 			BackgroundTransparency={picked ? 0.84 : 1}
 			BorderSizePixel={0}
 			Text=""
@@ -185,7 +185,7 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 				</Columns>
 				<Note text={`Each point adds ${POINT}. ${discoveryText(recruit)}`} />
 			</Side>
-			<Side on="paper" gap={compact ? 5 : 8}>
+			<Side on="panel" gap={compact ? 5 : 8}>
 				<Beside
 					sideWidth={size}
 					side={<Face name={recruit.name} look={recruit.look} person={picture(recruit)} size={size} />}
@@ -237,7 +237,7 @@ export function PerkView({
 	const chosen = choice?.find((each) => each.id === picked) ?? choice?.[0];
 	if (choice === undefined || chosen === undefined) {
 		return (
-			<Side on="paper">
+			<Side on="panel">
 				<Heading text="No perk to choose" size="title" />
 				<Text text="Perks come at levels 2, 4 and 7. They are separate from attribute points." />
 			</Side>
@@ -257,7 +257,7 @@ export function PerkView({
 				))}
 				<Note text="No attribute points are used. The other one comes back at a later level." />
 			</Side>
-			<Side on="paper" gap={8}>
+			<Side on="panel" gap={8}>
 				<Kicker text={`Preview / ${firstName(recruit.name)}`} />
 				<Heading text={chosen.title} size="title" />
 				<Text text={`${chosen.text}.`} />

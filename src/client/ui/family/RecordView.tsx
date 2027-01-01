@@ -1,12 +1,12 @@
-/** The card in somebody's file. The front says what matters now, and the life they had is on the back. */
+/** What is known about somebody: first what matters now, and behind it the life they had. */
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Button, Heading, Items, Kicker, Link, Note, On, Quote, Rule, Scroll, Text, Typed } from "client/ui/family/kit";
-import { Fact, Sheet } from "client/ui/family/paper";
-import { MANILA, PAPER, useSizes } from "client/ui/family/theme";
+import { Plaque } from "client/ui/family/enamel";
+import { Fact } from "client/ui/family/facts";
+import { Amount, Button, Heading, Items, Kicker, Link, Note, Quote, Rule, Scroll, Text } from "client/ui/family/kit";
+import { useSizes } from "client/ui/family/theme";
 import { localDate } from "client/ui/family/time";
-import { turnOver } from "client/ui/motion";
 import { money } from "client/world";
 import { WEAPONS } from "shared/combat/weapons";
 import { perkTitle, SPECIALTIES, TRAITS } from "shared/family/crewTraits";
@@ -100,92 +100,74 @@ interface FrontProps {
 	readonly onPost: () => void;
 }
 
-/** The front of the card: who it is, and what the Boss has to know before sending them anywhere. */
+/** What matters now: who it is, and what the Boss has to know before sending them anywhere. */
 export function Front({ recruit, onPost }: FrontProps) {
 	const { view, send } = useDesk();
 	const { state } = view;
-	const { compact, pad, page } = useSizes();
-	const { specialty, trait, level, age, injury, weapon } = recruit;
+	const { compact } = useSizes();
+	const { specialty, trait, level, injury, weapon } = recruit;
 	const story = storyOf(recruit.story);
 	const [good, bad] = traitEffects(trait) as readonly [string, string | undefined];
 	const needs = needsOf(state, recruit);
 	const done = needs.filter((need) => need.done).size();
-	const room = compact ? pad : pad + 12;
-	const change = compact ? 84 : 112;
+	const change = compact ? 70 : 96;
+	const who = [SPECIALTIES[specialty].title, rankOf(level), `Level ${level}`];
 	return (
-		<Sheet>
-			<frame
-				key="Written"
-				Position={UDim2.fromOffset(room, room - 4)}
-				Size={new UDim2(1, -room - (compact ? 4 : 18), 1, -room)}
-				BackgroundTransparency={1}
-			>
-				<Scroll keep={`front ${recruit.id}`} gap={0}>
-					<Heading text={recruit.name} size={compact ? page : page + 10} />
-					<Typed
-						text={`${SPECIALTIES[specialty].title}, ${rankOf(level).lower()}, level ${level}, age ${age}`}
-					/>
-					{!compact && (
-						<frame Size={new UDim2(1, 0, 0, 62)} BackgroundTransparency={1}>
-							<uipadding PaddingTop={new UDim(0, 12)} />
-							<Quote text={story.voice} size={24} />
-						</frame>
-					)}
-					{compact && <frame Size={UDim2.fromOffset(0, 6)} BackgroundTransparency={1} />}
-					{injury > 0 && <Fact label="Hurt" title={`Misses ${plural(injury, "operation")}`} tone="bad" />}
-					<Fact label="On a job" title={`${SPECIALTIES[specialty].text}.`} />
-					<Fact
-						label="By nature"
-						title={TRAITS[trait].title}
-						text={bad !== undefined ? `${good}. ${bad}.` : `${good}.`}
-					/>
-					{recruit.goalDone !== undefined ? (
-						<Fact
-							label="Wanted"
-							title={`To ${story.wants}`}
-							text={`It happened. In the hall hangs ${story.mark}.`}
-						/>
-					) : (
-						<Fact
-							label="Wants"
-							title={`To ${story.wants}`}
-							text={
-								isReady(state, recruit)
-									? "Has something to show you. Talk to them."
-									: `${done} of ${needs.size()} done`
-							}
-						/>
-					)}
-					<Fact
-						label="Now"
-						title={WHERE[recruit.assignment]}
-						sideWidth={change}
-						side={<Link text="Change" right={true} onPress={onPost} />}
-					/>
-					<Fact
-						label="Carries"
-						title={WEAPONS[weapon].label}
-						text={`${RANKS[rankAt(recruit.melee)].title} up close, ${RANKS[rankAt(recruit.firearms)].title.lower()} with a gun`}
-						sideWidth={change}
-						side={
-							<Link text="Swap" right={true} onPress={() => send({ kind: "weapon", id: recruit.id })} />
-						}
-					/>
-				</Scroll>
-			</frame>
-		</Sheet>
+		<Scroll keep={`front ${recruit.id}`} gap={0}>
+			<Plaque text={compact ? firstName(recruit.name) : recruit.name} size={compact ? 18 : 30} />
+			<Text text={who.join("  ·  ")} face="said" center={true} />
+			<frame Size={UDim2.fromOffset(0, compact ? 4 : 10)} BackgroundTransparency={1} />
+			{injury > 0 && (
+				<Fact icon="bandage" label="Hurt" title={`Misses ${plural(injury, "operation")}`} tone="bad" />
+			)}
+			<Fact icon={specialty} label="On a job" title={`${SPECIALTIES[specialty].text}.`} />
+			<Fact
+				icon="star"
+				label="Trait"
+				title={TRAITS[trait].title}
+				text={bad !== undefined ? `${good}. ${bad}.` : `${good}.`}
+			/>
+			{recruit.goalDone !== undefined ? (
+				<Fact
+					icon="arrow"
+					label="Wanted"
+					title={`To ${story.wants}`}
+					text={`In the hall hangs ${story.mark}.`}
+				/>
+			) : (
+				<Fact
+					icon="arrow"
+					label="Goal"
+					title={`To ${story.wants}`}
+					text={isReady(state, recruit) ? "Has something to show you. Talk to them." : undefined}
+					sideWidth={compact ? 40 : 60}
+					side={<Amount text={`${done}/${needs.size()}`} right={true} />}
+				/>
+			)}
+			<Fact
+				icon="house"
+				label="Now"
+				title={WHERE[recruit.assignment]}
+				sideWidth={change}
+				side={<Link text="Change" right={true} onPress={onPost} />}
+			/>
+			<Fact
+				icon={weapon}
+				label="Carries"
+				title={WEAPONS[weapon].label}
+				text={`${RANKS[rankAt(recruit.melee)].title} up close, ${RANKS[rankAt(recruit.firearms)].title.lower()} with a gun`}
+				sideWidth={change}
+				side={<Link text="Swap" right={true} onPress={() => send({ kind: "weapon", id: recruit.id })} />}
+			/>
+		</Scroll>
 	);
 }
 
-/** The back of the card: the life before, and what has been added since. */
+/** The life before, and what has been added since. */
 export function Back({ recruit }: { readonly recruit: Recruit }) {
 	const { view, send } = useDesk();
 	const { state } = view;
 	const { compact, pad } = useSizes();
-	const ref = React.useRef<Frame>();
-	React.useEffect(() => {
-		if (ref.current !== undefined) turnOver(ref.current);
-	}, []);
 	const story = storyOf(recruit.story);
 	const name = firstName(recruit.name);
 	const { specialty, perks } = recruit;
@@ -194,8 +176,8 @@ export function Back({ recruit }: { readonly recruit: Recruit }) {
 	const column = (at: number, children: Items) => (
 		<frame
 			key={`Column${at}`}
-			Position={new UDim2(at / 2, at === 0 ? pad : pad / 2, 0, pad)}
-			Size={new UDim2(0.5, -pad * 1.5, 1, -pad - 4)}
+			Position={new UDim2(at / 2, at === 0 ? 0 : pad / 2, 0, 0)}
+			Size={new UDim2(0.5, -pad / 2, 1, 0)}
 			BackgroundTransparency={1}
 		>
 			<Scroll keep={`back ${at} ${recruit.id}`} gap={gap}>
@@ -204,69 +186,60 @@ export function Back({ recruit }: { readonly recruit: Recruit }) {
 		</frame>
 	);
 	return (
-		<On surface={PAPER}>
-			<frame
-				ref={ref}
-				AnchorPoint={new Vector2(0.5, 0)}
-				Position={UDim2.fromScale(0.5, 0)}
-				Size={UDim2.fromScale(1, 1)}
-				BackgroundColor3={MANILA}
-				BorderSizePixel={0}
-				ClipsDescendants={true}
-			>
-				{column(0, [
-					<Heading key="Before" text="Before Ironvale" />,
-					<Typed key="Story" size={compact ? 14 : 17} text={`${story.before}.`} />,
-					<Note key="Object" text={`Always carries ${story.object}. ${name} ${story.habit}.`} />,
-					<Kicker key="Known" text="You'll know them by" />,
-					<Text key="Signature" size="small" text={describeSignature(recruit)} />,
-					<Rule key="Rule" />,
-					<Kicker key="Boss" text="You and the others" />,
-					<Text key="Feeling" size="small" text={`${feelingOf(recruit)}. ${story.bond}`} />,
-					...people(state, recruit),
-					...needsOf(state, recruit).map((need) => (
-						<Text
-							key={`Need${need.text}`}
-							size="small"
-							tone={need.done ? "good" : "text"}
-							text={`${need.done ? "Done" : "Still to do"}: ${need.text}`}
-						/>
-					)),
-					<Rule key="Rule2" />,
-					<Kicker key="Service" text="Service" />,
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+			{column(0, [
+				<Heading key="Before" text="Before Ironvale" />,
+				<Quote key="Voice" text={story.voice} />,
+				<Text key="Story" size="small" text={`${story.before}. ${recruit.age} years old.`} />,
+				<Note key="Object" text={`Always carries ${story.object}. ${name} ${story.habit}.`} />,
+				<Kicker key="Known" text="You'll know them by" />,
+				<Text key="Signature" size="small" text={describeSignature(recruit)} />,
+				<Rule key="Rule" />,
+				<Kicker key="Boss" text="You and the others" />,
+				<Text key="Feeling" size="small" text={`${feelingOf(recruit)}. ${story.bond}`} />,
+				...people(state, recruit),
+				...needsOf(state, recruit).map((need) => (
 					<Text
-						key="Record"
+						key={`Need${need.text}`}
 						size="small"
-						text={`${plural(recruit.jobs, "job")}, ${plural(recruit.raids, "raid")}, ${plural(recruit.rescues, "rescue")}. ${money(recruit.earned)} earned as a manager. With the family since ${localDate(recruit.hiredAt)}.`}
-					/>,
-					recruit.mentorName !== undefined && (
-						<Text key="Mentor" size="small" text={`Learned from ${recruit.mentorName}`} />
-					),
-					...memories.map((memory, index) => <Note key={`Memory${index}`} text={memory.text} />),
-				])}
-				{column(1, [
-					<Heading key="Learned" text="Learned here" />,
-					...(["melee", "firearms"] as const).map((skill) => (
-						<Text
-							key={skill}
-							size="small"
-							text={`${describePractice(recruit[skill])}. ${nextBenefit(skill, recruit[skill]) ?? "Nothing left to learn"}`}
-						/>
-					)),
-					<Kicker key="Perks" text="Perks" />,
+						tone={need.done ? "good" : "text"}
+						text={`${need.done ? "Done" : "Still to do"}: ${need.text}`}
+					/>
+				)),
+				<Rule key="Rule2" />,
+				<Kicker key="Service" text="Service" />,
+				<Text
+					key="Record"
+					size="small"
+					text={`${plural(recruit.jobs, "job")}, ${plural(recruit.raids, "raid")}, ${plural(recruit.rescues, "rescue")}. ${money(recruit.earned)} earned as a manager. With the family since ${localDate(recruit.hiredAt)}.`}
+				/>,
+				recruit.mentorName !== undefined && (
+					<Text key="Mentor" size="small" text={`Learned from ${recruit.mentorName}`} />
+				),
+				...memories.map((memory, index) => <Note key={`Memory${index}`} text={memory.text} />),
+			])}
+			{column(1, [
+				<Heading key="Learned" text="Learned here" />,
+				...(["melee", "firearms"] as const).map((skill) => (
 					<Text
-						key="PerkList"
+						key={skill}
 						size="small"
-						text={perks.size() > 0 ? perks.map((id) => perkTitle(specialty, id)).join(", ") : "None yet"}
-					/>,
-					<Kicker key="Hidden" text="Next hidden talent" />,
-					<Text key="HiddenText" size="small" text={hiddenTalent(recruit)} />,
-					<Kicker key="Running" text="Running a business" />,
-					<Text key="Mark" size="small" text={`${markText(recruit)}.`} />,
-					<Rule key="Rule3" />,
-					...learned(recruit, send),
-				])}
-			</frame>
-		</On>
+						text={`${describePractice(recruit[skill])}. ${nextBenefit(skill, recruit[skill]) ?? "Nothing left to learn"}`}
+					/>
+				)),
+				<Kicker key="Perks" text="Perks" />,
+				<Text
+					key="PerkList"
+					size="small"
+					text={perks.size() > 0 ? perks.map((id) => perkTitle(specialty, id)).join(", ") : "None yet"}
+				/>,
+				<Kicker key="Hidden" text="Next hidden talent" />,
+				<Text key="HiddenText" size="small" text={hiddenTalent(recruit)} />,
+				<Kicker key="Running" text="Running a business" />,
+				<Text key="Mark" size="small" text={`${markText(recruit)}.`} />,
+				<Rule key="Rule3" />,
+				...learned(recruit, send),
+			])}
+		</frame>
 	);
 }

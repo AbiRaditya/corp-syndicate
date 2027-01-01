@@ -1,27 +1,32 @@
-/** The few building blocks every screen is made of: paper, print, typing, handwriting, and the Boss's red pencil. */
+/** The few building blocks every page is made of: words, rows, switches and the one orange button. */
 
 import React from "@rbxts/react";
 import { DeskContext } from "client/ui/family/desk";
+import { Icon, Panel, Plaque, plaqueHeight, Rim, Tick } from "client/ui/family/enamel";
 import {
 	BODY,
-	BRICK,
-	CREAM,
-	HAND,
+	BRASS,
+	EMBER,
+	ENAMEL,
+	GAUGE,
 	HEADING,
-	INK,
-	MANILA,
-	PAPER,
-	RED,
+	IGNITION,
+	IVORY,
+	NIGHT,
+	PANEL,
+	PETROL,
+	SAID,
 	STRONG,
 	Surface,
 	SurfaceContext,
 	Tone,
 	TOPBAR,
-	TYPED,
 	useSizes,
 	useSurface,
 } from "client/ui/family/theme";
-import { drawn, lay, stamp } from "client/ui/motion";
+import { capitals } from "client/ui/letters";
+import { arrive, sink, SINK } from "client/ui/motion";
+import { playTune } from "client/ui/tunes";
 
 /** `false` leaves something out, so a screen can write `condition && <Thing />`. */
 export type Items = React.Element | false | undefined | ReadonlyArray<Items>;
@@ -61,18 +66,6 @@ export function Pad({ x, y }: { readonly x: number; readonly y: number }) {
 	);
 }
 
-/** Whatever hangs or lies a little in front of something else. */
-export function Shadow({ near = false }: { readonly near?: boolean }) {
-	return (
-		<uishadow
-			Color={new Color3(0, 0, 0)}
-			Transparency={near ? 0.62 : 0.45}
-			BlurRadius={new UDim(0, near ? 6 : 18)}
-			Offset={UDim2.fromOffset(0, near ? 2 : 8)}
-		/>
-	);
-}
-
 interface BoxProps {
 	readonly x: number;
 	readonly y: number;
@@ -104,12 +97,12 @@ export function Box({ x, y, width, height, color, fade = 0, radius, layer, child
 
 // ── Words ──────────────────────────────────────────────────────────────────
 
-/** Print, print that matters, letters as on a sign, the typewriter, and somebody's own hand. */
-type Face = "body" | "strong" | "heading" | "typed" | "hand";
+/** Print, print that matters, station names, amounts, and somebody's own words. */
+type Face = "body" | "strong" | "heading" | "gauge" | "said";
 type Height = "small" | "body" | "heading" | "title" | "page" | "figure";
-const FACES: Record<Face, Font> = { body: BODY, strong: STRONG, heading: HEADING, typed: TYPED, hand: HAND };
-/** Sign letters sit high in their line, and the pen needs more room between lines. */
-const DROP: Partial<Record<Face, number>> = { heading: 0.16, typed: 0.08 };
+const FACES: Record<Face, Font> = { body: BODY, strong: STRONG, heading: HEADING, gauge: GAUGE, said: SAID };
+/** Sign letters sit high in their line. */
+const DROP = 0.16;
 
 interface TextProps extends Placed {
 	readonly text: string;
@@ -127,7 +120,7 @@ export function Text({ text, face = "body", size = "body", tone = "text", center
 	const sizes = useSizes();
 	const surface = useSurface();
 	const tall = typeIs(size, "number") ? size : sizes[size];
-	const drop = math.floor(tall * (DROP[face] ?? 0));
+	const drop = face === "heading" ? math.floor(tall * DROP) : 0;
 	return (
 		<textlabel
 			LayoutOrder={order}
@@ -135,7 +128,7 @@ export function Text({ text, face = "body", size = "body", tone = "text", center
 			AutomaticSize={cut === true ? Enum.AutomaticSize.None : Enum.AutomaticSize.Y}
 			BackgroundTransparency={1}
 			FontFace={FACES[face]}
-			Text={text}
+			Text={face === "heading" ? capitals(text) : text}
 			TextColor3={surface[tone]}
 			TextSize={tall}
 			TextWrapped={cut !== true}
@@ -171,66 +164,14 @@ export function Note(props: WordsProps) {
 	return <Text tone="faded" size="small" {...props} />;
 }
 
-/** Filled in by whoever sat at the typewriter. */
-export function Typed(props: WordsProps) {
-	return <Text tone="written" size="figure" {...props} face="typed" />;
+/** An amount, as on a gauge. */
+export function Amount(props: WordsProps) {
+	return <Text size="figure" {...props} face="gauge" />;
 }
 
-/** In somebody's own words, and their own hand. */
+/** In somebody's own words. */
 export function Quote(props: WordsProps) {
-	return <Text tone="written" {...props} text={`“${props.text}”`} face="hand" />;
-}
-
-// ── The Boss's pencil ──────────────────────────────────────────────────────
-
-const TICK: ReadonlyArray<Vector2> = [
-	new Vector2(0.02, 0.56),
-	new Vector2(0.14, 0.7),
-	new Vector2(0.27, 0.92),
-	new Vector2(0.4, 0.62),
-	new Vector2(0.62, 0.3),
-	new Vector2(0.98, 0.02),
-];
-const STROKE: ReadonlyArray<Vector2> = [
-	new Vector2(0, 0.7),
-	new Vector2(0.24, 0.42),
-	new Vector2(0.5, 0.5),
-	new Vector2(0.78, 0.3),
-	new Vector2(1, 0.34),
-];
-const MARKS = { tick: TICK, stroke: STROKE };
-
-/** A line drawn by hand, as large as whatever it is in: a tick beside a name, or a stroke under a word. */
-export function Pencil({
-	mark,
-	thick,
-	color,
-}: {
-	readonly mark: keyof typeof MARKS;
-	readonly thick?: number;
-	/** Chalk, on dark cloth. */
-	readonly color?: Color3;
-}) {
-	const { compact } = useSizes();
-	const { pencil } = useSurface();
-	const line = React.useRef<Path2D>();
-	React.useEffect(() => (line.current !== undefined ? drawn(line.current, MARKS[mark]) : undefined), [mark]);
-	return <path2d ref={line} Color3={color ?? pencil} Thickness={thick ?? (compact ? 3 : 4)} ZIndex={5} />;
-}
-
-/** The stroke under what is picked. Never only a color. */
-export function Underline({ inset = 0 }: { readonly inset?: number }) {
-	return (
-		<frame
-			key="Picked"
-			AnchorPoint={new Vector2(0, 1)}
-			Position={new UDim2(0, inset, 1, -3)}
-			Size={new UDim2(1, -inset * 2, 0, 8)}
-			BackgroundTransparency={1}
-		>
-			<Pencil mark="stroke" />
-		</frame>
-	);
+	return <Text {...props} text={`“${props.text}”`} face="said" />;
 }
 
 // ── Putting things together ────────────────────────────────────────────────
@@ -256,67 +197,68 @@ export function Stack({ gap, order, children }: StackProps) {
 	);
 }
 
-/** Puts everything inside on another surface, such as paper. */
+/** Puts everything inside on another surface, such as newsprint. */
 export function On({ surface, children }: { readonly surface: Surface; readonly children?: React.ReactNode }) {
 	return <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>;
 }
 
-/** How something lies there: part of the page, on a slip of its own, marked by the Boss, or a warning. */
+/** How something lies there: on the desk itself, in a well of its own, lit because it is chosen, or a warning. */
 export type Shade = "quiet" | "panel" | "picked" | "warning";
 
 interface CardProps extends StackProps {
 	readonly shade?: Shade;
 }
 
-/** One subject in a list. Only what is picked or wrong gets paper of its own. */
+/** One subject in a list. */
 export function Card({ gap = 4, order, shade = "quiet", children }: CardProps) {
 	const { pad } = useSizes();
 	const surface = useSurface();
 	const quiet = shade === "quiet";
-	const marked = shade === "picked" || shade === "warning";
+	const edge = shade === "warning" ? IGNITION : shade === "picked" ? BRASS : surface.line;
 	return (
-		<On surface={quiet ? surface : PAPER}>
+		<frame
+			LayoutOrder={order}
+			Size={UDim2.fromScale(1, 0)}
+			AutomaticSize={Enum.AutomaticSize.Y}
+			BackgroundColor3={surface.dark ? ENAMEL : surface.track}
+			BackgroundTransparency={quiet ? 1 : surface.dark ? 0.62 : 0.3}
+			BorderSizePixel={0}
+		>
+			{quiet ? (
+				<frame
+					key="Line"
+					Size={new UDim2(1, 0, 0, 1)}
+					BackgroundColor3={surface.line}
+					BackgroundTransparency={0.3}
+					BorderSizePixel={0}
+				/>
+			) : (
+				<Rim key="Rim" radius={14} color={edge} thick={shade === "panel" ? 1 : 2} />
+			)}
 			<frame
-				LayoutOrder={order}
+				key="Contents"
 				Size={UDim2.fromScale(1, 0)}
 				AutomaticSize={Enum.AutomaticSize.Y}
-				BackgroundColor3={surface.dark ? MANILA : PAPER.track}
-				BackgroundTransparency={quiet ? 1 : surface.dark ? 0 : 0.5}
-				BorderSizePixel={0}
+				BackgroundTransparency={1}
 			>
-				{quiet ? (
-					<frame
-						key="Line"
-						Size={new UDim2(1, 0, 0, 1)}
-						BackgroundColor3={surface.line}
-						BackgroundTransparency={0.4}
-						BorderSizePixel={0}
-					/>
-				) : (
-					surface.dark && <Shadow key="Shadow" near={true} />
-				)}
-				{marked && <frame key="Mark" Size={new UDim2(0, 5, 1, 0)} BackgroundColor3={RED} BorderSizePixel={0} />}
-				<frame
-					key="Contents"
-					Size={UDim2.fromScale(1, 0)}
-					AutomaticSize={Enum.AutomaticSize.Y}
-					BackgroundTransparency={1}
-				>
-					<Pad x={quiet ? 0 : pad} y={math.floor(pad * (quiet ? 0.5 : 0.8))} />
-					<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
-					{inOrder(children)}
-				</frame>
+				<Pad x={quiet ? 0 : pad} y={math.floor(pad * (quiet ? 0.5 : 0.8))} />
+				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
+				{inOrder(children)}
 			</frame>
-		</On>
+		</frame>
 	);
 }
 
-/** Something that can go wrong. Never only a color: the words say what. */
+/** Something that can go wrong. Never only a color: a sign and the words say what. */
 export function Warning({ title, text, order }: { readonly title?: string; readonly text: string } & Placed) {
+	const { compact } = useSizes();
+	const size = compact ? 20 : 26;
 	return (
 		<Card order={order} shade="warning" gap={2}>
-			{title !== undefined && <Text text={title} face="strong" />}
-			<Text text={text} size="small" />
+			<Beside side={<Icon name="alarm" size={size} color={BRASS} />} sideWidth={size}>
+				{title !== undefined && <Text text={title} face="strong" />}
+				<Text text={text} size="small" />
+			</Beside>
 		</Card>
 	);
 }
@@ -458,7 +400,7 @@ export function Tag({ text, tone = "good", order }: { readonly text: string; rea
 interface ButtonProps extends Placed {
 	readonly text: string;
 	readonly onPress: () => void;
-	/** Red is for the one decision of a screen. */
+	/** Orange is for the one decision of a page. */
 	readonly kind?: "main" | "plain" | "picked";
 	/** Why it cannot be pressed now, and what to do about it. Shown under the button. */
 	readonly why?: string;
@@ -466,68 +408,116 @@ interface ButtonProps extends Placed {
 	readonly disabled?: boolean;
 	/** Asks the server for something, so it waits for the last answer first. */
 	readonly sends?: boolean;
+	/** Taller than usual, for the one that starts the engine. */
+	readonly tall?: number;
 	/** Pixels, as wide as its words, or the full width when left out. */
 	readonly width?: number | "text";
 }
 
-/** How thick the enamel of the main button is. */
-const LIP = 3;
-
-export function Button({ text, onPress, kind = "plain", why, disabled, sends = false, width, order }: ButtonProps) {
+/** A capsule with a word on it. The orange one sinks over its plate like a starter, and a latch closes. */
+export function Button({
+	text,
+	onPress,
+	kind = "plain",
+	why,
+	disabled,
+	sends = false,
+	width,
+	tall,
+	order,
+}: ButtonProps) {
 	const { tap, compact, pad, body, zoom } = useSizes();
-	const surface = useSurface();
 	const desk = React.useContext(DeskContext);
-	const plate = React.useRef<TextButton>();
+	const face = React.useRef<Frame>();
 	const waiting = sends && desk?.waiting === true;
 	const off = disabled === true || why !== undefined || waiting;
 	const main = kind === "main" && !off;
 	const picked = kind === "picked";
 	const words = width === "text";
-	const size = compact ? body + 1 : body + 3;
+	const size = (compact ? body - 1 : body + (main ? 2 : 0)) + (tall !== undefined ? (compact ? 1 : 6) : 0);
 	const across = typeIs(width, "number") ? new UDim(0, width) : words ? new UDim(0, 0) : new UDim(1, 0);
-	const face = (
+	const said = capitals(waiting ? "One moment" : text);
+	const sides = words ? pad + (compact ? 2 : main ? 10 : 4) : 0;
+	const drop = math.floor(size * 0.17);
+	const button = (
 		<textbutton
-			key="Face"
-			ref={plate}
-			Size={new UDim2(across, new UDim(0, tap))}
+			key="Button"
+			Size={new UDim2(across, new UDim(0, tall ?? tap))}
 			AutomaticSize={words ? Enum.AutomaticSize.X : Enum.AutomaticSize.None}
-			BackgroundColor3={main ? RED : surface.plain}
-			BackgroundTransparency={off ? 1 : 0}
-			BorderSizePixel={0}
+			BackgroundTransparency={1}
 			Active={!off}
-			AutoButtonColor={!off}
+			AutoButtonColor={false}
 			FontFace={HEADING}
-			Text={waiting ? "One moment" : text}
-			TextColor3={main ? CREAM : surface.text}
-			TextTransparency={off ? 0.45 : 0}
+			// Only gives the button its width. What is read lies on the face, which can sink.
+			Text={said}
+			TextTransparency={1}
 			TextSize={size}
-			TextWrapped={!words}
-			TextScaled={!words}
 			LayoutOrder={why === undefined ? order : 1}
 			Event={{
 				Activated: () => {
 					if (off) return;
-					if (kind === "main" && plate.current !== undefined) stamp(plate.current);
+					if (face.current !== undefined) sink(face.current);
+					playTune(main ? "latch" : "click");
 					onPress();
 				},
 			}}
 		>
-			<uicorner CornerRadius={new UDim(0, 2)} />
-			<uipadding
-				PaddingLeft={new UDim(0, words ? pad + 4 : 6)}
-				PaddingRight={new UDim(0, words ? pad + 4 : 6)}
-				PaddingTop={new UDim(0, math.floor(size * 0.2))}
-			/>
-			{/* Long words on a narrow button get smaller instead of spilling over. The limit is in pixels of the screen. */}
-			{!words && <uitextsizeconstraint MaxTextSize={math.floor(size * zoom)} MinTextSize={12} />}
-			{main && <uishadow Color={BRICK} BlurRadius={new UDim(0, 0)} Offset={UDim2.fromOffset(0, LIP)} />}
-			{picked && <Underline key="Picked" />}
+			<uipadding PaddingLeft={new UDim(0, sides)} PaddingRight={new UDim(0, sides)} />
+			<frame
+				key="Place"
+				Position={UDim2.fromOffset(-sides, 0)}
+				Size={new UDim2(1, sides * 2, 1, 0)}
+				BackgroundTransparency={1}
+			>
+				{main && (
+					<frame
+						key="Plate"
+						Position={UDim2.fromOffset(0, SINK)}
+						Size={new UDim2(1, 0, 1, -2)}
+						BackgroundColor3={EMBER}
+						BorderSizePixel={0}
+					>
+						<uicorner CornerRadius={new UDim(0.5, 0)} />
+					</frame>
+				)}
+				<frame
+					key="Face"
+					ref={face}
+					Size={new UDim2(1, 0, 1, -2)}
+					BackgroundColor3={main || picked ? IGNITION : PETROL}
+					BorderSizePixel={0}
+				>
+					<Rim
+						color={off ? PANEL.line : main || picked ? BRASS : IVORY}
+						double={main}
+						thick={main ? 2 : 1.5}
+					/>
+					<textlabel
+						key="Word"
+						Position={UDim2.fromOffset(8, drop)}
+						Size={new UDim2(1, -16, 1, -drop)}
+						BackgroundTransparency={1}
+						FontFace={HEADING}
+						Text={said}
+						TextColor3={off ? PANEL.faded : IVORY}
+						TextTransparency={off ? 0.35 : 0}
+						TextSize={size}
+						TextScaled={!words}
+						TextWrapped={!words}
+						ZIndex={2}
+					>
+						{/* Long words on a narrow button get smaller instead of spilling over. The limit is in pixels of the screen. */}
+						{!words && <uitextsizeconstraint MaxTextSize={math.floor(size * zoom)} MinTextSize={12} />}
+					</textlabel>
+					{picked && <Tick key="Tick" size={compact ? 18 : 22} position={new UDim2(1, -6, 0, 3)} />}
+				</frame>
+			</frame>
 		</textbutton>
 	);
-	if (why === undefined) return face;
+	if (why === undefined) return button;
 	return (
 		<Stack order={order} gap={3}>
-			{face}
+			{button}
 			<Text text={why} size="small" tone="bad" center={width === undefined} />
 		</Stack>
 	);
@@ -557,7 +547,12 @@ export function Link({
 			TextColor3={accent}
 			TextSize={body}
 			TextXAlignment={right ? Enum.TextXAlignment.Right : Enum.TextXAlignment.Left}
-			Event={{ Activated: onPress }}
+			Event={{
+				Activated: () => {
+					playTune("click");
+					onPress();
+				},
+			}}
 		/>
 	);
 }
@@ -630,31 +625,33 @@ export function Scroll({ children, keep, gap, flush = false }: ScrollProps) {
 
 interface DialogProps {
 	readonly children?: Items;
+	/** On the plaque over the rim. */
+	readonly title?: string;
 	readonly width?: number;
-	readonly warning?: boolean;
 	/** Always in view under the scrolling part. */
 	readonly footer: Items;
 }
 
-const FOOTER_GAP = 10;
+const FOOTER_GAP = 12;
 const MARGIN = 2;
 
-/** A sheet of paper put down on top of everything. Tapping outside does nothing, so it cannot be closed by accident. */
-export function Dialog({ children, width = 460, warning = false, footer }: DialogProps) {
+/** A panel in front of everything. Tapping outside does nothing, so it cannot be closed by accident. */
+export function Dialog({ children, title, width = 460, footer }: DialogProps) {
 	const sizes = useSizes();
 	const sheet = React.useRef<Frame>();
 	const [contentHeight, setContentHeight] = React.useState(0);
 	const [footerHeight, setFooterHeight] = React.useState(0);
-	const { screen, zoom } = sizes;
-	const inset = sizes.pad + (sizes.compact ? 2 : 8);
-	const wide = math.min(sizes.compact ? width : width * 1.3, screen.X - 24);
-	const wanted = contentHeight + MARGIN * 2 + footerHeight + inset * 2 + FOOTER_GAP;
-	const tall = math.min(wanted, screen.Y - TOPBAR - 8);
+	const { compact, heading, screen, zoom } = sizes;
+	const inset = sizes.pad + (compact ? 4 : 8);
+	const over = title !== undefined ? math.floor(heading * 0.8) : 0;
+	const wide = math.min(compact ? width : width * 1.25, screen.X - 24);
+	const wanted = contentHeight + MARGIN * 2 + footerHeight + inset * 2 + FOOTER_GAP + over;
+	const tall = math.min(wanted, screen.Y - TOPBAR - 14);
 	React.useEffect(() => {
-		if (sheet.current !== undefined) lay(sheet.current, new Vector2(0, 26), -1.5);
+		if (sheet.current !== undefined) arrive(sheet.current, new Vector2(0, 26));
 	}, []);
 	return (
-		<On surface={PAPER}>
+		<On surface={PANEL}>
 			<textbutton
 				Size={UDim2.fromScale(1, 1)}
 				BackgroundTransparency={1}
@@ -667,8 +664,8 @@ export function Dialog({ children, width = 460, warning = false, footer }: Dialo
 					key="Dark"
 					Position={UDim2.fromScale(-0.5, -0.5)}
 					Size={UDim2.fromScale(2, 2)}
-					BackgroundColor3={INK}
-					BackgroundTransparency={0.35}
+					BackgroundColor3={NIGHT}
+					BackgroundTransparency={0.3}
 					BorderSizePixel={0}
 				/>
 				<frame
@@ -679,69 +676,72 @@ export function Dialog({ children, width = 460, warning = false, footer }: Dialo
 					BackgroundTransparency={1}
 					ZIndex={2}
 				>
-					<frame
-						key="Panel"
-						ref={sheet}
-						Size={UDim2.fromScale(1, 1)}
-						BackgroundColor3={MANILA}
-						BorderSizePixel={0}
-					>
-						<Shadow />
-						{warning && (
+					{/* Its place follows its contents, so only what is inside may move. */}
+					<frame key="Sheet" ref={sheet} Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+						<Panel key="Panel">
 							<frame
-								key="Warning"
-								Size={new UDim2(1, 0, 0, 6)}
-								BackgroundColor3={RED}
-								BorderSizePixel={0}
-							/>
-						)}
-						<frame
-							key="Written"
-							Position={UDim2.fromOffset(inset, inset)}
-							Size={new UDim2(1, -inset * 2, 1, -inset * 2)}
-							BackgroundTransparency={1}
-						>
-							<scrollingframe
-								key="Content"
-								Size={new UDim2(1, 0, 1, -footerHeight - FOOTER_GAP)}
+								key="Written"
+								Position={UDim2.fromOffset(inset, inset + over)}
+								Size={new UDim2(1, -inset * 2, 1, -inset * 2 - over)}
 								BackgroundTransparency={1}
-								BorderSizePixel={0}
-								ScrollBarThickness={4}
-								ScrollBarImageColor3={PAPER.faded}
-								ScrollingDirection={Enum.ScrollingDirection.Y}
-								CanvasSize={UDim2.fromOffset(0, contentHeight + MARGIN * 2)}
 							>
-								<uipadding
-									PaddingLeft={new UDim(0, MARGIN)}
-									PaddingRight={new UDim(0, 8)}
-									PaddingTop={new UDim(0, MARGIN)}
-									PaddingBottom={new UDim(0, MARGIN)}
-								/>
-								<uilistlayout
-									SortOrder={Enum.SortOrder.LayoutOrder}
-									Padding={new UDim(0, sizes.gap)}
+								<scrollingframe
+									key="Content"
+									Size={new UDim2(1, 0, 1, -footerHeight - FOOTER_GAP)}
+									BackgroundTransparency={1}
+									BorderSizePixel={0}
+									ScrollBarThickness={4}
+									ScrollBarImageColor3={BRASS}
+									ScrollingDirection={Enum.ScrollingDirection.Y}
+									CanvasSize={UDim2.fromOffset(0, contentHeight + MARGIN * 2)}
+								>
+									<uipadding
+										PaddingLeft={new UDim(0, MARGIN)}
+										PaddingRight={new UDim(0, 8)}
+										PaddingTop={new UDim(0, MARGIN)}
+										PaddingBottom={new UDim(0, MARGIN)}
+									/>
+									<uilistlayout
+										SortOrder={Enum.SortOrder.LayoutOrder}
+										Padding={new UDim(0, sizes.gap)}
+										Change={{
+											AbsoluteContentSize: (layout) =>
+												setContentHeight(math.ceil(layout.AbsoluteContentSize.Y / zoom)),
+										}}
+									/>
+									{inOrder(children)}
+								</scrollingframe>
+								<frame
+									key="Footer"
+									AnchorPoint={new Vector2(0, 1)}
+									Position={UDim2.fromScale(0, 1)}
+									Size={UDim2.fromScale(1, 0)}
+									AutomaticSize={Enum.AutomaticSize.Y}
+									BackgroundTransparency={1}
 									Change={{
-										AbsoluteContentSize: (layout) =>
-											setContentHeight(math.ceil(layout.AbsoluteContentSize.Y / zoom)),
+										AbsoluteSize: (frame) =>
+											setFooterHeight(math.ceil(frame.AbsoluteSize.Y / zoom)),
 									}}
-								/>
-								{inOrder(children)}
-							</scrollingframe>
-							<frame
-								key="Footer"
-								AnchorPoint={new Vector2(0, 1)}
-								Position={UDim2.fromScale(0, 1)}
-								Size={UDim2.fromScale(1, 0)}
-								AutomaticSize={Enum.AutomaticSize.Y}
-								BackgroundTransparency={1}
-								Change={{
-									AbsoluteSize: (frame) => setFooterHeight(math.ceil(frame.AbsoluteSize.Y / zoom)),
-								}}
-							>
-								<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, sizes.gap)} />
-								{inOrder(footer)}
+								>
+									<uilistlayout
+										SortOrder={Enum.SortOrder.LayoutOrder}
+										Padding={new UDim(0, sizes.gap)}
+									/>
+									{inOrder(footer)}
+								</frame>
 							</frame>
-						</frame>
+						</Panel>
+						{title !== undefined && (
+							<frame
+								key="Title"
+								AnchorPoint={new Vector2(0, 0.5)}
+								Size={new UDim2(1, 0, 0, plaqueHeight(heading))}
+								BackgroundTransparency={1}
+								ZIndex={3}
+							>
+								<Plaque text={title} />
+							</frame>
+						)}
 					</frame>
 				</frame>
 			</textbutton>

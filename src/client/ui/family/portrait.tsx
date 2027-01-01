@@ -1,20 +1,25 @@
-/** People's faces, drawn from what they wear: photographs in frames, always cropped the same way so they are easy to know again. */
+/** People: in a round window, always cropped the same way so they are easy to know again, or whole on a small stage. */
 
 import React from "@rbxts/react";
-import { Placed, Shadow, Text } from "client/ui/family/kit";
+import { Icon, Rim, Tick } from "client/ui/family/enamel";
+import { Placed } from "client/ui/family/kit";
 import {
+	ALERT,
+	ASH,
 	backdropOf,
-	CREAM,
-	FRAME,
-	HAND,
+	BRASS,
+	DIM,
+	GAUGE,
 	HEADING,
-	INK,
-	PAPER,
-	STONE,
-	SurfaceContext,
+	IVORY,
+	NIGHT,
+	PETROL,
+	STRONG,
 	useSizes,
 } from "client/ui/family/theme";
 import { focus, LAMP, Pictured, pose } from "client/ui/likeness";
+import { playTune } from "client/ui/tunes";
+import { SHEETS } from "client/ui/pictures";
 import { initials } from "shared/family/familyText";
 import { Candidate, Recruit } from "shared/family/familyTypes";
 import { dressOf } from "shared/family/people/looks";
@@ -28,6 +33,10 @@ export function picture(
 	return dressOf(who, "strip");
 }
 
+const GREY = Color3.fromRGB(150, 158, 158);
+const WHITE = new Color3(1, 1, 1);
+const ROUND = new UDim(0.5, 0);
+
 interface LikenessProps {
 	readonly person: Pictured;
 	/** Head and shoulders, or all of them. */
@@ -35,11 +44,15 @@ interface LikenessProps {
 	/** Degrees they have been turned. */
 	readonly turn?: number;
 	readonly zoom?: number;
+	/** What the middle of the picture is, in studs over the ground. */
+	readonly high?: number;
 	readonly grey?: boolean;
+	/** In a round window, which cuts the picture itself. */
+	readonly behind?: Color3;
 }
 
 /** Somebody's likeness, drawn from what they wear. */
-export function Likeness({ person, whole = false, turn = 0, zoom = 1, grey = false }: LikenessProps) {
+export function Likeness({ person, whole = false, turn = 0, zoom = 1, high, grey = false, behind }: LikenessProps) {
 	const ref = React.useRef<ViewportFrame>();
 	const { complexion, face, outfit, marks = 0, story } = person;
 	const key = PARTS.map((part) => outfit[part]).join(",");
@@ -48,26 +61,20 @@ export function Likeness({ person, whole = false, turn = 0, zoom = 1, grey = fal
 		return () => figure?.Destroy();
 	}, [key, complexion, face, whole, marks, story]);
 	React.useEffect(() => {
-		if (ref.current !== undefined) focus(ref.current, whole, turn, zoom);
-	}, [turn, zoom, whole]);
+		if (ref.current !== undefined) focus(ref.current, whole, turn, zoom, high);
+	}, [turn, zoom, whole, high]);
 	return (
 		<viewportframe
 			ref={ref}
 			Size={UDim2.fromScale(1, 1)}
-			BackgroundTransparency={1}
+			BackgroundTransparency={behind !== undefined ? 0 : 1}
+			BackgroundColor3={behind}
+			BorderSizePixel={0}
 			{...LAMP}
-			ImageColor3={grey ? Color3.fromRGB(150, 150, 150) : new Color3(1, 1, 1)}
-		/>
-	);
-}
-
-/** The painted cloth behind them, darker towards the floor. */
-export function Backlight({ look, grey = false }: { readonly look: number; readonly grey?: boolean }) {
-	const color = grey ? STONE : backdropOf(look);
-	return (
-		<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={new Color3(1, 1, 1)} BorderSizePixel={0} ZIndex={0}>
-			<uigradient Rotation={82} Color={new ColorSequence(color.Lerp(CREAM, 0.16), color.Lerp(INK, 0.5))} />
-		</frame>
+			ImageColor3={grey ? GREY : WHITE}
+		>
+			{behind !== undefined && <uicorner CornerRadius={ROUND} />}
+		</viewportframe>
 	);
 }
 
@@ -77,186 +84,403 @@ interface FaceProps extends Placed {
 	readonly size: number;
 	/** Drained of colour, for someone who has fallen. */
 	readonly grey?: boolean;
-	/** Fill the width instead of being square. */
-	readonly wide?: boolean;
 	/** Who it is. Without this, only their initials show. */
 	readonly person?: Pictured;
+	/** Comes along, or is the one being looked at. Brass and a tick, never only the color. */
+	readonly picked?: boolean;
+	readonly rim?: Color3;
 }
 
-/** A small print with a white edge, or their initials when nobody knows what they looked like. */
-export function Face({ name, look, size, person, grey = false, wide = false, order }: FaceProps) {
-	const edge = size < 60 ? 2 : 4;
+/** A round window with somebody in it, or their initials when nobody knows what they looked like. */
+export function Face({ name, look, size, person, grey = false, picked = false, rim, order }: FaceProps) {
+	const thick = math.clamp(math.floor(size / 26), 2, 4);
+	const behind = grey ? ASH : backdropOf(look).Lerp(NIGHT, 0.25);
 	return (
-		<frame
-			LayoutOrder={order}
-			Size={wide ? new UDim2(1, 0, 0, size) : UDim2.fromOffset(size, size)}
-			BackgroundColor3={CREAM}
-			BorderSizePixel={0}
-		>
-			<Shadow near={true} />
+		<frame LayoutOrder={order} Size={UDim2.fromOffset(size, size)} BackgroundTransparency={1}>
 			<frame
-				key="Print"
-				Position={UDim2.fromOffset(edge, edge)}
-				Size={new UDim2(1, -edge * 2, 1, -edge * 2)}
-				BackgroundTransparency={1}
-				ClipsDescendants={true}
+				key="Glass"
+				Position={UDim2.fromOffset(thick, thick)}
+				Size={new UDim2(1, -thick * 2, 1, -thick * 2)}
+				BackgroundColor3={behind}
+				BorderSizePixel={0}
 			>
-				<Backlight look={look} grey={grey} />
+				<Rim color={rim ?? (picked ? BRASS : grey ? ASH : IVORY)} thick={thick} />
 				{person !== undefined ? (
-					<Likeness person={person} grey={grey} zoom={wide ? 1.55 : 1} />
+					<Likeness person={person} grey={grey} zoom={1.06} behind={behind} />
 				) : (
 					<textlabel
 						Size={UDim2.fromScale(1, 1)}
 						BackgroundTransparency={1}
 						FontFace={HEADING}
 						Text={initials(name)}
-						TextColor3={CREAM}
-						TextSize={math.max(12, math.floor(size * 0.5))}
+						TextColor3={IVORY}
+						TextSize={math.max(12, math.floor(size * 0.4))}
 					/>
 				)}
 			</frame>
+			{picked && <Tick key="Tick" size={math.max(18, math.floor(size * 0.3))} />}
 		</frame>
 	);
 }
 
-interface PhotoProps {
-	readonly look: number;
-	readonly person: Pictured;
-	readonly grey?: boolean;
-	readonly whole?: boolean;
-	readonly turn?: number;
-	readonly zoom?: number;
-	/** How wide the wood is. */
-	readonly wood?: number;
-	/** How tall the white strip under the picture is, and what is written on it. */
-	readonly strip?: number;
-	readonly children?: React.ReactNode;
-}
-
-/** A photograph in a dark wooden frame, as large as the place it is given. */
-export function Photo(props: PhotoProps) {
-	const { look, person, grey, whole, turn, zoom = 1, strip = 0, children } = props;
-	const { compact } = useSizes();
-	const wood = props.wood ?? (compact ? 5 : 9);
-	const mat = strip > 0 ? (compact ? 3 : 5) : 0;
-	return (
-		<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={FRAME} BorderSizePixel={0}>
-			<Shadow />
-			<frame
-				key="Mat"
-				Position={UDim2.fromOffset(wood, wood)}
-				Size={new UDim2(1, -wood * 2, 1, -wood * 2)}
-				BackgroundColor3={CREAM}
-				BorderSizePixel={0}
-			>
-				{/* The bevel, where the lamp catches the inner edge of the wood. */}
-				<uistroke Color={Color3.fromRGB(122, 82, 48)} Thickness={1} />
-				<frame
-					key="Print"
-					Position={UDim2.fromOffset(mat, mat)}
-					Size={new UDim2(1, -mat * 2, 1, -mat - math.max(strip, mat))}
-					BackgroundTransparency={1}
-					ClipsDescendants={true}
-				>
-					<Backlight look={look} grey={grey} />
-					<Likeness person={person} grey={grey} whole={whole} turn={turn} zoom={zoom} />
-				</frame>
-				<SurfaceContext.Provider value={PAPER}>
-					<frame
-						key="Strip"
-						AnchorPoint={new Vector2(0, 1)}
-						Position={UDim2.fromScale(0, 1)}
-						Size={new UDim2(1, 0, 0, strip)}
-						BackgroundTransparency={1}
-						ZIndex={3}
-					>
-						{children}
-					</frame>
-				</SurfaceContext.Provider>
-			</frame>
-		</frame>
-	);
-}
-
-interface HungProps extends Placed {
-	readonly name: string;
-	readonly look: number;
-	readonly person: Pictured;
-	readonly grey?: boolean;
-	/** Without it, as large as the place it is given. */
-	readonly size?: Vector2;
-	/** Something that matters about them now, in print. */
+interface SeatProps extends Omit<FaceProps, "size"> {
+	/** The window. The button around it is as wide as its column. */
+	readonly size: number;
+	/** What matters about them now, beside or under the name. */
 	readonly line?: string;
-	/** Taller than it is wide by a lot, so they stand further back. */
-	readonly tall?: boolean;
+	readonly bad?: boolean;
+	/** Something there wants the Boss. */
+	readonly mark?: boolean;
+	/** The name stands beside the window instead of under it. */
+	readonly beside?: boolean;
+	readonly width?: UDim;
 	readonly disabled?: boolean;
 	readonly onPress: () => void;
-	readonly children?: React.ReactNode;
 }
 
-/** Their photograph on the wall, signed. Tap it to take it down. */
-export function Hung({
-	name,
-	look,
-	person,
-	grey,
-	size,
-	line,
-	tall,
-	disabled = false,
-	onPress,
-	children,
-	order,
-}: HungProps) {
-	const { compact, small } = useSizes();
-	const large = size === undefined || size.X > (compact ? 120 : 200);
-	const signature = large ? (compact ? 21 : 32) : compact ? 16 : 22;
-	const strip = math.floor(signature * 1.3) + (line !== undefined ? small : 0);
+/** How much room the name under a window takes. */
+export function seatHeight(size: number, compact: boolean, lined = false): number {
+	return size + (compact ? 19 : 28) + (lined ? (compact ? 14 : 20) : 0);
+}
+
+/** Somebody in their window, with their name. All of it can be tapped. */
+export function Seat(props: SeatProps) {
+	const { beside = false, disabled = false, line, mark = false, name, onPress, order, size, width } = props;
+	const { compact, body, small } = useSizes();
+	const text = compact ? body : body + 3;
+	const names = (
+		<textlabel
+			key="Name"
+			AnchorPoint={beside ? new Vector2(0, 1) : Vector2.zero}
+			Position={
+				beside
+					? new UDim2(0, size + (compact ? 7 : 12), 0.5, line !== undefined ? 0 : text / 2 + 2)
+					: UDim2.fromOffset(0, size + (compact ? 1 : 4))
+			}
+			Size={beside ? new UDim2(1, -size - 8, 0, text + 3) : new UDim2(1, 0, 0, text + 3)}
+			BackgroundTransparency={1}
+			FontFace={GAUGE}
+			Text={name}
+			TextColor3={disabled ? DIM : IVORY}
+			TextSize={text}
+			TextXAlignment={beside ? Enum.TextXAlignment.Left : Enum.TextXAlignment.Center}
+			TextTruncate={Enum.TextTruncate.AtEnd}
+		/>
+	);
+	const tall = beside ? size : seatHeight(size, compact, line !== undefined);
 	return (
 		<textbutton
 			LayoutOrder={order}
-			Size={size !== undefined ? UDim2.fromOffset(size.X, size.Y) : UDim2.fromScale(1, 1)}
+			Size={new UDim2(width ?? new UDim(1, 0), new UDim(0, tall))}
 			BackgroundTransparency={1}
+			AutoButtonColor={false}
 			Text=""
 			Active={!disabled}
 			Event={{
 				Activated: () => {
-					if (!disabled) onPress();
+					if (disabled) return;
+					playTune("click");
+					onPress();
 				},
 			}}
 		>
-			<Photo
-				look={look}
-				person={person}
-				grey={grey}
-				wood={large ? undefined : compact ? 4 : 6}
-				strip={strip}
-				zoom={tall ? 0.84 : 1}
+			<frame
+				key="Window"
+				AnchorPoint={new Vector2(beside ? 0 : 0.5, 0)}
+				Position={UDim2.fromScale(beside ? 0 : 0.5, 0)}
+				Size={UDim2.fromOffset(size, size)}
+				BackgroundTransparency={1}
 			>
-				<uipadding PaddingLeft={new UDim(0, large ? 10 : 6)} PaddingRight={new UDim(0, 4)} />
+				<Face {...props} order={undefined} />
+				{mark && <Badge />}
+			</frame>
+			{names}
+			{line !== undefined && (
 				<textlabel
-					key="Name"
-					Size={new UDim2(1, 0, 0, math.floor(signature * 1.3))}
+					key="Line"
+					Position={
+						beside
+							? new UDim2(0, size + (compact ? 7 : 12), 0.5, 3)
+							: UDim2.fromOffset(0, size + text + (compact ? 3 : 8))
+					}
+					Size={beside ? new UDim2(1, -size - 8, 0, small + 2) : new UDim2(1, 0, 0, small + 2)}
 					BackgroundTransparency={1}
-					FontFace={HAND}
-					Text={name}
-					TextColor3={PAPER.written}
-					TextSize={signature}
-					TextXAlignment={Enum.TextXAlignment.Left}
+					FontFace={STRONG}
+					Text={line}
+					TextColor3={props.bad === true ? ALERT : DIM}
+					TextSize={small}
+					TextXAlignment={beside ? Enum.TextXAlignment.Left : Enum.TextXAlignment.Center}
+					TextTruncate={Enum.TextTruncate.AtEnd}
 				/>
-				{line !== undefined && (
+			)}
+		</textbutton>
+	);
+}
+
+/** An arrow up on the shoulder of a window: they can be promoted, or want a word. */
+function Badge() {
+	const { compact } = useSizes();
+	const size = compact ? 18 : 26;
+	return (
+		<frame
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(0.86, 0.14)}
+			Size={UDim2.fromOffset(size, size)}
+			BackgroundColor3={PETROL}
+			BorderSizePixel={0}
+			ZIndex={6}
+		>
+			<Rim color={BRASS} />
+			<Icon
+				name="star"
+				size={math.floor(size * 0.6)}
+				color={BRASS}
+				anchor={new Vector2(0.5, 0.5)}
+				position={UDim2.fromScale(0.5, 0.5)}
+			/>
+		</frame>
+	);
+}
+
+interface FreeSeatProps extends Placed {
+	readonly size: number;
+	readonly text: string;
+	readonly line?: string;
+	readonly width?: UDim;
+	readonly onPress: () => void;
+}
+
+const DASHES = 16;
+
+/** A window nobody sits in yet. */
+export function FreeSeat({ size, text, line, width, onPress, order }: FreeSeatProps) {
+	const { compact, body, small } = useSizes();
+	const letters = compact ? body : body + 3;
+	const dashes = new Array<number>();
+	for (let dash = 0; dash < DASHES; dash++) dashes.push(dash);
+	return (
+		<textbutton
+			LayoutOrder={order}
+			Size={new UDim2(width ?? new UDim(1, 0), new UDim(0, seatHeight(size, compact, line !== undefined)))}
+			BackgroundTransparency={1}
+			AutoButtonColor={false}
+			Text=""
+			Event={{
+				Activated: () => {
+					playTune("click");
+					onPress();
+				},
+			}}
+		>
+			<frame
+				key="Window"
+				AnchorPoint={new Vector2(0.5, 0)}
+				Position={UDim2.fromScale(0.5, 0)}
+				Size={UDim2.fromOffset(size, size)}
+				BackgroundTransparency={1}
+			>
+				{dashes.map((dash) => {
+					const turn = (dash / DASHES) * math.pi * 2;
+					return (
+						<frame
+							key={`Dash${dash}`}
+							AnchorPoint={new Vector2(0.5, 0.5)}
+							Position={UDim2.fromScale(0.5 + math.sin(turn) * 0.48, 0.5 - math.cos(turn) * 0.48)}
+							Size={UDim2.fromOffset(math.floor(size * 0.11), 2)}
+							Rotation={math.deg(turn)}
+							BackgroundColor3={IVORY}
+							BorderSizePixel={0}
+						/>
+					);
+				})}
+				{[0, 90].map((turn) => (
 					<frame
-						key="Line"
-						AnchorPoint={new Vector2(0, 1)}
-						Position={new UDim2(0, 0, 1, -2)}
-						Size={new UDim2(1, 0, 0, small)}
+						key={`Plus${turn}`}
+						AnchorPoint={new Vector2(0.5, 0.5)}
+						Position={UDim2.fromScale(0.5, 0.5)}
+						Size={UDim2.fromOffset(math.floor(size * 0.34), math.floor(size * 0.1))}
+						Rotation={turn}
+						BackgroundColor3={IVORY}
+						BorderSizePixel={0}
+					/>
+				))}
+			</frame>
+			<textlabel
+				key="Name"
+				Position={UDim2.fromOffset(0, size + (compact ? 1 : 4))}
+				Size={new UDim2(1, 0, 0, letters + 3)}
+				BackgroundTransparency={1}
+				FontFace={GAUGE}
+				Text={text}
+				TextColor3={IVORY}
+				TextSize={letters}
+				TextTruncate={Enum.TextTruncate.AtEnd}
+			/>
+			{line !== undefined && (
+				<textlabel
+					key="Line"
+					Position={UDim2.fromOffset(0, size + letters + (compact ? 3 : 8))}
+					Size={new UDim2(1, 0, 0, small + 2)}
+					BackgroundTransparency={1}
+					FontFace={STRONG}
+					Text={line}
+					TextColor3={DIM}
+					TextSize={small}
+					TextTruncate={Enum.TextTruncate.AtEnd}
+				/>
+			)}
+		</textbutton>
+	);
+}
+
+interface StageProps {
+	readonly person: Pictured;
+	readonly grey?: boolean;
+	readonly zoom?: number;
+	/** Nobody is turned around who cannot turn themselves. */
+	readonly still?: boolean;
+}
+
+const QUARTER = 45;
+const LIGHT = Color3.fromRGB(255, 222, 150);
+
+/** Somebody on a round stage under a lamp. Turn them with the two arrows. */
+export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
+	const { compact, tap, body } = useSizes();
+	const [turn, setTurn] = React.useState(-14);
+	const arrow = (way: 1 | -1) => (
+		<textbutton
+			key={way > 0 ? "Right" : "Left"}
+			LayoutOrder={way > 0 ? 3 : 1}
+			Size={UDim2.fromOffset(tap, tap)}
+			BackgroundTransparency={1}
+			AutoButtonColor={false}
+			Text=""
+			Event={{
+				Activated: () => {
+					playTune("click");
+					setTurn(turn + way * QUARTER);
+				},
+			}}
+		>
+			<Icon
+				name="arrow"
+				size={compact ? 18 : 24}
+				color={IVORY}
+				anchor={new Vector2(0.5, 0.5)}
+				position={UDim2.fromScale(0.5, 0.5)}
+			/>
+		</textbutton>
+	);
+	const foot = still ? 0.05 : 0.13;
+	return (
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ClipsDescendants={true}>
+			{SHEETS.dressing !== "" ? (
+				<imagelabel
+					key="Room"
+					Size={UDim2.fromScale(1, 1)}
+					BackgroundTransparency={1}
+					Image={SHEETS.dressing}
+					ScaleType={Enum.ScaleType.Crop}
+				>
+					<uicorner CornerRadius={new UDim(0, compact ? 18 : 28)} />
+				</imagelabel>
+			) : (
+				<Lamplight foot={foot} />
+			)}
+			<frame key="Figure" Size={UDim2.fromScale(1, 1 - foot)} BackgroundTransparency={1} ZIndex={3}>
+				<Likeness person={person} grey={grey} whole={true} turn={turn} zoom={zoom} />
+			</frame>
+			{!still && (
+				<frame
+					key="Turn"
+					AnchorPoint={new Vector2(0.5, 1)}
+					Position={UDim2.fromScale(0.5, 1)}
+					Size={UDim2.fromOffset(tap * 2 + 90, tap)}
+					BackgroundTransparency={1}
+					ZIndex={4}
+				>
+					<uilistlayout
+						FillDirection={Enum.FillDirection.Horizontal}
+						HorizontalAlignment={Enum.HorizontalAlignment.Center}
+						VerticalAlignment={Enum.VerticalAlignment.Center}
+						SortOrder={Enum.SortOrder.LayoutOrder}
+					/>
+					<frame
+						key="LeftSide"
+						LayoutOrder={1}
+						Size={UDim2.fromOffset(tap, tap)}
+						Rotation={180}
 						BackgroundTransparency={1}
 					>
-						<Text text={line} size="small" tone="bad" face="strong" cut={true} />
+						{arrow(-1)}
 					</frame>
-				)}
-			</Photo>
-			{children}
-		</textbutton>
+					<textlabel
+						key="Word"
+						LayoutOrder={2}
+						Size={UDim2.fromOffset(compact ? 56 : 74, tap)}
+						BackgroundTransparency={1}
+						FontFace={HEADING}
+						Text="TURN"
+						TextColor3={IVORY}
+						TextSize={compact ? body : body + 1}
+					/>
+					{arrow(1)}
+				</frame>
+			)}
+		</frame>
+	);
+}
+
+/** The lamp, its light and the stage, drawn until they are painted. */
+function Lamplight({ foot }: { readonly foot: number }) {
+	const beam = (wide: number, fade: number) => (
+		<frame
+			key={`Beam${wide}`}
+			AnchorPoint={new Vector2(0.5, 0)}
+			Position={UDim2.fromScale(0.5, 0.05)}
+			Size={UDim2.fromScale(wide, 0.95 - foot)}
+			BackgroundColor3={LIGHT}
+			BorderSizePixel={0}
+		>
+			<uigradient
+				Transparency={
+					new NumberSequence([
+						new NumberSequenceKeypoint(0, 1),
+						new NumberSequenceKeypoint(0.35, fade),
+						new NumberSequenceKeypoint(0.65, fade),
+						new NumberSequenceKeypoint(1, 1),
+					])
+				}
+			/>
+		</frame>
+	);
+	return (
+		<React.Fragment>
+			{beam(0.9, 0.9)}
+			{beam(0.56, 0.86)}
+			<frame
+				key="Lamp"
+				AnchorPoint={new Vector2(0.5, 0)}
+				Position={UDim2.fromScale(0.5, 0)}
+				Size={new UDim2(0.34, 0, 0, 16)}
+				BackgroundColor3={LIGHT}
+				BorderSizePixel={0}
+				ZIndex={2}
+			>
+				<Rim color={BRASS} thick={3} />
+			</frame>
+			<frame
+				key="Stage"
+				AnchorPoint={new Vector2(0.5, 1)}
+				Position={UDim2.fromScale(0.5, 1 - foot + 0.05)}
+				Size={UDim2.fromScale(0.78, 0.12)}
+				BackgroundColor3={NIGHT}
+				BorderSizePixel={0}
+				ZIndex={2}
+			>
+				<Rim color={BRASS} double={true} thick={3} />
+			</frame>
+		</React.Fragment>
 	);
 }

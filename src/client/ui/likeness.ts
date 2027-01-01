@@ -19,12 +19,13 @@ export function pose(frame: ViewportFrame, person: Pictured, whole = false): Mod
 	return figure;
 }
 
-/** Point the camera: `turn` in degrees around them, and closer with more `zoom`. */
-export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1): void {
+/** Point the camera: `turn` in degrees around them, closer with more `zoom`, and at another height than usual with `high`. */
+export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1, high?: number): void {
 	const camera = (frame.FindFirstChild("Eye") as Camera | undefined) ?? new Instance("Camera");
 	camera.Name = "Eye";
 	camera.FieldOfView = whole ? 30 : 24;
-	const middle = whole ? new Vector3(0, 2.58 + (zoom - 1) * 1.8, 0) : new Vector3(0, zoom > 1 ? 4.6 : 4.42, 0);
+	const usual = whole ? 2.58 + (zoom - 1) * 1.8 : zoom > 1 ? 4.6 : 4.42;
+	const middle = new Vector3(0, high ?? usual, 0);
 	const far = (whole ? 12.9 : 6.6) / zoom;
 	const angle = math.rad(turn + (whole ? 0 : 14));
 	camera.CFrame = CFrame.lookAt(
@@ -35,7 +36,7 @@ export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1): 
 	frame.CurrentCamera = camera;
 }
 
-/** One warm lamp from the front left, as in a photographer's shop. */
+/** One warm lamp from the front left. */
 export const LAMP = {
 	Ambient: Color3.fromRGB(150, 140, 134),
 	LightColor: Color3.fromRGB(255, 226, 186),

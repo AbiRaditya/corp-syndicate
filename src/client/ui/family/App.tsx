@@ -16,7 +16,7 @@ import { HomeTab } from "client/ui/family/HomeTab";
 import { HouseTab } from "client/ui/family/HouseTab";
 import { InvitePrompt } from "client/ui/family/InvitePrompt";
 import { JobsTab } from "client/ui/family/JobsTab";
-import { Button, Dialog, Heading, Pair, Text } from "client/ui/family/kit";
+import { Button, Dialog, Pair, Text } from "client/ui/family/kit";
 import { MemorialTab } from "client/ui/family/MemorialTab";
 import { NavBar } from "client/ui/family/NavBar";
 import { OffersTab } from "client/ui/family/OffersTab";
@@ -27,12 +27,12 @@ import { RaidReportScreen } from "client/ui/family/RaidReportScreen";
 import { RaidTab } from "client/ui/family/RaidTab";
 import { ReportScreen } from "client/ui/family/ReportScreen";
 import { RescueScreen } from "client/ui/family/RescueScreen";
-import { Room } from "client/ui/family/Room";
+import { Night } from "client/ui/family/Night";
 import { SettingsTab } from "client/ui/family/SettingsTab";
 import { StripTab } from "client/ui/family/StripTab";
 import { StyleTab } from "client/ui/family/StyleTab";
 import { TalkScreen } from "client/ui/family/TalkScreen";
-import { INK, Sizes, SizesContext, sizesFor } from "client/ui/family/theme";
+import { PETROL, Sizes, SizesContext, sizesFor } from "client/ui/family/theme";
 import { Conversation } from "shared/family/home/talk";
 import {
 	CardView,
@@ -112,19 +112,19 @@ interface HallProps {
 	readonly children?: React.ReactNode;
 }
 
-/** How far the wall goes on behind a notch, in pixels. */
+/** How far the night goes on behind a notch, in pixels. */
 const BEYOND = 60;
 
-/** The wall goes all the way to the edges, also behind a notch. Everything on it stays clear of that. */
+/** The city goes all the way to the edges, also behind a notch. Everything in front of it stays clear of that. */
 function Hall({ sizes, children }: HallProps) {
-	const { screen, zoom, band, foot } = sizes;
+	const { screen, zoom } = sizes;
 	return (
 		<React.Fragment>
 			<textbutton
 				key="Shade"
 				Position={UDim2.fromScale(-0.5, -0.5)}
 				Size={UDim2.fromScale(2, 2)}
-				BackgroundColor3={INK}
+				BackgroundColor3={PETROL}
 				BorderSizePixel={0}
 				AutoButtonColor={false}
 				Text=""
@@ -132,13 +132,13 @@ function Hall({ sizes, children }: HallProps) {
 				ZIndex={0}
 			/>
 			<frame
-				key="Walls"
+				key="City"
 				Position={new UDim2(-0.12, 0, 0, -BEYOND)}
 				Size={new UDim2(1.24, 0, 1, BEYOND * 2)}
 				BackgroundTransparency={1}
 				ZIndex={1}
 			>
-				<Room band={math.floor(band * zoom) + BEYOND} foot={math.floor(foot * zoom) + BEYOND} />
+				<Night />
 			</frame>
 			<frame key="Page" Size={UDim2.fromOffset(screen.X, screen.Y)} BackgroundTransparency={1} ZIndex={2}>
 				<uiscale Scale={zoom} />
@@ -148,7 +148,7 @@ function Hall({ sizes, children }: HallProps) {
 	);
 }
 
-/** Dialogs over a fight or the street, without the room behind them. */
+/** Dialogs over a fight or the street, without the desk behind them. */
 function Over({ sizes, children }: HallProps) {
 	return (
 		<frame Size={UDim2.fromOffset(sizes.screen.X, sizes.screen.Y)} BackgroundTransparency={1} ZIndex={10}>
@@ -215,6 +215,7 @@ export function App(props: AppProps) {
 						{question !== undefined && (
 							<Dialog
 								key="Question"
+								title={question.title}
 								footer={
 									<Pair>
 										<Button key="No" text={question.no} onPress={() => setQuestion(undefined)} />
@@ -230,7 +231,6 @@ export function App(props: AppProps) {
 									</Pair>
 								}
 							>
-								<Heading size="title" text={question.title} />
 								{question.label !== undefined && (
 									<Text face="strong" tone="bad" text={question.label} />
 								)}

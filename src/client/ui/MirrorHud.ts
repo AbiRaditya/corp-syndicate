@@ -4,9 +4,9 @@
  * word mean he is coming, a question mark means he has lost sight of you.
  */
 
-import { BRASS, CREAM, FRAME, HEADING, INK, isCompact } from "client/ui/family/theme";
+import { ALERT, BRASS, GAUGE, isCompact, IVORY, NIGHT, PETROL } from "client/ui/family/theme";
 import { openScreen } from "client/ui/curtain";
-import { edged, outline, round, words } from "client/ui/plates";
+import { edged, fins, outline, rim as frameRim, round, words } from "client/ui/plates";
 import { Sign } from "shared/chase/wire";
 
 const Players = game.GetService("Players");
@@ -84,22 +84,23 @@ export class MirrorHud {
 		gui.Enabled = false;
 		rim.Name = "Rim";
 		rim.AnchorPoint = new Vector2(0.5, 0);
-		rim.BackgroundColor3 = FRAME;
+		rim.BackgroundColor3 = PETROL;
 		rim.BorderSizePixel = 0;
 		rim.Parent = gui;
-		round(rim, 16);
-		outline(rim, BRASS, 1.5).Transparency = 0.35;
+		frameRim(rim, 22, false);
+		fins(rim, "left");
+		fins(rim, "right");
 		glass.Name = "Glass";
-		glass.BackgroundColor3 = Color3.fromRGB(64, 66, 78);
+		glass.BackgroundColor3 = Color3.fromRGB(30, 74, 84);
 		glass.BorderSizePixel = 0;
-		glass.Position = UDim2.fromOffset(4, 4);
-		glass.Size = new UDim2(1, -8, 1, -8);
+		glass.Position = UDim2.fromOffset(6, 6);
+		glass.Size = new UDim2(1, -12, 1, -12);
 		glass.Parent = rim;
-		round(glass, 12);
+		round(glass, 16);
 		// The road behind, running together in the distance.
-		const road = block(glass, Color3.fromRGB(44, 44, 52), 0, 0.42, 1, 0.58);
+		const road = block(glass, NIGHT, 0, 0.42, 1, 0.58);
 		road.Name = "Road";
-		block(glass, Color3.fromRGB(120, 116, 120), 0, 0.4, 1, 0.03).Name = "Horizon";
+		block(glass, Color3.fromRGB(96, 148, 140), 0, 0.4, 1, 0.03).Name = "Horizon";
 		this.layout();
 		gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.layout());
 		gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
@@ -107,8 +108,8 @@ export class MirrorHud {
 
 	private layout(): void {
 		const small = isCompact(this.gui.AbsoluteSize);
-		this.rim.Size = small ? UDim2.fromOffset(216, 62) : UDim2.fromOffset(330, 92);
-		this.rim.Position = new UDim2(0.5, 0, 0, small ? 52 : 76);
+		this.rim.Size = small ? UDim2.fromOffset(216, 64) : UDim2.fromOffset(360, 104);
+		this.rim.Position = new UDim2(0.5, 0, 0, small ? 62 : 14);
 	}
 
 	private faceOf({ id, color }: Follower): Face {
@@ -127,7 +128,7 @@ export class MirrorHud {
 		const hood = block(frame, color, 0.04, 0.42, 0.92, 0.42);
 		const grille = block(frame, Color3.fromRGB(196, 190, 178), 0.36, 0.5, 0.28, 0.26);
 		const bumper = block(frame, Color3.fromRGB(206, 200, 188), 0, 0.8, 1, 0.1);
-		const tires = [block(frame, INK, 0.08, 0.88, 0.16, 0.12), block(frame, INK, 0.76, 0.88, 0.16, 0.12)];
+		const tires = [block(frame, PETROL, 0.08, 0.88, 0.16, 0.12), block(frame, PETROL, 0.76, 0.88, 0.16, 0.12)];
 		round(roof, 4);
 		round(hood, 4);
 		round(bumper, 2);
@@ -137,7 +138,7 @@ export class MirrorHud {
 			outline(lamp, LIT_LAMP, 0);
 			return lamp;
 		});
-		const word = words(this.rim, "Word", 15, HEADING, CREAM);
+		const word = words(this.rim, "Word", 15, GAUGE, IVORY);
 		word.AnchorPoint = new Vector2(0.5, 0);
 		word.TextXAlignment = Enum.TextXAlignment.Center;
 		word.AutomaticSize = Enum.AutomaticSize.XY;
@@ -243,7 +244,7 @@ export class MirrorHud {
 		// Two words on top of each other say nothing. The nearer one speaks, unless the other has news.
 		const other = this.beside(follower, face);
 		if (other && WORDS[sign] === undefined) face.word.Text = "";
-		face.word.TextColor3 = coming || sign === "blocks" ? Color3.fromRGB(255, 176, 130) : CREAM;
+		face.word.TextColor3 = coming || sign === "blocks" ? ALERT : IVORY;
 		face.word.TextSize = coming ? 20 : 15;
 		face.word.Position = new UDim2(face.x, 0, 1, 2);
 		return since < 3;

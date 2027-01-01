@@ -24,7 +24,7 @@ function Dossier({ face }: { readonly face: Candidate }) {
 	const [good, bad] = traitEffects(face.trait) as readonly [string, string | undefined];
 	const [first, second] = firstPromotion(face.specialty);
 	return (
-		<Side key={face.name} on="paper" gap={compact ? 5 : 8}>
+		<Side key={face.name} on="panel" gap={compact ? 5 : 8}>
 			<Kicker text={`${SPECIALTIES[face.specialty].title} / ${TRAITS[face.trait].title} / ${face.age}`} />
 			<Heading text={face.name} size="title" />
 			<Quote text={story.voice} />

@@ -1,16 +1,13 @@
 /** A list on one side and what is picked on the other. Each side scrolls by itself, so neither pushes the other away. */
 
 import React from "@rbxts/react";
+import { Rim } from "client/ui/family/enamel";
 import { inOrder, Items, Scroll } from "client/ui/family/kit";
-import { FullPaper } from "client/ui/family/paper";
-import { useSizes } from "client/ui/family/theme";
-
-/** Nothing for what is written on the wall itself, a card for a file, paper for anything sent or signed. */
-type Backing = "none" | "panel" | "paper";
-const CARD = Color3.fromRGB(222, 205, 168);
+import { ENAMEL, RULE, useSizes } from "client/ui/family/theme";
 
 interface SideProps {
-	readonly on?: Backing;
+	/** Nothing for a list, a well in the desk for whatever is picked from it. */
+	readonly on?: "none" | "panel";
 	readonly gap?: number;
 	/** Remembers how far it was scrolled, by this name. */
 	readonly keep?: string;
@@ -19,17 +16,26 @@ interface SideProps {
 
 /** One side of a split, or a whole page by itself. */
 export function Side({ on = "none", gap, keep, children }: SideProps) {
-	if (on === "none") {
-		return (
-			<Scroll gap={gap} keep={keep}>
-				{children}
-			</Scroll>
-		);
-	}
-	return (
-		<FullPaper gap={gap} keep={keep} color={on === "panel" ? CARD : undefined}>
+	const { pad, compact } = useSizes();
+	const list = (
+		<Scroll gap={gap} keep={keep}>
 			{children}
-		</FullPaper>
+		</Scroll>
+	);
+	if (on === "none") return list;
+	const room = compact ? pad - 2 : pad;
+	return (
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={ENAMEL} BackgroundTransparency={0.66} BorderSizePixel={0}>
+			<Rim radius={compact ? 12 : 18} color={RULE} thick={1} />
+			<frame
+				key="Inside"
+				Position={UDim2.fromOffset(room, room - 2)}
+				Size={new UDim2(1, -room - 6, 1, -room * 2 + 4)}
+				BackgroundTransparency={1}
+			>
+				{list}
+			</frame>
+		</frame>
 	);
 }
 
@@ -41,7 +47,7 @@ interface SplitProps {
 
 export function Split({ shares, children }: SplitProps) {
 	const { gap } = useSizes();
-	const between = gap + 8;
+	const between = gap + 6;
 	let left = 0;
 	return (
 		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>

@@ -73,13 +73,7 @@ export function FirstFour({ order }: Placed) {
 			<Columns count={4} gap={8}>
 				{portrait.people.map(({ id, name, look, specialty, complexion, face, outfit }) => (
 					<Stack key={`Founder${id}`} gap={4}>
-						<Face
-							name={name}
-							look={look}
-							person={{ complexion, face, outfit }}
-							size={compact ? 64 : 110}
-							wide={true}
-						/>
+						<Face name={name} look={look} person={{ complexion, face, outfit }} size={compact ? 64 : 110} />
 						<Text size="small" center={true} text={firstName(name)} />
 						<Note center={true} text={SPECIALTIES[specialty].title} />
 					</Stack>

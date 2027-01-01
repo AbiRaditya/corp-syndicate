@@ -1,13 +1,16 @@
-/** How it went: what happened to people first, then the money, each kind by itself, then one thing to do about it. */
+/** How it went: what the town reads, what came in, each kind by itself, who got hurt, and one button on. */
 
 import React from "@rbxts/react";
 import { Place, useDesk } from "client/ui/family/desk";
-import { Beside, Button, Heading, Items, Note, Placed, Rule, Stack, Text } from "client/ui/family/kit";
-import { Page } from "client/ui/family/Page";
-import { FullPaper, Row } from "client/ui/family/paper";
+import { Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
+import { Cutting, Fact } from "client/ui/family/facts";
+import { Amount, Beside, Button, Note, Placed, Rule, Scroll, Stack, Text } from "client/ui/family/kit";
+import { useDeskArea } from "client/ui/family/Page";
 import { Face, picture } from "client/ui/family/portrait";
-import { Side, Split } from "client/ui/family/Split";
-import { useSizes } from "client/ui/family/theme";
+import { BRASS, IGNITION, PETROL, PRINT, useSizes } from "client/ui/family/theme";
+import { strike } from "client/ui/motion";
+import { SHEETS } from "client/ui/pictures";
+import { playTune } from "client/ui/tunes";
 import { crateCount, money } from "client/world";
 import { NextStep } from "shared/campaign/next";
 import { REVIVE_COST, treat } from "shared/family/familyRules";
@@ -15,15 +18,15 @@ import { firstName, listNames, waitingPromotions, whyNot } from "shared/family/f
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import { leadsOf, placeOf } from "shared/family/leads";
 import { OperationReport } from "shared/family/messages";
-import { plainClipping } from "shared/jobs/deeds";
 import { ReportLine } from "shared/family/operations";
+import { plainClipping } from "shared/jobs/deeds";
 
 /** Whoever a line is about, so their face can stand beside it. */
 function about(state: FamilyState, line: ReportLine): Recruit | undefined {
 	return state.recruits.find((each) => line.text.find(each.name, 1, true)[0] !== undefined);
 }
 
-/** One line about somebody or something, in the margin of the paper. */
+/** One line about somebody or something that happened. */
 function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 	const { state } = useDesk().view;
 	const { compact } = useSizes();
@@ -54,8 +57,55 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 	);
 }
 
-/** What the town reads next morning, and below it what the family knows better. */
-function Ledger({ report, children }: { readonly report: OperationReport; readonly children?: Items }) {
+/** The picture in the paper: a car that was seen leaving. */
+function Press({ order }: Placed) {
+	const { compact } = useSizes();
+	const tall = compact ? 62 : 176;
+	if (SHEETS.cutting !== "")
+		return (
+			<imagelabel
+				LayoutOrder={order}
+				Size={new UDim2(1, 0, 0, tall)}
+				BackgroundTransparency={1}
+				Image={SHEETS.cutting}
+				ScaleType={Enum.ScaleType.Crop}
+			/>
+		);
+	const shape = (name: string, x: number, y: number, wide: number, high: number, color: Color3, round = 0) => (
+		<frame
+			key={name}
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromScale(wide, high)}
+			BackgroundColor3={color}
+			BorderSizePixel={0}
+		>
+			<uicorner CornerRadius={new UDim(round, 0)} />
+		</frame>
+	);
+	const pale = PRINT.track;
+	return (
+		<frame
+			LayoutOrder={order}
+			Size={new UDim2(1, 0, 0, tall)}
+			BackgroundColor3={PRINT.line}
+			BorderSizePixel={0}
+			ClipsDescendants={true}
+		>
+			{shape("Works", 0.52, 0.3, 0.4, 0.4, PRINT.faded)}
+			{[0.6, 0.68, 0.76].map((x) => shape(`Stack${x}`, x, 0.06, 0.03, 0.3, PRINT.faded))}
+			{shape("Road", 0, 0.78, 1, 0.22, PETROL)}
+			{shape("Roof", 0.2, 0.34, 0.3, 0.3, PETROL, 0.4)}
+			{shape("Glass", 0.25, 0.42, 0.2, 0.14, pale, 0.3)}
+			{shape("Body", 0.08, 0.54, 0.56, 0.26, PETROL, 0.35)}
+			{shape("Trim", 0.1, 0.66, 0.52, 0.025, pale)}
+			{shape("Lamp", 0.59, 0.58, 0.035, 0.1, pale, 0.5)}
+			{[0.16, 0.46].map((x) => shape(`Wheel${x}`, x, 0.7, 0.1, 0.2, PRINT.faded, 0.5))}
+		</frame>
+	);
+}
+
+/** What the town reads next morning. */
+function Ledger({ report }: ReportProps) {
 	const { compact, title, heading } = useSizes();
 	const { clipping, success, lines } = report;
 	const { headline, text } =
@@ -65,16 +115,15 @@ function Ledger({ report, children }: { readonly report: OperationReport; readon
 			lines.some((line) => !line.good),
 		);
 	return (
-		<FullPaper color={NEWSPRINT} gap={compact ? 6 : 11} keep="ledger">
-			<Text key="Name" text="The Ironvale Ledger" face="typed" size={compact ? "small" : "body"} tone="faded" />
-			<Text key="Headline" text={headline} face="heading" size={compact ? heading + 3 : title} />
-			<Text key="Story" text={text} />
-			{children}
-		</FullPaper>
+		<Cutting gap={compact ? 5 : 10} keep="ledger" turned={compact ? -1 : -2}>
+			<Text key="Name" text="The Ironvale Ledger" face="heading" size={compact ? 15 : 24} center={true} />
+			<frame key="Under" Size={new UDim2(1, 0, 0, 3)} BackgroundColor3={PRINT.text} BorderSizePixel={0} />
+			<Text key="Headline" text={headline} face="heading" size={compact ? heading + 3 : title + 8} />
+			<Press key="Picture" />
+			<Text key="Story" text={text} size={compact ? "small" : "body"} />
+		</Cutting>
 	);
 }
-/** Newspaper, not yet yellow. */
-const NEWSPRINT = Color3.fromRGB(226, 219, 201);
 
 /** The clinic, and the extra pair of hands from the ringside while this report is open. */
 function Care({ order }: Placed) {
@@ -87,7 +136,6 @@ function Care({ order }: Placed) {
 	const extra = state.works.extra === true;
 	return (
 		<Stack order={order} gap={6}>
-			<Rule />
 			<Text face="strong" text={extra ? "Ringside care: one extra treatment" : "The clinic is ready"} />
 			<Note
 				text={
@@ -105,23 +153,6 @@ function Care({ order }: Placed) {
 				/>
 			))}
 		</Stack>
-	);
-}
-
-function Money({ report }: { readonly report: OperationReport }) {
-	const { compact } = useSizes();
-	const { state } = useDesk().view;
-	const { pay, income, wallet } = report;
-	return (
-		<Side on="paper" gap={compact ? 5 : 9}>
-			<Heading text="What it brought" size={compact ? "heading" : "title"} />
-			<Row label="Contract" value={money(pay.cash)} />
-			<Row label="From your managers" value={income > 0 ? money(income) : "Nobody earning"} />
-			<Row label="Family total" value={`+${money(pay.cash + income)}`} tone="good" />
-			<Row label="Parts" value={pay.crates > 0 ? `+${crateCount(pay.crates)}` : "None"} />
-			<Row label="Your own cash" value={wallet > 0 ? `+${money(wallet)}` : "Nothing"} />
-			<Row label="Family cash now" value={money(state.cash)} tone="good" sum={true} bare={true} />
-		</Side>
 	);
 }
 
@@ -164,13 +195,34 @@ interface ReportProps {
 	readonly report: OperationReport;
 }
 
+/** The big word over everything, in front of the sun. */
+function Verdict({ text }: { readonly text: string }) {
+	const { compact } = useSizes();
+	const ref = React.useRef<Frame>();
+	React.useEffect(() => {
+		if (ref.current !== undefined) strike(ref.current, 1.3);
+		playTune("bass");
+	}, []);
+	return (
+		<frame
+			ref={ref}
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(0.5, 0.5)}
+			Size={UDim2.fromScale(1, 1)}
+			BackgroundTransparency={1}
+		>
+			<Plaque text={text} size={compact ? 20 : 40} />
+		</frame>
+	);
+}
+
 export function ReportScreen({ report }: ReportProps) {
 	const { view, close, goTo, send } = useDesk();
+	const { compact, pad, gap, heading, tap, screen } = useSizes();
+	const area = useDeskArea();
 	const { state } = view;
 	const { success, title, pay, income, wallet, lines, next: story } = report;
 	const paid = pay.cash + pay.crates + income + wallet > 0;
-	const bad = lines.filter((line) => !line.good);
-	const good = lines.filter((line) => line.good);
 	const ready = view.busy ? [] : waitingPromotions(state);
 	const step = stepAfter(state, ready, story);
 	const follow = () => {
@@ -179,58 +231,158 @@ export function ReportScreen({ report }: ReportProps) {
 			close();
 		} else goTo(step.tab, step.about);
 	};
-	const people = (
-		<Ledger key="Ledger" report={report}>
-			{bad.map((line, index) => (
-				<Told key={`Bad${index}`} line={line} />
-			))}
-			<Care key="Care" />
-			{good.map((line, index) => (
-				<Told key={`Good${index}`} line={line} />
-			))}
-		</Ledger>
-	);
+	const verdict = success ? (paid ? "Job complete" : "It's done") : "It fell apart";
+	const big = compact ? 20 : 40;
+	const top = plaqueHeight(big) + (compact ? 2 : 16);
+	const edge = pad + (compact ? 0 : 6);
+	const wide = math.min(area.wide, 1120);
+	const half = compact ? 0.44 : 0.48;
+	const tall = compact ? tap + 2 : 64;
+	const change = compact ? 84 : 140;
+	const figure = (text: string, good = false) => <Amount text={text} right={true} tone={good ? "good" : "text"} />;
 	return (
-		<Page
-			kicker={title}
-			title={success ? (paid ? "The job is done" : "It's done") : "It fell apart"}
-			noBack={true}
-			note={
-				ready.size() > 1 && story === undefined
-					? "Promotions can wait. Nothing is lost by saving them."
-					: undefined
-			}
-			right={[
-				<Button key="Hall" text="Back to the pool hall" width="text" onPress={close} />,
-				<Button
-					key="Next"
-					kind="main"
-					text={step.action}
-					width="text"
-					sends={story?.request !== undefined}
-					onPress={follow}
-				/>,
-			]}
-		>
-			<Split shares={[0.52, 0.48]}>
-				{people}
-				{paid ? (
-					<Money report={report} />
-				) : (
-					<Side on="paper" gap={8}>
-						<Heading text={step.title} size="title" />
-						<Text text={step.text} />
-						<Rule />
-						<Note
-							text={
-								success
-									? "No money changed hands this time."
-									: "A failed job costs nothing. The phone will ring again."
-							}
-						/>
-					</Side>
-				)}
-			</Split>
-		</Page>
+		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
+			<frame key="Rays" Size={new UDim2(1, 0, 0, top)} BackgroundTransparency={1}>
+				{[-64, -48, -32, 32, 48, 64].map((turn) => (
+					<frame
+						key={`Ray${turn}`}
+						AnchorPoint={new Vector2(0.5, 0.5)}
+						Position={new UDim2(0.5, math.sin(math.rad(turn)) * screen.X * 0.34, 0.5, 0)}
+						Size={UDim2.fromOffset(screen.X * 0.2, 2)}
+						Rotation={turn > 0 ? turn - 90 : turn + 90}
+						BackgroundColor3={math.abs(turn) === 48 ? IGNITION : BRASS}
+						BackgroundTransparency={0.3}
+						BorderSizePixel={0}
+					/>
+				))}
+			</frame>
+			<frame key="Verdict" Size={new UDim2(1, 0, 0, plaqueHeight(big))} BackgroundTransparency={1} ZIndex={3}>
+				<Verdict text={verdict} />
+			</frame>
+			<frame
+				key="Both"
+				AnchorPoint={new Vector2(0.5, 0)}
+				Position={new UDim2(0.5, 0, 0, top)}
+				Size={new UDim2(0, wide, 1, -top)}
+				BackgroundTransparency={1}
+			>
+				<frame
+					key="Paper"
+					Position={UDim2.fromOffset(compact ? 4 : 12, compact ? 4 : 10)}
+					Size={new UDim2(half, -gap * 2, 1, compact ? -8 : -24)}
+					BackgroundTransparency={1}
+				>
+					<Ledger report={report} />
+				</frame>
+				<Panel
+					key="Account"
+					position={UDim2.fromScale(half, 0)}
+					size={UDim2.fromScale(1 - half, 1)}
+					opens={true}
+				>
+					<frame
+						key="Title"
+						Position={UDim2.fromOffset(0, compact ? 5 : 12)}
+						Size={new UDim2(1, 0, 0, plaqueHeight(heading))}
+						BackgroundTransparency={1}
+					>
+						<Plaque text={title} size={heading} />
+					</frame>
+					<frame
+						key="Lines"
+						Position={UDim2.fromOffset(edge, plaqueHeight(heading) + (compact ? 7 : 20))}
+						Size={new UDim2(1, -edge - 8, 1, -plaqueHeight(heading) - tall - edge - (compact ? 16 : 40))}
+						BackgroundTransparency={1}
+					>
+						<Scroll gap={0} keep="account">
+							{paid ? (
+								[
+									<Fact
+										key="Take"
+										icon="cash"
+										label="Job take"
+										sideWidth={change}
+										side={figure(money(pay.cash))}
+									/>,
+									<Fact
+										key="Supplies"
+										icon="crate"
+										label="Supplies"
+										sideWidth={change}
+										side={figure(pay.crates > 0 ? crateCount(pay.crates) : "None")}
+									/>,
+									<Fact
+										key="Cut"
+										icon="cash"
+										label="Your pocket"
+										sideWidth={change}
+										side={figure(wallet > 0 ? money(wallet) : "Nothing")}
+									/>,
+									<Fact
+										key="Income"
+										icon="shop"
+										label="Businesses"
+										sideWidth={change}
+										side={figure(income > 0 ? `+${money(income)}` : "Nobody earning", income > 0)}
+									/>,
+									<Fact
+										key="Now"
+										icon="house"
+										label="Family cash"
+										sideWidth={change}
+										side={figure(money(state.cash), true)}
+									/>,
+								]
+							) : (
+								<Text
+									text={
+										success
+											? "No money changed hands this time."
+											: "A failed job costs nothing. The phone will ring again."
+									}
+								/>
+							)}
+							<frame Size={UDim2.fromOffset(0, compact ? 6 : 12)} BackgroundTransparency={1} />
+							<Stack gap={compact ? 6 : 10}>
+								{[...lines.filter((line) => !line.good), ...lines.filter((line) => line.good)].map(
+									(line, index) => (
+										<Told key={`Line${index}`} line={line} />
+									),
+								)}
+								<Care key="Care" />
+								<Rule />
+								<Text text={step.title} face="strong" />
+								<Note text={step.text} />
+							</Stack>
+						</Scroll>
+					</frame>
+					<frame
+						key="On"
+						AnchorPoint={new Vector2(0, 1)}
+						Position={new UDim2(0, edge, 1, -edge)}
+						Size={new UDim2(1, -edge * 2, 0, tall)}
+						BackgroundTransparency={1}
+					>
+						<frame key="Home" Size={new UDim2(0.36, -gap, 1, 0)} BackgroundTransparency={1}>
+							<Button text={compact ? "Hall" : "To the hall"} tall={tall} onPress={close} />
+						</frame>
+						<frame
+							key="Next"
+							Position={UDim2.fromScale(0.36, 0)}
+							Size={UDim2.fromScale(0.64, 1)}
+							BackgroundTransparency={1}
+						>
+							<Button
+								kind="main"
+								text={step.action}
+								tall={tall}
+								sends={story?.request !== undefined}
+								onPress={follow}
+							/>
+						</frame>
+					</frame>
+				</Panel>
+			</frame>
+		</frame>
 	);
 }

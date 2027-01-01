@@ -1,4 +1,4 @@
-/** The graveyard and the alumni. It is kept quiet: no counts, no color, nothing to buy. */
+/** Everybody who was lost, and the alumni. It is kept quiet: no counts, no color, nothing to buy. */
 
 import React, { useState } from "@rbxts/react";
 import { TabId, useDesk } from "client/ui/family/desk";
@@ -9,7 +9,8 @@ import { Page } from "client/ui/family/Page";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
-import { BODY, FADED, HEADING, INK, STONE, TYPED, useSizes } from "client/ui/family/theme";
+import { Rim } from "client/ui/family/enamel";
+import { ASH, BODY, DIM, GAUGE, HEADING, IVORY, NIGHT, useSizes } from "client/ui/family/theme";
 import { localDate, useNow } from "client/ui/family/time";
 import { money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
@@ -24,7 +25,7 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 	const { figure, body, compact } = useSizes();
 	return (
 		<frame LayoutOrder={order} Size={new UDim2(1, 0, 0, compact ? 88 : 124)} BackgroundTransparency={1}>
-			<frame key="Top" Size={UDim2.fromScale(1, 1)} BackgroundColor3={STONE} BorderSizePixel={0}>
+			<frame key="Top" Size={UDim2.fromScale(1, 1)} BackgroundColor3={ASH} BorderSizePixel={0}>
 				<uicorner CornerRadius={new UDim(0, compact ? 30 : 44)} />
 			</frame>
 			<frame
@@ -32,7 +33,7 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 				AnchorPoint={new Vector2(0, 1)}
 				Position={UDim2.fromScale(0, 1)}
 				Size={UDim2.fromScale(1, 0.5)}
-				BackgroundColor3={STONE}
+				BackgroundColor3={ASH}
 				BorderSizePixel={0}
 			/>
 			<textlabel
@@ -52,7 +53,7 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 				Position={new UDim2(0, 4, 0.68, 0)}
 				Size={new UDim2(1, -8, 0, figure + 2)}
 				BackgroundTransparency={1}
-				FontFace={TYPED}
+				FontFace={GAUGE}
 				Text={localDate(grave.leftAt)}
 				TextColor3={ENGRAVED}
 				TextSize={figure}
@@ -104,7 +105,7 @@ export function MemorialTab() {
 	return (
 		<Page
 			kicker="Behind the pool hall"
-			title="Graveyard"
+			title="Memorial"
 			views={familyViews(state)}
 			view="memorial"
 			onView={(id) => start(id as TabId)}
@@ -147,18 +148,18 @@ export function MemorialTab() {
 						<textbox
 							key="Search"
 							Size={new UDim2(1, 0, 0, tap)}
-							BackgroundColor3={INK}
+							BackgroundColor3={NIGHT}
 							BorderSizePixel={0}
 							FontFace={BODY}
 							PlaceholderText="Find somebody in the register"
-							PlaceholderColor3={FADED}
+							PlaceholderColor3={DIM}
 							Text={search}
-							TextColor3={FADED}
+							TextColor3={IVORY}
 							TextSize={small}
 							ClearTextOnFocus={false}
 							Change={{ Text: (box) => setSearch(box.Text) }}
 						>
-							<uicorner CornerRadius={new UDim(0, 4)} />
+							<Rim color={IVORY} thick={1.5} />
 						</textbox>
 					)}
 					{listed.map((grave) => (

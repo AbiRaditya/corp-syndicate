@@ -1,8 +1,8 @@
 /** What lies over the picture of a cinematic: the bars, the dark, what is said, a title and the way out. */
 
-import { capitals } from "client/ui/letters";
-import { BODY, BRASS, CREAM, FADED, HEADING, isCompact, STRONG } from "client/ui/family/theme";
-import { pad, panel, plate, round, words } from "client/ui/plates";
+import { TitleCard } from "client/cinematic/TitleCard";
+import { BRASS, GAUGE, isCompact, STRONG } from "client/ui/family/theme";
+import { capsule, pad, plate, words } from "client/ui/plates";
 import { filled, OnScreen } from "shared/cinematic/timeline";
 
 const Players = game.GetService("Players");
@@ -36,19 +36,16 @@ export class CinematicScreen {
 	private readonly dark = this.cover("Dark");
 	private readonly above = this.cover("BarAbove");
 	private readonly below = this.cover("BarBelow");
-	private readonly speech = panel(this.text, "Subtitle", false);
-	private readonly speaker = words(this.speech, "Speaker", 14, STRONG, BRASS);
-	private readonly line = words(this.speech, "Line", 17, BODY);
-	private readonly card = new Instance("Frame");
-	private readonly title = words(this.card, "Title", 40, HEADING, CREAM);
-	private readonly rule = new Instance("Frame");
-	private readonly under = words(this.card, "Under", 16, BODY, FADED);
+	private readonly speech = capsule(this.text, "Subtitle", false, 20);
+	private readonly speaker = words(this.speech, "Speaker", 14, GAUGE, BRASS);
+	private readonly line = words(this.speech, "Line", 17, STRONG);
+	private readonly card = new TitleCard(this.text);
 	public readonly skip = plate(this.text, "Skip", "", 16).button;
 	private bar = 0;
 	private leaving: Tween | undefined;
 
 	constructor() {
-		const { picture, text, shield, speech, speaker, line, card, title, rule, under, skip } = this;
+		const { picture, text, shield, speech, speaker, line, skip } = this;
 		picture.Name = "CinematicPicture";
 		picture.ScreenInsets = Enum.ScreenInsets.None;
 		picture.DisplayOrder = PICTURE_ORDER;
@@ -80,26 +77,8 @@ export class CinematicScreen {
 			label.TextXAlignment = Enum.TextXAlignment.Center;
 		});
 
-		card.Name = "Card";
-		card.AnchorPoint = new Vector2(0.5, 0.5);
-		card.Position = UDim2.fromScale(0.5, 0.46);
-		card.BackgroundTransparency = 1;
-		card.Parent = text;
-		title.AnchorPoint = new Vector2(0, 1);
-		title.Position = new UDim2(0, 0, 0.5, -8);
-		rule.Name = "Rule";
-		rule.AnchorPoint = new Vector2(0.5, 0.5);
-		rule.Position = UDim2.fromScale(0.5, 0.5);
-		rule.Size = UDim2.fromOffset(56, 2);
-		rule.BackgroundColor3 = BRASS;
-		rule.BorderSizePixel = 0;
-		rule.Parent = card;
-		under.Position = new UDim2(0, 0, 0.5, 9);
-		for (const label of [title, under]) label.TextXAlignment = Enum.TextXAlignment.Center;
-
 		skip.AnchorPoint = new Vector2(1, 1);
 		skip.Size = UDim2.fromOffset(SKIP.width, SKIP.height);
-		round(skip, 4);
 
 		for (const gui of this.guis) {
 			gui.ResetOnSpawn = false;
@@ -130,13 +109,8 @@ export class CinematicScreen {
 		const beside = (SKIP.width + SKIP.gap * 2) * 2;
 		this.speech.Size = UDim2.fromOffset(math.clamp(this.text.AbsoluteSize.X - beside, 220, small ? 520 : 760), 0);
 		this.speech.Position = new UDim2(0.5, 0, 1, -this.bar - SKIP.gap);
-		this.card.Size = new UDim2(1, -24, 0, small ? 130 : 200);
-		this.title.TextSize = small ? 42 : 72;
-		this.title.Size = new UDim2(1, 0, 0, small ? 46 : 78);
-		this.under.TextSize = small ? 17 : 24;
-		this.under.Size = new UDim2(1, 0, 0, small ? 20 : 28);
 		this.skip.Position = new UDim2(1, -SKIP.gap, 1, -SKIP.gap);
-		this.skip.Text = UserInputService.PreferredInput === Enum.PreferredInput.Touch ? "SKIP" : "X  SKIP";
+		this.skip.Text = UserInputService.PreferredInput === Enum.PreferredInput.Touch ? "Skip" : "X   Skip";
 	}
 
 	public begin(): void {
@@ -156,16 +130,8 @@ export class CinematicScreen {
 			this.speaker.Text = filled(line.who ?? "", given);
 			this.line.Text = filled(line.text, given);
 		}
-		this.card.Visible = title !== undefined;
-		if (title !== undefined) {
-			this.title.Text = capitals(filled(title.text, given));
-			this.under.Text = filled(title.under ?? "", given);
-			for (const label of [this.title, this.under]) {
-				label.TextTransparency = 1 - titleShows;
-				label.TextStrokeTransparency = 1 - titleShows * 0.5;
-			}
-			this.rule.BackgroundTransparency = 1 - titleShows;
-		}
+		if (title === undefined) this.card.hide();
+		else this.card.show(filled(title.text, given), filled(title.under ?? "", given), titleShows);
 		this.skip.Visible = canSkip;
 	}
 

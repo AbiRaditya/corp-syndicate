@@ -1,16 +1,17 @@
 /** The front page of the Ironvale Ledger, held up in front of the Boss. Walk on, and it is gone. */
 
 import { openScreen } from "client/ui/curtain";
-import { BODY, HEADING, INK, TYPED } from "client/ui/family/theme";
+import { BODY, HEADING, NEWSPRINT, PETROL, PRINT, STRONG } from "client/ui/family/theme";
 import { bind } from "client/input";
 import { Hud } from "client/ui/Hud";
-import { outline, plate, words } from "client/ui/plates";
+import { capitals } from "client/ui/letters";
+import { arrive } from "client/ui/motion";
+import { plate, words } from "client/ui/plates";
 import { Clipping } from "shared/jobs/deeds";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
-const NEWSPRINT = Color3.fromRGB(226, 219, 201);
-const SOFT = Color3.fromRGB(96, 84, 66);
+const SOFT = PRINT.faded;
 const WALKS = 2.5;
 const COLUMNS = 2;
 const MASTHEAD = 78;
@@ -22,7 +23,7 @@ export class LedgerSheet {
 	private readonly context = new Instance("InputContext");
 	private readonly sheet = new Instance("Frame");
 	private readonly stories = new Instance("Frame");
-	private readonly name = words(this.sheet, "Name", 30, TYPED, INK);
+	private readonly name = words(this.sheet, "Name", 30, HEADING, PETROL);
 	private readonly away = plate(this.gui, "Away", "Put it back", 17);
 	private from: Vector3 | undefined;
 	private watching: RBXScriptConnection | undefined;
@@ -43,13 +44,12 @@ export class LedgerSheet {
 		sheet.BorderSizePixel = 0;
 		sheet.Rotation = -0.8;
 		sheet.Parent = gui;
-		outline(sheet, SOFT, 1).Transparency = 0.5;
-		name.Text = "The Ironvale Ledger";
+		name.Text = capitals("The Ironvale Ledger");
 		name.TextXAlignment = Enum.TextXAlignment.Center;
 		name.Size = new UDim2(1, 0, 0, 40);
-		name.Position = UDim2.fromOffset(0, 8);
+		name.Position = UDim2.fromOffset(0, 12);
 		const rule = new Instance("Frame");
-		rule.BackgroundColor3 = INK;
+		rule.BackgroundColor3 = PETROL;
 		rule.BorderSizePixel = 0;
 		rule.Position = new UDim2(0, 18, 0, 48);
 		rule.Size = new UDim2(1, -36, 0, 2);
@@ -58,7 +58,7 @@ export class LedgerSheet {
 		second.Position = new UDim2(0, 18, 0, 70);
 		second.Size = new UDim2(1, -36, 0, 1);
 		second.Parent = sheet;
-		const day = words(sheet, "Day", 14, BODY, SOFT);
+		const day = words(sheet, "Day", 14, STRONG, SOFT);
 		day.Text = "Late edition      Tonight: dark. Tomorrow: lighter.      Five cents";
 		day.TextXAlignment = Enum.TextXAlignment.Center;
 		day.Position = new UDim2(0, 18, 0, 50);
@@ -91,13 +91,13 @@ export class LedgerSheet {
 			story.Position = UDim2.fromScale((index % COLUMNS) * 0.52, math.floor(index / COLUMNS) / rows);
 			story.Size = new UDim2(0.48, 0, 1 / rows, -6);
 			story.Parent = stories;
-			const lead = words(story, "Headline", math.floor((small ? 17 : 23) * loud), HEADING, INK);
+			const lead = words(story, "Headline", math.floor((small ? 17 : 23) * loud), HEADING, PETROL);
 			lead.TextWrapped = true;
 			lead.TextYAlignment = Enum.TextYAlignment.Top;
 			lead.Size = UDim2.fromScale(1, 0);
 			lead.AutomaticSize = Enum.AutomaticSize.Y;
-			lead.Text = headline;
-			const body = words(story, "Story", math.floor((small ? 14 : 18) * loud), BODY, INK);
+			lead.Text = capitals(headline);
+			const body = words(story, "Story", math.floor((small ? 14 : 18) * loud), BODY, PETROL);
 			body.TextWrapped = true;
 			body.TextYAlignment = Enum.TextYAlignment.Top;
 			body.Size = UDim2.fromScale(1, 0);
@@ -114,6 +114,7 @@ export class LedgerSheet {
 		button.Text = this.hud.isTouch() ? "Put it back" : "E  Put it back";
 		this.hud.setShown(false, "ledger");
 		openScreen(gui, true);
+		arrive(sheet, new Vector2(0, 60));
 		this.context.Enabled = true;
 		this.from = this.whereIAm();
 		this.watching ??= RunService.Heartbeat.Connect(() => {

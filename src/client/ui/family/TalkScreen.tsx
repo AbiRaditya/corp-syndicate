@@ -1,9 +1,10 @@
 /** Somebody has asked the Boss something. A small card, never the whole screen. */
 
 import React from "@rbxts/react";
-import { Beside, Button, Columns, Dialog, Kicker, On, Pad, Quote, Shadow, Stack } from "client/ui/family/kit";
+import { Rim } from "client/ui/family/enamel";
+import { Beside, Button, Columns, Dialog, Kicker, Pad, Quote, Stack } from "client/ui/family/kit";
 import { Face } from "client/ui/family/portrait";
-import { MANILA, PAPER, useSizes } from "client/ui/family/theme";
+import { PETROL, useSizes } from "client/ui/family/theme";
 import { Candidate } from "shared/family/familyTypes";
 import { Conversation, isGame } from "shared/family/home/talk";
 
@@ -18,37 +19,35 @@ interface TalkProps {
 function AskStrip({ talk, onAnswer }: Omit<TalkProps, "person">) {
 	const { compact, pad, screen } = useSizes();
 	return (
-		<On surface={PAPER}>
-			<frame
-				AnchorPoint={new Vector2(0.5, 1)}
-				Position={new UDim2(0.5, 0, 1, compact ? -8 : -26)}
-				Size={UDim2.fromOffset(math.min(compact ? 600 : 780, screen.X - 24), 0)}
-				AutomaticSize={Enum.AutomaticSize.Y}
-				BackgroundColor3={MANILA}
-				BorderSizePixel={0}
-				Active={true}
-			>
-				<Shadow />
-				<Pad x={pad} y={compact ? 8 : 12} />
-				<Stack gap={7}>
-					<Kicker text={talk.name} />
-					<Quote text={talk.line} />
-					<Columns count={talk.answers.size() + 1}>
-						{[
-							...talk.answers.map((answer, index) => (
-								<Button
-									key={`Answer${index}`}
-									order={index}
-									text={answer}
-									onPress={() => onAnswer(index)}
-								/>
-							)),
-							<Button key="Later" order={9} text="Not now" onPress={() => onAnswer(undefined)} />,
-						]}
-					</Columns>
-				</Stack>
-			</frame>
-		</On>
+		<frame
+			AnchorPoint={new Vector2(0.5, 1)}
+			Position={new UDim2(0.5, 0, 1, compact ? -8 : -26)}
+			Size={UDim2.fromOffset(math.min(compact ? 600 : 780, screen.X - 24), 0)}
+			AutomaticSize={Enum.AutomaticSize.Y}
+			BackgroundColor3={PETROL}
+			BorderSizePixel={0}
+			Active={true}
+		>
+			<Rim radius={compact ? 18 : 28} double={true} />
+			<Pad x={pad} y={compact ? 8 : 12} />
+			<Stack gap={7}>
+				<Kicker text={talk.name} />
+				<Quote text={talk.line} />
+				<Columns count={talk.answers.size() + 1}>
+					{[
+						...talk.answers.map((answer, index) => (
+							<Button
+								key={`Answer${index}`}
+								order={index}
+								text={answer}
+								onPress={() => onAnswer(index)}
+							/>
+						)),
+						<Button key="Later" order={9} text="Not now" onPress={() => onAnswer(undefined)} />,
+					]}
+				</Columns>
+			</Stack>
+		</frame>
 	);
 }
 
@@ -58,6 +57,7 @@ export function TalkScreen({ talk, person, onAnswer }: TalkProps) {
 	if (isGame(talk)) return <AskStrip talk={talk} onAnswer={onAnswer} />;
 	return (
 		<Dialog
+			title={talk.name}
 			width={540}
 			footer={
 				<Stack gap={7}>
@@ -89,7 +89,6 @@ export function TalkScreen({ talk, person, onAnswer }: TalkProps) {
 					/>
 				}
 			>
-				<Kicker text={talk.name} />
 				<Quote text={talk.line} />
 			</Beside>
 		</Dialog>

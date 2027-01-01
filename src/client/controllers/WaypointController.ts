@@ -3,8 +3,8 @@
  * are full. Labels stick to the edge of the screen when the place is out of view.
  */
 
-import { BRASS, HEADING } from "client/ui/family/theme";
-import { edged } from "client/ui/plates";
+import { BRASS, GAUGE, IVORY, NIGHT } from "client/ui/family/theme";
+import { edged, outline, words } from "client/ui/plates";
 import { FighterView, flat, isGuarding, myRaid, raidLoot } from "client/world";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 
@@ -14,12 +14,21 @@ const Workspace = game.GetService("Workspace");
 /** Close up, the thing itself is easier to see than its label. */
 const HIDE_WITHIN = 14;
 /** Share of the screen kept free on each side: left, right, top, bottom. The HUD lives there. */
-const EDGE = { left: 0.2, right: 0.2, top: 0.24, bottom: 0.42 };
+const EDGE = { left: 0.14, right: 0.14, top: 0.24, bottom: 0.36 };
 
 const LABELS: Record<LootKind, string> = { cash: "Cash", crate: "Crate", jewel: "Jewelry" };
 
+/** The strokes of the arrow, and how far apart they are. */
+const STROKES = 2;
+const DOWN = 11;
+/** From the distance to the arrow. */
+const UNDER = 26;
+
 interface Waypoint {
+	readonly holder: Frame;
 	readonly label: TextLabel;
+	/** Points down at the place, or towards it from the edge of the screen. */
+	readonly arrow: Frame;
 	target: Vector3;
 }
 
@@ -77,7 +86,7 @@ export class WaypointController {
 		}
 		for (const [id, waypoint] of this.waypoints) {
 			if (shown.has(id)) continue;
-			waypoint.label.Destroy();
+			waypoint.holder.Destroy();
 			this.waypoints.delete(id);
 		}
 	}
@@ -86,33 +95,56 @@ export class WaypointController {
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
 		const { X: width, Y: height } = camera.ViewportSize;
-		for (const [, { label, target }] of this.waypoints) {
+		for (const [, { arrow, holder, target }] of this.waypoints) {
 			const [seen] = camera.WorldToViewportPoint(target);
 			// Behind the camera everything is mirrored, so turn it back and push it out to the side.
 			const behind = seen.Z < 0;
 			const x = behind ? (seen.X < width / 2 ? width : 0) : seen.X;
 			const y = behind ? height : seen.Y;
-			label.Position = UDim2.fromOffset(
+			const at = new Vector2(
 				math.clamp(x, width * EDGE.left, width * (1 - EDGE.right)),
 				math.clamp(y, height * EDGE.top, height * (1 - EDGE.bottom)),
 			);
+			holder.Position = UDim2.fromOffset(at.X, at.Y);
+			const off = new Vector2(x, y).sub(at);
+			const aside = off.Magnitude > 1;
+			arrow.Rotation = aside ? math.deg(math.atan2(off.Y, off.X)) - 90 : 0;
 		}
 	}
 
 	private waypointFor(id: string): Waypoint {
 		const known = this.waypoints.get(id);
 		if (known !== undefined) return known;
-		const label = new Instance("TextLabel");
-		label.Name = "Waypoint";
-		label.AnchorPoint = new Vector2(0.5, 0.5);
-		label.Size = UDim2.fromOffset(104, 22);
-		label.BackgroundTransparency = 1;
-		label.FontFace = HEADING;
-		label.TextSize = 17;
-		label.TextColor3 = BRASS;
-		edged(label);
-		label.Parent = this.gui;
-		const waypoint: Waypoint = { label, target: Vector3.zero };
+		const holder = new Instance("Frame");
+		holder.Name = "Waypoint";
+		holder.BackgroundTransparency = 1;
+		holder.Size = UDim2.fromOffset(0, 0);
+		const label = words(holder, "Where", 18, GAUGE, IVORY);
+		label.AnchorPoint = new Vector2(0.5, 1);
+		label.Size = UDim2.fromOffset(180, 22);
+		label.TextXAlignment = Enum.TextXAlignment.Center;
+		edged(label, 1.3);
+		const arrow = new Instance("Frame");
+		arrow.Name = "Arrow";
+		arrow.BackgroundTransparency = 1;
+		arrow.AnchorPoint = new Vector2(0.5, 0.5);
+		arrow.Position = UDim2.fromOffset(0, UNDER - 10);
+		arrow.Size = UDim2.fromOffset(30, 26);
+		for (let index = 0; index < STROKES; index++)
+			for (const side of [-1, 1]) {
+				const stroke = new Instance("Frame");
+				stroke.AnchorPoint = new Vector2(0.5, 0.5);
+				stroke.Position = new UDim2(0.5, side * 7, 0, 8 + index * DOWN);
+				stroke.Size = UDim2.fromOffset(20, 5);
+				stroke.Rotation = side * -38;
+				stroke.BackgroundColor3 = BRASS;
+				stroke.BorderSizePixel = 0;
+				outline(stroke, NIGHT, 1.5);
+				stroke.Parent = arrow;
+			}
+		arrow.Parent = holder;
+		holder.Parent = this.gui;
+		const waypoint: Waypoint = { holder, label, arrow, target: Vector3.zero };
 		this.waypoints.set(id, waypoint);
 		return waypoint;
 	}

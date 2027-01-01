@@ -364,15 +364,26 @@ export function lookAlong(screen: Vector2, ignored: Array<Instance>): { position
 		: { position: origin.add(ray.Direction.mul(200)) };
 }
 
-const FRIEND = Color3.fromRGB(255, 240, 214);
-const RIVAL = Color3.fromRGB(252, 150, 125);
+const FRIEND = { name: Color3.fromRGB(255, 241, 201), bar: Color3.fromRGB(164, 242, 196), rim: 1.5 };
+const RIVAL = { name: Color3.fromRGB(255, 190, 158), bar: Color3.fromRGB(240, 70, 30), rim: 2.5 };
 
-/** Name tags are shared by everyone, so each screen decides for itself who is a rival. */
+/**
+ * Name tags are shared by everyone, so each screen decides for itself who is a rival. They have another color and a
+ * thicker rim, because a color alone says nothing to some.
+ */
 export function colorPlates(fighters: ReadonlyArray<FighterView>): void {
 	const encounter = fighters.find((each) => each.mine && each.slot === 0)?.encounter ?? 0;
 	for (const each of fighters) {
-		const label = each.model?.FindFirstChild("Plate", true)?.FindFirstChildOfClass("TextLabel");
+		const plate = each.model?.FindFirstChild("Plate", true);
+		const label = plate?.FindFirstChildOfClass("TextLabel");
+		if (plate === undefined || label === undefined) continue;
 		const rival = encounter !== 0 && each.encounter === encounter && !each.mine;
-		if (label !== undefined) label.TextColor3 = rival ? RIVAL : FRIEND;
+		const look = rival ? RIVAL : FRIEND;
+		if (label.TextColor3 === look.name) continue;
+		label.TextColor3 = look.name;
+		const bar = plate.FindFirstChild("Bar", true) as Frame | undefined;
+		if (bar !== undefined) bar.BackgroundColor3 = look.bar;
+		const line = bar?.Parent?.FindFirstChildOfClass("UIStroke");
+		if (line !== undefined) line.Thickness = look.rim;
 	}
 }

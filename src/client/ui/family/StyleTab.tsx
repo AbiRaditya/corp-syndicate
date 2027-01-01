@@ -4,7 +4,7 @@ import React, { useState } from "@rbxts/react";
 import { TabId, useDesk, useKept } from "client/ui/family/desk";
 import { Button, Card, Heading, Kicker, Note, Rule, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
+import { Row } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
@@ -241,7 +241,7 @@ export function StyleTab() {
 			<Split shares={compact ? [0.3, 0.38, 0.32] : [0.3, 0.36, 0.34]}>
 				{list}
 				{shown}
-				<Side on="paper" gap={7}>
+				<Side on="panel" gap={7}>
 					<Kicker text={kind !== undefined ? TITLES[kind] : TITLES.friend} />
 					<Heading text={item !== undefined ? item.title : wornTitle(state, "friend")} size="title" />
 					{kind !== undefined && (

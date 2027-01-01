@@ -3,7 +3,7 @@
 import { BodyPoser } from "client/combat/BodyPoser";
 import { Impact } from "client/combat/Impact";
 import { playClip } from "client/toys/clips";
-import { BRASS, CREAM, HEADING } from "client/ui/family/theme";
+import { BRASS, GAUGE, IVORY, STRONG } from "client/ui/family/theme";
 import { edged, words } from "client/ui/plates";
 import { FighterView } from "client/world";
 import { Strike } from "shared/combat/weapons";
@@ -34,8 +34,8 @@ export class Bags {
 	private readonly bags = new Map<Instance, Bag>();
 	private readonly streak = new Streak();
 	private readonly sign = new Instance("BillboardGui");
-	private readonly count = words(this.sign, "Count", 40, HEADING, CREAM);
-	private readonly best = words(this.sign, "Best", 15, HEADING, BRASS);
+	private readonly count = words(this.sign, "Count", 40, GAUGE, IVORY);
+	private readonly best = words(this.sign, "Best", 15, STRONG, BRASS);
 
 	constructor(
 		private readonly impact: Impact,
@@ -147,7 +147,7 @@ export class Bags {
 		sign.Adornee = bag.model.PrimaryPart;
 		sign.Enabled = true;
 		count.Text = `${streak.count}`;
-		count.TextColor3 = more ? BRASS : CREAM;
+		count.TextColor3 = more ? BRASS : IVORY;
 		best.Text = more ? "Your best" : `Best ${streak.best}`;
 		const { count: now } = streak;
 		task.delay(KEEPS_UP, () => {

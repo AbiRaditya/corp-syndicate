@@ -4,9 +4,10 @@ import { bind } from "client/input";
 import { CombatController } from "client/controllers/CombatController";
 import { CommandWheel } from "client/ui/CommandWheel";
 import { Decision } from "client/ui/Decision";
-import { BRASS, CREAM, HEADING, INK } from "client/ui/family/theme";
+import { BRASS, IVORY, MINT, PETROL, STRONG } from "client/ui/family/theme";
 import { Hud } from "client/ui/Hud";
 import { capitals } from "client/ui/letters";
+import { CAPSULE, outline, round } from "client/ui/plates";
 import {
 	alliesOf,
 	commandSlots,
@@ -39,7 +40,7 @@ import { RemoteName, waitForRemote } from "shared/remotes";
 const RunService = game.GetService("RunService");
 const UserInputService = game.GetService("UserInputService");
 const Workspace = game.GetService("Workspace");
-const COLORS = [CREAM, Color3.fromRGB(236, 160, 60)];
+const COLORS = [IVORY, MINT];
 /** A key held longer than this chooses when it is let go. A tap leaves the wheel open. */
 const HELD_SECONDS = 0.22;
 const SAME_CLICK_SECONDS = 0.15;
@@ -91,12 +92,13 @@ function createTag(marker: Part): TextLabel {
 	label.AnchorPoint = new Vector2(0.5, 0);
 	label.Position = UDim2.fromScale(0.5, 0);
 	label.Size = new UDim2(0, 0, 1, 0);
-	label.BackgroundColor3 = INK;
-	label.BackgroundTransparency = 0.14;
+	label.BackgroundColor3 = PETROL;
 	label.BorderSizePixel = 0;
-	label.TextColor3 = BRASS;
-	label.FontFace = HEADING;
-	label.TextSize = 17;
+	label.TextColor3 = IVORY;
+	label.FontFace = STRONG;
+	label.TextSize = 16;
+	round(label, CAPSULE);
+	outline(label, BRASS, 2);
 	const room = new Instance("UIPadding");
 	room.PaddingLeft = new UDim(0, 10);
 	room.PaddingRight = new UDim(0, 10);

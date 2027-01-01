@@ -1,13 +1,13 @@
 /**
- * What floats over people on watch: an eye while they wonder, which goes to the
+ * What floats over people on watch: a question while they wonder, which goes to the
  * edge of the screen when they are out of view, and stars for whoever is
  * asleep. Nothing at all while nobody wonders.
  */
 
 import { isCalm } from "client/combat/comfort";
-import { BRASS, CREAM, HEADING } from "client/ui/family/theme";
+import { BRASS, IVORY, HEADING } from "client/ui/family/theme";
 import { edged, words } from "client/ui/plates";
-import { Eye } from "client/watch/Eye";
+import { Doubt } from "client/watch/Doubt";
 import { FighterView } from "client/world";
 
 const Players = game.GetService("Players");
@@ -18,10 +18,10 @@ const STARS_FROM = 55;
 /** Where the name is, over their head. */
 const NAME = new Vector3(0, 1.9, 0);
 /** Pixels over the name, and over the words when they say something. */
-const OVER_NAME = 36;
-const OVER_WORDS = 74;
+const OVER_NAME = 44;
+const OVER_WORDS = 82;
 const FOLLOWS = 12;
-/** How much of the screen stays free around it, and how far out an eye goes when they are out of view. */
+/** How much of the screen stays free around it, and how far out a question goes when they are out of view. */
 const FREE = { side: 0.08, top: 0.12, bottom: 0.3 };
 const ASIDE = new Vector2(0.33, 0.3);
 const MIDDLE = new Vector2(0.5, 0.46);
@@ -34,7 +34,7 @@ const STEPS = [1 / 3, 2 / 3, 0.98];
 
 interface Mark {
 	readonly holder: Frame;
-	readonly eye: Eye;
+	readonly doubt: Doubt;
 	readonly arrow: TextLabel;
 	over: number;
 	level: number;
@@ -95,7 +95,7 @@ export class Marks {
 		if (camera === undefined) return;
 		for (const view of this.worried) {
 			const head = headOf(view);
-			if (head !== undefined) this.drawEye(view, head, camera, dt);
+			if (head !== undefined) this.drawDoubt(view, head, camera, dt);
 		}
 		const now = os.clock();
 		for (const [, { stars }] of this.stars)
@@ -108,15 +108,15 @@ export class Marks {
 			});
 	}
 
-	private drawEye(view: FighterView, head: BasePart, camera: Camera, dt: number): void {
+	private drawDoubt(view: FighterView, head: BasePart, camera: Camera, dt: number): void {
 		const mark = this.marks.get(view.id) ?? this.addMark(view.id);
 		const share = 1 - math.exp(-FOLLOWS * dt);
 		const before = mark.level;
 		mark.level += (view.notice - mark.level) * share;
 		for (const step of STEPS) if (before < step && mark.level >= step) mark.pops = 1;
 		mark.pops = math.max(0, mark.pops - dt * 4);
-		mark.eye.show(mark.level, view.alert!);
-		mark.eye.lookAside(view.alert === "searching" ? math.sin(os.clock() * 4) : 0);
+		mark.doubt.show(mark.level, view.alert!);
+		mark.doubt.lookAside(view.alert === "searching" ? math.sin(os.clock() * 4) : 0);
 		const wanted = head.FindFirstChild(SPEECH) !== undefined ? OVER_WORDS : OVER_NAME;
 		mark.over += (wanted - mark.over) * share;
 
@@ -127,7 +127,7 @@ export class Marks {
 		const shown = at.Z > 0 && inside && y > 0 && y < tall * (1 - FREE.bottom / 2);
 		mark.arrow.Visible = !shown;
 		const size = (shown ? 1 : SMALLER) * (isCalm() ? 1 : 1 + mark.pops * 0.4);
-		mark.eye.scale.Scale = size;
+		mark.doubt.scale.Scale = size;
 		if (shown) {
 			mark.holder.Position = UDim2.fromOffset(x, math.max(y, tall * FREE.top));
 			return;
@@ -138,7 +138,7 @@ export class Marks {
 		const way = new Vector2(math.sin(turn), -math.cos(turn));
 		const down = math.clamp(MIDDLE.Y + way.Y * ASIDE.Y, FREE.top, 1 - FREE.bottom);
 		mark.holder.Position = UDim2.fromScale(MIDDLE.X + way.X * ASIDE.X, down);
-		mark.arrow.Position = UDim2.fromOffset(way.X * 33, way.Y * 27);
+		mark.arrow.Position = UDim2.fromOffset(way.X * 46, way.Y * 46);
 		mark.arrow.Rotation = math.deg(turn);
 	}
 
@@ -148,13 +148,13 @@ export class Marks {
 		holder.BackgroundTransparency = 1;
 		holder.Size = UDim2.fromOffset(0, 0);
 		holder.Parent = this.gui;
-		const arrow = words(holder, "Arrow", 20, HEADING, CREAM);
+		const arrow = words(holder, "Arrow", 20, HEADING, IVORY);
 		arrow.AnchorPoint = new Vector2(0.5, 0.5);
 		arrow.Size = UDim2.fromOffset(24, 24);
 		arrow.TextXAlignment = Enum.TextXAlignment.Center;
 		arrow.Text = "▲";
 		edged(arrow);
-		const mark: Mark = { holder, eye: new Eye(holder), arrow, over: OVER_NAME, level: 0, pops: 0 };
+		const mark: Mark = { holder, doubt: new Doubt(holder), arrow, over: OVER_NAME, level: 0, pops: 0 };
 		this.marks.set(id, mark);
 		return mark;
 	}
@@ -172,7 +172,7 @@ export class Marks {
 		gui.ResetOnSpawn = false;
 		gui.Parent = Players.LocalPlayer.FindFirstChild("PlayerGui");
 		const stars = ["★", "z", "★", "Z"].map((text) => {
-			const star = words(gui, "Star", text === "★" ? 17 : 19, HEADING, text === "★" ? BRASS : CREAM);
+			const star = words(gui, "Star", text === "★" ? 17 : 19, HEADING, text === "★" ? BRASS : IVORY);
 			star.AnchorPoint = new Vector2(0.5, 0.5);
 			star.Size = UDim2.fromOffset(24, 24);
 			star.TextXAlignment = Enum.TextXAlignment.Center;

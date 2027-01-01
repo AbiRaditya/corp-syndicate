@@ -19,8 +19,9 @@ The whole loop can be played alone or with others:
 - **People:** every recruit is generated once with a face, a past, ten attributes, a talent to discover, friends,
   arguments and a goal that leaves something behind in the pool hall. A dressing room gives them three looks. The work
   leaves habits, healed scars and at most one lasting injury.
-- **Jobs:** all 14 jobs in three versions each, listed in `src/shared/jobs/catalog.ts`. The first test shows three of
-  them (`FIRST_TEST`). The rest open with a tester shortcut in Settings.
+- **Jobs:** 14 jobs, listed in `src/shared/jobs/catalog.ts`. They are being rebuilt one by one into places of their own,
+  with an arrival, two ways in, three surprises and something that is remembered. Payroll Run is the first. The first
+  test shows three of them (`FIRST_TEST`). The rest open with a tester shortcut in Settings.
 - **Driving:** gas, brake and a handbrake to slide with. A car that is stuck can be put back where it last had room.
 - **Taking the district:** four chapters. Scout, do a favor, spoil a plan and pick one of two tricks for the fight. The
   last one is a stand on the defense you built. Holding all five areas opens raids in both directions.
@@ -33,7 +34,7 @@ Raids are fought on a private copy of the district, so an absent family's raid r
 
 Built but switched off: the Robux shelf (`SHOP_OPEN` in `src/shared/shop/offers.ts`, which needs its pass numbers)
 and the Ironvale Cup (`CUP_OPEN` in `src/shared/family/community/cup.ts`, for when enough people play).
-Not built yet: final models, sounds and animations.
+Finished models are not part of this repository. Without them every place shows its plain blocks.
 
 ## Run it
 
@@ -76,7 +77,11 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 - `src/shared/config/balance.ts`: every tuning number.
 - `src/shared/world/`: the Strip, a family's district and the factory as plain data, and where private places are.
 - `src/shared/jobs/`: every job, what opens it, which version comes next, and each version's map and rules.
-- `src/server/jobs/`: one file per playable version. `JobService` does what all jobs share.
+- `src/server/jobs/`: one file or folder per playable version. `JobService` does what all jobs share, and `staged.ts` is
+  the base for a job told in stages.
+- `src/shared/places/`: whole places as plain data, with their crowds and sounds. `src/server/places/` puts them up and
+  `src/client/places/` draws the people, steam and hooks on every screen.
+- `src/shared/watch/`, `src/server/watch/`: people on watch who see, hear, search and raise the alarm.
 - `src/shared/carry/`, `combat/`, `crew/`: the rules for carrying, fighting and crew decisions. `crew/choose.ts` says who
   does what, `crew/traits.ts` holds what each trait likes, and `src/server/services/crew/TeamMind.ts` feeds both.
 - `src/shared/family/home/`: life at the pool hall. `signature.ts` is how each person stands, walks and says hello,

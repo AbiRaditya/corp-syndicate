@@ -1,39 +1,30 @@
 /** What needs the Boss now, three things at most, and one look at who is where. */
 
 import React from "@rbxts/react";
-import { Choice } from "client/ui/family/Choice";
 import { useDesk } from "client/ui/family/desk";
 import { Divider, Icon, Panel, Plaque, plaqueHeight, Rim } from "client/ui/family/enamel";
 import { HallPicture } from "client/ui/family/HallPicture";
-import { Button, Kicker, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Button, Heading, Stack } from "client/ui/family/kit";
 import { useDeskArea } from "client/ui/family/Page";
-import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
-import { GAUGE, IVORY, PETROL, SAID, useSizes } from "client/ui/family/theme";
+import { ALERT, BRASS, ENAMEL, GAUGE, IVORY, PETROL, SAID, useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
 import { IconName } from "client/ui/pictures";
 import { playTune } from "client/ui/tunes";
-import { isPath } from "shared/campaign/next";
-import { PATH_LIST, PATHS } from "shared/campaign/paths";
-import { AREAS, areasHeld, capacity, holdsDistrict } from "shared/family/familyRules";
-import { countdown, firstName, reviveSecondsLeft } from "shared/family/familyText";
+import { AREAS, areasHeld, capacity, REVIVE_SECONDS } from "shared/family/familyRules";
+import { countdown, firstName } from "shared/family/familyText";
 import { Assignment, FamilyState, Recruit } from "shared/family/familyTypes";
 import { familyTitle } from "shared/family/house";
-import { Lead, leadsOf } from "shared/family/leads";
 import { projectTitle, workOf } from "shared/family/projects";
+import { Errand, ErrandPage, errandsOf, MOST_ERRANDS } from "shared/ui/errands";
 
-/** "$300" and "Free" fit beside a title. A sentence does not. */
-const SHORT_REWARD = 8;
-const SHORT_ACTION = 10;
-/** What a lead is about, by where it leads. */
-const SIGNS: Record<Lead["screen"], IconName> = {
+/** What an errand is about, by where it leads. */
+const SIGNS: Record<ErrandPage, IconName> = {
 	person: "star",
-	family: "people",
+	clinic: "bandage",
+	house: "house",
 	hire: "people",
-	jobs: "phone",
-	district: "map",
-	plan: "map",
-	raid: "raid",
+	district: "fixer",
 };
 
 function building(state: FamilyState): string {
@@ -42,52 +33,75 @@ function building(state: FamilyState): string {
 	return `${projectTitle(state, construction.what)}: ${construction.done} of ${workOf(state, construction.what)}`;
 }
 
-function useFollow(): (lead: Lead) => void {
-	const { goTo, send } = useDesk();
-	return ({ request, screen, about }) => (request !== undefined ? send(request) : goTo(screen, about));
-}
-
-/** One lead, as plain data. Following it opens a page, or asks the server for the scene. */
-function LeadRow({ lead, order }: { readonly lead: Lead; readonly order?: number }) {
-	const { compact } = useSizes();
-	const follow = useFollow();
-	const { title, text, reward, screen } = lead;
-	const priced = reward !== undefined && reward.size() <= SHORT_REWARD;
+/** One errand: its sign, a few words, and the way there. */
+function ErrandRow({ errand, tall }: { readonly errand: Errand; readonly tall: number }) {
+	const { goTo } = useDesk();
+	const { compact, body, heading } = useSizes();
+	const { title, page, about, since } = errand;
+	const now = useNow(since !== undefined);
+	const sign = compact ? 24 : 40;
+	const edge = compact ? 12 : 20;
 	return (
-		<Pick
-			order={order}
-			title={title}
-			note={compact ? undefined : text}
-			value={priced ? reward : undefined}
-			slim={compact}
-			side={<Icon name={SIGNS[screen]} size={compact ? 20 : 34} />}
-			sideWidth={compact ? 22 : 40}
-			onPress={() => follow(lead)}
-		/>
+		<textbutton
+			Size={new UDim2(1, 0, 0, tall)}
+			BackgroundColor3={ENAMEL}
+			BackgroundTransparency={0.55}
+			BorderSizePixel={0}
+			AutoButtonColor={false}
+			Text=""
+			Event={{
+				Activated: () => {
+					playTune("click");
+					goTo(page, about);
+				},
+			}}
+		>
+			<Rim radius={compact ? 13 : 18} color={since !== undefined ? ALERT : IVORY} thick={2} />
+			<Icon
+				name={since !== undefined ? "bandage" : SIGNS[page]}
+				size={sign}
+				anchor={new Vector2(0, 0.5)}
+				position={new UDim2(0, edge, 0.5, 0)}
+			/>
+			<frame
+				key="Words"
+				AnchorPoint={new Vector2(0, 0.5)}
+				Position={new UDim2(0, edge * 2 + sign, 0.5, 0)}
+				Size={new UDim2(1, -edge * 4 - sign - 20, 0, compact ? body + 4 : heading + 6)}
+				BackgroundTransparency={1}
+			>
+				<Heading
+					text={since !== undefined ? `${title} ${countdown(since + REVIVE_SECONDS - now)}` : title}
+					size={compact ? body - 1 : heading - 1}
+					cut={true}
+				/>
+			</frame>
+			<Icon
+				name="arrow"
+				size={compact ? 16 : 24}
+				color={BRASS}
+				anchor={new Vector2(1, 0.5)}
+				position={new UDim2(1, -edge, 0.5, 0)}
+			/>
+		</textbutton>
 	);
 }
 
-/** What comes first, with its clock if it has one, and the button that goes there. */
-function ForTheBoss() {
-	const { view, goTo, send } = useDesk();
+/** Three short lines at most, and under them the door. */
+function ForTheBoss({ tall: room }: { readonly tall: number }) {
+	const { view, start } = useDesk();
 	const { compact, pad, heading, tap } = useSizes();
-	const { state } = view;
-	const { main, other } = leadsOf(state);
-	const follow = useFollow();
-	const urgent = main.urgent === true;
-	const now = useNow(urgent);
-	const fallen = urgent ? state.recruits.find((each) => each.fellAt !== undefined) : undefined;
-	const left = fallen !== undefined ? reviveSecondsLeft(fallen, now) : undefined;
-	// "Try it" on the largest button says nothing. What it is about does.
-	const named = main.action.size() < SHORT_ACTION;
-	const edge = pad + (compact ? 0 : 4);
-	const top = plaqueHeight(heading) + (compact ? 8 : 20);
-	const tall = compact ? tap + 2 : 68;
+	const errands = errandsOf(view.state);
+	const edge = pad - (compact ? 2 : 0);
+	const top = plaqueHeight(heading) + (compact ? 8 : 22);
+	const tall = compact ? tap + 8 : 80;
+	const gap = compact ? 5 : 12;
+	const row = math.min(compact ? 50 : 76, math.floor((room - top - tall - edge) / MOST_ERRANDS) - gap);
 	return (
 		<Panel opens={true}>
 			<frame
 				key="Title"
-				Position={UDim2.fromOffset(0, compact ? 6 : 12)}
+				Position={UDim2.fromOffset(0, compact ? 6 : 14)}
 				Size={new UDim2(1, 0, 0, plaqueHeight(heading))}
 				BackgroundTransparency={1}
 			>
@@ -96,51 +110,14 @@ function ForTheBoss() {
 			<frame
 				key="List"
 				Position={UDim2.fromOffset(edge, top)}
-				Size={new UDim2(1, -edge - 8, 1, -top - tall - edge - (compact ? 4 : 10))}
+				Size={new UDim2(1, -edge * 2, 0, errands.size() * (row + gap))}
 				BackgroundTransparency={1}
 			>
-				<Scroll keep="home" gap={compact ? 6 : 10}>
-					<Stack gap={2}>
-						{left !== undefined && <Text text={`Time left: ${countdown(left)}`} face="gauge" tone="bad" />}
-						{!named && <Text text={main.title} face="strong" size={compact ? "body" : "heading"} />}
-						<Text text={main.text} size="small" tone="faded" />
-						{main.reward !== undefined && (
-							<Text text={main.reward} face="gauge" size="small" tone="accent" />
-						)}
-						{main.locked !== undefined && <Text text={main.locked} size="small" tone="bad" face="strong" />}
-					</Stack>
-					{other !== undefined && <LeadRow lead={other} />}
-					{state.house === undefined && state.opened && (
-						<Pick
-							title="Name the family"
-							slim={true}
-							side={<Icon name="house" size={compact ? 20 : 34} />}
-							sideWidth={compact ? 22 : 40}
-							onPress={() => goTo("house")}
-						/>
-					)}
-					{holdsDistrict(state) && (
-						<Stack gap={4}>
-							<Kicker text="What matters to you now" />
-							<Choice
-								count={1}
-								options={PATH_LIST.map((id) => ({ id, title: PATHS[id].title }))}
-								picked={isPath(state.pinned) ? [state.pinned] : []}
-								onPick={(goal) => send({ kind: "goal", goal })}
-							/>
-						</Stack>
-					)}
-					{state.opened && (
-						<Pick
-							title="Rescue drill"
-							note={compact ? undefined : "A free rehearsal. Nobody gets hurt"}
-							slim={true}
-							side={<Icon name="bandage" size={compact ? 20 : 34} />}
-							sideWidth={compact ? 22 : 40}
-							onPress={() => send({ kind: "drill" })}
-						/>
-					)}
-				</Scroll>
+				<Stack gap={gap}>
+					{errands.map((each) => (
+						<ErrandRow key={each.title} errand={each} tall={row} />
+					))}
+				</Stack>
 			</frame>
 			<frame
 				key="Go"
@@ -149,14 +126,7 @@ function ForTheBoss() {
 				Size={new UDim2(1, -edge * 2, 0, tall)}
 				BackgroundTransparency={1}
 			>
-				<Button
-					kind="main"
-					tall={tall}
-					text={named ? main.title : main.action}
-					disabled={main.locked !== undefined}
-					sends={main.request !== undefined}
-					onPress={() => follow(main)}
-				/>
+				<Button kind="main" tall={tall} text="Out tonight" onPress={() => start("night")} />
 			</frame>
 		</Panel>
 	);
@@ -257,7 +227,7 @@ function WhoIsWhere() {
 	const { view, start } = useDesk();
 	const { compact } = useSizes();
 	const { recruits } = view.state;
-	const size = compact ? 50 : 92;
+	const size = compact ? 54 : 104;
 	const groups = GROUPS.map(([title, posts]): readonly [string, ReadonlyArray<Recruit>] => [
 		title,
 		recruits.filter((each) => each.fellAt === undefined && posts.includes(each.assignment)),
@@ -296,7 +266,7 @@ function WhoIsWhere() {
 								<frame
 									key="Faces"
 									AnchorPoint={new Vector2(0.5, 0)}
-									Position={new UDim2(0.5, 0, 0, compact ? 7 : 12)}
+									Position={new UDim2(0.5, 0, 0, compact ? 6 : 10)}
 									Size={UDim2.fromOffset(wide, size)}
 									BackgroundTransparency={1}
 								>
@@ -321,13 +291,13 @@ function WhoIsWhere() {
 									key="Plate"
 									AnchorPoint={new Vector2(0, 1)}
 									Position={new UDim2(0, 0, 1, compact ? -3 : -10)}
-									Size={new UDim2(1, 0, 0, plaqueHeight(compact ? 12 : 17))}
+									Size={new UDim2(1, 0, 0, plaqueHeight(compact ? 14 : 20))}
 									BackgroundTransparency={1}
 									ZIndex={8}
 								>
 									<Plaque
 										text={more > 0 ? `${title} +${more}` : title}
-										size={compact ? 12 : 17}
+										size={compact ? 14 : 20}
 										sun={!compact}
 									/>
 								</frame>
@@ -343,7 +313,7 @@ function WhoIsWhere() {
 export function HomeTab() {
 	const { compact, gap } = useSizes();
 	const area = useDeskArea();
-	const foot = compact ? 86 : 158;
+	const foot = compact ? 88 : 166;
 	const between = compact ? 6 : gap;
 	const side = compact ? 0.42 : 0.36;
 	return (
@@ -357,7 +327,7 @@ export function HomeTab() {
 				Size={new UDim2(side, 0, 1, -foot - between)}
 				BackgroundTransparency={1}
 			>
-				<ForTheBoss />
+				<ForTheBoss tall={area.tall - foot - between} />
 			</frame>
 			<frame
 				key="Who"

@@ -91,10 +91,11 @@ export const DRAWN: Record<AnyIcon, ReadonlyArray<Piece>> = {
 		box(17.5, 12.5, 2, 2),
 	],
 	crate: [
-		{ at: [3, 4, 18, 17], round: [1, 1], line: 2 },
-		box(3, 8, 18, 1.6),
-		box(3, 16, 18, 1.6),
-		bar(-38, 4, 11.4, 16, 2),
+		...[
+			{ at: [1, 2, 22, 5], round: [1, 1] } satisfies Piece,
+			{ at: [1, 17, 22, 5], round: [1, 1] } satisfies Piece,
+		],
+		...[box(2, 8, 3.6, 8), box(18.4, 8, 3.6, 8), bar(-36, 5, 10.5, 14, 3)],
 	],
 	time: [ring(4, 6, 16), box(10, 1, 4, 3), box(11, 9, 2, 6), bar(0, 11, 13, 5, 2)],
 	shield: [{ at: [4, 2, 16, 20], round: [2, 10], line: 2 }, ...SMALL_TICK],

@@ -13,10 +13,10 @@ import { SHEETS } from "client/ui/pictures";
 import { playTune } from "client/ui/tunes";
 import { crateCount, money } from "client/world";
 import { NextStep } from "shared/campaign/next";
-import { REVIVE_COST, treat } from "shared/family/familyRules";
-import { firstName, listNames, waitingPromotions, whyNot } from "shared/family/familyText";
+import { treat } from "shared/family/familyRules";
+import { firstName, waitingPromotions, whyNot } from "shared/family/familyText";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
-import { leadsOf, placeOf } from "shared/family/leads";
+import { placeOf } from "shared/family/leads";
 import { OperationReport } from "shared/family/messages";
 import { ReportLine } from "shared/family/operations";
 import { plainClipping } from "shared/jobs/deeds";
@@ -61,7 +61,8 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 
 /** The picture in the paper: a car that was seen leaving. */
 function Press({ order }: Placed) {
-	// As tall as the words leave it.
+	const { compact } = useSizes();
+	// As tall as the words leave it. Where that is little, all of the car matters more than filling the sheet.
 	const size = UDim2.fromScale(1, 0);
 	if (SHEETS.cutting !== "")
 		return (
@@ -70,7 +71,7 @@ function Press({ order }: Placed) {
 				Size={size}
 				BackgroundTransparency={1}
 				Image={SHEETS.cutting}
-				ScaleType={Enum.ScaleType.Crop}
+				ScaleType={compact ? Enum.ScaleType.Fit : Enum.ScaleType.Crop}
 			>
 				<uiflexitem FlexMode={Enum.UIFlexMode.Fill} />
 			</imagelabel>
@@ -113,19 +114,18 @@ function Press({ order }: Placed) {
 function Ledger({ report }: ReportProps) {
 	const { compact } = useSizes();
 	const { clipping, success, lines } = report;
-	const { headline, text } =
+	const { headline } =
 		clipping ??
 		plainClipping(
 			success,
 			lines.some((line) => !line.good),
 		);
 	return (
-		<Cutting gap={compact ? 5 : 10} keep="ledger" whole={true} turned={compact ? -1 : -2}>
-			<Text key="Name" text="The Ironvale Ledger" face="masthead" size={compact ? 16 : 32} center={true} />
+		<Cutting gap={compact ? 5 : 10} keep="ledger" whole={true} turned={compact ? -2 : -4}>
+			<Text key="Name" text="The Ironvale Ledger" face="masthead" size={compact ? 18 : 36} center={true} />
 			<frame key="Under" Size={new UDim2(1, 0, 0, 3)} BackgroundColor3={PRINT.text} BorderSizePixel={0} />
-			<Text key="Headline" text={headline} face="headline" size={compact ? 29 : 62} />
+			<Text key="Headline" text={headline} face="headline" size={compact ? 34 : 84} />
 			<Press key="Picture" />
-			<Text key="Story" text={text} size={compact ? "small" : "body"} />
 		</Cutting>
 	);
 }
@@ -162,8 +162,6 @@ function Care({ order }: Placed) {
 }
 
 interface Step extends Place {
-	readonly title: string;
-	readonly text: string;
 	readonly action: string;
 }
 
@@ -174,8 +172,6 @@ function stepAfter(state: FamilyState, ready: ReadonlyArray<Recruit>, story: Nex
 	if (fallen !== undefined) {
 		const name = firstName(fallen.name);
 		return {
-			title: `Bring ${name} home`,
-			text: `${name}'s time is running. ${money(REVIVE_COST)} brings them back.`,
 			action: `Bring ${name} home`,
 			tab: "person",
 			about: fallen.id,
@@ -183,17 +179,16 @@ function stepAfter(state: FamilyState, ready: ReadonlyArray<Recruit>, story: Nex
 	}
 	const [first] = ready;
 	if (first !== undefined) {
-		const names = listNames(ready.map((each) => each.name));
 		return {
-			title: ready.size() === 1 ? `Promote ${names}` : `${ready.size()} promotions`,
-			text: `${names} earned it.`,
 			action: `Promote ${firstName(first.name)}`,
 			tab: "person",
 			about: `${first.id} promote`,
 		};
 	}
-	const { main } = leadsOf(state);
-	return { title: main.title, text: main.text, action: main.action, tab: main.screen, about: main.about };
+	return {
+		action: "Out again",
+		tab: "night",
+	};
 }
 
 interface ReportProps {
@@ -228,7 +223,7 @@ function Verdict({ text }: { readonly text: string }) {
 			Size={UDim2.fromScale(1, 1)}
 			BackgroundTransparency={1}
 		>
-			<Plaque text={text} size={compact ? 20 : 40} />
+			<Plaque text={text} size={compact ? 22 : 36} />
 		</frame>
 	);
 }
@@ -241,7 +236,8 @@ export function ReportScreen({ report }: ReportProps) {
 	const { success, title, pay, income, wallet, lines, next: story } = report;
 	const paid = pay.cash + pay.crates + income + wallet > 0;
 	const ready = view.busy ? [] : waitingPromotions(state);
-	const step = stepAfter(state, ready, story);
+	// A night is its own story. What the old chapters would say next has nothing to do with it.
+	const step = stepAfter(state, ready, "ending" in report ? undefined : story);
 	const follow = () => {
 		if (story?.request !== undefined) {
 			send(story.request);
@@ -251,15 +247,15 @@ export function ReportScreen({ report }: ReportProps) {
 	const night = "ending" in report ? (report as NightReport) : undefined;
 	const verdict = night !== undefined ? verdictOf(night) : jobVerdict(success, paid);
 	const missing = night?.missing ?? { cash: 0, crates: 0 };
-	const big = compact ? 20 : 36;
+	const big = compact ? 22 : 36;
 	const top = plaqueHeight(big) + (compact ? 2 : 8);
 	const edge = pad + (compact ? 0 : 6);
 	const wide = math.min(area.wide, 1120);
-	const half = compact ? 0.44 : 0.48;
+	const half = compact ? 0.45 : 0.49;
 	const tall = compact ? tap + 2 : 64;
-	const change = compact ? 84 : 140;
+	const change = compact ? 96 : 170;
 	const figure = (text: string, good = false) => (
-		<Amount text={text} size={compact ? "figure" : 23} right={true} tone={good ? "good" : "text"} />
+		<Amount text={text} size={compact ? "figure" : 29} right={true} tone={good ? "good" : "text"} />
 	);
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
@@ -341,7 +337,7 @@ export function ReportScreen({ report }: ReportProps) {
 											side={
 												<Amount
 													text={goodsText(missing)}
-													size={compact ? "figure" : 23}
+													size={compact ? "figure" : 29}
 													right={true}
 													tone="bad"
 												/>
@@ -380,9 +376,6 @@ export function ReportScreen({ report }: ReportProps) {
 									),
 								)}
 								<Care key="Care" />
-								<Rule />
-								<Text text={step.title} face="strong" />
-								<Note text={step.text} />
 							</Stack>
 						</Scroll>
 					</frame>

@@ -22,8 +22,8 @@ function TrickCard({ trick, night, onTake }: TrickProps) {
 	const { compact, heading, pad, tap } = useSizes();
 	const { title, text } = TRICKS[trick];
 	const { title: rival, soft } = RIVALS[night.rival];
-	const letters = compact ? heading : heading + 6;
-	const art = compact ? 58 : 168;
+	const letters = compact ? heading + 1 : heading + 7;
+	const art = compact ? 92 : 190;
 	const top = plaqueHeight(letters) + (compact ? 10 : 30);
 	const edge = pad + (compact ? 2 : 12);
 	const tall = compact ? tap + 4 : 76;
@@ -53,9 +53,15 @@ function TrickCard({ trick, night, onTake }: TrickProps) {
 				BackgroundTransparency={1}
 			>
 				<Scroll gap={compact ? 4 : 10}>
-					<Text text={`${text}.`} face="strong" size={compact ? "body" : "heading"} center={true} />
+					<Text text={`${text}.`} face="strong" size={compact ? "heading" : 28} center={true} />
 					{soft[trick] !== undefined && (
-						<Text text={`At ${rival}: ${soft[trick]}.`} face="said" center={true} tone="accent" />
+						<Text
+							text={`At ${rival}: ${soft[trick]}.`}
+							face="said"
+							size={compact ? "body" : "heading"}
+							center={true}
+							tone="accent"
+						/>
 					)}
 				</Scroll>
 			</frame>
@@ -83,7 +89,7 @@ export function TrickChoice({ night, found, onAsk }: TrickChoiceProps) {
 	const between = compact ? 8 : gap * 2;
 	const foot = night.tricks.size() > 0 && !compact ? 110 : 0;
 	// No taller than what is in it, and in the middle of what is left.
-	const tall = 520;
+	const tall = 540;
 	return (
 		<NightFrame title={found.size() > 1 ? "One of them fits in the boot" : "This turned up"}>
 			{found.map((trick, index) => (

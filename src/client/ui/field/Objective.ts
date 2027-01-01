@@ -91,10 +91,10 @@ export class Objective {
 		this.wide = most;
 		const { small, zoom } = this.stage;
 		const short = this.title.Text.size() <= SHORT;
-		const size = small ? 15 : short ? (this.title.Text.size() > LONG ? 19 : 24) : 18;
+		const size = small ? 17 : short ? (this.title.Text.size() > LONG ? 21 : 27) : 21;
 		this.title.FontFace = short ? HEADING : STRONG;
 		this.title.TextSize = size;
-		this.under.TextSize = small ? 13 : 15;
+		this.under.TextSize = small ? 15 : 18;
 		this.under.FontFace = small ? BODY : STRONG;
 		const room = most - PAD.x * 2;
 		const title = measured(this.title, room, zoom);
@@ -116,11 +116,11 @@ export class Objective {
 	private layoutTab(): void {
 		const { small } = this.stage;
 		const loud = this.mood === "loud";
-		const wide = this.mood === "hidden" ? 152 : loud ? 116 : 104;
-		const tall = small ? 26 : loud ? 36 : 30;
+		const wide = this.mood === "hidden" ? 172 : loud ? 128 : 116;
+		const tall = small ? 28 : loud ? 38 : 34;
 		this.tab.Size = UDim2.fromOffset(small ? wide - 12 : wide, tall);
 		this.tab.Position = new UDim2(0.5, 0, 1, small ? 4 : -2);
-		const letters = small ? 15 : loud ? 25 : 17;
+		const letters = small ? 17 : loud ? 27 : 20;
 		this.word.TextSize = letters;
 		// Sign and word stand in the middle together.
 		const inside = SIGN + 7 + measured(this.word, wide, this.stage.zoom).X;

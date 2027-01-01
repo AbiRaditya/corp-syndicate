@@ -16,7 +16,7 @@ interface SignProps extends Placed {
 
 export function Sign({ icon, text, lit = false, share = 0.25, order }: SignProps) {
 	const { compact, body } = useSizes();
-	const size = compact ? 20 : 40;
+	const size = compact ? 25 : 54;
 	return (
 		<frame LayoutOrder={order} Size={new UDim2(share, -1, 1, 0)} BackgroundTransparency={1}>
 			<Icon
@@ -35,7 +35,7 @@ export function Sign({ icon, text, lit = false, share = 0.25, order }: SignProps
 				FontFace={GAUGE}
 				Text={text}
 				TextColor3={lit ? BRASS : IVORY}
-				TextSize={compact ? 14 : body + 2}
+				TextSize={compact ? 17 : body + 4}
 			/>
 		</frame>
 	);

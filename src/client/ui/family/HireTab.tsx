@@ -98,7 +98,7 @@ export function HireTab() {
 						<Heading text="Nobody at the door tonight" />
 						<Note text="New faces come by after every second job or raid you finish." />
 						<Columns count={compact ? 2 : 3}>
-							<Button text="Pick up the phone" onPress={() => start("jobs")} />
+							<Button text="Pick up the phone" onPress={() => start("night")} />
 						</Columns>
 					</Card>
 				</Side>

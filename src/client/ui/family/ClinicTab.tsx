@@ -64,6 +64,7 @@ export function ClinicTab() {
 				<Side key="Empty">
 					<Card shade="panel">
 						<Heading text="Everybody is on their feet" />
+						<Button text="Rescue drill" width="text" onPress={() => send({ kind: "drill" })} />
 						<Note
 							text={
 								state.treatment

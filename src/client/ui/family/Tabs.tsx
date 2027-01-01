@@ -1,7 +1,7 @@
 /** Stations in a row, one tap apart. The one you are at is lit. What does not fit goes under More, never off the edge. */
 
 import React from "@rbxts/react";
-import { Divider, Rim } from "client/ui/family/enamel";
+import { Divider, Rim, Weight } from "client/ui/family/enamel";
 import { Button, inOrder, Placed } from "client/ui/family/kit";
 import { BRASS, HEADING, IGNITION, IVORY, PETROL, useSizes } from "client/ui/family/theme";
 import { capitals, signWidth } from "client/ui/letters";
@@ -75,7 +75,9 @@ export function Tab({ view, on, size, side, tall, rimmed = false, width, onPress
 				TextColor3={view.mark === true && !on ? BRASS : IVORY}
 				TextSize={size}
 				ZIndex={2}
-			/>
+			>
+				<Weight size={size} color={view.mark === true && !on ? BRASS : IVORY} />
+			</textlabel>
 			{/* A lamp beside whatever wants the Boss. */}
 			{view.mark === true && !on && (
 				<frame

@@ -2,7 +2,7 @@
 
 import React from "@rbxts/react";
 import { DeskContext } from "client/ui/family/desk";
-import { Icon, Panel, Plaque, plaqueHeight, Rim, Tick } from "client/ui/family/enamel";
+import { Icon, Panel, Plaque, plaqueHeight, Rim, Tick, Weight } from "client/ui/family/enamel";
 import {
 	BODY,
 	BRASS,
@@ -155,6 +155,7 @@ export function Text({ text, face = "body", size = "body", tone = "text", center
 			TextYAlignment={Enum.TextYAlignment.Top}
 		>
 			{drop > 0 && <uipadding PaddingTop={new UDim(0, drop)} />}
+			{face === "heading" && <Weight size={tall} color={surface[tone]} />}
 		</textlabel>
 	);
 }
@@ -511,6 +512,7 @@ export function Button({
 					ZIndex={2}
 				>
 					{/* Long words on a narrow button get smaller instead of spilling over. The limit is in pixels of the screen. */}
+					{!off && <Weight size={size} />}
 					{!words && <uitextsizeconstraint MaxTextSize={math.floor(size * zoom)} MinTextSize={12} />}
 				</textlabel>
 				{under !== undefined && (
@@ -522,7 +524,7 @@ export function Button({
 						FontFace={GAUGE}
 						Text={under}
 						TextColor3={off ? PANEL.faded : IVORY}
-						TextSize={compact ? 14 : body}
+						TextSize={compact ? 17 : body + 2}
 						TextTruncate={Enum.TextTruncate.AtEnd}
 						ZIndex={2}
 					/>

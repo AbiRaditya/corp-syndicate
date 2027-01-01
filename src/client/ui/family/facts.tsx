@@ -8,6 +8,39 @@ import { arrive } from "client/ui/motion";
 import { IconName } from "client/ui/pictures";
 import { Figure } from "shared/raid/raidText";
 
+/** How many scraps stick out along the long and the short edges. */
+const SCRAPS = { across: 26, down: 20 };
+
+/** Nobody cuts with scissors: small corners of the same paper along every edge, each of another size. */
+const Torn = React.memo(() => {
+	const scraps = new Array<React.Element>();
+	const add = (key: string, x: number, y: number, size: number) =>
+		scraps.push(
+			<frame
+				key={key}
+				AnchorPoint={new Vector2(0.5, 0.5)}
+				Position={UDim2.fromScale(x, y)}
+				Size={UDim2.fromOffset(size, size)}
+				Rotation={45 + ((size * 37) % 50) - 25}
+				BackgroundColor3={NEWSPRINT}
+				BorderSizePixel={0}
+			/>,
+		);
+	// Always the same sheet: a new one every time would flicker.
+	const sizes = new Random(7);
+	for (let index = 0; index <= SCRAPS.across; index++) {
+		const x = index / SCRAPS.across;
+		add(`Top${index}`, x, 0, sizes.NextInteger(5, 15));
+		add(`Bottom${index}`, x, 1, sizes.NextInteger(6, 19));
+	}
+	for (let index = 1; index < SCRAPS.down; index++) {
+		const y = index / SCRAPS.down;
+		add(`Left${index}`, 0, y, sizes.NextInteger(5, 14));
+		add(`Right${index}`, 1, y, sizes.NextInteger(5, 16));
+	}
+	return <React.Fragment>{scraps}</React.Fragment>;
+});
+
 interface CuttingProps extends Placed {
 	readonly children?: Items;
 	readonly gap?: number;
@@ -42,6 +75,7 @@ export function Cutting({ children, gap = 6, keep, turned = 0, whole = false }: 
 					BlurRadius={new UDim(0, 16)}
 					Offset={UDim2.fromOffset(0, 8)}
 				/>
+				{whole && <Torn />}
 				<frame
 					key="Written"
 					Position={UDim2.fromOffset(room, room)}
@@ -82,7 +116,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 	const { compact, narrow, small, body } = useSizes();
 	const surface = useSurface();
 	const sign = icon !== undefined ? (compact ? 26 : 44) : 0;
-	const asks = (compact ? (narrow ? 86 : 92) : 166) + sign;
+	const asks = (compact ? (narrow ? 94 : 100) : 176) + sign;
 	return (
 		<frame
 			LayoutOrder={order}
@@ -112,7 +146,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				BackgroundTransparency={1}
 			>
 				<uipadding PaddingBottom={new UDim(0, compact ? 6 : 11)} />
-				<Text text={label} face="heading" size={compact ? 13 : 20} tone="accent" />
+				<Text text={label} face="heading" size={compact ? 15 : 23} tone="accent" />
 			</frame>
 			<frame
 				key="Between"
@@ -132,7 +166,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				<uipadding PaddingTop={new UDim(0, compact ? 6 : 11)} PaddingBottom={new UDim(0, compact ? 7 : 12)} />
 				<Stack gap={1}>
 					{title !== undefined && (
-						<Text text={title} face="strong" size={compact ? body : body + 3} tone={tone} />
+						<Text text={title} face="strong" size={compact ? body : body + 2} tone={tone} />
 					)}
 					{text !== undefined && <Text text={text} size={small} tone="faded" />}
 				</Stack>

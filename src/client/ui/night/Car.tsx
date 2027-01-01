@@ -20,7 +20,7 @@ const Players = game.GetService("Players");
 const SHAPES: Record<Shape, string> = {
 	fine: "Ready",
 	hurt: "Hurt",
-	out: "Out for tonight, safe in the car",
+	out: "Out, but safe",
 	lost: "Left behind",
 };
 const TONES = { fine: "faded", hurt: "bad", out: "accent", lost: "bad" } as const;
@@ -30,7 +30,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 	const { compact, body, small } = useSizes();
 	const { id, shape, health } = standing;
 	const recruit = state.recruits.find((each) => each.id === id);
-	const size = compact ? 34 : 54;
+	const size = compact ? 44 : 78;
 	const name = id === 0 ? "You" : recruit !== undefined ? firstName(recruit.name) : "Somebody";
 	const gone = shape === "lost";
 	return (
@@ -52,23 +52,23 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 			>
 				<textlabel
 					key="Name"
-					Size={new UDim2(1, 0, 0, body + 2)}
-					Position={UDim2.fromOffset(0, compact ? 0 : 4)}
+					Size={new UDim2(1, 0, 0, body + 4)}
+					Position={UDim2.fromOffset(0, compact ? 1 : 11)}
 					BackgroundTransparency={1}
 					FontFace={GAUGE}
 					Text={shape === "fine" || shape === "hurt" ? `${name}  ${math.floor(health * 100 + 0.5)} HP` : name}
 					TextColor3={IVORY}
-					TextSize={compact ? body - 1 : body + 2}
+					TextSize={compact ? body : body + 3}
 					TextXAlignment={Enum.TextXAlignment.Left}
 				/>
 				<frame
 					key="Shape"
 					AnchorPoint={new Vector2(0, 1)}
-					Position={new UDim2(0, 0, 1, compact ? 0 : -4)}
-					Size={new UDim2(1, 0, 0, small + 2)}
+					Position={new UDim2(0, 0, 1, compact ? -1 : -11)}
+					Size={new UDim2(1, 0, 0, small + 4)}
 					BackgroundTransparency={1}
 				>
-					<Text text={SHAPES[shape]} size="small" tone={TONES[shape]} cut={true} />
+					<Text text={SHAPES[shape]} size={small + 1} face="strong" tone={TONES[shape]} cut={true} />
 				</frame>
 			</frame>
 		</frame>
@@ -78,10 +78,10 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 /** Everything found on the way, and the empty places for more. */
 export function Boot({ night, order }: { readonly night: Night } & Placed) {
 	const { compact } = useSizes();
-	const size = compact ? 18 : 26;
+	const size = compact ? 22 : 32;
 	return (
 		<Stack order={order} gap={compact ? 3 : 7}>
-			<Kicker text={`In the boot: ${night.tricks.size()} of ${MOST_TRICKS}`} />
+			<Kicker text={`In the boot ${night.tricks.size()}/${MOST_TRICKS}`} />
 			{night.tricks.map((id) => (
 				<frame key={id} Size={new UDim2(1, 0, 0, size)} BackgroundTransparency={1}>
 					<Icon name={TRICK_SIGNS[id]} size={size} color={BRASS} />
@@ -90,12 +90,17 @@ export function Boot({ night, order }: { readonly night: Night } & Placed) {
 						Size={new UDim2(1, -size - 10, 1, 0)}
 						BackgroundTransparency={1}
 					>
-						<Text text={TRICKS[id].title} face="strong" size={compact ? "small" : "body"} cut={true} />
+						<Text text={TRICKS[id].title} face="strong" cut={true} />
 					</frame>
 				</frame>
 			))}
 		</Stack>
 	);
+}
+
+/** As narrow as it can be and still be read at a glance. */
+export function carWidth(compact: boolean): number {
+	return compact ? 216 : 326;
 }
 
 /** One glance: this much, half of it at stake, and these people. */
@@ -135,13 +140,13 @@ export function Car({ night }: { readonly night: Night }) {
 								Size={UDim2.fromScale(icon === "cash" ? 0.6 : 0.38, 1)}
 								BackgroundTransparency={1}
 							>
-								<Icon name={icon} size={compact ? 26 : 44} color={BRASS} />
+								<Icon name={icon} size={compact ? 28 : 46} color={BRASS} />
 								<frame
-									Position={UDim2.fromOffset(compact ? 33 : 56, compact ? 2 : 5)}
+									Position={UDim2.fromOffset(compact ? 34 : 56, compact ? 0 : 1)}
 									Size={new UDim2(1, compact ? -33 : -56, 1, 0)}
 									BackgroundTransparency={1}
 								>
-									<Amount text={text} size={compact ? 24 : 38} />
+									<Amount text={text} size={compact ? 27 : 42} />
 								</frame>
 							</frame>
 						))}
@@ -150,10 +155,7 @@ export function Car({ night }: { readonly night: Night }) {
 						<Stack gap={compact ? 3 : 6}>
 							{/* The half that stays whatever happens, and the half that does not. */}
 							<Bar share={0.5} more={0.5} height={compact ? 8 : 12} />
-							<Text
-								size="small"
-								text={`Caught tonight, you lose half: ${goodsText(atRisk(car), "no crate, and no money")}.`}
-							/>
+							<Text face="strong" text={`Caught: lose ${goodsText(atRisk(car), "nothing")}`} />
 						</Stack>
 					)}
 					{standings(night).map((each) => (

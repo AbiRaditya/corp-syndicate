@@ -9,8 +9,8 @@ import { dollars } from "shared/family/familyRules";
 import { Night } from "shared/night/night";
 import { MOST_TRICKS } from "shared/night/tricks";
 
-const LARGE = { tall: 36, letters: 18, sign: 22, gap: 9 };
-const PHONE = { tall: 28, letters: 14, sign: 16, gap: 6 };
+const LARGE = { tall: 44, letters: 24, sign: 28, gap: 9 };
+const PHONE = { tall: 32, letters: 18, sign: 21, gap: 6 };
 
 export class Cargo {
 	public readonly frame: Frame;
@@ -84,6 +84,6 @@ export class Cargo {
 }
 
 export function cargoPlace(stage: Stage, under: number): UDim2 {
-	// Beside the dial on a phone, and under the crew anywhere else.
-	return stage.small ? UDim2.fromOffset(204, 72) : UDim2.fromOffset(24, under + (isTouch() ? 60 : 50));
+	// Under the dial on a phone, and under the crew anywhere else.
+	return stage.small ? UDim2.fromOffset(8, 122) : UDim2.fromOffset(24, under + (isTouch() ? 60 : 50));
 }

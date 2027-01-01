@@ -15,7 +15,7 @@ import { Assignment, Recruit } from "shared/family/familyTypes";
 const SEATS = 2;
 
 export function crewBarHeight(compact: boolean): number {
-	return compact ? 88 : 158;
+	return compact ? 82 : 138;
 }
 
 /** What they would leave for it. */
@@ -34,8 +34,8 @@ function Seats() {
 	const { state } = view;
 	const crew = going(state);
 	const home = state.recruits.filter((each) => isHealthy(each) && each.assignment !== "field");
-	const size = compact ? 56 : 92;
-	const wide = compact ? 132 : 192;
+	const size = compact ? 60 : 104;
+	const wide = compact ? 146 : 214;
 	const tap = (each: Recruit, along: boolean) => {
 		if (along) send({ kind: "assign", id: each.id, to: "reserve" });
 		// The car is full: whoever was asked last gives up the seat.
@@ -71,7 +71,7 @@ function Seats() {
 						line={along ? SPECIALTIES[each.specialty].title : (NOW[each.assignment] ?? "Free")}
 						look={each.look}
 						person={picture(each)}
-						size={along ? size : size - (compact ? 8 : 16)}
+						size={along ? size : size - (compact ? 8 : 14)}
 						picked={along}
 						disabled={waiting}
 						onPress={() => tap(each, along)}
@@ -98,9 +98,9 @@ export function CrewBar({ aside, start, disabled, onStart }: CrewBarProps) {
 	const { compact } = useSizes();
 	const crew = going(useDesk().view.state);
 	const starter = compact ? 148 : 260;
-	const badge = compact ? 112 : 196;
+	const badge = compact ? 112 : 190;
 	const edge = compact ? 10 : 20;
-	const letters = compact ? 12 : 19;
+	const letters = compact ? 14 : 22;
 	if (aside !== undefined)
 		return (
 			<Panel>
@@ -122,12 +122,12 @@ export function CrewBar({ aside, start, disabled, onStart }: CrewBarProps) {
 				Size={UDim2.fromOffset(badge, plaqueHeight(letters))}
 				BackgroundTransparency={1}
 			>
-				<Plaque text={`Crew ${crew.size()}/${SEATS}`} size={letters} fin={compact ? 10 : 24} />
+				<Plaque text={`Crew ${crew.size()}/${SEATS}`} size={letters} fin={compact ? 8 : 18} />
 			</frame>
 			<frame
 				key="Seats"
-				Position={UDim2.fromOffset(edge + badge + (compact ? 4 : 12), compact ? 8 : 14)}
-				Size={new UDim2(1, -edge * 2 - badge - starter - (compact ? 12 : 30), 1, compact ? -16 : -28)}
+				Position={UDim2.fromOffset(edge + badge + (compact ? 4 : 12), compact ? 6 : 10)}
+				Size={new UDim2(1, -edge * 2 - badge - starter - (compact ? 12 : 30), 1, compact ? -12 : -20)}
 				BackgroundTransparency={1}
 			>
 				<Seats />

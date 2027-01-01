@@ -142,7 +142,7 @@ export class AlertButtons {
 	private place(): void {
 		const { small, size } = this.stage;
 		this.notice.place(new UDim2(0.5, 0, 0, small ? 112 : 132), math.min(size.X - 40, 560), small ? 15 : 19, !small);
-		if (small) this.caption.place(new UDim2(0.43, 0, 1, -8), 312, 16, false);
+		if (small) this.caption.place(new UDim2(0.385, 0, 1, -8), 250, 17, false);
 		// Over the line with the dial and the keys, as low as it goes without lying on them.
 		else this.caption.place(new UDim2(isTouch() ? 0.42 : 0.5, 0, 1, -114), isTouch() ? 420 : 600, 21, true);
 	}

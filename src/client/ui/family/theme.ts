@@ -36,14 +36,17 @@ export const HEADING = new Font(`${FAMILIES}JosefinSans.json`, Enum.FontWeight.B
 export const MASTHEAD = new Font(`${FAMILIES}Merriweather.json`, Enum.FontWeight.Bold);
 export const HEADLINE = new Font(`${FAMILIES}Oswald.json`, Enum.FontWeight.Bold);
 /** Gauges, ammunition, amounts and short commands. */
-export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold);
+export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Heavy);
 /** One word shouted in a fight. */
 export const SHOUT = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold, Enum.FontStyle.Italic);
 /** The brief, captions and everything to be read. */
-export const BODY = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Regular);
-export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold);
+export const BODY = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold);
+export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Bold);
 /** In somebody's own words. */
-export const SAID = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold, Enum.FontStyle.Italic);
+export const SAID = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Bold, Enum.FontStyle.Italic);
+
+/** Sign letters are painted thicker than their font is cut: this much around them, as a share of their size. */
+export const WEIGHT = 0.022;
 
 /** Words change color with what they are written on. */
 export interface Surface {
@@ -130,12 +133,12 @@ export const TOPBAR = 58;
 
 const PHONE = {
 	compact: true,
-	small: 14,
-	body: 16,
-	heading: 17,
-	title: 22,
+	small: 15,
+	body: 18,
+	heading: 19,
+	title: 24,
 	page: 21,
-	figure: 15,
+	figure: 20,
 	gap: 8,
 	pad: 12,
 	margin: 8,
@@ -146,15 +149,15 @@ const PHONE = {
 const LARGE = {
 	compact: false,
 	small: 18,
-	body: 20,
-	heading: 22,
-	title: 31,
-	page: 30,
-	figure: 19,
+	body: 22,
+	heading: 25,
+	title: 34,
+	page: 32,
+	figure: 26,
 	gap: 14,
 	pad: 20,
 	margin: 14,
-	band: 66,
+	band: 70,
 	header: 46,
 	foot: 84,
 };

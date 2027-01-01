@@ -92,7 +92,7 @@ export function FacilitiesView({ page }: { readonly page: BoardPage }) {
 					/>
 				),
 				running && lead !== undefined && works.lead === "construction" && (
-					<Button key="Job" kind="main" text="Choose a job" width="text" onPress={() => start("jobs")} />
+					<Button key="Job" kind="main" text="Out tonight" width="text" onPress={() => start("night")} />
 				),
 				!done && !running && (
 					<Button

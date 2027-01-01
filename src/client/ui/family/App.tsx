@@ -15,7 +15,6 @@ import { HistoryTab } from "client/ui/family/HistoryTab";
 import { HomeTab } from "client/ui/family/HomeTab";
 import { HouseTab } from "client/ui/family/HouseTab";
 import { InvitePrompt } from "client/ui/family/InvitePrompt";
-import { JobsTab } from "client/ui/family/JobsTab";
 import { Button, Dialog, Pair, Text } from "client/ui/family/kit";
 import { MemorialTab } from "client/ui/family/MemorialTab";
 import { NavBar } from "client/ui/family/NavBar";
@@ -94,7 +93,8 @@ const PAGES: Record<TabId, () => React.Element> = {
 	history: HistoryTab,
 	memorial: MemorialTab,
 	person: PersonTab,
-	jobs: JobsTab,
+	// Whoever picks up the phone wants to go out.
+	jobs: NightTab,
 	night: NightTab,
 	district: DistrictTab,
 	plan: PlanTab,
@@ -274,7 +274,7 @@ export function App(props: AppProps) {
 				</DeskContext.Provider>
 			)}
 			{report !== undefined && quiet && desk !== undefined && (
-				<DeskContext.Provider key="Report" value={reading("jobs", props.onReportRead)}>
+				<DeskContext.Provider key="Report" value={reading("night", props.onReportRead)}>
 					<Hall sizes={sizes}>
 						<ReportScreen report={report} />
 						{bar}

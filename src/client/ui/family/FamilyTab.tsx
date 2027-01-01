@@ -68,7 +68,7 @@ export function FamilyTab() {
 	if (fallen.size() > 0) groups.push({ title: FALLEN, people: fallen });
 	for (const [post, title] of PLATES) {
 		const people = at(post);
-		const choose = { text: "Choose", line: "who comes along", go: () => start("jobs") };
+		const choose = { text: "Choose", line: "who comes along", go: () => start("night") };
 		if (post === "field" && people.size() === 0) groups.push({ title, people, free: choose });
 		else if (people.size() > 0) groups.push({ title, people });
 	}
@@ -94,14 +94,14 @@ export function FamilyTab() {
 	const across = math.clamp(math.ceil(count / 2), 4, compact ? 6 : 8);
 	const rows = rowsOf(groups, across);
 	const plate = compact ? heading - 4 : heading;
-	const body = area.tall - tap - pad * 2 - (compact ? 10 : 36);
-	const line = compact ? 15 : 22;
+	const body = area.tall - tap - pad * 2 - (compact ? 4 : 18);
 	const least = compact ? 54 : 84;
-	const chrome = plaqueHeight(plate) + (compact ? 3 : 8);
+	// The name stands close over the faces, and what is wrong with somebody right beside their own name.
+	const chrome = plaqueHeight(plate) - (compact ? 2 : 4);
 	const size = math.clamp(
-		math.floor(body / math.max(2, rows.size())) - chrome - seatHeight(0, compact) - line,
+		math.floor(body / math.max(2, rows.size())) - chrome - seatHeight(0, compact),
 		least,
-		compact ? 86 : 134,
+		compact ? 104 : 168,
 	);
 	const cell = math.floor(wide / across);
 	return (
@@ -121,7 +121,7 @@ export function FamilyTab() {
 				AutomaticCanvasSize={Enum.AutomaticSize.Y}
 				CanvasSize={UDim2.fromOffset(0, 0)}
 			>
-				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 2 : 8)} />
+				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 0 : 4)} />
 				{rows.map((row, index) => {
 					const used = row.reduce(
 						(sum, each) => sum + each.people.size() + (each.free !== undefined ? 1 : 0),
@@ -132,7 +132,7 @@ export function FamilyTab() {
 						<frame
 							key={`Row${index}`}
 							LayoutOrder={index}
-							Size={new UDim2(1, 0, 0, chrome + seatHeight(size, compact) + line)}
+							Size={new UDim2(1, 0, 0, chrome + seatHeight(size, compact))}
 							BackgroundTransparency={1}
 						>
 							<uilistlayout
@@ -172,15 +172,18 @@ export function FamilyTab() {
 															: each.injury > 0
 																? plural(each.injury, "job")
 																: asks
-																	? "Wants a word"
+																	? "a word?"
 																	: undefined;
 													return (
 														<Seat
 															key={`Seat${each.id}`}
 															order={order}
 															width={new UDim(1 / seats, 0)}
-															name={firstName(each.name)}
-															line={told}
+															name={
+																told !== undefined
+																	? `${firstName(each.name)} · ${told}`
+																	: firstName(each.name)
+															}
 															bad={left !== undefined || each.injury > 0}
 															look={each.look}
 															person={picture(each)}
@@ -199,7 +202,6 @@ export function FamilyTab() {
 														width={new UDim(1 / seats, 0)}
 														size={size}
 														text={free.text}
-														line={free.line}
 														onPress={free.go}
 													/>
 												)}

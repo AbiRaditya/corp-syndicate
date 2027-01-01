@@ -36,9 +36,21 @@ export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1, h
 	frame.CurrentCamera = camera;
 }
 
-/** One warm lamp from the front left. */
+/** One warm lamp from the front, a little to the left and not far over their eyes. */
 export const LAMP = {
-	Ambient: Color3.fromRGB(198, 188, 180),
-	LightColor: Color3.fromRGB(255, 238, 212),
-	LightDirection: new Vector3(0.6, -0.8, 1),
+	Ambient: Color3.fromRGB(226, 216, 208),
+	LightColor: Color3.fromRGB(255, 246, 228),
+	LightDirection: new Vector3(0.35, -0.3, 1),
 };
+
+/** The same figure in nothing but light, to stand a little larger behind the real one. */
+export function glow(figure: Model, color: Color3): void {
+	for (const part of figure.GetDescendants()) {
+		if (part.IsA("BasePart")) {
+			part.Color = color;
+			part.Material = Enum.Material.SmoothPlastic;
+			if (part.IsA("MeshPart")) part.TextureID = "";
+		} else if (part.IsA("SpecialMesh")) part.TextureId = "";
+		else if (part.IsA("Decal") || part.IsA("SurfaceAppearance")) part.Destroy();
+	}
+}

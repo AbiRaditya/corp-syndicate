@@ -1,7 +1,7 @@
 /** Before the door: whose block it is going to be tonight, and who comes along. */
 
 import React from "@rbxts/react";
-import { CityMap } from "client/ui/family/CityMap";
+import { CityMap, mapWidth } from "client/ui/family/CityMap";
 import { CrewBar, crewBarHeight } from "client/ui/family/CrewBar";
 import { useDesk, useKept } from "client/ui/family/desk";
 import { useDeskArea } from "client/ui/family/Page";
@@ -14,7 +14,7 @@ import { Pin } from "shared/ui/pins";
 
 export function NightTab() {
 	const { view, night } = useDesk();
-	const { compact, narrow, gap } = useSizes();
+	const { compact, gap } = useSizes();
 	const area = useDeskArea();
 	const { state } = view;
 	const { rivals } = state;
@@ -31,7 +31,7 @@ export function NightTab() {
 	);
 	const foot = crewBarHeight(compact);
 	const between = compact ? 6 : gap;
-	const side = compact ? (narrow ? 232 : 262) : 400;
+	const side = area.wide - between - mapWidth(area.tall - foot - between);
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
 			<frame key="Rival" Size={new UDim2(0, side, 1, -foot - between)} BackgroundTransparency={1}>

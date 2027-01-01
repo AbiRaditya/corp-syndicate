@@ -1,4 +1,4 @@
-/** The header over every page: the six stations, the switches, what is in the till, and the way back to the street. */
+/** The header over every page: the five stations, the switches, what is in the till, and the way back to the street. */
 
 import React from "@rbxts/react";
 import { TabId, useDesk } from "client/ui/family/desk";
@@ -15,8 +15,7 @@ const STATIONS: ReadonlyArray<{ readonly id: TabId; readonly title: string; read
 	{ id: "home", title: "Home", inside: [] },
 	{ id: "family", title: "Family", inside: ["hire", "business", "clinic", "history", "memorial", "person"] },
 	{ id: "night", title: "Tonight", inside: ["jobs"] },
-	{ id: "district", title: "District", inside: ["plan", "defense", "gear"] },
-	{ id: "raid", title: "Raids", inside: [] },
+	{ id: "district", title: "Block", inside: ["plan", "defense", "gear", "raid"] },
 	{ id: "strip", title: "The Strip", inside: ["style", "house", "club", "offers"] },
 ];
 
@@ -31,7 +30,7 @@ interface SwitchProps {
 
 function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 	const { tap, compact } = useSizes();
-	const size = compact ? 32 : 38;
+	const size = compact ? 32 : 44;
 	const middle = { anchor: new Vector2(0.5, 0.5), position: UDim2.fromScale(0.5, 0.5) };
 	return (
 		<textbutton
@@ -70,8 +69,8 @@ function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 /** An amount in the header. It is only there to be read. */
 function Count({ text, icon, order }: { readonly text: string; readonly icon?: IconName; readonly order?: number }) {
 	const { compact, body } = useSizes();
-	const size = compact ? body : body + 5;
-	const sign = icon !== undefined ? size + 4 : 0;
+	const size = compact ? body + 1 : body + 6;
+	const sign = icon !== undefined ? size + (compact ? 5 : 9) : 0;
 	return (
 		<textlabel
 			LayoutOrder={order}
@@ -113,7 +112,7 @@ export function NavBar() {
 	// Roblox's own buttons keep their corner.
 	const left = math.max(margin, menu + 6) + fin;
 	const wide = screen.X - left - margin - fin;
-	const tall = compact ? 44 : 50;
+	const tall = compact ? 44 : 56;
 	const { cash, crates } = view.spendable;
 	return (
 		<frame Size={new UDim2(1, 0, 0, band)} BackgroundTransparency={1}>
@@ -159,9 +158,9 @@ export function NavBar() {
 							<Tab
 								key={title}
 								view={{ id, title }}
-								size={compact ? body - 3 : body}
-								side={compact ? 6 : 15}
-								tall={compact ? 30 : 36}
+								size={compact ? body - 1 : body + 3}
+								side={compact ? 9 : 19}
+								tall={compact ? 32 : 42}
 								on={place.tab === id || inside.includes(place.tab)}
 								onPress={() => start(id)}
 							/>,

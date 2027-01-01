@@ -1,7 +1,7 @@
 /** The shapes every page is built from: double rims, fins, plaques in front of half a sun, flat signs and round ticks. */
 
 import React from "@rbxts/react";
-import { BRASS, HEADING, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM, useSizes } from "client/ui/family/theme";
+import { BRASS, HEADING, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM, useSizes, WEIGHT } from "client/ui/family/theme";
 import { capitals } from "client/ui/letters";
 import { arrive } from "client/ui/motion";
 import { playTune } from "client/ui/tunes";
@@ -93,6 +93,11 @@ function boxHeight(letters: number): number {
 	return math.floor(letters * 1.62);
 }
 
+/** Put into a label with sign letters, this makes them as heavy as painted ones. */
+export function Weight({ size, color = IVORY }: { readonly size: number; readonly color?: Color3 }) {
+	return <uistroke Color={color} Thickness={size * WEIGHT} LineJoinMode={Enum.LineJoinMode.Miter} />;
+}
+
 /** How tall the line of a plaque is, sun and all, for whoever places one. */
 export function plaqueHeight(letters: number): number {
 	return math.ceil(boxHeight(letters) * SUN) + 3;
@@ -146,7 +151,8 @@ export function Plaque({ text, size, order, sun = true, width = new UDim(1, 0), 
 						PaddingTop={new UDim(0, math.floor(tall * 0.16))}
 					/>
 					<uicorner CornerRadius={new UDim(0, 8)} />
-					<uistroke Color={IVORY} Thickness={1.5} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+					<uistroke Color={IVORY} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+					<Weight size={tall} />
 				</textlabel>
 				<Fins key="Right" side="right" long={fin ?? (compact ? 22 : 40)} order={3} />
 			</frame>
@@ -237,6 +243,9 @@ function Shape({ piece, unit, color, behind }: ShapeProps) {
 	);
 }
 
+/** The painted crate has too many boards to be read smaller than this. */
+export const PLAIN_UNDER = 40;
+
 /** A flat sign: painted once there is a sheet, and drawn from a few shapes until then. */
 export function Icon({ name, size, color = IVORY, behind = PETROL, order, position, anchor }: IconProps) {
 	const index = ICONS.indexOf(name as IconName);
@@ -249,7 +258,7 @@ export function Icon({ name, size, color = IVORY, behind = PETROL, order, positi
 			Size={UDim2.fromOffset(size, size)}
 			BackgroundTransparency={1}
 		>
-			{SHEETS.icons !== "" && index >= 0 ? (
+			{SHEETS.icons !== "" && index >= 0 && !(name === "crate" && size < PLAIN_UNDER) ? (
 				<imagelabel
 					key="Painted"
 					Size={UDim2.fromScale(1, 1)}

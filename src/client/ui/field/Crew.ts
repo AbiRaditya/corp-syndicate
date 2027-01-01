@@ -28,8 +28,8 @@ export interface Known {
 }
 
 /** The capsule, its window, the letters and the room between two of them. */
-const LARGE = { wide: 330, tall: 52, window: 58, name: 19, line: 15, gap: 14 };
-const PHONE = { wide: 146, tall: 50, window: 50, name: 15, line: 12, gap: 8 };
+const LARGE = { wide: 356, tall: 60, window: 72, name: 23, line: 18, gap: 10 };
+const PHONE = { wide: 156, tall: 54, window: 54, name: 17, line: 14, gap: 6 };
 const GREY = Color3.fromRGB(120, 130, 130);
 const WHITE = new Color3(1, 1, 1);
 
@@ -147,20 +147,20 @@ class Card {
 		key.Visible = keyed;
 		key.TextSize = 14;
 		key.Size = UDim2.fromOffset(0, 20);
-		key.Position = UDim2.fromOffset(left, 6);
+		key.Position = UDim2.fromOffset(left, 8);
 		const beside = keyed ? 28 : 0;
 		const meter = small ? 0 : 92;
-		name.Position = UDim2.fromOffset(left + beside, small ? 6 : 8);
+		name.Position = UDim2.fromOffset(left + beside, small ? 5 : 9);
 		name.Size = UDim2.fromOffset(room - beside - (meter > 0 ? meter + 6 : 0), size.name);
 		this.usual = size.name;
 		this.fit();
 		line.TextSize = size.line;
-		line.Position = UDim2.fromOffset(left, small ? 20 : 29);
+		line.Position = UDim2.fromOffset(left, small ? 21 : 33);
 		line.Size = UDim2.fromOffset(room, size.line + 3);
 		health.frame.Position = small
 			? UDim2.fromOffset(left, size.tall - 14)
-			: UDim2.fromOffset(left + room - meter, 11);
-		health.frame.Size = UDim2.fromOffset(small ? room : meter, small ? 7 : 11);
+			: UDim2.fromOffset(left + room - meter, 13);
+		health.frame.Size = UDim2.fromOffset(small ? room : meter, small ? 9 : 13);
 		this.wing.Visible = !small;
 		weapon.Position = UDim2.fromOffset(size.window, 0);
 		weapon.Size = UDim2.fromOffset(size.wide - size.window, math.max(44, size.window));

@@ -105,7 +105,7 @@ export class FamilyController {
 		this.gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
 		this.gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 		bind({ name: "FamilyMenu", key: Enum.KeyCode.B, button: hud.room }, () => this.toggle({ tab: "home" }));
-		bind({ name: "RaidMenu", key: Enum.KeyCode.T }, () => this.toggle({ tab: "raid" }));
+		bind({ name: "NightMenu", key: Enum.KeyCode.T }, () => this.toggle({ tab: "night" }));
 
 		const render = () => this.render();
 		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(render);

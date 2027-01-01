@@ -30,7 +30,7 @@ export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 	const size = compact ? heading : heading + 4;
 	const edge = compact ? 12 : 22;
 	const top = plaqueHeight(size) + (compact ? 4 : 14);
-	const facts = compact ? 42 : 74;
+	const facts = compact ? 50 : 96;
 	return (
 		<Panel opens={true}>
 			<frame
@@ -68,11 +68,7 @@ export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 			>
 				<Scroll keep={`rival ${rival}`} gap={compact ? 6 : 10}>
 					{lock !== undefined && <Text text={`${lock}.`} face="strong" tone="bad" />}
-					<Quote text={text} size={compact ? "small" : "body"} />
-					<Text
-						size="small"
-						text="A few stops on the way, then their door. Go home whenever you like, and keep what is in the car."
-					/>
+					<Quote text={text} />
 					{record !== undefined && (
 						<Text
 							face="strong"
@@ -84,7 +80,7 @@ export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 							}
 						/>
 					)}
-					{!first && <Kicker text="Somebody else's night" />}
+					{!first && <Kicker text="Or tonight" />}
 					{!first &&
 						RIVAL_IDS.filter((id) => id !== rival).map((id) => {
 							const closed = rivalLock(records, id);
@@ -114,16 +110,16 @@ export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 					</Stack>
 					{!first && (
 						<Stack gap={compact ? 4 : 7}>
-							<Kicker text="What would help, if you find it on the way" />
+							<Kicker text="Would help" />
 							{TRICK_IDS.filter((id) => soft[id] !== undefined).map((id) => (
-								<frame key={id} Size={new UDim2(1, 0, 0, compact ? 20 : 26)} BackgroundTransparency={1}>
-									<Icon name={TRICK_SIGNS[id]} size={compact ? 16 : 22} color={BRASS} />
+								<frame key={id} Size={new UDim2(1, 0, 0, compact ? 24 : 32)} BackgroundTransparency={1}>
+									<Icon name={TRICK_SIGNS[id]} size={compact ? 20 : 28} color={BRASS} />
 									<frame
 										Position={UDim2.fromOffset(compact ? 24 : 32, 0)}
 										Size={new UDim2(1, compact ? -24 : -32, 1, 0)}
 										BackgroundTransparency={1}
 									>
-										<Text text={TRICKS[id].title} size="small" cut={true} />
+										<Text text={TRICKS[id].title} face="strong" cut={true} />
 									</frame>
 								</frame>
 							))}

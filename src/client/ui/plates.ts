@@ -3,7 +3,20 @@
  * windows and keys. Nothing here uses React, because it changes many times a second. The menus draw the same in kit.tsx.
  */
 
-import { BODY, BRASS, EMBER, GAUGE, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM } from "client/ui/family/theme";
+import {
+	BODY,
+	BRASS,
+	EMBER,
+	GAUGE,
+	HEADING,
+	IGNITION,
+	INSET,
+	IVORY,
+	NIGHT,
+	PETROL,
+	RIM,
+	WEIGHT,
+} from "client/ui/family/theme";
 import { LAMP } from "client/ui/likeness";
 import { move, SINK } from "client/ui/motion";
 import { AnyIcon, cellOf, DRAWN, IconName, ICONS, ICON_GRID, SHEETS } from "client/ui/pictures";
@@ -117,6 +130,13 @@ export function words(parent: Instance, name: string, size: number, font = BODY,
 	label.TextSize = size;
 	label.TextColor3 = color;
 	label.TextXAlignment = Enum.TextXAlignment.Left;
+	if (font === HEADING) {
+		const weight = new Instance("UIStroke");
+		weight.Color = color;
+		weight.Thickness = size * WEIGHT;
+		weight.LineJoinMode = Enum.LineJoinMode.Miter;
+		weight.Parent = label;
+	}
 	label.Parent = parent;
 	return label;
 }
@@ -138,7 +158,8 @@ export function showIcon(holder: Frame, name: AnyIcon, color = IVORY, behind = P
 	holder.SetAttribute("Sign", name);
 	holder.ClearAllChildren();
 	const index = ICONS.indexOf(name as IconName);
-	if (SHEETS.icons !== "" && index >= 0) {
+	// The painted crate has too many boards for the size it has in the field.
+	if (SHEETS.icons !== "" && index >= 0 && name !== "crate") {
 		const { offset, size } = cellOf(index, ICON_GRID);
 		const painted = new Instance("ImageLabel");
 		painted.BackgroundTransparency = 1;
@@ -186,7 +207,7 @@ export function window(parent: Instance, name: string, size: number): { frame: V
 	const frame = new Instance("ViewportFrame");
 	frame.Name = name;
 	frame.Size = UDim2.fromOffset(size, size);
-	frame.BackgroundColor3 = Color3.fromRGB(38, 104, 108);
+	frame.BackgroundColor3 = Color3.fromRGB(52, 128, 128);
 	frame.BorderSizePixel = 0;
 	for (const [property, value] of pairs(LAMP)) frame[property as "Ambient"] = value as Color3;
 	round(frame, CAPSULE);

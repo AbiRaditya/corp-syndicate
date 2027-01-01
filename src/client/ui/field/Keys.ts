@@ -21,14 +21,14 @@ const CLICK = UserInputType.MouseButton1;
 const OTHER = UserInputType.MouseButton2;
 const ORDERS: Hint = ["1 / 2", "Orders", KeyCode.One, KeyCode.Two];
 const RUN: Hint = ["Shift", "Run", KeyCode.LeftShift];
-const RAIDS: Hint = ["T", "Raids", KeyCode.T];
+const RAIDS: Hint = ["T", "Tonight", KeyCode.T];
 const STRIKE: Hint = ["LMB", "Strike", CLICK];
 const STEP: Hint = ["F", "Step", KeyCode.F];
 const HAND: Hint = ["Space", "Handbrake", KeyCode.Space];
 const STEER: Hint = ["A D", "Steer", KeyCode.A, KeyCode.D];
 const HINTS: Record<Setting | "gun" | "order", ReadonlyArray<Hint>> = {
 	fight: [STRIKE, ["RMB", "Guard", OTHER], STEP, RUN, ORDERS],
-	sneak: [["Z", "Toss", KeyCode.Z], ["Shift", "Run, and be heard", KeyCode.LeftShift], STRIKE, ORDERS],
+	sneak: [["Z", "Toss", KeyCode.Z], ["Shift", "Run", KeyCode.LeftShift], STRIKE, ORDERS],
 	gun: [
 		["LMB", "Fire", CLICK],
 		["RMB", "Aim", OTHER],
@@ -62,7 +62,7 @@ const KNOWN_AFTER = 3;
 const SHOWN_SECONDS = 14;
 const SHOWN_TIMES = 3;
 const PATIENCE = 45;
-const SIZE = 15;
+const SIZE = 18;
 
 export class Keys {
 	public readonly frame: Frame;
@@ -78,7 +78,7 @@ export class Keys {
 		this.frame = capsule(stage.frame, "Keys", false, 20);
 		this.frame.AnchorPoint = new Vector2(1, 1);
 		this.frame.AutomaticSize = Enum.AutomaticSize.X;
-		this.frame.Size = UDim2.fromOffset(0, 42);
+		this.frame.Size = UDim2.fromOffset(0, 48);
 		this.frame.Visible = false;
 		const inside = new Instance("UIPadding");
 		inside.PaddingLeft = new UDim(0, 14);

@@ -9,7 +9,7 @@ import { IconName } from "client/ui/pictures";
 import { Figure } from "shared/raid/raidText";
 
 /** How many scraps stick out along the long and the short edges. */
-const SCRAPS = { across: 26, down: 20 };
+const SCRAPS = { across: 30, down: 22 };
 
 /** Nobody cuts with scissors: small corners of the same paper along every edge, each of another size. */
 const Torn = React.memo(() => {
@@ -21,23 +21,23 @@ const Torn = React.memo(() => {
 				AnchorPoint={new Vector2(0.5, 0.5)}
 				Position={UDim2.fromScale(x, y)}
 				Size={UDim2.fromOffset(size, size)}
-				Rotation={45 + ((size * 37) % 50) - 25}
+				Rotation={(size * 37) % 90}
 				BackgroundColor3={NEWSPRINT}
 				BorderSizePixel={0}
 			/>,
 		);
-	// Always the same sheet: a new one every time would flicker.
-	const sizes = new Random(7);
-	for (let index = 0; index <= SCRAPS.across; index++) {
-		const x = index / SCRAPS.across;
-		add(`Top${index}`, x, 0, sizes.NextInteger(5, 15));
-		add(`Bottom${index}`, x, 1, sizes.NextInteger(6, 19));
-	}
-	for (let index = 1; index < SCRAPS.down; index++) {
-		const y = index / SCRAPS.down;
-		add(`Left${index}`, 0, y, sizes.NextInteger(5, 14));
-		add(`Right${index}`, 1, y, sizes.NextInteger(5, 16));
-	}
+	// Always the same sheet: a new one every time would flicker. Where it tore deep, the next scrap is a long one.
+	const dice = new Random(11);
+	const along = (count: number, place: (at: number, size: number, index: number) => void) => {
+		for (let index = 0; index <= count; index++) {
+			const at = math.clamp((index + dice.NextNumber(-0.4, 0.4)) / count, 0, 1);
+			place(at, dice.NextInteger(1, 5) === 1 ? dice.NextInteger(16, 24) : dice.NextInteger(3, 11), index);
+		}
+	};
+	along(SCRAPS.across, (at, size, index) => add(`Top${index}`, at, 0, size));
+	along(SCRAPS.across, (at, size, index) => add(`Bottom${index}`, at, 1, size));
+	along(SCRAPS.down, (at, size, index) => add(`Left${index}`, 0, at, size));
+	along(SCRAPS.down, (at, size, index) => add(`Right${index}`, 1, at, size));
 	return <React.Fragment>{scraps}</React.Fragment>;
 });
 

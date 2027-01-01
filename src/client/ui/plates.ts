@@ -158,8 +158,7 @@ export function showIcon(holder: Frame, name: AnyIcon, color = IVORY, behind = P
 	holder.SetAttribute("Sign", name);
 	holder.ClearAllChildren();
 	const index = ICONS.indexOf(name as IconName);
-	// The painted crate has too many boards for the size it has in the field.
-	if (SHEETS.icons !== "" && index >= 0 && name !== "crate") {
+	if (SHEETS.icons !== "" && index >= 0) {
 		const { offset, size } = cellOf(index, ICON_GRID);
 		const painted = new Instance("ImageLabel");
 		painted.BackgroundTransparency = 1;

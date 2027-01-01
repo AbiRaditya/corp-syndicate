@@ -243,9 +243,6 @@ function Shape({ piece, unit, color, behind }: ShapeProps) {
 	);
 }
 
-/** The painted crate has too many boards to be read smaller than this. */
-export const PLAIN_UNDER = 40;
-
 /** A flat sign: painted once there is a sheet, and drawn from a few shapes until then. */
 export function Icon({ name, size, color = IVORY, behind = PETROL, order, position, anchor }: IconProps) {
 	const index = ICONS.indexOf(name as IconName);
@@ -258,7 +255,7 @@ export function Icon({ name, size, color = IVORY, behind = PETROL, order, positi
 			Size={UDim2.fromOffset(size, size)}
 			BackgroundTransparency={1}
 		>
-			{SHEETS.icons !== "" && index >= 0 && !(name === "crate" && size < PLAIN_UNDER) ? (
+			{SHEETS.icons !== "" && index >= 0 ? (
 				<imagelabel
 					key="Painted"
 					Size={UDim2.fromScale(1, 1)}

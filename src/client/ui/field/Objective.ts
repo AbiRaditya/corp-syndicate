@@ -94,6 +94,8 @@ export class Objective {
 		const size = small ? 17 : short ? (this.title.Text.size() > LONG ? 21 : 27) : 21;
 		this.title.FontFace = short ? HEADING : STRONG;
 		this.title.TextSize = size;
+		const weight = this.title.FindFirstChildOfClass("UIStroke");
+		if (weight !== undefined) weight.Enabled = short;
 		this.under.TextSize = small ? 15 : 18;
 		this.under.FontFace = small ? BODY : STRONG;
 		const room = most - PAD.x * 2;

@@ -110,6 +110,13 @@ function Press({ order }: Placed) {
 	);
 }
 
+/** As large as it can be without pushing the picture off the page. */
+function headlineSize(text: string, compact: boolean): number {
+	const length = text.size();
+	if (compact) return length > 34 ? 25 : length > 22 ? 30 : 36;
+	return length > 34 ? 56 : length > 22 ? 70 : 88;
+}
+
 /** What the town reads next morning. */
 function Ledger({ report }: ReportProps) {
 	const { compact } = useSizes();
@@ -124,7 +131,7 @@ function Ledger({ report }: ReportProps) {
 		<Cutting gap={compact ? 5 : 10} keep="ledger" whole={true} turned={compact ? -2 : -4}>
 			<Text key="Name" text="The Ironvale Ledger" face="masthead" size={compact ? 18 : 36} center={true} />
 			<frame key="Under" Size={new UDim2(1, 0, 0, 3)} BackgroundColor3={PRINT.text} BorderSizePixel={0} />
-			<Text key="Headline" text={headline} face="headline" size={compact ? 34 : 84} />
+			<Text key="Headline" text={headline} face="headline" size={headlineSize(headline, compact)} />
 			<Press key="Picture" />
 		</Cutting>
 	);
@@ -386,13 +393,13 @@ export function ReportScreen({ report }: ReportProps) {
 						Size={new UDim2(1, -edge * 2, 0, tall)}
 						BackgroundTransparency={1}
 					>
-						<frame key="Home" Size={new UDim2(0.42, -gap, 1, 0)} BackgroundTransparency={1}>
-							<Button text={compact ? "Hall" : "To the hall"} tall={tall} onPress={close} />
+						<frame key="Home" Size={new UDim2(0.32, -gap, 1, 0)} BackgroundTransparency={1}>
+							<Button text="Hall" tall={tall} onPress={close} />
 						</frame>
 						<frame
 							key="Next"
-							Position={UDim2.fromScale(0.42, 0)}
-							Size={UDim2.fromScale(0.58, 1)}
+							Position={UDim2.fromScale(0.32, 0)}
+							Size={UDim2.fromScale(0.68, 1)}
 							BackgroundTransparency={1}
 						>
 							<Button

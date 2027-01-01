@@ -13,6 +13,7 @@ import { Car, carWidth } from "client/ui/night/Car";
 import { NightFrame } from "client/ui/night/Frame";
 import { DANGER_SIGNS } from "client/ui/night/signs";
 import { AnyIcon, cellOf, LANDMARK_GRID, SHEETS } from "client/ui/pictures";
+import { capitals, signWidth } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
 import { Night, Offer } from "shared/night/night";
 import { NightRequest } from "shared/night/requests";
@@ -32,22 +33,17 @@ interface Way {
 	readonly id: string;
 	readonly title: string;
 	readonly place: Landmark;
-	/** Which of two ways into the same place. */
-	readonly where?: string;
 	readonly pays: string;
 	readonly lines: ReadonlyArray<Line>;
 	readonly request: NightRequest;
 }
 
-function wayTo({ stop, dangers, take }: Offer, index: number, offers: ReadonlyArray<Offer>): Way {
+function wayTo({ stop, dangers, take }: Offer, index: number): Way {
 	const { title, place } = STOPS[stop];
-	// The same place twice: the calmer way in always comes first.
-	const twice = offers.size() > 1 && offers.every((each) => each.stop === stop);
 	return {
 		id: `offer ${index}`,
 		title,
 		place,
-		where: twice ? (index === 0 ? "The quieter way" : "The rougher way") : undefined,
 		pays: goodsText(take),
 		lines:
 			dangers.size() > 0
@@ -74,19 +70,23 @@ function wayToRaid({ rival }: Night): Way {
 
 interface CardProps extends Placed {
 	readonly way: Way;
+	readonly wide: number;
 	readonly picked: boolean;
 	readonly onPress: () => void;
 }
 
 /** A place, what it pays and what is wrong with it tonight. */
-function WayCard({ way, picked, onPress, order }: CardProps) {
+function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 	const { compact, body, heading } = useSizes();
-	const { title, place, pays, where, lines } = way;
+	const { title, place, pays, lines } = way;
 	const cell = cellOf(LANDMARKS.indexOf(place), LANDMARK_GRID);
-	const art = compact ? 62 : 118;
-	const edge = compact ? 10 : 18;
+	const art = compact ? 62 : 104;
+	const edge = compact ? 10 : 16;
 	const sign = compact ? 19 : 27;
 	const left = edge + art + (compact ? 6 : 12);
+	// The whole name of a place, if need be a little smaller, and clear of the tick.
+	const fits = ((wide - left - edge - (compact ? 20 : 30)) / signWidth(capitals(title), 100)) * 100;
+	const letters = math.min(compact ? 17 : heading, math.floor(fits));
 	const ground = picked ? ENAMEL : PETROL;
 	return (
 		<textbutton
@@ -125,11 +125,10 @@ function WayCard({ way, picked, onPress, order }: CardProps) {
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
-				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 2 : 5)} />
+				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 1 : 4)} />
 				{inOrder([
-					<Text key="Title" text={title} face="heading" size={compact ? 16 : heading - 2} cut={true} />,
+					<Text key="Title" text={title} face="heading" size={letters} />,
 					<Amount key="Pays" text={pays} size={compact ? 18 : 27} tone="accent" />,
-					where !== undefined && !compact && <Text key="Where" text={where} face="said" tone="faded" />,
 					<frame
 						key="Dangers"
 						Size={UDim2.fromScale(1, 0)}
@@ -160,7 +159,7 @@ function WayCard({ way, picked, onPress, order }: CardProps) {
 									FontFace={STRONG}
 									Text={name}
 									TextColor3={IVORY}
-									TextSize={compact ? body - 3 : body - 1}
+									TextSize={compact ? body - 3 : body - 2}
 								/>
 							</frame>
 						))}
@@ -172,7 +171,7 @@ function WayCard({ way, picked, onPress, order }: CardProps) {
 }
 
 /** The least room a card needs beside the city. */
-const CARDS = 400;
+const CARDS = 450;
 
 interface CrossroadsProps {
 	readonly night: Night;
@@ -232,7 +231,12 @@ export function Crossroads({ night, onAsk }: CrossroadsProps) {
 				/>
 				{ways.map((each, index) => (
 					<frame key={each.id} LayoutOrder={index} Size={new UDim2(1, 0, 0, tall)} BackgroundTransparency={1}>
-						<WayCard way={each} picked={each === way} onPress={() => pick(each.id)} />
+						<WayCard
+							way={each}
+							wide={area.wide - left}
+							picked={each === way}
+							onPress={() => pick(each.id)}
+						/>
 					</frame>
 				))}
 			</frame>

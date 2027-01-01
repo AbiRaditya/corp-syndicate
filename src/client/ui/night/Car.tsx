@@ -2,16 +2,16 @@
 
 import React from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Icon, Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
+import { Icon, Panel, Plaque, plaqueHeight, Rim } from "client/ui/family/enamel";
 import { Bar } from "client/ui/family/facts";
-import { Amount, Kicker, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Amount, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
 import { Face, picture } from "client/ui/family/portrait";
-import { BRASS, GAUGE, IVORY, useSizes } from "client/ui/family/theme";
+import { BRASS, DIM, ENAMEL, GAUGE, IVORY, NIGHT, useSizes } from "client/ui/family/theme";
 import { TRICK_SIGNS } from "client/ui/night/signs";
 import { money } from "client/world";
 import { firstName } from "shared/family/familyText";
 import { Night } from "shared/night/night";
-import { MOST_TRICKS, TRICKS } from "shared/night/tricks";
+import { MOST_TRICKS, TrickId } from "shared/night/tricks";
 import { atRisk, goodsText, Shape, Standing, standings } from "shared/ui/nightText";
 
 const Players = game.GetService("Players");
@@ -30,7 +30,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 	const { compact, body, small } = useSizes();
 	const { id, shape, health } = standing;
 	const recruit = state.recruits.find((each) => each.id === id);
-	const size = compact ? 44 : 78;
+	const size = compact ? 42 : 60;
 	const name = id === 0 ? "You" : recruit !== undefined ? firstName(recruit.name) : "Somebody";
 	const gone = shape === "lost";
 	return (
@@ -53,7 +53,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 				<textlabel
 					key="Name"
 					Size={new UDim2(1, 0, 0, body + 4)}
-					Position={UDim2.fromOffset(0, compact ? 1 : 11)}
+					Position={UDim2.fromOffset(0, compact ? 0 : 3)}
 					BackgroundTransparency={1}
 					FontFace={GAUGE}
 					Text={shape === "fine" || shape === "hurt" ? `${name}  ${math.floor(health * 100 + 0.5)} HP` : name}
@@ -64,7 +64,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 				<frame
 					key="Shape"
 					AnchorPoint={new Vector2(0, 1)}
-					Position={new UDim2(0, 0, 1, compact ? -1 : -11)}
+					Position={new UDim2(0, 0, 1, compact ? 0 : -3)}
 					Size={new UDim2(1, 0, 0, small + 4)}
 					BackgroundTransparency={1}
 				>
@@ -75,26 +75,39 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 	);
 }
 
-/** Everything found on the way, and the empty places for more. */
+/** Three places for three tricks. An empty one is as easy to see as a full one. */
 export function Boot({ night, order }: { readonly night: Night } & Placed) {
 	const { compact } = useSizes();
-	const size = compact ? 22 : 32;
+	const size = compact ? 34 : 50;
+	const places = new Array<number>();
+	for (let place = 0; place < MOST_TRICKS; place++) places.push(place);
 	return (
-		<Stack order={order} gap={compact ? 3 : 7}>
-			<Kicker text={`In the boot ${night.tricks.size()}/${MOST_TRICKS}`} />
-			{night.tricks.map((id) => (
-				<frame key={id} Size={new UDim2(1, 0, 0, size)} BackgroundTransparency={1}>
-					<Icon name={TRICK_SIGNS[id]} size={size} color={BRASS} />
+		<frame LayoutOrder={order} Size={new UDim2(1, 0, 0, size + 4)} BackgroundTransparency={1}>
+			{places.map((place) => {
+				const trick = night.tricks[place] as TrickId | undefined;
+				return (
 					<frame
-						Position={UDim2.fromOffset(size + 10, 0)}
-						Size={new UDim2(1, -size - 10, 1, 0)}
-						BackgroundTransparency={1}
+						key={`Place${place}`}
+						Position={UDim2.fromOffset(2 + place * (size + (compact ? 9 : 14)), 2)}
+						Size={UDim2.fromOffset(size, size)}
+						BackgroundColor3={trick !== undefined ? ENAMEL : NIGHT}
+						BorderSizePixel={0}
 					>
-						<Text text={TRICKS[id].title} face="strong" cut={true} />
+						<Rim color={trick !== undefined ? BRASS : DIM} thick={trick !== undefined ? 2 : 1} />
+						{trick !== undefined && (
+							<Icon
+								name={TRICK_SIGNS[trick]}
+								size={math.floor(size * 0.62)}
+								color={BRASS}
+								behind={ENAMEL}
+								anchor={new Vector2(0.5, 0.5)}
+								position={UDim2.fromScale(0.5, 0.5)}
+							/>
+						)}
 					</frame>
-				</frame>
-			))}
-		</Stack>
+				);
+			})}
+		</frame>
 	);
 }
 
@@ -109,7 +122,7 @@ export function Car({ night }: { readonly night: Night }) {
 	const { car } = night;
 	const empty = car.cash === 0 && car.crates === 0;
 	const edge = pad + (compact ? -2 : 4);
-	const top = plaqueHeight(heading) + (compact ? 6 : 18);
+	const top = plaqueHeight(heading) + (compact ? 6 : 14);
 	return (
 		<Panel opens={true}>
 			<frame
@@ -126,7 +139,7 @@ export function Car({ night }: { readonly night: Night }) {
 				Size={new UDim2(1, -edge - 8, 1, -top - edge + 2)}
 				BackgroundTransparency={1}
 			>
-				<Scroll keep="car" gap={compact ? 6 : 12}>
+				<Scroll keep="car" gap={compact ? 5 : 9}>
 					<frame Size={new UDim2(1, 0, 0, compact ? 30 : 52)} BackgroundTransparency={1}>
 						{(
 							[

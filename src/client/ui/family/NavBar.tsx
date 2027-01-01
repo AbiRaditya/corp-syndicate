@@ -70,7 +70,7 @@ function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 function Count({ text, icon, order }: { readonly text: string; readonly icon?: IconName; readonly order?: number }) {
 	const { compact, body } = useSizes();
 	const size = compact ? body + 1 : body + 6;
-	const sign = icon !== undefined ? size + (compact ? 5 : 9) : 0;
+	const sign = icon !== undefined ? size + (compact ? 11 : 16) : 0;
 	return (
 		<textlabel
 			LayoutOrder={order}
@@ -83,7 +83,7 @@ function Count({ text, icon, order }: { readonly text: string; readonly icon?: I
 			TextSize={size}
 		>
 			<uipadding
-				PaddingLeft={new UDim(0, (compact ? 5 : 14) + sign + (sign > 0 ? 4 : 0))}
+				PaddingLeft={new UDim(0, (compact ? 4 : 12) + sign + (sign > 0 ? 4 : 0))}
 				PaddingRight={new UDim(0, compact ? 5 : 14)}
 			/>
 			{icon !== undefined && (

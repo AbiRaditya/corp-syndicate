@@ -19,6 +19,8 @@ const HOME: Landmark = "pool hall";
 /** From one dot to the next, as a share of the picture, and the most there ever are. */
 const APART = 0.021;
 const MOST_DOTS = 96;
+/** A city smaller than this only has room for the name of the picked place. */
+const FITS_NAMES = 560;
 /** Names closer together than this would lie on each other. */
 const CROWDED = { x: 0.24, y: 0.085 };
 /** How far a roof is over the middle of its picture, and what is left under the lowest street, as shares of the city. */
@@ -457,7 +459,7 @@ interface CityMapProps {
 const GLIDES = new TweenInfo(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out);
 
 export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
-	const { compact, zoom } = useSizes();
+	const { zoom } = useSizes();
 	const scroller = React.useRef<ScrollingFrame>();
 	const [room, setRoom] = React.useState(Vector2.zero);
 	const chosen = pins.find((each) => each.id === picked);
@@ -483,7 +485,8 @@ export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
 	for (const pin of [...shown].sort((a, b) => first(a) < first(b))) {
 		const here = curbOf(pin.place);
 		const free = !named.some((other) => near(here, curbOf(other.place)));
-		if (pin.id === picked || (free && !(compact && named.size() > 2))) named.push(pin);
+		// On a small map even two names are one too many.
+		if (pin.id === picked || (free && side > FITS_NAMES)) named.push(pin);
 	}
 	return (
 		<frame

@@ -10,7 +10,7 @@ const Workspace = game.GetService("Workspace");
 
 const TALL = 42;
 /** Whoever is being faced stays in sight: nothing comes closer to the middle than this. */
-const CLEAR = { x: 96, top: 0.34, bottom: 0.76 };
+const CLEAR = { x: 96, top: 0.34, bottom: 0.68 };
 const SIDE = 0.14;
 /** Without anything to point at, it stands beside the Boss. */
 const BESIDE = new Vector2(0.5, 0.64);

@@ -9,8 +9,8 @@ import { dollars } from "shared/family/familyRules";
 import { Night } from "shared/night/night";
 import { MOST_TRICKS } from "shared/night/tricks";
 
-const LARGE = { tall: 44, letters: 24, sign: 28, gap: 9 };
-const PHONE = { tall: 32, letters: 18, sign: 21, gap: 6 };
+const LARGE = { tall: 50, letters: 25, sign: 36, gap: 9 };
+const PHONE = { tall: 36, letters: 18, sign: 26, gap: 6 };
 
 export class Cargo {
 	public readonly frame: Frame;

@@ -458,7 +458,7 @@ export function Button({
 			? new UDim(0, signWidth(said, size) + sides * 2)
 			: new UDim(1, 0);
 	const drop = math.floor(size * 0.17);
-	const inset = compact || words ? 8 : 20;
+	const inset = compact || words ? 8 : 13;
 	const button = (
 		<textbutton
 			key="Button"

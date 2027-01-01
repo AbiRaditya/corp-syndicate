@@ -1648,11 +1648,13 @@ export class CrewService {
 			member.movedAt = now;
 		}
 		const stuck = now - member.movedAt > body.stats.rerouteSeconds;
-		const boost = leader !== undefined ? rallyOf(leader.stats.leadership) : 0;
 		const { rest } = member;
 		const quiet = this.quiet.has(body.setup.owner);
+		// Nobody is rallied on tiptoe: every rival would hear it.
+		const rallied = quiet ? undefined : leader;
+		const boost = rallied !== undefined ? rallyOf(rallied.stats.leadership) : 0;
 		const hurries = quiet ? this.bossRuns(body) : gap > 14;
-		const running = rest === undefined && (hurries || leader !== undefined);
+		const running = rest === undefined && (hurries || rallied !== undefined);
 		body.hurrying = running && humanoid.AutoRotate;
 		const usual = running ? body.stats.sprint : quiet ? WALK_SPEED : WALK_SPEED + 2;
 		const strolls = rest !== undefined ? rest.pace : usual;

@@ -72,7 +72,7 @@ p.wall("OfficeNorth", "x", -50, [-84, -58], 11);
 p.wall("OfficeWest", "z", -84, [-48, -32], 11);
 p.wall("OfficeEast", "z", -60, [-48, -32], 11, [{ from: -46, to: -40, height: 9 }]);
 p.box("OfficeRoof", "roof", [-84, -58], [-50, -32], [11, 12]);
-p.box("Counter", "garage", [-75, -72], [-46, -36], [0, 3.4]);
+p.box("Counter", "garage", [-75, -72], [-43.5, -37], [0, 3.4]);
 
 p.wall("ShopSouth", "x", -106, [-52, -12], FENCE);
 p.wall("ShopWest", "z", -52, [-142.5, -106], FENCE, [{ from: -128, to: -112, height: SHUTTER_TOP }]);

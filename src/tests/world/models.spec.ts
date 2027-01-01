@@ -22,8 +22,7 @@ describe("Models", () => {
 		for (const [id] of pairs(MODELS)) known.add(id);
 		for (const pieces of [CITY_DRESSING, DISTRICT_DRESSING, FACTORY_DRESSING, LOOKOUT_DRESSING]) {
 			for (const { name, model, unless } of pieces) {
-				for (const id of [model, unless])
-					if (id !== undefined && !known.has(id)) throw `${name}: ${id}`;
+				for (const id of [model, unless]) if (id !== undefined && !known.has(id)) throw `${name}: ${id}`;
 			}
 		}
 		expect(true).toBe(true);

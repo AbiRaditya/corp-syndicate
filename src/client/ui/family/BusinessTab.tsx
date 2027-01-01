@@ -3,7 +3,7 @@
 import React from "@rbxts/react";
 import { TabId, useDesk, useKept } from "client/ui/family/desk";
 import { familyViews } from "client/ui/family/familyViews";
-import { Beside, Button, Heading, Kicker, Note, Rule, Text } from "client/ui/family/kit";
+import { Beside, Button, Heading, Kicker, Line, Note, Rule, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { NowAndThen, Row } from "client/ui/family/paper";
 import { Pick } from "client/ui/family/Pick";
@@ -31,11 +31,12 @@ function applicantsFor(state: FamilyState, shop: Shop): Array<Recruit> {
 		.sort((a, b) => rateOf(a) > rateOf(b));
 }
 
-function Investments({ manager }: { readonly manager: Recruit }) {
+function Investments({ manager, choice }: { readonly manager: Recruit; readonly choice: React.Element | false }) {
 	const { compact } = useSizes();
 	const size = compact ? 48 : 76;
 	return (
 		<Side keep="ledger">
+			{choice}
 			<Beside
 				sideWidth={size}
 				side={<Face name={manager.name} look={manager.look} person={picture(manager)} size={size} />}
@@ -128,6 +129,8 @@ export function BusinessTab() {
 			}}
 		/>
 	));
+	// In the page itself: down between the other pages there is no room for them.
+	const choice = !compact && <Line key="Shops">{shops}</Line>;
 	return (
 		<Page
 			kicker={`Businesses / ${shop}`}
@@ -135,7 +138,6 @@ export function BusinessTab() {
 			views={familyViews(state)}
 			view="business"
 			onView={(id) => start(id as TabId)}
-			left={compact ? false : shops}
 			why={why}
 			caution={
 				manager !== undefined && !hiring && tier !== undefined ? reviveWarning(state, tier.cost) : undefined
@@ -198,6 +200,7 @@ export function BusinessTab() {
 		>
 			{closed ? (
 				<Side key="Closed" on="paper">
+					{choice}
 					<Kicker text="Garage / Closed" />
 					<Heading text="The shutter is still down" size="title" />
 					<Text text="Finish the garage door in the district, and a second manager can earn on every job." />
@@ -205,6 +208,7 @@ export function BusinessTab() {
 			) : hiring ? (
 				<Split key="Hiring" shares={[0.52, 0.48]}>
 					<Side keep="managers">
+						{choice}
 						{people.map((each) => (
 							<Pick
 								key={`Person${each.id}`}
@@ -235,7 +239,7 @@ export function BusinessTab() {
 				</Split>
 			) : (
 				<Split key="Ledger" shares={[0.54, 0.46]}>
-					<Investments manager={manager} />
+					<Investments manager={manager} choice={choice} />
 					<Quote manager={manager} />
 				</Split>
 			)}

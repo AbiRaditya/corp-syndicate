@@ -187,7 +187,7 @@ function Scout({ page }: TabProps) {
 									`${each.npc ? "NPC block" : each.offline ? "Away" : "At home"} · ${plural(each.guards, "guard")}${each.revenge ? " · revenge" : ""}`
 								}
 								noteTone={each.blocked !== undefined ? "bad" : "faded"}
-								value={money(each.value)}
+								value={haulText(each.haul)}
 								valueTone={each.blocked !== undefined ? "faded" : "accent"}
 								picked={each === card}
 								slim={compact}

@@ -10,7 +10,7 @@ import { Spot } from "shared/world/districtLayout";
 
 const PAINT = Color3.fromRGB(96, 34, 40);
 const ON_THE_ROAD = 0.05;
-const SPEED = 22;
+const SPEED = 15;
 /** Past the works and into the tunnel. */
 const AWAY: ReadonlyArray<Vector3> = [new Vector3(30, ON_THE_ROAD, -16), new Vector3(140, ON_THE_ROAD, -16)];
 const AWAY_SPEED = 24;
@@ -42,7 +42,12 @@ export class Getaway {
 		return this.moves;
 	}
 
-	/** Round the corner and in by the dock gate. */
+	/** Turns what counts as ahead, so that it goes the other way round. */
+	private shift(): void {
+		this.model.WorldPivot = this.model.WorldPivot.mul(CFrame.Angles(0, math.pi, 0));
+	}
+
+	/** In reverse through the dock gate. */
 	public bringRound(arrived: () => void): void {
 		if (this.moves) return;
 		this.moves = true;
@@ -50,6 +55,7 @@ export class Getaway {
 		const found = this.level.FindFirstChild("Car");
 		const solid = found?.IsA("BasePart") === true ? found : undefined;
 		if (solid !== undefined) solid.CanCollide = false;
+		this.shift();
 		const way = DRIVES_IN.map(({ x, z }) => new Vector3(x, ON_THE_ROAD, z));
 		scene.send(this.model, way, SPEED, {
 			arrived: () => {
@@ -68,6 +74,7 @@ export class Getaway {
 	public leave(people: ReadonlyArray<Body>): CFrame {
 		const { fighters } = this.scene.on;
 		for (const { fighter, setup } of people) if (isUp(fighter)) fighters.place(setup.id, this.scene.world(INSIDE));
+		if (this.moves) this.shift();
 		this.scene.send(this.model, AWAY, AWAY_SPEED);
 		const street = this.scene.place(FILMED);
 		return CFrame.lookAt(street, street.add(Vector3.xAxis));

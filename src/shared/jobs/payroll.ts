@@ -158,16 +158,14 @@ export const FUSE: Gadget = {
 	says: ["Every night. Every single night.", "I'll just... put this back."],
 };
 
-/** A driver can bring the car into the dock yard. This way, nose first, and then it stands here. */
+/** A driver can back the car in through the dock gate, so that its trunk is where the case comes from. */
 export const DRIVES_IN: ReadonlyArray<Spot> = [
 	{ x: 105, z: -16 },
-	{ x: 116, z: -16 },
-	{ x: 118, z: -26 },
-	{ x: 82, z: -28 },
-	{ x: 82, z: -46 },
+	{ x: 86, z: -16 },
+	{ x: 82, z: -21 },
 	{ x: 82, z: -60 },
 ];
-export const SECOND_BOOT: Spot = { x: 82, z: -47 };
+export const SECOND_BOOT: Spot = { x: 82, z: -72 };
 export const DOCK_GATE: Spot = { x: 82, z: -42 };
 /** Turns the line on again after somebody has pulled the stop. */
 export const BREAKER: Spot = { x: -37, z: -84 };

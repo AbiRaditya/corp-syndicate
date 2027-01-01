@@ -172,12 +172,12 @@ export class AlertButtons {
 	public showCaption(who: string, line: string): void {
 		const most = this.stage.small ? TWO_LINES.small : TWO_LINES.large;
 		// The name takes room as well, and is only said once.
-		piecesOf(`${who}: ${line}`, most).forEach((piece, index) =>
-			this.lines.push({
-				text: index === 0 ? piece.gsub("^(.-:)", `<font color="${NAME_COLOR}">%1</font>`)[0] : piece,
-				goesOn: index > 0,
-			}),
-		);
+		const pieces = piecesOf(`${who}: ${line}`, most);
+		pieces.forEach((piece, index) => {
+			const whole = index === pieces.size() - 1 || piece.match("[%.!%?]$")[0] !== undefined;
+			const text = index === 0 ? piece.gsub("^(.-:)", `<font color="${NAME_COLOR}">%1</font>`)[0] : piece;
+			this.lines.push({ text: whole ? text : `${text}...`, goesOn: index > 0 });
+		});
 		if (this.speaking) return;
 		this.speaking = true;
 		task.spawn(() => {

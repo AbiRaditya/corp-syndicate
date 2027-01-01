@@ -1,5 +1,5 @@
 /**
- * Every numbered place: the Strip that everyone shares, and three private
+ * Every numbered place: the Strip that everyone shares, and four private
  * places for each family. Fights only ever happen on the private ones.
  */
 
@@ -11,12 +11,13 @@ import { Placement, privatePlaces, toLocal } from "shared/world/worldMap";
 
 const HOMES = privatePlaces(2400);
 const ARENAS = privatePlaces(-2700);
+const ROADSIDES = privatePlaces(850);
 const STRIP: Placement = { originX: 0, originZ: 0 };
 
-export const SITES: ReadonlyArray<Placement> = [...HOMES, ...FACTORY_PLACEMENTS, ...ARENAS, STRIP];
+export const SITES: ReadonlyArray<Placement> = [...HOMES, ...FACTORY_PLACEMENTS, ...ARENAS, STRIP, ...ROADSIDES];
 /** A job may be as big as this: whole streets, or a train. The next family is far beyond it. */
 export const JOB_BOUNDS: Rect = { x0: -200, x1: 200, z0: -420, z1: 200 };
-export const STRIP_SITE = SITES.size() - 1;
+export const STRIP_SITE = HOMES.size() + FACTORY_PLACEMENTS.size() + ARENAS.size();
 
 /** This family's own district, there only while they are visiting it. */
 export function homeSite(slot: number): number {
@@ -30,6 +31,11 @@ export function jobSite(slot: number): number {
 /** Where this family fights over a district, whoever's it is. */
 export function arenaSite(slot: number): number {
 	return HOMES.size() + FACTORY_PLACEMENTS.size() + slot;
+}
+
+/** Where this family stands by its car on a night out, until it is decided where to go next. */
+export function roadSite(slot: number): number {
+	return STRIP_SITE + 1 + slot;
 }
 
 export function isDistrict(site: number): boolean {

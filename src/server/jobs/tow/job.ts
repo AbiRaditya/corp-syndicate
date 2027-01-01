@@ -111,6 +111,13 @@ const DRIVERS = [
 	{ name: "Cousin Hale", jacket: Color3.fromRGB(96, 70, 58) },
 ] as const;
 
+/** By the one that is shut tonight. */
+const WAYS_LEFT: Readonly<Record<string, string>> = {
+	none: "Get in: loose boards, or the little door",
+	boards: "Get in by the little door",
+	wicket: "Get in through the loose boards",
+};
+
 export class TowJob extends StagedJob<Stage> {
 	public readonly start = ARRIVE;
 	public readonly facing: Spot = { x: 0, z: -1 };
@@ -156,7 +163,7 @@ export class TowJob extends StagedJob<Stage> {
 
 	protected readonly beats: Record<Stage, Beat> = {
 		in: {
-			task: "Get in: loose boards, or the little door",
+			task: () => WAYS_LEFT[this.scene.shut ?? "none"],
 			goal: () => ({ at: this.nearerWay(), label: "Way in" }),
 			from: { at: ARRIVE, facing: { x: 0, z: -1 } },
 			step: () => {

@@ -30,7 +30,7 @@ import { withArmedChief, withMoreGuards } from "shared/watch/more";
 import { At } from "shared/watch/senses";
 import { WatchPlan } from "shared/watch/plan";
 import { Rng } from "shared/rng";
-import { RAIN_ATTRIBUTE } from "shared/places/weather";
+import { RAIN_TAG } from "shared/places/weather";
 import { Aftermath } from "shared/jobs/deeds";
 import { High } from "shared/places/place";
 import { Placed } from "shared/props/kinds";
@@ -297,7 +297,7 @@ export class Scene {
 		const level = stage.place;
 		if (level === undefined) return watch;
 		if (dangers.includes("dark")) this.lightsOut = new LightsOut(level, watch);
-		if (dangers.includes("rain")) level.SetAttribute(RAIN_ATTRIBUTE, true);
+		if (dangers.includes("rain")) level.AddTag(RAIN_TAG);
 		if (dangers.includes("locked") && plan.ways !== undefined) {
 			const shut = plan.ways[this.seed % plan.ways.size()];
 			boardUp(this, level, shut);

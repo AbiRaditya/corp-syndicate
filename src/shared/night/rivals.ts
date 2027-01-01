@@ -74,7 +74,7 @@ export const RIVALS: Record<RivalId, RivalInfo> = {
 			{ id: "tyres", title: "New tires", kind: "crate", amount: 1 },
 			{ id: "tools", title: "The good tools", kind: "crate", amount: 1 },
 		],
-		helpAfter: 60,
+		helpAfter: 80,
 		soft: {
 			key: "Opens the staff door to the back stairs",
 			truck: "Takes the shutter off the car lift",

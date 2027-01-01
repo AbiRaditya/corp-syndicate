@@ -90,8 +90,6 @@ const AGAIN: Record<string, string> = {
 const INSIDE_FROM = -37;
 const HALL_FROM = -80;
 const GATE: Spot = { x: -23, z: -29 };
-/** At the foot of it, in the street. */
-const COAL: Spot = { x: -102, z: -26 };
 const BREAKER_REACH = 9;
 const LEVER_REACH = 5;
 const VALVE_REACH = 6;
@@ -142,9 +140,9 @@ export class SteelJob extends StagedJob<Stage> {
 
 	protected readonly beats: Record<Stage, Beat> = {
 		in: {
-			task: "Get in: with the shift, or over the coal",
-			goal: () =>
-				this.scene.shut === "gate" ? { at: COAL, label: "Coal heap" } : { at: GATE, label: "Main gate" },
+			task: () =>
+				this.scene.shut === "coal" ? "Get in with the shift" : "Get in: with the shift, or over the coal",
+			goal: { at: GATE, label: "Main gate" },
 			from: { at: START, facing: TOWARDS },
 			step: () => {
 				const boss = this.scene.boss();

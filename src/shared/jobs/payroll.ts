@@ -93,14 +93,8 @@ export const DOCK: ReadonlyArray<GuardPlan> = [
 	{ name: "Driver", weapon: "fists", health: TIRED, round: [{ x: 100, z: -76 }] },
 ];
 
-/** Boards fit over the gate, and somebody has shoveled the coal away from the wall. */
+/** Only the coal: the whole night shift has to get through the gate. */
 export const WAYS: ReadonlyArray<WayIn> = [
-	{
-		name: "gate",
-		over: { x0: -34, x1: -12, z0: -34.6, z1: -31.6 },
-		top: 14,
-		says: "Gate's boarded up. Over the coal, then, like a goat.",
-	},
 	{
 		name: "coal",
 		over: { x0: -128, x1: -114, z0: -34.6, z1: -31.6 },

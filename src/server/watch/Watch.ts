@@ -139,7 +139,8 @@ export class Watch {
 		for (const guard of guards) {
 			const body = guard.body();
 			if (body === undefined) continue;
-			if (guard.isAwake() && !guard.held && guard.mind.alert !== "alarmed") {
+			const expected = guard.plan.expects?.() === true;
+			if (!expected && guard.isAwake() && !guard.held && guard.mind.alert !== "alarmed") {
 				// Coming back from a dropped connection puts everybody into the fight. Not here.
 				if (body.fighter.encounter !== 0) alarm.disarm(guard.id);
 				this.feel(guard, this.senses.hintsFor(guard, body, people, sounds, dt, now), dt);

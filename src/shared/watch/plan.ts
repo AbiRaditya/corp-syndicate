@@ -32,6 +32,8 @@ export interface GuardPlan {
 	readonly knowsAll?: boolean;
 	/** A clerk, say. They run for help and then hide. */
 	readonly harmless?: boolean;
+	/** While this is so they are waiting for the Boss, and nothing about them is strange. */
+	readonly expects?: () => boolean;
 }
 
 /** Too little light to see far. */

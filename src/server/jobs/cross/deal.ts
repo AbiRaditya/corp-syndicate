@@ -70,6 +70,8 @@ const BROKER = "The broker, on both phones";
 const LEDGER = "the ledger";
 const REACH = 6;
 const WIDE_REACH = 9;
+/** Nobody has to turn their head much to see a trunk this close. */
+const SEES_TRUNK = 15;
 const OUR_PAINT = Color3.fromRGB(96, 34, 40);
 /** Past the garage, and round the corner. */
 const AWAY: ReadonlyArray<Vector3> = [new Vector3(65, 0.05, -14), new Vector3(-90, 0.05, -14)];
@@ -181,7 +183,9 @@ export class CrossJob extends StagedJob<Stage> {
 
 	public begin(): void {
 		const { scene } = this;
-		const everybody = [NICO, VINCE, ...BELOW];
+		// Whoever comes with a case has an appointment.
+		const expects = () => this.packed;
+		const everybody = [NICO, VINCE, ...BELOW].map((each) => ({ ...each, expects }));
 		this.watch = scene.watchOver({
 			guards: scene.easy ? everybody.filter(({ name }) => !NOT_ALONE.includes(name)) : everybody,
 			dark: DARK,
@@ -319,10 +323,17 @@ export class CrossJob extends StagedJob<Stage> {
 
 	/** Without asking. He finds out when he wants to put his own case away. */
 	private steal(): void {
-		this.brought = this.packed ? this.brought : "nothing";
-		this.putLedger({ ...NICO_CAR, x: NICO_CAR.x + 9 });
+		const trunk: High = { ...NICO_CAR, x: NICO_CAR.x + 9 };
+		const seen = (this.watch?.guards ?? []).find((guard) => {
+			const body = guard.body();
+			return body !== undefined && guard.isAwake() && !guard.held && this.at(body, trunk, SEES_TRUNK);
+		});
+		this.brought = "nothing";
+		this.putLedger(trunk);
 		this.scene.say("You", "Spare tire, road map, somebody's sandwich... and there it is.");
 		this.go("fetch");
+		// An appointment is for the front door, not for the trunk.
+		if (seen !== undefined) this.watch?.raise(`${seen.plan.name} saw you at the trunk`);
 		this.after(9, () => this.trouble());
 		this.after(16, () => {
 			if (this.isLoud() || this.opened) return;

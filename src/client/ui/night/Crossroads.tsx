@@ -4,6 +4,8 @@
  */
 
 import React, { useState } from "@rbxts/react";
+import { useDesk } from "client/ui/family/desk";
+import { guardsOf } from "shared/night/bosses";
 import { CityMap } from "client/ui/family/CityMap";
 import { useDeskArea } from "client/ui/family/Page";
 import { Icon, Rim, Tick } from "client/ui/family/enamel";
@@ -11,13 +13,14 @@ import { Amount, Button, inOrder, Placed, Text } from "client/ui/family/kit";
 import { BRASS, ENAMEL, IVORY, PETROL, STRONG, useSizes } from "client/ui/family/theme";
 import { Car, carWidth } from "client/ui/night/Car";
 import { NightFrame } from "client/ui/night/Frame";
-import { DANGER_SIGNS } from "client/ui/night/signs";
+import { DANGER_SIGNS, TRICK_SIGNS } from "client/ui/night/signs";
 import { AnyIcon, cellOf, LANDMARK_GRID, SHEETS } from "client/ui/pictures";
 import { capitals, signWidth } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
-import { Night, Offer } from "shared/night/night";
+import { Night, Offer, RivalRecords } from "shared/night/night";
 import { NightRequest } from "shared/night/requests";
 import { haulOf, RIVALS } from "shared/night/rivals";
+import { TRICKS } from "shared/night/tricks";
 import { DANGERS, STOPS } from "shared/night/stops";
 import { Landmark, LANDMARKS } from "shared/ui/city";
 import { goodsText, wayOf } from "shared/ui/nightText";
@@ -34,7 +37,11 @@ interface Way {
 	readonly title: string;
 	readonly place: Landmark;
 	readonly pays: string;
+	/** Beside what it pays. */
+	readonly watch?: string;
 	readonly lines: ReadonlyArray<Line>;
+	/** Whole sentences, so each has a row of its own. */
+	readonly rows?: boolean;
 	readonly request: NightRequest;
 }
 
@@ -53,19 +60,25 @@ function wayTo({ stop, dangers, take }: Offer, index: number): Way {
 	};
 }
 
-function wayToRaid({ rival }: Night): Way {
-	const { title, place, guards } = RIVALS[rival];
+/** The last stop. Under what it pays stands what each trick in the trunk does there: that is all there is to weigh. */
+function wayToRaid({ rival, tricks }: Night, records: RivalRecords): Way {
+	const { title, place, soft } = RIVALS[rival];
+	const helps = tricks.map((id): Line => ({ icon: TRICK_SIGNS[id], title: soft[id] ?? TRICKS[id].text }));
 	return {
 		id: "raid",
-		title,
+		title: `Raid ${title}`,
 		place,
 		pays: goodsText(haulOf(rival)),
-		lines: [
-			{ icon: "raid", title: "The last stop" },
-			{ icon: "lookout", title: `${guards} on watch` },
-		],
+		watch: `${guardsOf(rival, records)} on watch`,
+		lines: helps.size() > 0 ? helps : [{ icon: "raid", title: "No tricks in the trunk" }],
+		rows: true,
 		request: { kind: "raid" },
 	};
+}
+
+/** The sign of a danger or a trick, and the row it stands in. */
+function signRow(compact: boolean): number {
+	return compact ? 21 : 29;
 }
 
 interface CardProps extends Placed {
@@ -78,7 +91,7 @@ interface CardProps extends Placed {
 /** A place, what it pays and what is wrong with it tonight. */
 function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 	const { compact, body, heading } = useSizes();
-	const { title, place, pays, lines } = way;
+	const { title, place, pays, lines, rows = false, watch } = way;
 	const cell = cellOf(LANDMARKS.indexOf(place), LANDMARK_GRID);
 	const art = compact ? 62 : 104;
 	const edge = compact ? 10 : 16;
@@ -128,7 +141,12 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 1 : 4)} />
 				{inOrder([
 					<Text key="Title" text={title} face="heading" size={letters} />,
-					<Amount key="Pays" text={pays} size={compact ? 18 : 27} tone="accent" />,
+					<Amount
+						key="Pays"
+						text={watch !== undefined ? `${pays} · ${watch}` : pays}
+						size={compact ? 18 : watch !== undefined ? 24 : 27}
+						tone="accent"
+					/>,
 					<frame
 						key="Dangers"
 						Size={UDim2.fromScale(1, 0)}
@@ -136,16 +154,16 @@ function WayCard({ way, wide, picked, onPress, order }: CardProps) {
 						BackgroundTransparency={1}
 					>
 						<uilistlayout
-							FillDirection={Enum.FillDirection.Horizontal}
+							FillDirection={rows ? Enum.FillDirection.Vertical : Enum.FillDirection.Horizontal}
 							SortOrder={Enum.SortOrder.LayoutOrder}
-							Padding={new UDim(0, compact ? 9 : 16)}
-							Wraps={true}
+							Padding={new UDim(0, rows ? 0 : compact ? 9 : 16)}
+							Wraps={!rows}
 						/>
 						{lines.map(({ icon, title: name }, index) => (
 							<frame
 								key={name}
 								LayoutOrder={index}
-								Size={UDim2.fromOffset(0, sign + 2)}
+								Size={UDim2.fromOffset(0, signRow(compact))}
 								AutomaticSize={Enum.AutomaticSize.X}
 								BackgroundTransparency={1}
 							>
@@ -181,7 +199,8 @@ interface CrossroadsProps {
 export function Crossroads({ night, onAsk }: CrossroadsProps) {
 	const { compact, gap } = useSizes();
 	const begun = night.done.size() > 0;
-	const ways = [...night.offers.map(wayTo), ...(begun ? [wayToRaid(night)] : [])];
+	const { rivals } = useDesk().view.state;
+	const ways = [...night.offers.map(wayTo), ...(begun ? [wayToRaid(night, rivals)] : [])];
 	const [picked, pick] = useState(ways[0].id);
 	const way = ways.find((each) => each.id === picked) ?? ways[0];
 	const area = useDeskArea();
@@ -192,7 +211,10 @@ export function Crossroads({ night, onAsk }: CrossroadsProps) {
 	// A phone has no room for the city as well. There it is seen on the way.
 	const city = compact ? 0 : math.min(room, area.wide - side - between * 2 - CARDS);
 	const left = side + between + (city > 0 ? city + between : 0);
-	const tall = math.min(math.floor((room - between * (ways.size() - 1)) / ways.size()), compact ? 120 : 216);
+	// Every trick is one more row on the last card, and the others make room for it.
+	const more = (each: Way) => (each.rows === true ? (each.lines.size() - 1) * signRow(compact) : 0);
+	const rest = room - between * (ways.size() - 1) - ways.reduce((sum, each) => sum + more(each), 0);
+	const tall = math.min(math.floor(rest / ways.size()), compact ? 120 : 216);
 	const pins = ways.map((each): Pin => ({ id: each.id, place: each.place, title: each.title }));
 	if (!begun)
 		pins.push({ id: "rival", place: RIVALS[night.rival].place, title: RIVALS[night.rival].title, locked: "Later" });
@@ -230,7 +252,12 @@ export function Crossroads({ night, onAsk }: CrossroadsProps) {
 					Padding={new UDim(0, between)}
 				/>
 				{ways.map((each, index) => (
-					<frame key={each.id} LayoutOrder={index} Size={new UDim2(1, 0, 0, tall)} BackgroundTransparency={1}>
+					<frame
+						key={each.id}
+						LayoutOrder={index}
+						Size={new UDim2(1, 0, 0, tall + more(each))}
+						BackgroundTransparency={1}
+					>
 						<WayCard
 							way={each}
 							wide={area.wide - left}

@@ -10,7 +10,7 @@ import { Sign } from "client/ui/family/Sign";
 import { BRASS, useSizes } from "client/ui/family/theme";
 import { TRICK_SIGNS } from "client/ui/night/signs";
 import { crateCount, money } from "client/world";
-import { bossOf } from "shared/night/bosses";
+import { bossOf, guardsOf } from "shared/night/bosses";
 import { RivalRecords, rivalLock } from "shared/night/night";
 import { haulOf, RIVAL_IDS, RivalId, RIVALS } from "shared/night/rivals";
 import { TRICK_IDS, TRICKS } from "shared/night/tricks";
@@ -23,7 +23,8 @@ interface RivalCardProps {
 
 export function RivalCard({ rival, records, onPick }: RivalCardProps) {
 	const { compact, heading } = useSizes();
-	const { title, boss, guards, prizes, soft, text } = RIVALS[rival];
+	const { title, boss, prizes, soft, text } = RIVALS[rival];
+	const guards = guardsOf(rival, records);
 	const haul = haulOf(rival);
 	const record = records[rival];
 	const lock = rivalLock(records, rival);

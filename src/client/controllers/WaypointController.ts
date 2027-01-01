@@ -31,6 +31,8 @@ const LABELS: Record<LootKind, string> = { cash: "Cash", crate: "Crate", jewel: 
 /** The strokes of the arrow, and how far apart they are. */
 const STROKES = 2;
 const DOWN = 11;
+/** Between a name and the edge of the screen. */
+const CLEAR = 10;
 /** From the distance to the arrow. */
 const UNDER = 26;
 
@@ -131,7 +133,7 @@ export class WaypointController {
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
 		const { X: width, Y: height } = camera.ViewportSize;
-		for (const [, { arrow, holder, target }] of this.waypoints) {
+		for (const [, { arrow, holder, label, target }] of this.waypoints) {
 			const [seen] = camera.WorldToViewportPoint(target);
 			// Behind the camera everything is mirrored, so turn it back and push it out to the side.
 			const behind = seen.Z < 0;
@@ -142,6 +144,9 @@ export class WaypointController {
 			const bottom = across > width * THUMBS.from && isTouch() ? THUMBS.bottom : EDGE.bottom;
 			const at = new Vector2(across, math.clamp(y, height * top, height * (1 - bottom)));
 			holder.Position = UDim2.fromOffset(at.X, at.Y);
+			// A long name at the edge of the screen leans inwards, and stays whole.
+			const half = label.TextBounds.X / 2 + CLEAR;
+			label.Position = UDim2.fromOffset(math.clamp(at.X, half, math.max(half, width - half)) - at.X, 0);
 			const off = new Vector2(x, y).sub(at);
 			const aside = off.Magnitude > 1;
 			arrow.Rotation = aside ? math.deg(math.atan2(off.Y, off.X)) - 90 : 0;

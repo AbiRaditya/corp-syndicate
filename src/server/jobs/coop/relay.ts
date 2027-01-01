@@ -98,7 +98,7 @@ export class RelayJob extends BasinJob {
 		this.takeAway(id);
 		scene.say(
 			`The ${id === "west" ? "red" : "teal"} car`,
-			relay.secured() === 2 ? "Thunk. That's both." : "Thunk. One in the boot.",
+			relay.secured() === 2 ? "Thunk. That's both." : "Thunk. One in the trunk.",
 		);
 	}
 

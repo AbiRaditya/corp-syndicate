@@ -142,6 +142,27 @@ describe("Coming home from a night", () => {
 		expect(bookNight(state, again, "caught", quiet, new Rng(1))!.clipping!.headline === "THIRD").toBe(false);
 	});
 
+	it("has a raid in the paper, whatever else happened that night", () => {
+		const state = family();
+		const clipping = { headline: "FIRST", text: "b" };
+		const headlines = new Set<string>();
+		const ways = [
+			["home", true],
+			["home", false],
+			["caught", false],
+		] as const;
+		for (const [ending, beaten] of ways) {
+			const night = out(state, `night:${ending} ${beaten}`);
+			stop(night, { ...fine, aftermath: { clipping } });
+			startRaid(night);
+			endRaid(night, { ...fine, taken: { cash: beaten ? haulOf("hale").cash : 0, crates: 0 } });
+			const report = bookNight(state, night, ending, { raided: true, beaten, now: NOW }, new Rng(1))!;
+			headlines.add(report.clipping!.headline);
+		}
+		expect(headlines.size()).toBe(3);
+		expect(headlines.has("FIRST")).toBe(false);
+	});
+
 	it("opens in a save that has never heard of nights", () => {
 		const state = family();
 		(state as Partial<FamilyState>).rivals = undefined;

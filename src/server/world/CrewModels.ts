@@ -3,12 +3,10 @@
 import { drawThing, gripOf } from "server/props/draw";
 import { partsOf, wear } from "server/world/Kit";
 import { isImprovised, WeaponId } from "shared/combat/weapons";
+import { strangerFrom } from "shared/family/people/stranger";
 import { dressBody } from "shared/family/wardrobe/dress";
 import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 import { Person } from "shared/family/wardrobe/finished";
-import { FACES } from "shared/family/wardrobe/items";
-import { drawOutfit } from "shared/family/wardrobe/outfit";
-import { Rng } from "shared/rng";
 import { PERSON_TAG } from "shared/tags";
 import { HeldId } from "shared/props/held";
 import { ModelId } from "shared/world/models";
@@ -49,24 +47,15 @@ export interface Dress extends Person {
 	readonly story?: string;
 }
 
-function strangerFrom(name: string): Dress {
-	let seed = 7;
-	for (const [code] of utf8.codes(name)) seed = (seed * 31 + code) % 1_000_003;
-	const rng = new Rng(seed * 7919);
-	const { id, ages } = FACES[rng.nextInteger(0, FACES.size() - 1)];
-	const age = rng.nextInteger(ages[0], math.min(ages[1], 70));
-	return { outfit: drawOutfit(age, rng, { face: id }), complexion: rng.nextInteger(0, 7), face: id };
-}
-
 /** The same stranger with nothing on their head or chest, for parts that bring their own hat. */
 export function plainStranger(name: string): Dress {
-	const stranger = strangerFrom(name);
+	const stranger: Dress = strangerFrom(name);
 	const { outfit } = stranger;
 	return { ...stranger, outfit: { ...outfit, hat: "none", neck: "none", glasses: "none", jacket: "work" } };
 }
 
 /** Yields while Roblox builds the character. With a jacket color, that is what they wear, whoever they are. */
-export function createCrewModel(name: string, jacket: Color3 | undefined, dress = strangerFrom(name)): Model {
+export function createCrewModel(name: string, jacket: Color3 | undefined, dress: Dress = strangerFrom(name)): Model {
 	const model = Players.CreateHumanoidModelFromDescription(
 		new Instance("HumanoidDescription"),
 		Enum.HumanoidRigType.R15,

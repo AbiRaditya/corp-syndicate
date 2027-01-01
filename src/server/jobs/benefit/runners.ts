@@ -195,7 +195,7 @@ export class Runners {
 			this.go(runner, route[last], now);
 			return;
 		}
-		if (runner.busySince === undefined) this.scene.say("You see", "He's at the car, putting the box in the boot!");
+		if (runner.busySince === undefined) this.scene.say("You see", "He's at the car, putting the box in the trunk!");
 		if (this.works(runner, body, RIVAL_LOAD_SECONDS, now)) this.delivered();
 	}
 

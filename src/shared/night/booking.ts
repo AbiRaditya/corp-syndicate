@@ -4,6 +4,7 @@ import { fall } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
 import { applyOutcome, Report } from "shared/family/operations";
 import { Clipping, plainClipping } from "shared/jobs/deeds";
+import { raidNews } from "shared/night/ledger";
 import { afterCaught, DoneStop, Night } from "shared/night/night";
 import { RIVALS } from "shared/night/rivals";
 import { STOPS } from "shared/night/stops";
@@ -27,7 +28,7 @@ export interface NightReport extends Report {
 const MINUTES_A_STOP = 2;
 const MINUTES_A_RAID = 4;
 
-/** The Ledger has room for one thing, and the last one is the news. */
+/** The Ledger has room for one thing. Without a raid that is the last stop that went well. */
 function clippingOf(worked: ReadonlyArray<DoneStop>, won: boolean, hurt: boolean): Clipping {
 	for (let index = worked.size() - 1; index >= 0; index--) {
 		const clipping = worked[index].aftermath?.clipping;
@@ -86,7 +87,9 @@ export function bookNight(
 	return {
 		...report,
 		rival: RIVALS[rival].title,
-		clipping: clippingOf(worked, won, out.size() + lost.size() > 0),
+		clipping: raided
+			? raidNews(rival, beaten ? "beaten" : ending === "caught" ? "caught" : "short")
+			: clippingOf(worked, won, out.size() + lost.size() > 0),
 		ending,
 		raided,
 		beaten,

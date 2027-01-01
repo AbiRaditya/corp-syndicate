@@ -71,7 +71,7 @@ export class PropService {
 		const held = room.holds(body);
 		if (held !== undefined) {
 			const name = HELD[held].label.lower();
-			if (body.fighter.encounter === 0)
+			if (room.isQuiet())
 				return { key: "put", label: `Put down the ${name}`, seconds: 0, done: () => room.putDown(body) };
 			return {
 				key: "hurl",
@@ -94,7 +94,7 @@ export class PropService {
 	/** While nobody knows, what the Boss holds goes where they point. Returns whether they held anything. */
 	public toss(body: Body, aim: Vector3): boolean {
 		const room = this.roomOf(body);
-		if (room === undefined || room.holds(body) === undefined || body.fighter.encounter !== 0) return false;
+		if (room === undefined || room.holds(body) === undefined || !room.isQuiet()) return false;
 		this.start(() => room.hurl(body, undefined, aim));
 		return true;
 	}

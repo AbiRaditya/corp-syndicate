@@ -14,14 +14,16 @@ const FLAT = new Vector3(1, 0, 1);
 const FEET = new Vector3(0, -3, 0);
 /** With somebody this close nobody turns away for something that is not right beside them. */
 const IN_THEIR_FACE = 5;
-const RIGHT_HERE = 6;
-/** They give up on it after this, or when they are hit on the way. */
+const RIGHT_HERE = 9;
+/** They give up on it after this, or when they are hit on the way with somebody right behind them. */
 const ON_THE_WAY = 3;
 /** The first idea comes a moment into the fight. */
 const SETTLES_IN = 2;
 /** Too near to throw at anybody. */
-const THROWS_FROM = 6;
+const THROWS_FROM = 4.6;
 const HOLDS_ON = 7;
+/** Nobody gets a chair thrown at them the moment after a punch. */
+const BREATHES = 1.2;
 
 export interface May {
 	/** It is their turn to attack. */
@@ -50,19 +52,25 @@ export class PropMind {
 		const idea = this.ideaOf(body, now);
 		const taste = tasteOf(body.stats.nature?.trait);
 		const held = room.holds(body);
+		// Whoever waits may throw something in between, as long as nobody else has just hit them or thrown anything.
+		const between = now > (this.sides.get(body.setup.team) ?? 0) && now - foe.struckAt > BREATHES;
+		const may = turn || between;
 		const gap = foe.root.Position.sub(body.root.Position).mul(FLAT).Magnitude;
 		if (held !== undefined) {
 			idea.going = undefined;
 			const { far } = HELD[held].thrown;
 			const inRange = gap > THROWS_FROM && gap < far * 0.9;
 			const tired = now - idea.grabbedAt > HOLDS_ON && gap > THROWS_FROM;
-			if (turn && inRange && (idea.throws || tired) && this.sees(body, foe) && room.hurl(body, foe))
+			if (may && inRange && (idea.throws || tired) && this.sees(body, foe) && room.hurl(body, foe)) {
 				idea.nextAt = now + USED_LATELY;
+				this.sides.set(body.setup.team, now + SIDE_WAITS);
+			}
 			return undefined;
 		}
 		const { going } = idea;
 		if (going !== undefined) {
-			const lost = now - going.since > ON_THE_WAY || body.struckAt > going.since;
+			const caught = body.struckAt > going.since && gap < IN_THEIR_FACE + 2;
+			const lost = now - going.since > ON_THE_WAY || caught;
 			if (lost || !room.things.has(going.thing) || !room.isUsable(going.thing, body)) {
 				idea.going = undefined;
 				idea.nextAt = now + THINKS_AGAIN;
@@ -72,7 +80,7 @@ export class PropMind {
 			if (!isInReach(body.root.Position.add(FEET), going.thing)) return { x: at.X, z: at.Z };
 			idea.going = undefined;
 			// By now they may have walked away from where it would go, or it is somebody else's turn.
-			if (!room.wouldMeet(going.thing, body, foe) || (!turn && !isHeld(going.thing.id))) return undefined;
+			if (!room.wouldMeet(going.thing, body, foe) || (!may && !isHeld(going.thing.id))) return undefined;
 			if (room.use(body, going.thing)) {
 				idea.grabbedAt = now;
 				idea.throws = math.random() < taste.throws;
@@ -91,7 +99,7 @@ export class PropMind {
 			const walk = thing.at.sub(feet);
 			if (math.abs(walk.Y) > 4 || walk.Magnitude > (close ? RIGHT_HERE : 16)) continue;
 			// Whoever waits for their turn has time to look for something. Setting something off is an attack.
-			if ((turn || isHeld(thing.id)) && room.isUsable(thing, body)) options.push(thing);
+			if ((may || isHeld(thing.id)) && room.isUsable(thing, body)) options.push(thing);
 		}
 		const pick = fancies(
 			taste,

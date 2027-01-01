@@ -44,7 +44,8 @@ export function checkThings(
 		const box = footprint(placed);
 		const say = (what: string) => wrong.push(`${id} at (${x}, ${y}, ${z}) ${what}`);
 		if (box.x0 < bounds.x0 || box.x1 > bounds.x1 || box.z0 < bounds.z0 || box.z1 > bounds.z1) say("sticks out");
-		if (there === true) continue;
+		// A car door is where the side of the car is.
+		if (there === true || id === "door") continue;
 		const slack = 0.12;
 		const inside = solids.find(
 			(each) =>

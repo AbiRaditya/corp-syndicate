@@ -89,7 +89,7 @@ export class Movers {
 		const mark = `${body.setup.id}${key}`;
 		if (met.has(mark) || body === by || !isUp(body.fighter)) return;
 		met.add(mark);
-		if (body.fighter.encounter === 0 && by.fighter.encounter === 0 && body.setup.team !== by.setup.team) {
+		if (body.fighter.encounter === 0 && body.setup.team !== by.setup.team) {
 			this.about.bumps(body.setup.id);
 			return;
 		}

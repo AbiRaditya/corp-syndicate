@@ -266,13 +266,13 @@ export const LOOKS: Record<ThingId, Look> = { ...HELD_LOOKS, ...BIG_LOOKS };
  */
 export const GRIPS: Record<HeldId, { readonly at: Three; readonly turn: Three }> = {
 	// Legs first, like somebody with a lion.
-	chair: { at: [-0.95, 0.35, -1.3], turn: [90, 0, 0] },
-	crate: { at: [-1.1, 0.35, -1], turn: [0, 0, 0] },
+	chair: { at: [-0.95, 0.95, -1.2], turn: [90, 0, 0] },
+	crate: { at: [-1.1, 0.75, -1], turn: [0, 0, 0] },
 	toolbox: { at: [0, 0.75, 0], turn: [180, 0, 0] },
 	wrench: { at: [0, 0.75, 0], turn: [90, 0, 0] },
 	bucket: { at: [0, 0.95, 0], turn: [180, 0, 0] },
 	"lunch tin": { at: [0, 0.85, 0], turn: [180, 0, 0] },
-	flour: { at: [-1.05, 0.25, -0.8], turn: [0, 0, 0] },
+	flour: { at: [-1.05, 0.7, -0.8], turn: [0, 0, 0] },
 	pan: { at: [0, 1.15, 0], turn: [90, 0, 0] },
 	newspaper: { at: [0, 0.75, 0], turn: [90, 0, 0] },
 	lid: { at: [0, 0, -0.4], turn: [90, 0, 0] },

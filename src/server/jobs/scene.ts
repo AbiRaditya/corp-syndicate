@@ -237,6 +237,7 @@ export class Scene {
 			isOver: () => stage.closed,
 			hears: (kind, at) => this.watch?.noise(kind, at),
 			bumps: (id) => this.watch?.bump(id),
+			isQuiet: () => this.watch?.isLoud() === false,
 		});
 	}
 

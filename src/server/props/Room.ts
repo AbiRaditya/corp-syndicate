@@ -49,6 +49,8 @@ export interface RoomSetup {
 	readonly hears?: (kind: NoiseKind, at: High) => void;
 	/** Something has hit somebody who had no idea. */
 	readonly bumps?: (id: string) => void;
+	/** Nobody has raised the alarm yet. Without people on watch it never is. */
+	readonly isQuiet?: () => boolean;
 	/** What a valve opens, by its number. */
 	readonly pipes?: ReadonlyArray<{ readonly burst: () => void }>;
 }
@@ -161,9 +163,14 @@ export class Room {
 		if (isHeld(id)) return true;
 		const { act } = BIG[id];
 		if (act === "none" || this.isBusy()) return false;
-		if (act === "blow") return body.fighter.encounter !== 0 && this.setup.pipes?.[placed?.works ?? 0] !== undefined;
+		if (act === "blow") return !this.isQuiet() && this.setup.pipes?.[placed?.works ?? 0] !== undefined;
 		if (act !== "tip" && act !== "flip") return true;
 		return this.floor.isFree(thing, this.wayFrom(thing, body.root.Position));
+	}
+
+	/** What somebody holds is put down now, and thrown only where they point. */
+	public isQuiet(): boolean {
+		return this.setup.isQuiet?.() === true;
 	}
 
 	private isBusy(): boolean {
@@ -251,8 +258,9 @@ export class Room {
 	// ── Setting things off ─────────────────────────────────────────────────
 
 	/** Away from whoever pushes, or the one way it can go. */
-	public wayFrom({ foot, id, placed, at }: Thing, from: Vector3): Vector3 {
-		if (placed?.way !== undefined) return new Vector3(placed.way.x, 0, placed.way.z).Unit;
+	public wayFrom({ foot, id, placed, at, worn }: Thing, from: Vector3): Vector3 {
+		// Once it has rolled it lies somewhere else, and goes wherever it is pushed.
+		if (placed?.way !== undefined && worn === 0) return new Vector3(placed.way.x, 0, placed.way.z).Unit;
 		const ahead = foot.LookVector.mul(FLAT);
 		if (id === "shelf" || id === "door" || id === "valve" || id === "switch") return ahead.Unit;
 		const gap = at.sub(from).mul(FLAT);
@@ -319,7 +327,10 @@ export class Room {
 		const now = this.now();
 		this.flights.move(now);
 		if (this.moving === 0) return;
-		for (const thing of this.things) {
+		// What falls apart leaves something behind, so the list may not change while it is read.
+		const busy = new Array<Thing>();
+		for (const thing of this.things) if (thing.going !== undefined) busy.push(thing);
+		for (const thing of busy) {
 			const { going } = thing;
 			if (going === undefined) continue;
 			this.movers.meet(thing, going, now - going.since);
@@ -391,11 +402,21 @@ export class Room {
 			spot = farther;
 		}
 		const under = Workspace.Raycast(spot, new Vector3(0, -40, 0), params);
-		if (under === undefined || this.leftOver >= MOST_LEFT_OVER) return;
+		if (under === undefined) return;
+		if (this.leftOver >= MOST_LEFT_OVER) this.tidyUp();
 		const at = under.Position;
 		const turn = CFrame.Angles(0, math.random() * 2, 0);
 		this.leftOver += 1;
 		this.things.add(new Thing(id, CFrame.lookAt(at, at.add(onward)).mul(turn), this.setup.level));
+	}
+
+	/** Whatever has lain there longest without anybody wanting it. */
+	private tidyUp(): void {
+		for (const thing of this.things) {
+			if (thing.placed !== undefined || thing.going !== undefined) continue;
+			this.remove(thing);
+			return;
+		}
 	}
 
 	private isTaken(at: Vector3): boolean {

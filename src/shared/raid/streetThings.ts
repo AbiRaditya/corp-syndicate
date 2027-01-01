@@ -9,16 +9,19 @@ import { DefensePlan } from "shared/defense/plan";
 import { Placed } from "shared/props/kinds";
 import { ATTACK_START, HOME_RESCUE, LANE_START, Spot, VAN_DROP } from "shared/world/districtLayout";
 
+/** As the two cars that are parked there. */
+const RED = [150, 40, 46] as const;
+
 export const STREET_THINGS: ReadonlyArray<Placed> = [
 	// The road, from the van to the hall.
 	{ id: "hydrant", x: 22.05, z: -70.65, there: true },
 	{ id: "lid", x: 25.2, z: -96.4 },
 	{ id: "newspaper", x: 25.6, z: -88.5, turn: 15 },
-	{ id: "door", x: -11.9, y: 1.3, z: -42.6, turn: -90 },
+	{ id: "door", x: -12.55, y: 1.3, z: -42.6, turn: -90, paint: RED },
 	{ id: "toolbox", x: -23, z: -56.5, turn: 20 },
 	{ id: "bucket", x: 25.3, z: -92.4 },
 	{ id: "chair", x: 25.4, z: -119, turn: 250 },
-	{ id: "door", x: -15.9, y: 1.3, z: -110.6, turn: -90 },
+	{ id: "door", x: -16.55, y: 1.3, z: -110.6, turn: -90, paint: RED },
 	{ id: "barrel", x: 25, z: -126 },
 	{ id: "barrel", x: -18, z: -131 },
 

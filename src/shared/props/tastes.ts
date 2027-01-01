@@ -19,7 +19,7 @@ export interface Taste {
 	readonly throws: number;
 }
 
-const PLAIN: Taste = { eager: 0.34, likes: ["chair", "wrench", "barrel"], throws: 0.5 };
+const PLAIN: Taste = { eager: 0.5, likes: ["chair", "wrench", "barrel"], throws: 0.5 };
 
 export const TASTES: Record<TraitId, Taste> = {
 	cautious: { eager: 0.45, likes: ["lid", "table", "switch"], throws: 0.35 },
@@ -74,7 +74,7 @@ export function fancies(taste: Taste, chances: ReadonlyArray<Chance>, last: Thin
 }
 
 /** Seconds until somebody thinks of it again, after using something and after deciding against it. */
-export const USED_LATELY = 11;
+export const USED_LATELY = 10;
 export const THINKS_AGAIN = 1.6;
 /** On one side nobody starts this soon after somebody else, or the fight would be a furniture sale. */
-export const SIDE_WAITS = 4.5;
+export const SIDE_WAITS = 4;

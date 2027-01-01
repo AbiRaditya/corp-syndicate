@@ -256,7 +256,7 @@ export function App(props: AppProps) {
 					</Hall>
 				</DeskContext.Provider>
 			)}
-			{props.onRoad && quiet && desk !== undefined && (
+			{props.onRoad && quiet && report === undefined && desk !== undefined && (
 				<DeskContext.Provider key="Night" value={desk}>
 					<Hall sizes={sizes}>
 						<NightScreen />

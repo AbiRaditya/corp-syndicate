@@ -290,6 +290,8 @@ export interface FamilyState {
 	cleared: Record<string, boolean>;
 	/** Which versions of each job they have played. */
 	calls: Record<string, CallRecord>;
+	/** What the Boss decided about somebody on a job, by job. The last time counts. */
+	deeds: Record<string, string>;
 	/** Areas won. They are never lost again. */
 	areas: Record<string, boolean>;
 	/** Stories under way, by area. Areas already won need none. */

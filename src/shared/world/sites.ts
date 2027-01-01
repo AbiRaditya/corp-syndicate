@@ -38,10 +38,19 @@ function within(rect: Rect, at: Point): boolean {
 	return at.x >= rect.x0 && at.x <= rect.x1 && at.z >= rect.z0 && at.z <= rect.z1;
 }
 
+/** Job places that are larger or smaller than the old works, while they stand. */
+const staked = new Map<number, Rect>();
+export function stakeOut(site: number, bounds: Rect | undefined): void {
+	if (bounds !== undefined) staked.set(site, bounds);
+	else staked.delete(site);
+}
+
 /** Whether an attack between two world points is inside the fight and clear of protected ground. */
 export function fightAllowed(site: number, from: Point, to: Point): boolean {
 	if (site === STRIP_SITE) return false;
 	const a = toLocal(SITES[site], from);
 	const b = toLocal(SITES[site], to);
-	return isDistrict(site) ? attackAllowed(a, b) : within(FACTORY_BOUNDS, a) && within(FACTORY_BOUNDS, b);
+	if (isDistrict(site)) return attackAllowed(a, b);
+	const ground = staked.get(site) ?? FACTORY_BOUNDS;
+	return within(ground, a) && within(ground, b);
 }

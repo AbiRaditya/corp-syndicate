@@ -195,6 +195,7 @@ export function blankFamily(name: string): FamilyState {
 		opened: false,
 		cleared: {},
 		calls: {},
+		deeds: {},
 		areas: { "pool hall": true },
 		chapters: {},
 		reputation: 0,

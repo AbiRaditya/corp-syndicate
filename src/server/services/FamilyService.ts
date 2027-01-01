@@ -121,6 +121,7 @@ const PASSING: ReadonlyArray<PlayerAttribute> = [
 	PlayerAttribute.Task,
 	PlayerAttribute.GoalX,
 	PlayerAttribute.GoalZ,
+	PlayerAttribute.GoalY,
 	PlayerAttribute.GoalText,
 	PlayerAttribute.Peaceful,
 	PlayerAttribute.Entry,

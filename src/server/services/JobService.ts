@@ -6,7 +6,7 @@
 
 import { hasScenario, makeScenario } from "server/jobs/scenarios";
 import { showJob, showTask } from "server/jobs/screen";
-import { Scenario, Scene, Services } from "server/jobs/scene";
+import { Comeback, Scenario, Scene, Services } from "server/jobs/scene";
 import { bossId } from "server/services/CrewService";
 import { Family } from "server/services/FamilyService";
 import { Body } from "server/services/FighterService";
@@ -27,7 +27,7 @@ import { jobLocks } from "shared/jobs/unlocks";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
 import { Spot } from "shared/world/districtLayout";
-import { jobSite } from "shared/world/sites";
+import { jobSite, stakeOut } from "shared/world/sites";
 
 const HttpService = game.GetService("HttpService");
 const Workspace = game.GetService("Workspace");
@@ -58,6 +58,10 @@ interface Job {
 	asking: boolean;
 	/** Until when an absent Boss may come back. */
 	holdUntil: number | undefined;
+	/** Something is being shown, and everybody stands still. */
+	showing: boolean;
+	/** They have been picked up once already. */
+	pickedUp: boolean;
 }
 
 export class JobService {
@@ -125,7 +129,7 @@ export class JobService {
 		const lineup = lineupOf(family.state, "field");
 		const first = !family.state.opened;
 		const alone = lineup.crew.size() === 0;
-		const scene = new Scene(this.on, family, site, setup.seed, alone || first, first);
+		const scene = new Scene(this.on, family, site, setup.seed, alone || first, first, setup.twist);
 		const scenario = makeScenario(kind, setup.version, scene)!;
 		const start = scene.world(scenario.start);
 		const stage = stages.open(site, family, () => scenario.build(), start);
@@ -152,8 +156,11 @@ export class JobService {
 			exit: scenario.exit(),
 			asking: false,
 			holdUntil: undefined,
+			showing: false,
+			pickedUp: false,
 		};
 		this.jobs.set(family.id, job);
+		stakeOut(site, scenario.bounds);
 		carry.watch(site, {
 			delivered: (itemId) => scenario.delivered?.(itemId),
 			saved: (id, carrierId) => this.onSaved(job, id, carrierId),
@@ -172,14 +179,28 @@ export class JobService {
 			stages.enter(job.stage, id, this.entrance(job, index));
 			if (scenario.peaceful === true) this.on.fighters.draw(id, false);
 		});
-		stages.setLive(job.stage, true);
+		if (scenario.overture === undefined) {
+			stages.setLive(job.stage, true);
+			scenario.begin();
+			this.publish(job);
+			return;
+		}
+		// Everybody is there already, and nobody moves until it has been seen.
+		job.showing = true;
 		scenario.begin();
-		this.publish(job);
+		scenario.overture(() => {
+			if (this.jobs.get(family.id) !== job) return;
+			job.showing = false;
+			if (job.holdUntil === undefined) stages.setLive(job.stage, true);
+			scenario.onStage?.();
+			this.publish(job);
+		});
 	}
 
 	/** The Boss first, then the crew on either side. */
-	private entrance({ scene, scenario }: Job, index: number): Entrance {
-		const { start, facing } = scenario;
+	private entrance({ scene, scenario }: Job, index: number, back?: Comeback): Entrance {
+		const start = back?.at ?? scenario.start;
+		const facing = back?.facing ?? scenario.facing;
 		// The crew a step ahead on either side, or they would stand between the Boss and the camera.
 		const [aside, ahead] = [[0, -5, 5][index], index === 0 ? 0 : 3];
 		const way = new Vector3(facing.x, 0, facing.z).Unit;
@@ -199,7 +220,7 @@ export class JobService {
 
 	private choreFor(boss: Body): Chore | undefined {
 		const job = this.jobs.get(boss.setup.owner);
-		if (job === undefined || job.asking || !job.stage.live) return undefined;
+		if (job === undefined || job.asking || job.showing || !job.stage.live) return undefined;
 		const { scene, scenario } = job;
 		const here = scene.spotOf(boss);
 		const chore = scenario.choreFor?.(boss, here);
@@ -235,8 +256,19 @@ export class JobService {
 	}
 
 	private leave(job: Job): void {
-		if (JOBS[job.kind].highRisk === true && this.leftInside(job).size() > 0) this.ask(job);
-		else this.finish(job, "left");
+		if (JOBS[job.kind].highRisk === true && this.leftInside(job).size() > 0) {
+			this.ask(job);
+			return;
+		}
+		if (job.scenario.finale === undefined || job.scenario.units() === 0) {
+			this.finish(job, "left");
+			return;
+		}
+		job.showing = true;
+		this.on.stages.setLive(job.stage, false);
+		job.scenario.finale(() => {
+			if (this.jobs.get(job.family.id) === job) this.finish(job, "left");
+		});
 	}
 
 	// ── While it runs ──────────────────────────────────────────────────────
@@ -251,6 +283,7 @@ export class JobService {
 			}
 			if (job.asking) continue;
 			job.scene.moveAll();
+			if (job.showing) continue;
 			job.scenario.step?.();
 			if (job.scenario.exit() !== job.exit) this.moveExit(job);
 			const boss = fighters.get(bossId(job.family.id));
@@ -262,12 +295,31 @@ export class JobService {
 			job.knocked =
 				job.knocked || !isUp(boss.fighter) || this.leftInside(job).size() > 0 || job.scene.saved.size() > 0;
 			const lost = job.scenario.lost?.();
-			if (!isUp(boss.fighter) && !standing) this.finish(job, "beaten");
-			else if (lost !== undefined) {
+			if (!isUp(boss.fighter) && !standing) {
+				if (!this.pickUp(job)) this.finish(job, "beaten");
+			} else if (lost !== undefined) {
 				job.scene.tell(lost);
 				this.finish(job, "lost");
 			} else this.describe(job);
 		}
+	}
+
+	/** Once in every job, everybody going down is only the end of a stage. Returns whether they are on their feet again. */
+	private pickUp(job: Job): boolean {
+		if (job.pickedUp || JOBS[job.kind].highRisk === true) return false;
+		const back = job.scenario.secondChance?.();
+		if (back === undefined) return false;
+		job.pickedUp = true;
+		const { fighters, families, carry } = this.on;
+		[bossId(job.family.id), ...families.fieldCrew(job.family)].forEach((id, index) => {
+			const body = fighters.get(id);
+			if (body === undefined) return;
+			carry.forceDrop(body);
+			fighters.recover(id);
+			const { at, facing } = this.entrance(job, index, back);
+			fighters.place(id, at, back.at.y ?? 0, facing);
+		});
+		return true;
 	}
 
 	private onSaved(job: Job, fighterId: string, carrierId: string): void {
@@ -295,7 +347,7 @@ export class JobService {
 		if (this.on.fighters.get(bossId(job.family.id))?.fighter.downSince !== undefined) text = "You're down. Hold on";
 		else if (names.size() > 0) text = `${names.join(" and ")} down. Carry them to the exit`;
 		const goal = job.scenario.goal?.();
-		showTask(player, text, goal && { at: job.scene.world(goal.at), label: goal.label });
+		showTask(player, text, goal && { at: job.scene.world(goal.at), label: goal.label, height: goal.height });
 	}
 
 	private publish(job: Job): void {
@@ -469,9 +521,11 @@ export class JobService {
 		}
 
 		const proofs = families.proofsOf(family);
+		const aftermath = units > 0 ? scenario.aftermath?.() : undefined;
 		this.jobs.delete(family.id);
 		scenario.close?.();
 		stages.close(job.stage, [family]);
+		stakeOut(scene.site, undefined);
 		family.activity = undefined;
 		if (unresolved) return;
 		if (units === 0) rememberFailure(family.state, job.kind, job.setup);
@@ -501,6 +555,7 @@ export class JobService {
 			abandoned,
 			practiced: families.practiceOf(family),
 			fired: families.firedBy(family),
+			aftermath,
 		});
 	}
 
@@ -515,6 +570,10 @@ export class JobService {
 		families.publish(family);
 		family.save.saveNow();
 		if (report === undefined || family.gone) return;
-		remotes.get(RemoteName.Report)!.FireClient(family.player, { ...report, next: leadsFor(family.state).main });
+		remotes.get(RemoteName.Report)!.FireClient(family.player, {
+			...report,
+			next: leadsFor(family.state).main,
+			clipping: outcome.aftermath?.clipping,
+		});
 	}
 }

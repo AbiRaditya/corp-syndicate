@@ -39,6 +39,7 @@ export const enum PlayerAttribute {
 	/** Where to go next on a job, and what is there. */
 	GoalX = "GoalX",
 	GoalZ = "GoalZ",
+	GoalY = "GoalY",
 	GoalText = "GoalText",
 	/** Nobody fights on this job. */
 	Peaceful = "Peaceful",

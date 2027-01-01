@@ -6,6 +6,7 @@
 import { returnFavor, Target } from "shared/campaign/chapters";
 import { NextStep } from "shared/campaign/next";
 import { JobId } from "shared/jobs/catalog";
+import { Aftermath, Clipping } from "shared/jobs/deeds";
 import { Goods } from "shared/raid/raidRules";
 import { statsOf } from "shared/family/crewTraits";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
@@ -105,6 +106,8 @@ export interface Outcome {
 	readonly heavy?: ReadonlyArray<Heavy>;
 	/** What people did that may become a habit. */
 	readonly proofs?: ReadonlyArray<Proof>;
+	/** What it left behind, when it was a paid contract. */
+	readonly aftermath?: Aftermath;
 	/** Rounds the field crew fired. They stay spent, whatever the result. */
 	readonly fired?: Fired;
 	readonly now: number;
@@ -122,6 +125,8 @@ export interface Report {
 	readonly income: number;
 	readonly wallet: number;
 	readonly lines: Array<ReportLine>;
+	/** What the paper made of it. */
+	readonly clipping?: Clipping;
 	/** What to go on with straight away. */
 	readonly next?: NextStep;
 }
@@ -294,6 +299,8 @@ export function applyOutcome(state: FamilyState, outcome: Outcome, rng: Rng): Re
 	state.cash += outcome.pay.cash + income;
 	state.crates += outcome.pay.crates;
 	state.wallet += wallet;
+	const { aftermath, job } = outcome;
+	if (paid && job !== undefined && aftermath?.deed !== undefined) state.deeds[job] = aftermath.deed;
 	if (paid) {
 		state.raid.paidJobs += 1;
 		// One for the job and one for the first time. A favor only has a first time.

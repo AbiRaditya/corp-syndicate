@@ -7,10 +7,18 @@ function write(player: Player, name: PlayerAttribute, value: AttributeValue | un
 	if (player.GetAttribute(name) !== value) player.SetAttribute(name, value);
 }
 
-export function showTask(player: Player, text: string, goal?: { readonly at: Point; readonly label: string }): void {
+/** A place to go, and how high up it is. */
+interface Mark {
+	readonly at: Point;
+	readonly label: string;
+	readonly height?: number;
+}
+
+export function showTask(player: Player, text: string, goal?: Mark): void {
 	write(player, PlayerAttribute.Task, text.sub(1, MOST_TEXT));
 	write(player, PlayerAttribute.GoalX, goal?.at.x);
 	write(player, PlayerAttribute.GoalZ, goal?.at.z);
+	write(player, PlayerAttribute.GoalY, goal?.height);
 	write(player, PlayerAttribute.GoalText, goal?.label);
 }
 

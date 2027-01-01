@@ -17,7 +17,9 @@ import { clearTrack, frameOn, writeTrack } from "shared/jobs/moving";
 import { onTrack, Track } from "shared/jobs/track";
 import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
-import { Post, Spot } from "shared/world/districtLayout";
+import { Aftermath } from "shared/jobs/deeds";
+import { High } from "shared/places/place";
+import { Post, Rect, Spot } from "shared/world/districtLayout";
 import { SITES } from "shared/world/sites";
 import { Placement, toWorld } from "shared/world/worldMap";
 
@@ -29,9 +31,13 @@ const REACH = 7;
 export interface Goal {
 	readonly at: Spot;
 	readonly label: string;
+	/** How high up it is, for a place with more than one floor. */
+	readonly height?: number;
 }
 
 export interface Scenario {
+	/** How far its place reaches, when it is not the size of the old works. */
+	readonly bounds?: Rect;
 	/** Where the Boss and crew arrive, and which way they look. */
 	readonly start: Spot;
 	readonly facing: Spot;
@@ -63,9 +69,24 @@ export interface Scenario {
 	stuckShutter?(): Spot | undefined;
 	/** A recruit was pointed at this spot. Returns what they answer when it means something special. */
 	pointed?(recruit: Body, at: Spot): string | undefined;
+	/** A short look at the place before anybody can do anything. Calls back once, also when it was skipped. */
+	overture?(over: () => void): void;
+	/** The Boss can move now. */
+	onStage?(): void;
+	/** The last look, with the goal met and everybody in the car. */
+	finale?(over: () => void): void;
+	/** Everybody went down, for the first time. Where they begin again, and everything else is put back by then. */
+	secondChance?(): Comeback | undefined;
+	/** What is left of it afterwards. */
+	aftermath?(): Aftermath;
 	/** Why the job is lost, once it is. */
 	lost?(): string | undefined;
 	close?(): void;
+}
+
+export interface Comeback {
+	readonly at: High;
+	readonly facing: Spot;
 }
 
 export interface Services {
@@ -121,6 +142,8 @@ export class Scene {
 		/** A Boss alone, or a family's very first job. */
 		public readonly easy: boolean,
 		public readonly tutorial: boolean,
+		/** Which of the three things that can go wrong does so today. */
+		public readonly twist = 0,
 	) {
 		this.placement = SITES[site];
 		this.rng = new Rng(seed);

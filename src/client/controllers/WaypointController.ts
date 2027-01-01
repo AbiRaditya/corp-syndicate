@@ -72,7 +72,7 @@ export class WaypointController {
 			// On a job there may be nothing to take yet, and then the car is not the place to go.
 			const heading = me.holding !== "" || (raid.role === "job" ? loaded : free.size() === 0 || (job && loaded));
 			const place = raid.role === "takeover" ? "Here" : job ? "Car" : "Van";
-			if (raid.goal !== undefined) show("goal", raid.goal.label, raid.goal.at, 8);
+			if (raid.goal !== undefined) show("goal", raid.goal.label, raid.goal.at, (raid.goal.height ?? 0) + 8);
 			else if (raid.car !== undefined && heading) show("car", place, raid.car, 8);
 		}
 		for (const [id, waypoint] of this.waypoints) {

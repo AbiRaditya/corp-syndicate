@@ -230,7 +230,7 @@ export interface RaidView {
 	/** Nobody fights here. */
 	readonly peaceful: boolean;
 	/** Where to go next on a job, and what is there. */
-	readonly goal: { readonly at: Point; readonly label: string } | undefined;
+	readonly goal: { readonly at: Point; readonly label: string; readonly height?: number } | undefined;
 	/** Which way in raiders have picked, while they can still change it. */
 	readonly entry: "street" | "lane" | undefined;
 }
@@ -252,7 +252,11 @@ export function myRaid(): RaidView | undefined {
 		peaceful: player.GetAttribute(PlayerAttribute.Peaceful) === true,
 		goal:
 			goal !== undefined
-				? { at: goal, label: player.GetAttribute(PlayerAttribute.GoalText) as string }
+				? {
+						at: goal,
+						label: player.GetAttribute(PlayerAttribute.GoalText) as string,
+						height: player.GetAttribute(PlayerAttribute.GoalY) as number | undefined,
+					}
 				: undefined,
 		entry: player.GetAttribute(PlayerAttribute.Entry) as "street" | "lane" | undefined,
 	};

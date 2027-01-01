@@ -14,13 +14,20 @@ export interface CallRecord {
 	last?: string;
 	/** A setup they failed, to try again exactly as it was. */
 	retry?: Setup;
+	/** How often each version was begun, so that something else goes wrong every time. */
+	runs?: Record<string, number>;
 }
 
 /** One version, and the number that decides its details. */
 export interface Setup {
 	readonly version: string;
 	readonly seed: number;
+	/** Which of its surprises. They take turns, and everybody meets the first one first. */
+	readonly twist?: number;
 }
+
+/** Every job has this many things that can go wrong. */
+export const TWISTS = 3;
 
 const SEEDS = 1e6;
 
@@ -57,7 +64,7 @@ export function commit(state: FamilyState, job: JobId, wanted: string | undefine
 	const again = wanted === "retry" ? record.retry : undefined;
 	const id = again?.version ?? (wanted === undefined || wanted === "retry" ? surprise(state, job, rng) : wanted);
 	if (id === undefined || choices(state, job).every((each) => each.id !== id)) return undefined;
-	const setup = again ?? { version: id, seed: rng.nextInteger(1, SEEDS) };
+	const setup = again ?? { version: id, seed: rng.nextInteger(1, SEEDS), twist: nextTwist(record, id) };
 	if (record.seen.includes(id)) {
 		const unseen = choices(state, job).some((each) => !record.seen.includes(each.id));
 		if (!unseen) record.seen = [id];
@@ -65,6 +72,13 @@ export function commit(state: FamilyState, job: JobId, wanted: string | undefine
 	record.last = id;
 	record.retry = undefined;
 	return setup;
+}
+
+function nextTwist(record: CallRecord, version: string): number {
+	record.runs ??= {};
+	const before = record.runs[version] ?? 0;
+	record.runs[version] = before + 1;
+	return before % TWISTS;
 }
 
 /** Keep a failed setup, so it can be tried again as it was. */

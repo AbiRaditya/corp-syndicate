@@ -18,6 +18,16 @@ const INSTANT: ReadonlyArray<string> = [
 	"Car, suit",
 	"Hide ",
 	"Come out",
+	"Grab the",
+	"Throw the",
+	"Flip the",
+	"Roll the",
+	"Push the",
+	"Pull the shelf",
+	"Pull the switch",
+	"Slam the",
+	"Shove the",
+	"Turn the",
 ];
 
 function isInstant(offer: string): boolean {

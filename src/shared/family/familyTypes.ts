@@ -1,6 +1,6 @@
 /** A family as it is saved. Plain data only: no maps, classes or functions. */
 
-import { Caliber, MeleeId } from "shared/combat/weapons";
+import { Caliber, OwnMeleeId } from "shared/combat/weapons";
 import { Arms, Kit } from "shared/family/gear";
 import { DefensePlan } from "shared/defense/plan";
 import { RaidRecord } from "shared/raid/raidRules";
@@ -112,7 +112,7 @@ export interface Recruit extends Candidate {
 	/** Operations in which they really used a skill. */
 	melee: number;
 	firearms: number;
-	weapon: MeleeId;
+	weapon: OwnMeleeId;
 	assignment: Assignment;
 	level: number;
 	/** Paid contracts in charge of a business, counted towards their next mark. */
@@ -265,7 +265,7 @@ export interface FamilyState {
 	/** What the Boss wears, under their own head. */
 	bossLook: Outfit;
 	/** What the Boss carries. */
-	bossWeapon: MeleeId;
+	bossWeapon: OwnMeleeId;
 	bossKit: Kit;
 	/** Nell's door is open for good. */
 	metNell?: boolean;

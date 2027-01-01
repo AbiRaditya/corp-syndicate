@@ -4,7 +4,7 @@
  */
 
 import { BOSS_SUIT } from "shared/family/wardrobe/outfit";
-import { MeleeId } from "shared/combat/weapons";
+import { OwnMeleeId } from "shared/combat/weapons";
 import { STARTING_CASH, STARTING_CRATES } from "shared/config/balance";
 import { ORIGINAL_PLAN } from "shared/defense/plan";
 import { Gear, perkChoice } from "shared/family/crewTraits";
@@ -114,7 +114,7 @@ export const LIMITS: Record<Exclude<Assignment, "reserve">, number> = {
 // ── New faces ──────────────────────────────────────────────────────────────
 
 /** Everyone can change it for free. */
-const FIRST_WEAPON: Record<Specialty, MeleeId> = {
+const FIRST_WEAPON: Record<Specialty, OwnMeleeId> = {
 	driver: "crowbar",
 	enforcer: "bat",
 	lookout: "fists",
@@ -419,7 +419,7 @@ export function bringPair(state: FamilyState, first: number, second: number): st
 	return assign(state, first, "field") ?? assign(state, second, "field");
 }
 
-export function setWeapon(state: FamilyState, id: number, weapon: MeleeId): void {
+export function setWeapon(state: FamilyState, id: number, weapon: OwnMeleeId): void {
 	const recruit = findRecruit(state, id);
 	if (recruit !== undefined) recruit.weapon = weapon;
 }

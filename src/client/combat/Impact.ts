@@ -8,7 +8,8 @@ import { loadSounds, NoiseName, playAt, playEverywhere } from "client/combat/sou
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
 import { handOf } from "shared/combat/poses";
-import { GunId, isBareHanded, isGun, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
+import { GunId, isBareHanded, isGun, isImprovised, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
+import { HELD, HeldId, Stuff } from "shared/props/held";
 import { EffectName, RemoteName, waitForRemote } from "shared/remotes";
 
 const Debris = game.GetService("Debris");
@@ -23,6 +24,7 @@ const WARM = Color3.fromRGB(255, 214, 130);
 const CHALK = Color3.fromRGB(214, 206, 192);
 /** The camera moves back into place this quickly. */
 const CAMERA_SPRING = 170;
+const RUMBLES_WITHIN = 46;
 const CAMERA_DAMPING = 17;
 const MOST_NUDGE = 0.9;
 const MOST_ROLL = 4;
@@ -38,6 +40,17 @@ const FALLS = -9;
 /** This long before it lands, a swing shows that now is the time. */
 const GLINT_SECONDS = 0.24;
 const GLINT = Color3.fromRGB(236, 246, 255);
+
+/** What the stuff of a thing adds to the thump of a blow. */
+const STUFF_HITS: Record<Stuff, NoiseName> = {
+	wood: "wood crack",
+	iron: "block metal",
+	tin: "tin",
+	cloth: "sack",
+	paper: "paper",
+	glass: "glass",
+};
+const HITS_LIKE: Partial<Record<HeldId, NoiseName>> = { pan: "pan", lid: "lid" };
 
 type Contact = Extract<FightEvent, { kind: "contact" }>;
 
@@ -58,7 +71,7 @@ function visual(name: string, size: Vector3, color: Color3, seconds: number): Pa
 	return part;
 }
 
-interface Puff {
+export interface Puff {
 	readonly texture: string;
 	readonly color: Color3;
 	readonly count: number;
@@ -69,7 +82,7 @@ interface Puff {
 	readonly fall?: number;
 }
 
-function puff(at: Vector3, way: Vector3, look: Puff): void {
+export function puff(at: Vector3, way: Vector3, look: Puff): void {
 	const holder = new Instance("Attachment");
 	holder.WorldPosition = at;
 	const emitter = new Instance("ParticleEmitter");
@@ -95,7 +108,7 @@ function puff(at: Vector3, way: Vector3, look: Puff): void {
 	Debris.AddItem(holder, look.seconds + 0.2);
 }
 
-const dust = (count: number, size: number): Puff => ({
+export const dust = (count: number, size: number): Puff => ({
 	texture: DUST,
 	color: CHALK,
 	count,
@@ -103,7 +116,7 @@ const dust = (count: number, size: number): Puff => ({
 	speed: 7,
 	seconds: 0.45,
 });
-const sparks = (count: number, color = WARM): Puff => ({
+export const sparks = (count: number, color = WARM): Puff => ({
 	texture: SPARK,
 	color,
 	count,
@@ -237,9 +250,11 @@ export class Impact {
 		const at = this.meetingPoint(event);
 		const mine = this.isMe(id);
 		const byMe = this.isMe(by);
-		const metal = weapon === "crowbar" || weapon === "knuckles";
+		const stuff = isImprovised(weapon) ? HELD[weapon].stuff : undefined;
+		const metal = weapon === "crowbar" || weapon === "knuckles" || stuff === "iron" || stuff === "tin";
+		const wood = weapon === "bat" || stuff === "wood";
 		if (contact === "blocked") {
-			playAt(metal ? "block metal" : weapon === "bat" ? "block wood" : "block hands", at);
+			playAt(metal ? "block metal" : wood ? "block wood" : "block hands", at);
 			puff(at, push.mul(-1), metal ? sparks(9) : sparks(5, CHALK));
 			puff(at, push.mul(-1), dust(3, 0.4));
 			if (byMe) this.onWord(id, "Blocked");
@@ -280,14 +295,18 @@ export class Impact {
 			this.buzz(heavy);
 			if (full) this.onStruck(push.mul(-1), heavy);
 		} else if (byMe) {
-			this.shake(push, (heavy ? 6 : 2.6) * (isGun(weapon) ? 0.4 : 1), heavy ? 24 : 9);
+			this.shake(
+				push,
+				(heavy ? 6 : 2.6) * (isGun(weapon) || event.thing !== undefined ? 0.4 : 1),
+				heavy ? 24 : 9,
+			);
 			this.buzz(false);
 		}
 	}
 
 	/** Where the weapon really is on this screen: on them, or on what they hold up in front of it. */
-	private meetingPoint({ id, by, contact, weapon, at }: Contact): Vector3 {
-		if (isGun(weapon)) return at;
+	private meetingPoint({ id, by, contact, thing, weapon, at }: Contact): Vector3 {
+		if (isGun(weapon) || thing !== undefined) return at;
 		const [target, attacker] = [this.fighters.get(id)?.model, this.fighters.get(by)?.model];
 		if (target === undefined || attacker === undefined) return at;
 		const stopped = contact === "blocked" || contact === "parried";
@@ -333,7 +352,11 @@ export class Impact {
 	}
 
 	private hitSound({ weapon, heavy }: Contact, at: Vector3): void {
-		if (isBareHanded(weapon)) {
+		if (isImprovised(weapon)) {
+			const { light, stuff } = HELD[weapon];
+			if (light > 5) playAt("thump", at, heavy ? 1.2 : 0.9, heavy ? 0.85 : 1);
+			playAt(HITS_LIKE[weapon] ?? STUFF_HITS[stuff], at, heavy ? 1 : 0.75);
+		} else if (isBareHanded(weapon)) {
 			playAt(heavy ? "punch heavy" : "punch", at);
 			if (weapon === "knuckles") playAt("block metal", at, 0.35, 1.3);
 		} else {
@@ -480,6 +503,13 @@ export class Impact {
 	}
 
 	// ── The player's own body ──────────────────────────────────────────────
+
+	/** Something heavy comes down near by. Felt less the farther away it is. */
+	public rumble(at: Vector3, way: Vector3, power: number): void {
+		const eye = Workspace.CurrentCamera?.Focus.Position ?? at;
+		const share = 1 - at.sub(eye).Magnitude / RUMBLES_WITHIN;
+		if (share > 0) this.shake(way, 11 * power * share, 34 * power * share);
+	}
 
 	private shake(way: Vector3, speed: number, roll: number): void {
 		if (isCalm()) return;

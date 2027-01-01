@@ -72,6 +72,8 @@ export const enum RemoteName {
 	Cinematic = "Cinematic",
 	/** Client → server: where to toss something. Server → client: a WatchEvent. */
 	Watch = "Watch",
+	/** Server → client: a ThingEvent, about what people do with the things in a room. */
+	Things = "Things",
 }
 
 /** Screens that a door on the Strip opens. */
@@ -126,6 +128,7 @@ const SERVER_CREATED: ReadonlyArray<RemoteName> = [
 	RemoteName.Pool,
 	RemoteName.Cinematic,
 	RemoteName.Watch,
+	RemoteName.Things,
 ];
 
 /** Server-side: create the remotes folder and all events. */

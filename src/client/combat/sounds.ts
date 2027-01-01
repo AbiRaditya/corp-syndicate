@@ -2,7 +2,10 @@
 
 const ContentProvider = game.GetService("ContentProvider");
 const Debris = game.GetService("Debris");
+const TweenService = game.GetService("TweenService");
 const Workspace = game.GetService("Workspace");
+
+const FADES = 0.35;
 
 interface Noise {
 	/** One is picked at random, so nothing repeats exactly. */
@@ -45,6 +48,24 @@ export const NOISES = {
 	wonders: { ids: [9119978223, 9119979594], volume: 0.7, speed: 1 },
 	searches: { ids: [9119978222, 9119981671], volume: 1, speed: 0.72 },
 	knows: { ids: [9119072660], volume: 0.9, speed: 0.6 },
+	// Things in a room.
+	grab: { ids: [9118683884], volume: 0.4, speed: 0.8 },
+	smash: { ids: [9126242477, 9126242455, 9126242748], volume: 0.8, speed: 1.1, cut: 1.6 },
+	crash: { ids: [9126242263, 9126241488, 9126241726], volume: 1, speed: 0.85, cut: 2.4 },
+	pan: { ids: [9125782644, 9125781216, 9125782020], volume: 0.9, speed: 0.95, cut: 1.4 },
+	tin: { ids: [9117197556, 9117197553, 9117197322], volume: 0.6, speed: 1.1, cut: 1.2 },
+	lid: { ids: [9116630454, 9116630455, 9116630729], volume: 0.7, speed: 1.1, cut: 1.6 },
+	iron: { ids: [9120187277, 9120187059, 9120187693], volume: 0.7, speed: 1, cut: 1.4 },
+	sack: { ids: [9113470802, 9113470969], volume: 0.8, speed: 0.9 },
+	paper: { ids: [9120647258, 9120648102, 9120647263], volume: 0.7, speed: 1.15 },
+	glass: { ids: [9114590297, 9114590265, 9114592245], volume: 0.8, speed: 1.05, cut: 2 },
+	roll: { ids: [9117621949], volume: 0.9, speed: 0.6 },
+	bump: { ids: [9116887596, 9116889970, 9116889113], volume: 0.8, speed: 1, cut: 1.4 },
+	wood: { ids: [9113481220, 9113481839, 9113481976], volume: 0.9, speed: 0.85 },
+	creak: { ids: [9114493757, 9114495280, 9114496277], volume: 0.9, speed: 0.75 },
+	slam: { ids: [9120371080, 9120370628, 9120370865], volume: 1, speed: 1, cut: 1.2 },
+	water: { ids: [9126201048, 9126200837, 9126201111], volume: 0.9, speed: 1, cut: 2.6 },
+	clunk: { ids: [9119717286, 9119717074, 9119717089], volume: 0.9, speed: 0.85 },
 } satisfies Record<string, Noise>;
 export type NoiseName = keyof typeof NOISES;
 
@@ -57,6 +78,14 @@ function make(name: NoiseName, loudness: number, pitch: number): Sound {
 	return sound;
 }
 
+/** Recordings that go on for longer than what they are for. */
+function fadeOut(name: NoiseName, sound: Sound): void {
+	const noise: Noise = NOISES[name];
+	if (noise.cut === undefined) return;
+	const fade = new TweenInfo(FADES, Enum.EasingStyle.Linear);
+	task.delay(math.max(0, noise.cut - FADES), () => TweenService.Create(sound, fade, { Volume: 0 }).Play());
+}
+
 export function playAt(name: NoiseName, position: Vector3, loudness = 1, pitch = 1): void {
 	const holder = new Instance("Attachment");
 	holder.WorldPosition = position;
@@ -66,7 +95,18 @@ export function playAt(name: NoiseName, position: Vector3, loudness = 1, pitch =
 	sound.RollOffMaxDistance = 160;
 	sound.Parent = holder;
 	sound.Play();
+	fadeOut(name, sound);
 	Debris.AddItem(holder, 3);
+}
+
+/** Heard from something that moves, for as long as it exists. */
+export function playOn(name: NoiseName, holder: BasePart, seconds: number): void {
+	const sound = make(name, 1, 1);
+	sound.RollOffMinDistance = 14;
+	sound.RollOffMaxDistance = 130;
+	sound.Parent = holder;
+	sound.Play();
+	Debris.AddItem(sound, seconds);
 }
 
 /** Heard wherever the player is. */

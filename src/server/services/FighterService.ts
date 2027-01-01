@@ -11,7 +11,7 @@ import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "
 import { seenPhase } from "shared/combat/events";
 import { blocksLeft, isExposed, maySidestep } from "shared/combat/melee";
 import { BROKEN, FightPose, GUARDS, PISTOL_LOW, SHOTGUN_LOW, STANCES } from "shared/combat/poses";
-import { GunId, isGun, isShotgun, MeleeId, WeaponId } from "shared/combat/weapons";
+import { GunId, isGun, isShotgun, MeleeId, paceWith, WeaponId } from "shared/combat/weapons";
 import { EXPOSED_SPEED, GUARD_SPEED, NATIVE_FALLS, WALK_SPEED } from "shared/config/balance";
 import { Skill } from "shared/family/people/practice";
 import { bossStats, CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
@@ -449,6 +449,8 @@ export class FighterService {
 		else if (stance.phase !== "ready") humanoid.WalkSpeed = WALK_SPEED;
 		else if (!body.setup.isPlayer) humanoid.WalkSpeed = math.min(body.pace, stats.sprint) + body.boost;
 		else humanoid.WalkSpeed = this.wantsSprint.has(id) ? stats.sprint : WALK_SPEED;
+		// A crate in both arms is a crate in both arms.
+		if (!holding) humanoid.WalkSpeed *= paceWith(fighter.weapon);
 		// What the player's own screen may start without asking first.
 		if (body.setup.isPlayer) {
 			const free = up && !holding && !this.rooted.has(id) && fighter.encounter !== 0;
@@ -461,7 +463,8 @@ export class FighterService {
 		humanoid.JumpHeight = up && !this.rooted.has(id) ? JUMP_HEIGHT : 0;
 		this.hold(body);
 
-		const armed = up && !holding && this.drawn.has(id);
+		// What they picked up shows, also where nobody has a weapon out.
+		const armed = up && !holding && (this.drawn.has(id) || fighter.spare !== undefined);
 		if (record.GetAttribute("Armed") !== `${armed}${fighter.weapon}`) {
 			record.SetAttribute("Armed", `${armed}${fighter.weapon}`);
 			record.SetAttribute(FighterAttribute.Drawn, armed);

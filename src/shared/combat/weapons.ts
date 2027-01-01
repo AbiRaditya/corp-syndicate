@@ -4,7 +4,12 @@
  * one person.
  */
 
-export type MeleeId = "fists" | "bat" | "crowbar" | "knuckles";
+import { Held, HELD, HeldId, heldTable, isHeld } from "shared/props/held";
+
+/** What somebody owns, and keeps. */
+export type OwnMeleeId = "fists" | "bat" | "crowbar" | "knuckles";
+/** And what they have picked up, for a blow or two. */
+export type MeleeId = OwnMeleeId | HeldId;
 export type GunId = "revolver" | "pistol" | "sawnoff" | "shotgun";
 /** What goes in a gun. Guns that take the same rounds share the family's stock of them. */
 export type Caliber = "pistol" | "shotgun";
@@ -44,7 +49,12 @@ export interface GunWeapon {
 
 export type Weapon = MeleeWeapon | GunWeapon;
 
+function asWeapon({ label, light, heavy, reach, windup, interval }: Held): MeleeWeapon {
+	return { type: "melee", label, light, heavy, reach, windup, interval };
+}
+
 export const MELEE: Record<MeleeId, MeleeWeapon> = {
+	...heldTable(asWeapon),
 	fists: { type: "melee", label: "Fists", light: 15, heavy: 28, reach: 4, windup: 0.14, interval: 0.35 },
 	bat: { type: "melee", label: "Bat", light: 20, heavy: 35, reach: 7, windup: 0.22, interval: 0.55 },
 	knuckles: {
@@ -127,16 +137,24 @@ export const GUNS: Record<GunId, GunWeapon> = {
 
 export const WEAPONS: Record<WeaponId, Weapon> = { ...MELEE, ...GUNS };
 
-export const MELEE_ORDER: ReadonlyArray<MeleeId> = ["bat", "crowbar", "fists"];
+export const MELEE_ORDER: ReadonlyArray<OwnMeleeId> = ["bat", "crowbar", "fists"];
 
 /** What comes after this. Brass knuckles only for somebody who owns a pair. */
-export function nextMelee(current: MeleeId, hasKnuckles = false): MeleeId {
+export function nextMelee(current: OwnMeleeId, hasKnuckles = false): OwnMeleeId {
 	const order = hasKnuckles ? [...MELEE_ORDER, "knuckles" as const] : MELEE_ORDER;
 	return order[(order.indexOf(current) + 1) % order.size()];
 }
 
 export function isGun(weapon: WeaponId): weapon is GunId {
 	return weapon in GUNS;
+}
+/** Something from the room they are in, as opposed to what they came with. */
+export function isImprovised(weapon: WeaponId): weapon is HeldId {
+	return isHeld(weapon);
+}
+/** Share of their speed somebody keeps with this in their hands. */
+export function paceWith(weapon: WeaponId): number {
+	return isImprovised(weapon) ? HELD[weapon].pace : 1;
 }
 /** Fights with both fists, with or without brass on them. */
 export function isBareHanded(weapon: WeaponId): boolean {
@@ -160,6 +178,7 @@ export function strikeDamage(weapon: MeleeId, strike: Strike, strength = 100): n
 export const PUNISH = 1.5;
 /** What a heavy strike does besides hurting: how far it pushes, and whether it reaches everybody in front. */
 export const HEAVY_WAY: Record<MeleeId, { readonly shove: number; readonly sweeps: boolean }> = {
+	...heldTable(({ shove, wide }) => ({ shove, sweeps: wide })),
 	fists: { shove: 2, sweeps: false },
 	bat: { shove: 5, sweeps: true },
 	crowbar: { shove: 2.5, sweeps: false },

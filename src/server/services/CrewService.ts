@@ -128,6 +128,7 @@ const BOSS_STUDS = 3;
 /** Within this of straight ahead, somebody is in view: 55 degrees. */
 const IN_VIEW = math.cos(math.rad(55));
 const TAUNTS_EVERY = 5;
+const IN_THE_DARK = 3;
 /** This far to either side of straight behind a player is where their camera is. */
 const BEHIND = math.rad(70);
 /** A crew fighting this near to their Boss takes it somewhere else. */
@@ -306,6 +307,9 @@ export class CrewService {
 	public onOrdered: (body: Body) => void = () => {};
 	/** They were told something, whatever it is. An errand they were on ends here. */
 	public onTold: (body: Body) => void = () => {};
+	/** In a fight: something in the room they would rather have in their hands, and where to go for it. */
+	public onBrawl: (body: Body, foe: Body, may: { turn: boolean; roam: boolean }) => Point | undefined = () =>
+		undefined;
 	constructor(
 		private readonly fighters: FighterService,
 		private readonly carry: CarryService,
@@ -749,10 +753,12 @@ export class CrewService {
 			const mood = decision.mood ?? this.quietMood(member);
 			this.voice.settle(member.body, settled || rest?.sneaks === true ? rest?.mood : mood);
 
-			this.fight(member, rest === undefined ? this.opponentFor(member, view, decision) : undefined, now);
+			const foe = rest === undefined ? this.opponentFor(member, view, decision) : undefined;
+			const thing = this.goesFor(member, foe);
+			this.fight(member, thing === undefined ? foe : undefined, now);
 			const saving = decision.goal !== view.self && this.isGoingToSave(member, decision);
 			const leader = saving ? this.leaderNear(member.body, true) : undefined;
-			this.walk(member, this.footwork(member, decision, now), now, leader);
+			this.walk(member, thing ?? this.footwork(member, decision, now), now, leader);
 			const own = member.given !== undefined && member.given === member.order && member.given.kind !== "regroup";
 			const plain = own ? `${decision.status} · your order` : decision.status;
 			const waits = member.plan !== undefined ? this.planLine(member.plan) : this.explain(member, plain);
@@ -770,6 +776,18 @@ export class CrewService {
 				member.misses = 0;
 			}
 		}
+	}
+
+	/** Something to hit them with, if there is anything and they feel like it. */
+	private goesFor(member: Member, foeId: string | undefined): Point | undefined {
+		const { body, given, hasTurn, order } = member;
+		const foe = foeId !== undefined ? this.fighters.get(foeId) : undefined;
+		if (foe === undefined || this.fighters.isHolding(body.setup.id) || !canHurt(body.fighter, foe.fighter))
+			return undefined;
+		const roam = given === undefined || given !== order;
+		const goal = this.onBrawl(body, foe, { turn: hasTurn, roam });
+		if (goal !== undefined) body.humanoid.AutoRotate = true;
+		return goal;
 	}
 
 	// ── Whose turn it is ───────────────────────────────────────────────────
@@ -979,7 +997,7 @@ export class CrewService {
 	/** Out comes the gun when their orders allow it and there is somebody to point it at. */
 	private chooseWeapon({ body, targetId, seen }: Member): void {
 		const { fighter, policy, setup } = body;
-		if (fighter.gun === undefined || fighter.encounter === 0) return;
+		if (fighter.gun === undefined || fighter.encounter === 0 || fighter.spare !== undefined) return;
 		// Only somebody who shot first, and only while they can be seen.
 		const shotAt = policy === "return" && seen.some((rival) => this.combat.hasFired(rival.id));
 		const allowed = policy === "will" || shotAt;
@@ -1466,7 +1484,9 @@ export class CrewService {
 		if (body.policy === "return" && !this.combat.hasFired(target.setup.id)) return;
 		member.aimSince = undefined;
 		const flinching = now - body.struckAt < CREW_FLINCH_SECONDS;
-		const cone = body.stats.aimDegrees + (flinching ? body.stats.flinchDegrees : 0);
+		// With the lamps out everybody shoots at a voice.
+		const blind = this.combat.isDark(target.root.Position) ? IN_THE_DARK : 1;
+		const cone = (body.stats.aimDegrees + (flinching ? body.stats.flinchDegrees : 0)) * blind;
 		this.combat.shoot(body.setup.id, target.root.Position, cone);
 		member.nextAttackAt = now + (WEAPONS[body.fighter.weapon] as GunWeapon).interval;
 	}
@@ -1569,6 +1589,7 @@ export class CrewService {
 			patience: member.patience,
 			manner: stats.manner,
 			turn: member.hasTurn,
+			shielded: fighter.weapon === "lid",
 			roll: () => math.random(),
 		});
 		if (move.guard !== fighter.stance.guarding) this.combat.guard(setup.id, move.guard);

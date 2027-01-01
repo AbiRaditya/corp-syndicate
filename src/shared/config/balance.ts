@@ -1,6 +1,7 @@
 /** Every tuning number in one place. All values are starting points for playtests. */
 
 import { WeaponId } from "shared/combat/weapons";
+import { heldTable } from "shared/props/held";
 
 /**
  * Private places on each server, one per family. Roblox lets in fewer players
@@ -69,6 +70,7 @@ export const STEP_SECONDS = 0.18;
 export const MOST_LAG_SECONDS = 0.2;
 /** How fast each weapon sends someone it knocks down, in studs a second. */
 export const FALL_SPEEDS: Record<WeaponId, number> = {
+	...heldTable(({ fall }) => fall[0]),
 	fists: 10,
 	knuckles: 12,
 	bat: 18,
@@ -82,6 +84,7 @@ export const FALL_SPEEDS: Record<WeaponId, number> = {
 export const HEAVY_FALL = 1.35;
 /** How far that carries them at most, in studs, so whoever comes to help never has to search. */
 export const FALL_REACH: Record<WeaponId, number> = {
+	...heldTable(({ fall }) => fall[1]),
 	fists: 3,
 	knuckles: 3.5,
 	bat: 5.5,

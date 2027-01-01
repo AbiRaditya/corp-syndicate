@@ -94,7 +94,11 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 			<frame
 				key="Label"
 				Position={UDim2.fromOffset(sign, compact ? 6 : 10)}
-				Size={UDim2.fromOffset(asks - sign, 0)}
+				Size={
+					title === undefined && text === undefined
+						? new UDim2(1, -sign - sideWidth, 0, 0)
+						: UDim2.fromOffset(asks - sign, 0)
+				}
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>

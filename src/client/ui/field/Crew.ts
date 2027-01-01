@@ -4,7 +4,7 @@ import { ALERT, BRASS, DIM, HEADING, IVORY, STRONG } from "client/ui/family/them
 import { Meter } from "client/ui/field/Meter";
 import { isTouch, Stage } from "client/ui/field/Stage";
 import { focus, Pictured, pose } from "client/ui/likeness";
-import { capitals } from "client/ui/letters";
+import { capitals, signWidth } from "client/ui/letters";
 import { move, strike } from "client/ui/motion";
 import { capsule, fins, keyCap, window, words } from "client/ui/plates";
 import { WeaponId, WEAPONS } from "shared/combat/weapons";
@@ -48,6 +48,7 @@ class Card {
 	private look = "";
 	private figure: Model | undefined;
 	private picked = false;
+	private usual = LARGE.name;
 	public status = "";
 
 	constructor(
@@ -87,7 +88,10 @@ class Card {
 		const holds = WEAPONS[card.weapon].label;
 		const told = card.selected ? "Your word?" : problem ? card.problem : card.out ? does : "";
 		this.status = does;
-		name.Text = capitals(card.name);
+		if (name.Text !== capitals(card.name)) {
+			name.Text = capitals(card.name);
+			this.fit();
+		}
 		line.Text = told !== "" ? told : does !== "" && does !== "With you" ? `${holds} · ${does}` : holds;
 		line.TextColor3 = problem || card.out ? ALERT : card.selected ? BRASS : IVORY;
 		weapon.Visible = !fighting && told === "";
@@ -115,6 +119,13 @@ class Card {
 		focus(this.print.frame, false, 0, 1.12);
 	}
 
+	/** A whole name in smaller letters says more than half of one in large letters. */
+	private fit(): void {
+		const { name, usual } = this;
+		const fits = (name.Size.X.Offset / signWidth(name.Text, 100)) * 100;
+		name.TextSize = math.clamp(math.floor(fits), 12, usual);
+	}
+
 	public layout(small: boolean, touch: boolean): void {
 		const { body, button, health, key, line, name, print, weapon } = this;
 		const size = small ? PHONE : LARGE;
@@ -135,9 +146,10 @@ class Card {
 		key.Position = UDim2.fromOffset(left, 6);
 		const beside = keyed ? 28 : 0;
 		const meter = small ? 0 : 92;
-		name.TextSize = size.name;
 		name.Position = UDim2.fromOffset(left + beside, small ? 6 : 8);
 		name.Size = UDim2.fromOffset(room - beside - (meter > 0 ? meter + 6 : 0), size.name);
+		this.usual = size.name;
+		this.fit();
 		line.TextSize = size.line;
 		line.Position = UDim2.fromOffset(left, small ? 20 : 29);
 		line.Size = UDim2.fromOffset(room, size.line + 3);

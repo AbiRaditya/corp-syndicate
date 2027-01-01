@@ -62,7 +62,7 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 /** The picture in the paper: a car that was seen leaving. */
 function Press({ order }: Placed) {
 	const { compact } = useSizes();
-	const tall = compact ? 62 : 204;
+	const tall = compact ? 112 : 204;
 	if (SHEETS.cutting !== "")
 		return (
 			<imagelabel

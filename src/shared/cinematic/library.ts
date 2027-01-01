@@ -40,11 +40,11 @@ export const CINEMATICS = {
 		words: ["last"],
 		shots: [
 			{ on: "street", eye: [-9, 4, -5], aim: [-1, 4, -34], to: { eye: [-9, 4.4, -3] }, seconds: 1.9, view: 60 },
-			{ on: "street", eye: [5, 5, -24], aim: [0, 7, 30], to: { eye: [3, 6, -18] }, seconds: 2.7, view: 58 },
+			{ on: "street", eye: [5, 5, -24], aim: [0, 7, 30], to: { eye: [3, 6, -18] }, seconds: 2, view: 58 },
 		],
 		cues: [
-			{ kind: "line", at: 0.5, who: "Dee", text: "{last}", seconds: 3.4 },
-			{ kind: "fade", at: 4.1, to: "black", seconds: 0.5 },
+			{ kind: "line", at: 0.3, who: "Dee", text: "{last}", seconds: 3.3 },
+			{ kind: "fade", at: 3.4, to: "black", seconds: 0.4 },
 		],
 	}),
 	/**

@@ -233,7 +233,7 @@ export class Tricks {
 		const on = coat.isOn(boss);
 		return {
 			key: `coat:${on}`,
-			label: on ? "Your own suit" : `Put on ${clothes.title}`,
+			label: on ? "Change back" : `Put on ${clothes.title}`,
 			seconds: DRESS_SECONDS,
 			done: () => {
 				for (const body of [boss, ...this.ground.scene.crew()]) {

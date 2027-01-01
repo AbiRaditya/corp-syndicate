@@ -54,6 +54,10 @@ interface Faded {
 	readonly veil: Veil;
 }
 
+function isPartOf(what: Instance, all: ReadonlyArray<Instance>): boolean {
+	return all.some((each) => what === each || what.IsDescendantOf(each));
+}
+
 export class OcclusionFade {
 	private readonly surroundings = new Surroundings();
 	private readonly faded = new Map<Instance, Faded>();
@@ -173,7 +177,7 @@ export class OcclusionFade {
 		for (const thing of near) {
 			const { driver, half, reach, whole } = thing;
 			const key = driver ?? whole;
-			if (this.wanted.has(key) || keep.some((each) => whole.IsDescendantOf(each))) continue;
+			if (this.wanted.has(key) || isPartOf(whole, keep)) continue;
 			const box = boxOf(thing);
 			const to = box.Position.sub(eye);
 			if (!ends.some((spot) => passesBy(to, spot.sub(eye), reach + LENS_ROOM))) continue;
@@ -191,7 +195,7 @@ export class OcclusionFade {
 	/** What hangs on it goes along: an arm without its lamp post would float. */
 	private wantPartners(thing: Thing, { keep }: View): void {
 		for (const { driver, whole } of this.surroundings.partners(thing)) {
-			if (driver === undefined && !keep.some((each) => whole.IsDescendantOf(each))) this.want(whole, THING_GLASS);
+			if (driver === undefined && !isPartOf(whole, keep)) this.want(whole, THING_GLASS);
 		}
 	}
 
@@ -205,7 +209,7 @@ export class OcclusionFade {
 			if (!part.IsA("BasePart") || part.IsA("Terrain") || part.Transparency >= 0.9) continue;
 			// Never the ground it stands on.
 			if (part.Position.Y + part.Size.Y / 2 <= ends[0].Y - LOW) continue;
-			if (keep.some((each) => part.IsDescendantOf(each))) continue;
+			if (isPartOf(part, keep)) continue;
 			const someone = this.people.find(({ model }) => part.IsDescendantOf(model));
 			const thing = someone === undefined ? this.surroundings.holding(part) : undefined;
 			if (someone !== undefined) this.want(someone.model, GLASS[someone.who]);

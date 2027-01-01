@@ -17,8 +17,8 @@ export const TOW_THINGS: ReadonlyArray<Placed> = [
 	{ id: "newspaper", x: -73.5, y: 3.4, z: -43, turn: 100 },
 	// The open yard, where most of it happens.
 	{ id: "wrench", x: -33, z: -66, turn: 40 },
-	{ id: "toolbox", x: -50.5, z: -70, turn: 110 },
-	{ id: "crate", x: -52, z: -86, turn: 30 },
+	{ id: "toolbox", x: -46, z: -71, turn: 110 },
+	{ id: "crate", x: -43, z: -88, turn: 30 },
 	{ id: "stack", x: -33, z: -100.5, turn: 4 },
 	{ id: "bucket", x: -47, z: -101 },
 	// Between the wrecks.

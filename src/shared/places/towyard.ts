@@ -32,7 +32,7 @@ p.box("DepotRoof", "concrete", [DEPOT.x0, DEPOT.x1], [DEPOT.z0, DEPOT.z1], [DOOR
 // ── East of it: the lot with the dirt bank ─────────────────────────────────
 export const LOT: Rect = { x0: 62, x1: 78, z0: -270, z1: -30 };
 p.box("House", "concrete", [10, LOT.x0], [-270, -30], HIGH);
-p.box("House", "brick", [LOT.x1, 130], [-270, -30], HIGH);
+p.box("RosasBlock", "brick", [LOT.x1, 130], [-270, -30], HIGH);
 /** Where it starts, where it ends, and how high. Only from the south. */
 export const BANK = { from: -96, lip: -121, height: 7 };
 export const BANK_SLOPES: ReadonlyArray<{ readonly run: number; readonly rise: number }> = [
@@ -91,7 +91,7 @@ for (const { x0, x1, z0, z1 } of STACKS) p.box("Wrecks", "metal", [x0, x1], [z0,
 p.box("CraneBase", "metal", [-94, -84], [-112, -102], [0, 8]);
 p.box("Crusher", "metal", [-30, -14], [-96, -72], [0, 9]);
 p.box("Pump", "metal", [-24, -20], [-46, -42], [0, 6]);
-p.box("YardTruck", "metal", [-47.5, -40.5], [-91, -77], [0, 8], { unseen: true });
+p.box("YardTruck", "metal", [-53, -47], [-91.5, -76.5], [0, 8], { unseen: true });
 p.box("Kennel", "garage", [-103, -98], [-42, -37], [0, 4.4]);
 
 export const TOWYARD: Place = { name: "Hale and Sons", bounds: CHASE_BOUNDS, solids: p.solids, slopes: p.slopes };
@@ -146,12 +146,12 @@ export const WINCH: Spot = { x: -17, z: -109 };
 export const FUEL: Spot = { x: -22, z: -49 };
 /** The magnet crane stands on its base and reaches the whole yard. */
 export const CRANE: Spot = { x: -89, z: -107 };
-export const CRANE_TOP = 30;
+export const CRANE_TOP = 44;
 /** Two levers side by side: one that puts a wreck down gently, and one that lets go of it over the other truck. */
 export const LEVER_SOFT: Spot = { x: -81, z: -110.5 };
 export const LEVER_DROP: Spot = { x: -81, z: -103.5 };
-export const SOFTLY: Spot = { x: -22, z: -62 };
-export const YARD_TRUCK: Spot = { x: -44, z: -84 };
+export const SOFTLY: Spot = { x: -63, z: -101 };
+export const YARD_TRUCK: Spot = { x: -50, z: -84 };
 /** Everywhere somebody has to get to, for the test that they can. */
 export const PLACES_TO_BE: Record<string, Spot> = {
 	street: ARRIVE,
@@ -242,3 +242,17 @@ export const HUNTERS: ReadonlyArray<{ readonly at: Spot; readonly way: Spot }> =
 export const HOME: Spot = { x: 112, z: -20 };
 /** The milk round: always on the right-hand side. */
 export const MILK_ROUND: ReadonlyArray<string> = ["S", "SW", "NW", "N"];
+
+/** Solid, but seen through once the finished models stand: one looks into or past them. */
+export const SEEN_THROUGH: ReadonlySet<string> = new Set([
+	"YardSouth",
+	"YardSouthLintel",
+	"RosasBlock",
+	"Crusher",
+	"Pump",
+	"Kennel",
+	"Counter",
+	"ToolBench",
+	"CraneBase",
+	"ScrapLine",
+]);

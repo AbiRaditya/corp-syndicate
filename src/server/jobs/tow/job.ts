@@ -12,6 +12,7 @@ import { Beat, StagedJob } from "server/jobs/staged";
 import { Boxed, tuck } from "server/jobs/tow/boxed";
 import { Duchess } from "server/jobs/tow/dog";
 import { Magnet, Where } from "server/jobs/tow/magnet";
+import { towTruck } from "server/jobs/tow/truck";
 import { inside, PEN, Streets } from "server/jobs/tow/streets";
 import { WaysOut } from "server/jobs/tow/ways";
 import { Actor } from "server/jobs/tuesday/actor";
@@ -55,6 +56,7 @@ import {
 	LEVER_DROP,
 	LEVER_SOFT,
 	LEVERS,
+	SEEN_THROUGH,
 	STANDS,
 	TOWYARD,
 	WICKET,
@@ -62,6 +64,7 @@ import {
 	YARD,
 	YARD_TRUCK,
 } from "shared/places/towyard";
+import { TOW_FAR, TOW_LAMPS, TOW_MODELS } from "shared/places/towyardModels";
 import { TOW_PIECES } from "shared/places/towyardPieces";
 import { TOW_CLEAR, TOW_THINGS } from "shared/places/towyardThings";
 import { Spot } from "shared/world/districtLayout";
@@ -80,7 +83,7 @@ const BY_THE_FENCE: Spot = { x: ARRIVE.x + 7, z: ARRIVE.z + 1 };
 const AT_HER_DOOR: Spot = { x: HOME.x + 2, z: HOME.z - 7.5 };
 const ROSAS = Color3.fromRGB(64, 110, 88);
 const ALIKE: ReadonlyArray<Color3> = [Color3.fromRGB(70, 104, 84), Color3.fromRGB(58, 102, 92)];
-const TRUCK = Color3.fromRGB(38, 40, 46);
+const TRUCK = Color3.fromRGB(136, 56, 47);
 const OTHER_TRUCK = Color3.fromRGB(44, 62, 92);
 const TOP_SPEED = 38;
 const INSIDE_FROM = -33;
@@ -219,7 +222,11 @@ export class TowJob extends StagedJob<Stage> {
 
 	protected raise(): Instance {
 		const { scene, plan } = this;
-		const level = raise(TOWYARD, TOW_PIECES, scene.placement);
+		const level = raise(TOWYARD, TOW_PIECES, scene.placement, {
+			models: [...TOW_MODELS, ...TOW_FAR],
+			lamps: TOW_LAMPS,
+			seenThrough: SEEN_THROUGH,
+		});
 		this.car = new DriveCar(scene, level, TOP_SPEED, saloon(ROSAS));
 		const stand = STANDS[plan.hers];
 		this.car.park(stand.at, stand.ahead);
@@ -243,11 +250,7 @@ export class TowJob extends StagedJob<Stage> {
 			this.alarm("the gate came down");
 		});
 		const truck = scene.place(YARD_TRUCK);
-		this.yardTruck = drawCar(
-			CFrame.lookAt(truck, truck.add(new Vector3(0, 0, -1))),
-			OTHER_TRUCK,
-			"car/delivery truck",
-		);
+		this.yardTruck = towTruck(OTHER_TRUCK)(CFrame.lookAt(truck, truck.add(new Vector3(0, 0, 1))));
 		this.yardTruck.Parent = level;
 		this.levers.set("softly", buildLowLever("DOWN GENTLY", scene.place(LEVER_SOFT), level));
 		this.levers.set("truck", buildLowLever("LET GO", scene.place(LEVER_DROP), level));
@@ -402,7 +405,7 @@ export class TowJob extends StagedJob<Stage> {
 		this.apprentice = "hired";
 		const { scene, teddy } = this;
 		scene.say("Teddy", "Rosa's? Where they FIX cars? ...Give me a second. I have to tell the broom.");
-		const way = [TEDDY, { x: -64, z: -101 }, { x: -56, z: -96 }, { x: -52, z: -56 }, { x: -55, z: -38 }, WICKET];
+		const way = [TEDDY, { x: -74, z: -95 }, { x: -56, z: -94 }, { x: -52, z: -56 }, { x: -55, z: -38 }, WICKET];
 		teddy?.walk(
 			way.map((spot) => scene.place(spot)),
 			11,
@@ -558,6 +561,7 @@ export class TowJob extends StagedJob<Stage> {
 			...each,
 			role: index === 0 ? ("rammer" as const) : ("cutter" as const),
 			color: index === 0 ? TRUCK : OTHER_TRUCK,
+			shape: towTruck,
 		}));
 		const go = () => streets.hunt(chasers, (event) => this.heard(event));
 		if (clean) {

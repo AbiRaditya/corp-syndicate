@@ -1,6 +1,6 @@
 /** Cars that come after the Boss's car: their bodies, what their drivers make of it, and the news of it for every screen. */
 
-import { DriveCar, saloon } from "server/jobs/drive/car";
+import { DriveCar, saloon, Shape } from "server/jobs/drive/car";
 import { RoadCar } from "server/jobs/drive/roadCar";
 import { Scene } from "server/jobs/scene";
 import { distance } from "shared/carry/carryRules";
@@ -20,6 +20,8 @@ export interface Chaser {
 	readonly at: Spot;
 	readonly way: Spot;
 	readonly color: Color3;
+	/** What they drive. An everyday saloon when that is missing. */
+	readonly shape?: (color: Color3) => Shape;
 }
 
 /** They look, think and tell everybody this often. */
@@ -63,7 +65,9 @@ export class Pursuit {
 		private readonly others: ReadonlyArray<RoadCar>,
 		private readonly heard: (event: HuntEvent) => void,
 	) {
-		this.cars = chasers.map(({ at, way, color }) => new RoadCar(scene, level, saloon(color), at, way));
+		this.cars = chasers.map(
+			({ at, way, color, shape = saloon }) => new RoadCar(scene, level, shape(color), at, way),
+		);
 		this.roles = chasers.map(({ role }) => role);
 		this.troubles = chasers.map(() => ({}));
 		this.hunt = new Hunt(ground, this.roles, this.yours(), time(), new Rng(scene.rng.nextInteger(1, 1e6)));

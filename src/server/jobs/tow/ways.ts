@@ -3,6 +3,7 @@
 import { DriveCar } from "server/jobs/drive/car";
 import { Scene } from "server/jobs/scene";
 import { box } from "server/world/JobProps";
+import { drawnSize, hasModel, wear } from "server/world/Kit";
 import { Glide } from "shared/glide";
 import { BREAKS_GATE } from "shared/jobs/tow";
 import { GATE, SHUTTER, SHUTTER_TOP, WINCH } from "shared/places/towyard";
@@ -17,6 +18,14 @@ const RISES = 9;
 /** It gives before the bumper is there, so that nobody bounces off. */
 const GIVES = 9;
 const PLANKS = 5;
+/** From the post to the middle. The other leaf is the same one, turned round. */
+const PLANK_IDS = [
+	"tow/gate plank 1",
+	"tow/gate plank 2",
+	"tow/gate plank 3",
+	"tow/gate plank 4",
+	"tow/gate plank 5",
+] as const;
 
 export class WaysOut {
 	public broken = false;
@@ -35,7 +44,11 @@ export class WaysOut {
 		for (let i = 0; i < PLANKS * 2; i++) {
 			const at = scene.place({ x: GATE.x0 + (i + 0.5) * wide, z: (GATE.z0 + GATE.z1) / 2 }, GATE_HIGH / 2);
 			const size = new Vector3(wide - 0.15, GATE_HIGH, 0.7);
-			this.leaves.push(box("YardGate", size, at, { color: PLANK, material: M.WoodPlanks, solid: true }, level));
+			const leaf = box("YardGate", size, at, { color: PLANK, material: M.WoodPlanks, solid: true }, level);
+			const plank = PLANK_IDS[i < PLANKS ? i : PLANKS * 2 - 1 - i];
+			const turn = CFrame.Angles(0, i < PLANKS ? 0 : math.pi, 0);
+			if (wear(plank, drawnSize(plank) ?? size, leaf, turn) !== undefined) leaf.Transparency = 1;
+			this.leaves.push(leaf);
 		}
 		this.shutter = box(
 			"YardShutter",
@@ -44,6 +57,9 @@ export class WaysOut {
 			{ color: STEEL, material: M.CorrodedMetal, solid: true },
 			level,
 		);
+		const made = wear("tow/shutter", this.shutter.Size, this.shutter);
+		if (made !== undefined) this.shutter.Transparency = 1;
+		if (hasModel("tow/winch")) return;
 		box(
 			"Winch",
 			new Vector3(1.6, 3.4, 2.4),
@@ -61,7 +77,8 @@ export class WaysOut {
 		if (this.wound && this.height < SHUTTER_TOP) {
 			this.height = math.min(SHUTTER_TOP, this.height + RISES * seconds);
 			const middle = { x: (SHUTTER.x0 + SHUTTER.x1) / 2, z: (SHUTTER.z0 + SHUTTER.z1) / 2 };
-			this.shutter.Position = this.scene.place(middle, this.height + SHUTTER_TOP / 2);
+			// By its frame: what is welded to it only comes along that way.
+			this.shutter.CFrame = new CFrame(this.scene.place(middle, this.height + SHUTTER_TOP / 2));
 			this.shutter.CanCollide = this.height < 7;
 		}
 		const { car } = this;

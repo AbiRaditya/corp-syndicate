@@ -5,6 +5,7 @@ import { Chaser, Pursuit } from "server/jobs/drive/pursuit";
 import { RoadCar } from "server/jobs/drive/roadCar";
 import { Scene } from "server/jobs/scene";
 import { box } from "server/world/JobProps";
+import { hasModel, wear } from "server/world/Kit";
 import { distance } from "shared/carry/carryRules";
 import { carBox } from "shared/chase/boxes";
 import { Ground, HuntEvent } from "shared/chase/hunt";
@@ -45,6 +46,15 @@ const LOOKS = {
 	crates: Color3.fromRGB(166, 122, 76),
 };
 const MILK = Color3.fromRGB(232, 224, 204);
+
+/** The finished one over the plain one, which still does the falling. */
+function dressed(part: Part, what: Topple["what"]): boolean {
+	const { X, Y, Z } = part.Size;
+	if (what === "planks") return wear("tow/plank", part.Size, part) !== undefined;
+	if (what === "crates") return wear("tow/crate", part.Size, part) !== undefined;
+	// A cylinder lies along its x, and the barrel was drawn standing.
+	return wear("tow/barrel", new Vector3(Y, X, Z), part, CFrame.Angles(0, 0, math.pi / 2)) !== undefined;
+}
 
 export function inside({ x0, x1, z0, z1 }: Rect, { x, z }: Spot): boolean {
 	return x > x0 && x < x1 && z > z0 && z < z1;
@@ -137,6 +147,7 @@ export class Streets {
 				part.Anchored = true;
 				part.Color = DIRT;
 				part.Material = Enum.Material.Ground;
+				if (hasModel("tow/bank")) part.Transparency = 1;
 				part.Parent = level;
 			}
 			z -= run;
@@ -155,6 +166,9 @@ export class Streets {
 			{ color: Color3.fromRGB(150, 156, 164), material: Enum.Material.CorrodedMetal },
 			this.level,
 		);
+		// Its lettering looks out into the street.
+		const turn = CFrame.Angles(0, door === "west" ? 0 : math.pi, 0);
+		if (wear("tow/depot door", solid.Size, solid, turn) !== undefined) solid.Transparency = 1;
 		this.doors.set(door, { solid });
 	}
 
@@ -186,6 +200,7 @@ export class Streets {
 			);
 			part.RemoveTag(DECOR);
 			if (what === "barrels") part.Shape = Enum.PartType.Cylinder;
+			if (dressed(part, what)) part.Transparency = 1;
 			parts.push(part);
 		}
 		return parts;
@@ -269,7 +284,9 @@ export class Streets {
 				continue;
 			}
 			const height = since < 0 ? DOOR_HEIGHT : doorHeight(since, DOOR);
-			solid.Position = this.scene.place({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, height + DOOR_HEIGHT / 2);
+			solid.CFrame = new CFrame(
+				this.scene.place({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, height + DOOR_HEIGHT / 2),
+			);
 			solid.CanCollide = height < 5.5;
 			if (since > DOOR_DROPS + DOOR_STAYS + DOOR_RISES) hung.droppedAt = undefined;
 			else shut = true;

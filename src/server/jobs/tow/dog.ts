@@ -1,16 +1,28 @@
 /** Duchess. She sleeps by her kennel, hears everybody who runs, and can be bought with a sandwich. */
 
 import { Scene } from "server/jobs/scene";
+import { mover } from "server/places/movers";
 import { box } from "server/world/JobProps";
+import { hasModel } from "server/world/Kit";
 import { distance } from "shared/carry/carryRules";
 import { ASLEEP, Dog, dogHears, DogMood, FRIEND, heed, THROW_REACH } from "shared/jobs/tow";
 import { CHAIN, DUCHESS } from "shared/places/towyard";
+import { TOW_MOVERS, TowId } from "shared/places/towyardModels";
 import { Spot } from "shared/world/districtLayout";
 
 const COAT = Color3.fromRGB(126, 92, 62);
 const DARK = Color3.fromRGB(62, 46, 38);
 const COLLAR = Color3.fromRGB(176, 44, 40);
 const BARK_EVERY = 0.7;
+/** What the finished Duchess is made of. Her collar, ears and snout belong to what they sit on. */
+const DRAWN: Readonly<Record<string, TowId>> = {
+	Body: "tow/duchess body",
+	Head: "tow/duchess head",
+	Tail: "tow/duchess tail",
+	Leg: "tow/duchess leg",
+};
+/** Curled up on her blanket. */
+const BLANKET = new CFrame(0, 0.16, 0).mul(CFrame.Angles(0, math.rad(25), 0));
 /** Each part of her: size, where it is when she stands, and when she lies down. */
 const PARTS: ReadonlyArray<readonly [string, Vector3, Vector3, Vector3, Color3]> = [
 	["Body", new Vector3(1.5, 1.5, 3.2), new Vector3(0, 2.1, 0), new Vector3(0, 0.8, 0), COAT],
@@ -33,7 +45,8 @@ export interface Seen {
 
 export class Duchess {
 	private readonly model = new Instance("Model");
-	private readonly parts = new Array<Part>();
+	private readonly parts = new Array<PVInstance>();
+	private readonly asleep: Model | undefined;
 	private dog: Dog = ASLEEP;
 	private drawn: DogMood | undefined;
 	private faces: Spot = { x: 0, z: -1 };
@@ -42,14 +55,18 @@ export class Duchess {
 
 	constructor(
 		private readonly scene: Scene,
-		level: Instance,
+		private readonly level: Instance,
 	) {
 		this.model.Name = "Duchess";
 		for (const [name, size, , , color] of PARTS) {
-			const part = box(name, size, scene.place(DUCHESS, 1), { color }, this.model);
-			part.CanQuery = false;
+			const id = DRAWN[name];
+			const made = id !== undefined ? mover(TOW_MOVERS, id, new CFrame(), this.model) : undefined;
+			const part = made ?? box(name, size, new CFrame(), { color }, this.model);
+			if (part.IsA("BasePart") && id === undefined && hasModel("tow/duchess body")) part.Transparency = 1;
 			this.parts.push(part);
 		}
+		const bed = new CFrame(scene.place(DUCHESS)).mul(BLANKET);
+		this.asleep = mover(TOW_MOVERS, "tow/duchess asleep", bed, level);
 		this.model.Parent = level;
 		this.draw();
 	}
@@ -86,6 +103,7 @@ export class Duchess {
 	public leave(): void {
 		this.gone = true;
 		this.model.Parent = undefined;
+		this.asleep?.Destroy();
 	}
 
 	public step(people: ReadonlyArray<Seen>, seconds: number): void {
@@ -116,6 +134,13 @@ export class Duchess {
 		const lies = mood === "sleeps";
 		if (lies && this.drawn === mood) return;
 		this.drawn = mood;
+		if (this.asleep !== undefined) {
+			// Either the one on the blanket, or the one who has got up. Never both.
+			const [seen, unseen] = lies ? [this.asleep, this.model] : [this.model, this.asleep];
+			unseen.Parent = undefined;
+			seen.Parent = this.level;
+			if (lies) return;
+		}
 		// A chain only goes so far, and she knows exactly how far.
 		const lunges = mood === "barks" ? math.min(CHAIN * 0.3, 1 + this.dog.barked * 2) : 0;
 		const at = { x: DUCHESS.x + this.faces.x * lunges, z: DUCHESS.z + this.faces.z * lunges };
@@ -126,7 +151,9 @@ export class Duchess {
 			// Listening is lying down with the head up.
 			const up = !lies && (mood !== "listens" || name === "Head" || name === "Ear" || name === "Snout");
 			const low = mood === "listens" && up ? new Vector3(0, -1.5, 0) : new Vector3(0, up ? hop : 0, 0);
-			this.parts[index].CFrame = frame.mul(new CFrame((up ? stands : rests).add(low)));
+			const lying = this.asleep !== undefined && name === "Leg" && !up;
+			const turned = lying ? CFrame.Angles(math.pi / 2, 0, 0) : new CFrame();
+			this.parts[index].PivotTo(frame.mul(new CFrame((up ? stands : rests).add(low))).mul(turned));
 		});
 	}
 }

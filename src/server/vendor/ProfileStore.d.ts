@@ -15,6 +15,8 @@ declare namespace ProfileStore {
 	interface Profile<T extends object> {
 		Data: T;
 		readonly OnSessionEnd: Signal;
+		/** Right before the last save, while changes still reach it. */
+		readonly OnLastSave: Signal<[reason: "Manual" | "External" | "Shutdown"]>;
 		IsActive(): boolean;
 		EndSession(): void;
 		AddUserId(userId: number): void;

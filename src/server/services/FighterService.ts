@@ -12,11 +12,12 @@ import { seenPhase } from "shared/combat/events";
 import { blocksLeft, isExposed, maySidestep } from "shared/combat/melee";
 import { BROKEN, FightPose, GUARDS, PISTOL_LOW, SHOTGUN_LOW, STANCES } from "shared/combat/poses";
 import { GunId, isGun, isShotgun, MeleeId, paceWith, WeaponId } from "shared/combat/weapons";
-import { EXPOSED_SPEED, GUARD_SPEED, NATIVE_FALLS, WALK_SPEED } from "shared/config/balance";
+import { EXPOSED_SPEED, GUARD_SPEED, HELPED_HEALTH, NATIVE_FALLS, WALK_SPEED } from "shared/config/balance";
 import { Skill } from "shared/family/people/practice";
 import { bossStats, CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
 import { FirePolicy } from "shared/family/gear";
 import { Fired } from "shared/family/operations";
+import { Condition } from "shared/night/night";
 import { HOME, HOME_RESCUE } from "shared/world/districtLayout";
 import { showArmor } from "shared/family/wardrobe/dress";
 import { CAN_STEP, STEP_REACH } from "shared/sim/sidestep";
@@ -73,6 +74,12 @@ export interface Loadout {
 	readonly policy: FirePolicy;
 	/** The Boss's protection. Everyone else brings their own. */
 	readonly stats?: CrewStats;
+}
+
+/** How somebody is in the middle of a night, when nothing begins afresh. */
+export interface Shape extends Condition {
+	/** Rounds they have fired already, where they are now. */
+	readonly fired?: number;
 }
 
 export interface Body {
@@ -414,8 +421,11 @@ export class FighterService {
 		return practiced !== undefined ? [...practiced] : [];
 	}
 
-	/** At the start of an operation, and at no other time: whole armor and the rounds they were given. */
-	public arm(id: string): void {
+	/**
+	 * At the start of an operation, and at no other time: whole armor and the rounds they were given. In the middle of a
+	 * night they come as they are instead.
+	 */
+	public arm(id: string, as?: Shape): void {
 		const body = this.bodies.get(id);
 		if (body === undefined) return;
 		const { fighter } = body;
@@ -423,18 +433,27 @@ export class FighterService {
 		if (loadout?.stats !== undefined) body.stats = loadout.stats;
 		const { stats } = body;
 		body.policy = loadout?.policy ?? "melee";
-		body.fired = 0;
+		const fired = as?.fired ?? 0;
+		body.fired = fired;
 		fighter.maxHealth = stats.health;
 		fighter.maxArmor = stats.armor;
-		fighter.armor = stats.armor;
+		fighter.armor = math.min(stats.armor, as?.armor ?? stats.armor);
 		body.practiced.clear();
 		body.proofs.clear();
 		body.opponent = undefined;
 		body.struck.clear();
 		body.felled.clear();
 		showArmor(body.model, stats.wears);
-		issue(fighter, loadout?.gun, loadout?.rounds ?? 0);
-		this.recover(id);
+		issue(fighter, loadout?.gun, math.max(0, (loadout?.rounds ?? 0) - fired));
+		this.recover(id, as?.health);
+	}
+
+	/** How they are, to go on with later. Whoever is down by then is helped up. */
+	public shapeOf(id: string): Shape | undefined {
+		const body = this.bodies.get(id);
+		if (body === undefined) return undefined;
+		const { fighter, fired } = body;
+		return { health: isUp(fighter) ? fighter.health : HELPED_HEALTH, armor: fighter.armor, fired };
 	}
 
 	/** Copy the rules' state onto the body and the record. */

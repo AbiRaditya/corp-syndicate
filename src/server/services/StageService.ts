@@ -8,7 +8,7 @@ import { CarryService } from "server/services/CarryService";
 import { dressOf } from "shared/family/people/looks";
 import { bossId, CrewService, CrewSetup } from "server/services/CrewService";
 import { Family, FamilyService, GUARD_SLOTS, streamTo } from "server/services/FamilyService";
-import { FighterService } from "server/services/FighterService";
+import { FighterService, Shape } from "server/services/FighterService";
 import { Point } from "shared/carry/carryRules";
 import { CORNERS, postOf } from "shared/defense/layout";
 import { DefenseSheet, usablePost } from "shared/defense/sheet";
@@ -39,6 +39,8 @@ export interface Entrance {
 	readonly rescueAt: Point;
 	/** A Boss gets up alone after a moment. Otherwise somebody has to help. */
 	readonly returns: boolean;
+	/** In the middle of a night: nobody is armed or healed again on the way in. */
+	readonly as?: Shape;
 }
 
 export class StageService {
@@ -74,7 +76,7 @@ export class StageService {
 		body.rescueAt = entrance.rescueAt;
 		body.returns = entrance.returns;
 		this.carry.forceDrop(body);
-		this.fighters.arm(id);
+		this.fighters.arm(id, entrance.as);
 		if (!body.setup.isPlayer) this.crew.station(id, entrance.at, undefined, false);
 		this.families.dress(id, "field");
 		this.fighters.place(id, entrance.at, 0, entrance.facing);
@@ -172,8 +174,9 @@ export class StageService {
 		return count;
 	}
 
-	/** Send the hired hands away, bring the visitors home and take the place down. */
-	public close(stage: Stage, visitors: ReadonlyArray<Family>): void {
+	/** It is over here: everything is put down and the hired hands are sent away. Visitors stay where they are. */
+	public empty(stage: Stage): void {
+		if (stage.closed) return;
 		stage.closed = true;
 		this.carry.watch(stage.site, undefined);
 		for (const id of stage.people) {
@@ -182,6 +185,11 @@ export class StageService {
 		}
 		this.carry.clear(stage.site);
 		for (const id of stage.hired) this.crew.dismiss(id);
+	}
+
+	/** Send the hired hands away, bring the visitors home and take the place down. */
+	public close(stage: Stage, visitors: ReadonlyArray<Family>): void {
+		this.empty(stage);
 		for (const family of visitors) this.families.bringHome(family, stage.people.has(bossId(family.id)));
 		stage.place?.Destroy();
 		stage.place = undefined;

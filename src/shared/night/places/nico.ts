@@ -38,6 +38,7 @@ export const NICO_SEEN_THROUGH = SEEN_THROUGH;
 // ── Who is on watch ────────────────────────────────────────────────────────
 export const NICO = "Nico";
 export const POPS = "Pops";
+export const RUBY = "Ruby the valet";
 const GUARDS: ReadonlyArray<GuardPlan> = [
 	{
 		name: NICO,
@@ -99,7 +100,7 @@ const GUARDS: ReadonlyArray<GuardPlan> = [
 		mutters: ["Three hundred in the till. Forty cents at a time.", "I didn't see that. Whatever it was."],
 	},
 	{
-		name: "Ruby the valet",
+		name: RUBY,
 		weapon: "crowbar",
 		jacket: [150, 40, 58],
 		skills: { level: 2, trait: "quick", specialty: "driver" },
@@ -206,7 +207,8 @@ export const CROWN_PLACE: RaidSite = {
 	},
 	guards: GUARDS,
 	notTheFirstTime: ["Ruby the valet", "Nico's nephew"],
-	bribed: POPS,
+	// She stands at the top of the back stairs, and she would fight.
+	bribed: RUBY,
 	alarms: ALARMS,
 	dark: DARK,
 	hiding: HIDING,

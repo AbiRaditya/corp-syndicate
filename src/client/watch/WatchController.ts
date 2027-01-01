@@ -101,7 +101,7 @@ export class WatchController {
 	/** One word, and who told everybody. Then it is over with words. */
 	private getLoud({ bell, who, why }: Extract<WatchEvent, { kind: "loud" }>): void {
 		this.shout.say("Loud!", who !== undefined ? `${who} ${why}` : why);
-		playTune("horn");
+		playTune("stab");
 		if (bell) for (let i = 0; i < 3; i++) task.delay(i * 0.8, () => playEverywhere("alarm"));
 	}
 }

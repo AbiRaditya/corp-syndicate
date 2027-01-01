@@ -278,12 +278,12 @@ function verdictOf({ beaten, ending, raided, rival }: NightReport): string {
 }
 
 /** The big word over everything, in front of the sun. */
-function Verdict({ text }: { readonly text: string }) {
+function Verdict({ text, good }: { readonly text: string; readonly good: boolean }) {
 	const { compact } = useSizes();
 	const ref = React.useRef<Frame>();
 	React.useEffect(() => {
 		if (ref.current !== undefined) strike(ref.current, 1.3);
-		playTune("bass");
+		playTune(good ? "horn" : "bass");
 	}, []);
 	return (
 		<frame
@@ -353,7 +353,7 @@ export function ReportScreen({ report }: ReportProps) {
 				))}
 			</frame>
 			<frame key="Verdict" Size={new UDim2(1, 0, 0, plaqueHeight(big))} BackgroundTransparency={1} ZIndex={3}>
-				<Verdict text={verdict} />
+				<Verdict text={verdict} good={success && night?.ending !== "caught"} />
 			</frame>
 			<frame
 				key="Both"

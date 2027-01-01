@@ -390,3 +390,38 @@ export function colorPlates(fighters: ReadonlyArray<FighterView>): void {
 		if (line !== undefined) line.Thickness = look.rim;
 	}
 }
+
+/** Where a name hangs over its head, in studs, and how much room it takes on the screen, in pixels. */
+const OVER_HEAD = 1.9;
+const NAME_ROOM = new Vector2(92, 27);
+/** Names further away than this are small enough to be left alone. */
+const STACKED_WITHIN = 70;
+
+/** Names that would lie on each other stand one over the other. The nearest keeps its place. */
+export function stackPlates(fighters: ReadonlyArray<FighterView>): void {
+	const camera = Workspace.CurrentCamera;
+	if (camera === undefined) return;
+	const eye = camera.CFrame.Position;
+	/** Pixels that one stud takes, one stud away. */
+	const scale = camera.ViewportSize.Y / 2 / math.tan(math.rad(camera.FieldOfView / 2));
+	const near = new Array<{ readonly plate: BillboardGui; readonly at: Vector3; readonly far: number }>();
+	for (const { model } of fighters) {
+		const plate = model?.FindFirstChild("Plate", true);
+		const head = plate?.Parent;
+		if (plate?.IsA("BillboardGui") !== true || head?.IsA("BasePart") !== true) continue;
+		const far = head.Position.sub(eye).Magnitude;
+		const [at, seen] = camera.WorldToViewportPoint(head.Position.add(new Vector3(0, OVER_HEAD, 0)));
+		if (seen && far < STACKED_WITHIN) near.push({ plate, at, far });
+	}
+	near.sort((a, b) => a.far < b.far);
+	const taken = new Array<Vector2>();
+	for (const { plate, at, far } of near) {
+		let y = at.Y;
+		for (const other of taken)
+			if (math.abs(other.X - at.X) < NAME_ROOM.X && math.abs(other.Y - y) < NAME_ROOM.Y)
+				y = other.Y - NAME_ROOM.Y;
+		taken.push(new Vector2(at.X, y));
+		const offset = new Vector3(0, OVER_HEAD + ((at.Y - y) * far) / scale, 0);
+		if (plate.StudsOffset.sub(offset).Magnitude > 0.05) plate.StudsOffset = offset;
+	}
+}

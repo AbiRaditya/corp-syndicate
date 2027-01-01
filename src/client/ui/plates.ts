@@ -3,10 +3,23 @@
  * windows and keys. Nothing here uses React, because it changes many times a second. The menus draw the same in kit.tsx.
  */
 
-import { BODY, BRASS, EMBER, GAUGE, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM } from "client/ui/family/theme";
+import {
+	BODY,
+	BRASS,
+	EMBER,
+	GAUGE,
+	HEADING,
+	IGNITION,
+	INSET,
+	IVORY,
+	NIGHT,
+	PETROL,
+	RIM,
+	WEIGHT,
+} from "client/ui/family/theme";
 import { LAMP } from "client/ui/likeness";
 import { move, SINK } from "client/ui/motion";
-import { cellOf, DRAWN, IconName, ICONS, ICON_GRID, SHEETS } from "client/ui/pictures";
+import { AnyIcon, cellOf, DRAWN, IconName, ICONS, ICON_GRID, SHEETS } from "client/ui/pictures";
 
 /** As round as it can be. */
 export const CAPSULE = new UDim(0.5, 0);
@@ -88,7 +101,7 @@ export function fins(parent: GuiObject, side: "left" | "right", long = 44): Fram
 		fin.BorderSizePixel = 0;
 		fin.AnchorPoint = new Vector2(side === "left" ? 1 : 0, 0);
 		fin.Position = new UDim2(side === "left" ? 1 : 0, 0, 0, index * 7);
-		fin.Size = new UDim2(share, 0, 0, RIM);
+		fin.Size = new UDim2(share, 0, 0, 3);
 		outline(fin, NIGHT, 1).Transparency = 0.5;
 		fin.Parent = holder;
 	});
@@ -117,12 +130,19 @@ export function words(parent: Instance, name: string, size: number, font = BODY,
 	label.TextSize = size;
 	label.TextColor3 = color;
 	label.TextXAlignment = Enum.TextXAlignment.Left;
+	if (font === HEADING) {
+		const weight = new Instance("UIStroke");
+		weight.Color = color;
+		weight.Thickness = size * WEIGHT;
+		weight.LineJoinMode = Enum.LineJoinMode.Miter;
+		weight.Parent = label;
+	}
 	label.Parent = parent;
 	return label;
 }
 
 /** A flat sign: painted once there is a sheet, and drawn from a few shapes until then. */
-export function icon(parent: Instance, name: IconName, size: number, color = IVORY, behind = PETROL): Frame {
+export function icon(parent: Instance, name: AnyIcon, size: number, color = IVORY, behind = PETROL): Frame {
 	const holder = new Instance("Frame");
 	holder.Name = "Icon";
 	holder.BackgroundTransparency = 1;
@@ -133,12 +153,13 @@ export function icon(parent: Instance, name: IconName, size: number, color = IVO
 }
 
 /** Another sign in the same place. */
-export function showIcon(holder: Frame, name: IconName, color = IVORY, behind = PETROL): void {
+export function showIcon(holder: Frame, name: AnyIcon, color = IVORY, behind = PETROL): void {
 	if (holder.GetAttribute("Sign") === name) return;
 	holder.SetAttribute("Sign", name);
 	holder.ClearAllChildren();
-	if (SHEETS.icons !== "") {
-		const { offset, size } = cellOf(ICONS.indexOf(name), ICON_GRID);
+	const index = ICONS.indexOf(name as IconName);
+	if (SHEETS.icons !== "" && index >= 0) {
+		const { offset, size } = cellOf(index, ICON_GRID);
 		const painted = new Instance("ImageLabel");
 		painted.BackgroundTransparency = 1;
 		painted.Size = UDim2.fromScale(1, 1);
@@ -173,7 +194,8 @@ export function showIcon(holder: Frame, name: IconName, color = IVORY, behind = 
 		}
 		if (line !== undefined) {
 			piece.BackgroundTransparency = 1;
-			outline(piece, color, edge).LineJoinMode = Enum.LineJoinMode.Miter;
+			outline(piece, color, edge).LineJoinMode =
+				radii !== undefined ? Enum.LineJoinMode.Round : Enum.LineJoinMode.Miter;
 		}
 		piece.Parent = holder;
 	}
@@ -184,7 +206,7 @@ export function window(parent: Instance, name: string, size: number): { frame: V
 	const frame = new Instance("ViewportFrame");
 	frame.Name = name;
 	frame.Size = UDim2.fromOffset(size, size);
-	frame.BackgroundColor3 = Color3.fromRGB(38, 104, 108);
+	frame.BackgroundColor3 = Color3.fromRGB(52, 128, 128);
 	frame.BorderSizePixel = 0;
 	for (const [property, value] of pairs(LAMP)) frame[property as "Ambient"] = value as Color3;
 	round(frame, CAPSULE);

@@ -4,20 +4,20 @@
  */
 
 import React, { useEffect, useState } from "@rbxts/react";
-import { CityMap } from "client/ui/family/CityMap";
+import { CityMap, mapWidth } from "client/ui/family/CityMap";
+import { CrewBar, crewBarHeight } from "client/ui/family/CrewBar";
 import { useDesk, useKept } from "client/ui/family/desk";
 import { Divider, Icon, Panel, Plaque, plaqueHeight } from "client/ui/family/enamel";
-import { Button, inOrder, Kicker, Link, Note, Placed, Quote, Scroll, Stack, Text } from "client/ui/family/kit";
+import { inOrder, Kicker, Link, Note, Quote, Scroll, Stack, Text } from "client/ui/family/kit";
 import { useDeskArea } from "client/ui/family/Page";
+import { Sign } from "client/ui/family/Sign";
 import { Pick } from "client/ui/family/Pick";
-import { FreeSeat, picture, Seat } from "client/ui/family/portrait";
-import { BRASS, GAUGE, IVORY, useSizes } from "client/ui/family/theme";
-import { IconName } from "client/ui/pictures";
+import { useSizes } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
-import { assignedTo, isHealthy, LIMITS, REVIVE_COST, REVIVE_SECONDS } from "shared/family/familyRules";
+import { assignedTo, LIMITS, REVIVE_COST, REVIVE_SECONDS } from "shared/family/familyRules";
 import { expectedIncome, firstName, going, HIGH_RISK_LABEL, listNames } from "shared/family/familyText";
-import { Assignment, FamilyState, Recruit } from "shared/family/familyTypes";
+import { FamilyState } from "shared/family/familyTypes";
 import { bondLine, pairIdea } from "shared/family/home/bonds";
 import { coverText } from "shared/family/moves";
 import { WALLET_PER_MINUTE } from "shared/family/operations";
@@ -31,8 +31,6 @@ import { JOB_PLACES, Pin } from "shared/ui/pins";
 /** Let the caller decide, or the setup they failed. Anything else is a version's id. */
 const SURPRISE = "surprise";
 const RETRY = "retry";
-/** As many as fit in the car beside the Boss. */
-const SEATS = 2;
 
 function versionsOf(state: FamilyState, job: JobId) {
 	const versions = choices(state, job);
@@ -46,40 +44,6 @@ function versionsOf(state: FamilyState, job: JobId) {
 }
 
 // ── The dispatch window ────────────────────────────────────────────────────
-
-interface FactProps extends Placed {
-	readonly icon: IconName;
-	readonly text: string;
-	readonly lit?: boolean;
-}
-
-/** One of the four things that decide whether to go. */
-function Sign({ icon, text, lit = false, order }: FactProps) {
-	const { compact, body } = useSizes();
-	const size = compact ? 20 : 40;
-	return (
-		<frame LayoutOrder={order} Size={new UDim2(0.25, -1, 1, 0)} BackgroundTransparency={1}>
-			<Icon
-				name={icon}
-				size={size}
-				color={lit ? BRASS : IVORY}
-				anchor={new Vector2(0.5, 0)}
-				position={UDim2.fromScale(0.5, 0)}
-			/>
-			<textlabel
-				key="Value"
-				AnchorPoint={new Vector2(0, 1)}
-				Position={UDim2.fromScale(0, 1)}
-				Size={new UDim2(1, 0, 0, body + 4)}
-				BackgroundTransparency={1}
-				FontFace={GAUGE}
-				Text={text}
-				TextColor3={lit ? BRASS : IVORY}
-				TextSize={compact ? 14 : body + 2}
-			/>
-		</frame>
-	);
-}
 
 interface DispatchProps {
 	readonly jobs: ReadonlyArray<JobId>;
@@ -266,80 +230,11 @@ function DispatchWindow({ jobs, job, version, onVersion, onPick, solo, onSolo }:
 	);
 }
 
-// ── Who comes along ────────────────────────────────────────────────────────
-
-/** What they would leave for it. */
-const NOW: Partial<Record<Assignment, string>> = {
-	guard: "On guard",
-	"pool hall": "Pool hall",
-	garage: "Garage",
-	training: "Training",
-	lead: "Project",
-};
-
-/** Everybody who could come, whoever does first. Tap to take them along, and again to leave them at home. */
-function Seats() {
-	const { view, send, waiting } = useDesk();
-	const { compact } = useSizes();
-	const { state } = view;
-	const crew = going(state);
-	const home = state.recruits.filter((each) => isHealthy(each) && each.assignment !== "field");
-	const size = compact ? 56 : 104;
-	const wide = compact ? 132 : 216;
-	const tap = (each: Recruit, along: boolean) => {
-		if (along) send({ kind: "assign", id: each.id, to: "reserve" });
-		// The car is full: whoever was asked last gives up the seat.
-		else if (crew.size() >= SEATS) send({ kind: "bring", ids: [crew[0].id, each.id] });
-		else send({ kind: "assign", id: each.id, to: "field" });
-	};
-	return (
-		<scrollingframe
-			Size={UDim2.fromScale(1, 1)}
-			BackgroundTransparency={1}
-			BorderSizePixel={0}
-			ScrollBarThickness={3}
-			ScrollBarImageColor3={BRASS}
-			ScrollingDirection={Enum.ScrollingDirection.X}
-			AutomaticCanvasSize={Enum.AutomaticSize.X}
-			CanvasSize={UDim2.fromOffset(0, 0)}
-		>
-			<uilistlayout
-				FillDirection={Enum.FillDirection.Horizontal}
-				VerticalAlignment={Enum.VerticalAlignment.Center}
-				SortOrder={Enum.SortOrder.LayoutOrder}
-				Padding={new UDim(0, compact ? 4 : 10)}
-			/>
-			{[...crew, ...home].map((each, index) => {
-				const along = index < crew.size();
-				return (
-					<Seat
-						key={`Seat${each.id}`}
-						order={along ? index : index + SEATS}
-						beside={true}
-						width={new UDim(0, wide)}
-						name={firstName(each.name)}
-						line={along ? SPECIALTIES[each.specialty].title : (NOW[each.assignment] ?? "Free")}
-						look={each.look}
-						person={picture(each)}
-						size={along ? size : size - (compact ? 8 : 16)}
-						picked={along}
-						disabled={waiting}
-						onPress={() => tap(each, along)}
-					/>
-				);
-			})}
-			{crew.size() + home.size() === 0 && (
-				<FreeSeat size={size - 20} text="You can go alone" width={new UDim(0, wide)} onPress={() => {}} />
-			)}
-		</scrollingframe>
-	);
-}
-
 // ── The page ───────────────────────────────────────────────────────────────
 
 export function JobsTab() {
 	const { view, place, send, ask, waiting } = useDesk();
-	const { compact, narrow, gap } = useSizes();
+	const { compact, gap } = useSizes();
 	const area = useDeskArea();
 	const { state } = view;
 	const jobs = board(state.everything);
@@ -384,12 +279,9 @@ export function JobsTab() {
 		const [lock] = jobLocks(state, each);
 		return { id: each, place: JOB_PLACES[each], title: JOBS[each].title, locked: lock };
 	});
-	const foot = compact ? 88 : 158;
+	const foot = crewBarHeight(compact);
 	const between = compact ? 6 : gap;
-	const window = compact ? (narrow ? 232 : 262) : 400;
-	const starter = compact ? 148 : 260;
-	const badge = compact ? 92 : 176;
-	const edge = compact ? 10 : 20;
+	const window = area.wide - between - mapWidth(area.tall - foot - between);
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
 			<frame key="Window" Size={new UDim2(0, window, 1, -foot - between)} BackgroundTransparency={1}>
@@ -419,61 +311,12 @@ export function JobsTab() {
 				Size={new UDim2(1, 0, 0, foot)}
 				BackgroundTransparency={1}
 			>
-				<Panel>
-					{coop ? (
-						<frame
-							key="Two"
-							Position={UDim2.fromOffset(edge * 2, edge)}
-							Size={new UDim2(1, -edge * 4, 1, -edge * 2)}
-							BackgroundTransparency={1}
-						>
-							<Text text="The other Boss brings one of theirs, and you bring one of yours." />
-						</frame>
-					) : (
-						<React.Fragment>
-							<frame
-								key="Badge"
-								AnchorPoint={new Vector2(0, 0.5)}
-								Position={new UDim2(0, edge - 2, 0.5, 0)}
-								Size={UDim2.fromOffset(badge, plaqueHeight(compact ? 13 : 20))}
-								BackgroundTransparency={1}
-							>
-								<Plaque text={`Crew ${crew.size()}/${SEATS}`} size={compact ? 13 : 20} />
-							</frame>
-							<frame
-								key="Seats"
-								Position={UDim2.fromOffset(edge + badge + (compact ? 4 : 12), compact ? 8 : 14)}
-								Size={
-									new UDim2(
-										1,
-										-edge * 2 - badge - starter - (compact ? 12 : 30),
-										1,
-										compact ? -16 : -28,
-									)
-								}
-								BackgroundTransparency={1}
-							>
-								<Seats />
-							</frame>
-							<frame
-								key="Starter"
-								AnchorPoint={new Vector2(1, 0.5)}
-								Position={new UDim2(1, -edge, 0.5, 0)}
-								Size={UDim2.fromOffset(starter, compact ? 62 : 100)}
-								BackgroundTransparency={1}
-							>
-								<Button
-									kind="main"
-									sends={true}
-									tall={compact ? 62 : 96}
-									text={version === RETRY ? "Try it again" : `Start\n${title}`}
-									disabled={locked}
-									onPress={start}
-								/>
-							</frame>
-						</React.Fragment>
-					)}
-				</Panel>
+				<CrewBar
+					aside={coop ? "The other Boss brings one of theirs, and you bring one of yours." : undefined}
+					start={version === RETRY ? "Try it again" : `Start\n${title}`}
+					disabled={locked}
+					onStart={start}
+				/>
 			</frame>
 		</frame>
 	);

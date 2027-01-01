@@ -1,11 +1,10 @@
 /** Short notices, what people say, and the few buttons that only matter in the seconds before a raid. */
 
-import { BODY, isCompact, STRONG } from "client/ui/family/theme";
+import { BODY, STRONG } from "client/ui/family/theme";
+import { isTouch, Stage } from "client/ui/field/Stage";
 import { arrive } from "client/ui/motion";
 import { capsule, fins, plate, words } from "client/ui/plates";
-
-const Players = game.GetService("Players");
-const UserInputService = game.GetService("UserInputService");
+import { piecesOf } from "shared/ui/speech";
 
 const NOTICE_SECONDS = 4;
 /** Long enough for a slow reader on a small screen. */
@@ -19,6 +18,16 @@ const NAME_COLOR = "#f6bf55";
 /** Room at both ends of a capsule. */
 const PAD = 24;
 
+/** One breath of what somebody says. */
+interface Piece {
+	readonly text: string;
+	/** More of the same. It waits until the one before has been read. */
+	readonly goesOn: boolean;
+}
+
+/** As many letters as two lines have room for. */
+const TWO_LINES = { small: 56, large: 118 };
+
 /** A capsule that is as large as the words in it. */
 class Sign {
 	public readonly frame: Frame;
@@ -27,8 +36,11 @@ class Sign {
 	private most = 400;
 	private bounds = Vector2.zero;
 
-	constructor(parent: Instance, name: string) {
-		this.frame = capsule(parent, name, false, 22);
+	constructor(
+		private readonly stage: Stage,
+		name: string,
+	) {
+		this.frame = capsule(stage.frame, name, false, 22);
 		this.frame.Visible = false;
 		this.wings = [fins(this.frame, "left"), fins(this.frame, "right")];
 		this.label = words(this.frame, "Words", 18, STRONG);
@@ -63,22 +75,23 @@ class Sign {
 		// All the width there is, to see how much of it the words take.
 		frame.Size = UDim2.fromOffset(most, 200);
 		this.bounds = label.TextBounds;
-		const { X, Y } = this.bounds;
+		// Letters are measured as they are drawn, and the glass is larger on a large screen.
+		const { X, Y } = this.bounds.div(this.stage.zoom);
 		const tall = label.TextSize * 1.9;
 		frame.Size = UDim2.fromOffset(math.min(most, X + PAD * 2 + 4), math.max(tall, Y + label.TextSize * 0.8));
 	}
 }
 
 export class AlertButtons {
-	private readonly gui = new Instance("ScreenGui");
+	private readonly stage = new Stage("Alerts", 2);
 	/** Below the menus, so nobody talks over a page. Alarms stay above them. */
-	private readonly speech = new Instance("ScreenGui");
-	private readonly notice = new Sign(this.gui, "Notice");
-	private readonly alarm = capsule(this.gui, "Alarm", true, 22);
+	private readonly speech = new Stage("Speech");
+	private readonly notice = new Sign(this.stage, "Notice");
+	private readonly alarm = capsule(this.stage.frame, "Alarm", true, 22);
 	private noticeId = 0;
 	private readonly caption = new Sign(this.speech, "Caption");
 	/** Lines still to be shown, so nobody is cut off by the next one. */
-	private readonly lines = new Array<string>();
+	private readonly lines = new Array<Piece>();
 	private speaking = false;
 	/** In the middle of a fight on a small screen, talk can wait. */
 	private hushed = false;
@@ -89,12 +102,7 @@ export class AlertButtons {
 	public onDefend: () => void = () => {};
 
 	constructor() {
-		this.gui.Name = "Alerts";
-		this.gui.ResetOnSpawn = false;
-		this.gui.DisplayOrder = 2;
-		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
-
-		this.entry = plate(this.gui, "Entry", "", 17).button;
+		this.entry = plate(this.stage.frame, "Entry", "", 17).button;
 		this.entry.AnchorPoint = new Vector2(0.5, 0);
 		this.entry.Position = new UDim2(0.5, 0, 0, 126);
 		this.entry.Size = UDim2.fromOffset(330, 44);
@@ -124,17 +132,10 @@ export class AlertButtons {
 		stay.Activated.Connect(() => (this.answered = true));
 
 		this.notice.frame.AnchorPoint = new Vector2(0.5, 0);
-		this.speech.Name = "Speech";
-		this.speech.ResetOnSpawn = false;
-		this.speech.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
 		// Low, like subtitles: the top is where signs and landmarks are.
 		this.caption.frame.AnchorPoint = new Vector2(0.5, 1);
-		this.placeCaption();
-		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(() => this.placeCaption());
-		UserInputService.GetPropertyChangedSignal("PreferredInput").Connect(() => this.placeCaption());
-		const screens = Players.LocalPlayer.WaitForChild("PlayerGui");
-		this.gui.Parent = screens;
-		this.speech.Parent = screens;
+		this.stage.onLayout(() => this.place());
+		this.speech.onLayout(() => this.place());
 	}
 
 	public setEntry(entry: "street" | "lane" | undefined): void {
@@ -148,15 +149,13 @@ export class AlertButtons {
 		this.alarm.Visible = secondsLeft !== undefined && !this.answered;
 	}
 
-	/** Clear of the health bar and the action button. */
-	private placeCaption(): void {
-		const small = isCompact(this.gui.AbsoluteSize);
-		const touch = UserInputService.PreferredInput === Enum.PreferredInput.Touch;
-		const across = this.gui.AbsoluteSize.X;
-		this.notice.place(new UDim2(0.5, 0, 0, small ? 112 : 96), math.min(across - 40, 560), small ? 15 : 19, !small);
-		// Between the two thumbs on a phone, and between the dial and the keys anywhere else.
-		if (small) this.caption.place(new UDim2(0.43, 0, 1, -8), 312, 16, false);
-		else this.caption.place(new UDim2(touch ? 0.42 : 0.5, 0, 1, -26), touch ? 420 : 560, 21, true);
+	/** Clear of the dial, the keys and both thumbs. */
+	private place(): void {
+		const { small, size } = this.stage;
+		this.notice.place(new UDim2(0.5, 0, 0, small ? 112 : 132), math.min(size.X - 40, 560), small ? 15 : 19, !small);
+		if (small) this.caption.place(new UDim2(0.385, 0, 1, -8), 256, 17, false);
+		// Over the line with the dial and the keys, as low as it goes without lying on them.
+		else this.caption.place(new UDim2(isTouch() ? 0.42 : 0.5, 0, 1, -114), isTouch() ? 420 : 600, 21, true);
 	}
 
 	/** The job is over, and so is whatever was being said. */
@@ -166,26 +165,34 @@ export class AlertButtons {
 	}
 
 	public setHushed(on: boolean): void {
-		this.hushed = on && isCompact(this.gui.AbsoluteSize);
+		this.hushed = on && this.stage.small;
 	}
 
 	/** Someone speaks. Lines wait their turn. */
 	public showCaption(who: string, line: string): void {
-		this.lines.push(`<font color="${NAME_COLOR}">${who}:</font> ${line}`);
+		const most = this.stage.small ? TWO_LINES.small : TWO_LINES.large;
+		// The name takes room as well, and is only said once.
+		const pieces = piecesOf(`${who}: ${line}`, most);
+		pieces.forEach((piece, index) => {
+			const whole = index === pieces.size() - 1 || piece.match("[%.!%?]$")[0] !== undefined;
+			const text = index === 0 ? piece.gsub("^(.-:)", `<font color="${NAME_COLOR}">%1</font>`)[0] : piece;
+			this.lines.push({ text: whole ? text : `${text}...`, goesOn: index > 0 });
+		});
 		if (this.speaking) return;
 		this.speaking = true;
 		task.spawn(() => {
 			while (this.lines.size() > 0) {
 				const waitedFrom = os.clock();
 				while (this.hushed && os.clock() - waitedFrom < MOST_HUSHED_SECONDS) task.wait(0.1);
-				const text = this.lines.remove(0);
-				if (text === undefined) break;
+				const piece = this.lines.remove(0);
+				if (piece === undefined) break;
+				const { text } = piece;
 				this.caption.say(text);
 				const since = os.clock();
 				const enough = math.min(READ_SECONDS + text.size() * READ_PER_LETTER, 7);
 				// Something new to say cuts an old line short, but never before it can be glanced at.
-				while (os.clock() - since < (this.lines.size() > 0 ? math.min(enough, GLANCE_SECONDS) : enough))
-					task.wait();
+				const hurried = () => this.lines.size() > 0 && !this.lines[0].goesOn;
+				while (os.clock() - since < (hurried() ? math.min(enough, GLANCE_SECONDS) : enough)) task.wait();
 			}
 			this.caption.frame.Visible = false;
 			this.speaking = false;

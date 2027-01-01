@@ -1,6 +1,7 @@
 /** What will change when the next operation is won, before anybody leaves. */
 
 import React from "@rbxts/react";
+import { Choice } from "client/ui/family/Choice";
 import { useDesk } from "client/ui/family/desk";
 import type { BoardPage } from "client/ui/family/DistrictTab";
 import { Button, Heading, Kicker, Note, Rule, Stack, Text } from "client/ui/family/kit";
@@ -10,14 +11,16 @@ import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
-import { assignedTo, incomeFor, rateOf, VETERAN_LEVEL } from "shared/family/familyRules";
+import { isPath } from "shared/campaign/next";
+import { PATH_LIST, PATHS } from "shared/campaign/paths";
+import { assignedTo, holdsDistrict, incomeFor, rateOf, VETERAN_LEVEL } from "shared/family/familyRules";
 import { firstName, going, listNames, plural } from "shared/family/familyText";
 import { coverText } from "shared/family/moves";
 import { AGREEMENTS, projectTitle, workAhead } from "shared/family/projects";
 import { JOBS } from "shared/jobs/catalog";
 
 export function NextView({ page }: { readonly page: BoardPage }) {
-	const { view, start } = useDesk();
+	const { view, send, start } = useDesk();
 	const { compact } = useSizes();
 	const { state } = view;
 	const { works } = state;
@@ -37,7 +40,7 @@ export function NextView({ page }: { readonly page: BoardPage }) {
 			kicker="District / If the next job is won"
 			title="Next operation"
 			note={coverText(state)}
-			right={<Button kind="main" text="Choose a job" width="text" onPress={() => start("jobs")} />}
+			right={<Button kind="main" text="Out tonight" width="text" onPress={() => start("night")} />}
 		>
 			<Split shares={[0.5, 0.5]}>
 				<Side keep="next" gap={compact ? 6 : 10}>
@@ -68,6 +71,17 @@ export function NextView({ page }: { readonly page: BoardPage }) {
 						slim={compact}
 						onPress={() => page.onView("contacts")}
 					/>
+					{holdsDistrict(state) && (
+						<Stack gap={4}>
+							<Kicker text="What matters to you now" />
+							<Choice
+								count={1}
+								options={PATH_LIST.map((id) => ({ id, title: PATHS[id].title }))}
+								picked={isPath(state.pinned) ? [state.pinned] : []}
+								onPick={(goal) => send({ kind: "goal", goal })}
+							/>
+						</Stack>
+					)}
 					{(["construction", "contacts"] as const).map((queue) => {
 						const pinned = works.pins[queue];
 						if (pinned === undefined) return false;

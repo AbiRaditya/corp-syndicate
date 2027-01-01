@@ -2,6 +2,7 @@
 
 import React from "@rbxts/react";
 import { FamilyView, ManageRequest } from "shared/family/messages";
+import { NightRequest } from "shared/night/requests";
 import { RaidBoard, RaidRequest } from "shared/remotes";
 
 /** A question before something that cannot be undone. */
@@ -27,6 +28,8 @@ export type TabId =
 	| "person"
 	/** The pad beside the phone: `about` is which job. */
 	| "jobs"
+	/** Before the door: whose block it is going to be. */
+	| "night"
 	| "district"
 	/** Before the fight for an area: `about` is which one. */
 	| "plan"
@@ -66,6 +69,8 @@ export interface Desk {
 	/** Look again. The answer arrives in `board`. */
 	readonly scout: () => void;
 	readonly raid: (request: RaidRequest) => void;
+	/** Anything a Boss can ask for on a night. The answer is the next view. */
+	readonly night: (request: NightRequest) => void;
 }
 
 export const DeskContext = React.createContext<Desk | undefined>(undefined);

@@ -8,11 +8,13 @@ import { showKeepsake } from "shared/family/wardrobe/keepsakes";
 export interface Pictured extends Person {
 	/** Their past, for the one thing they always have on them. */
 	readonly story?: string;
+	/** The color they are known by, whatever they would have put on. */
+	readonly jacket?: Color3;
 }
 
 /** Stand somebody in the frame, whole or from the shoulders up. Destroy what comes back to take them out again. */
 export function pose(frame: ViewportFrame, person: Pictured, whole = false): Model {
-	const figure = buildFigure(person, whole);
+	const figure = buildFigure(person, whole, undefined, person.jacket);
 	if (person.story !== undefined) showKeepsake(figure, person.story);
 	figure.Name = "Figure";
 	figure.Parent = frame;
@@ -36,9 +38,21 @@ export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1, h
 	frame.CurrentCamera = camera;
 }
 
-/** One warm lamp from the front left. */
+/** One warm lamp from the front, a little to the left and not far over their eyes. */
 export const LAMP = {
-	Ambient: Color3.fromRGB(150, 140, 134),
-	LightColor: Color3.fromRGB(255, 226, 186),
-	LightDirection: new Vector3(0.6, -0.8, 1),
+	Ambient: Color3.fromRGB(226, 216, 208),
+	LightColor: Color3.fromRGB(255, 246, 228),
+	LightDirection: new Vector3(0.35, -0.3, 1),
 };
+
+/** The same figure in nothing but light, to stand a little larger behind the real one. */
+export function glow(figure: Model, color: Color3): void {
+	for (const part of figure.GetDescendants()) {
+		if (part.IsA("BasePart")) {
+			part.Color = color;
+			part.Material = Enum.Material.SmoothPlastic;
+			if (part.IsA("MeshPart")) part.TextureID = "";
+		} else if (part.IsA("SpecialMesh")) part.TextureId = "";
+		else if (part.IsA("Decal") || part.IsA("SurfaceAppearance")) part.Destroy();
+	}
+}

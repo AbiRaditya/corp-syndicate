@@ -5,7 +5,7 @@ import { BusinessTab } from "client/ui/family/BusinessTab";
 import { ClinicTab } from "client/ui/family/ClinicTab";
 import { ClubTab } from "client/ui/family/ClubTab";
 import { DefenseTab } from "client/ui/family/DefenseTab";
-import { Desk, DeskContext, Place, Question, TabId } from "client/ui/family/desk";
+import { Desk, DeskContext, Place, Question, TabId, useDesk } from "client/ui/family/desk";
 import { DistrictTab } from "client/ui/family/DistrictTab";
 import { FamilyCardScreen } from "client/ui/family/FamilyCardScreen";
 import { FamilyTab } from "client/ui/family/FamilyTab";
@@ -15,10 +15,12 @@ import { HistoryTab } from "client/ui/family/HistoryTab";
 import { HomeTab } from "client/ui/family/HomeTab";
 import { HouseTab } from "client/ui/family/HouseTab";
 import { InvitePrompt } from "client/ui/family/InvitePrompt";
-import { JobsTab } from "client/ui/family/JobsTab";
 import { Button, Dialog, Pair, Text } from "client/ui/family/kit";
 import { MemorialTab } from "client/ui/family/MemorialTab";
+import { JobsTab } from "client/ui/family/JobsTab";
 import { NavBar } from "client/ui/family/NavBar";
+import { NightScreen } from "client/ui/night/NightScreen";
+import { NightTab } from "client/ui/night/NightTab";
 import { OffersTab } from "client/ui/family/OffersTab";
 import { PersonTab } from "client/ui/family/PersonTab";
 import { PlanTab } from "client/ui/family/PlanTab";
@@ -44,6 +46,8 @@ import {
 	RescueAnswer,
 	RescuePrompt,
 } from "shared/family/messages";
+import { NightRequest } from "shared/night/requests";
+import { hasBeenOut } from "shared/ui/nightText";
 import { RaidBoard, RaidRequest } from "shared/remotes";
 
 export interface AppProps {
@@ -77,6 +81,14 @@ export interface AppProps {
 	readonly onChallenge: (request: ChallengeRequest) => void;
 	readonly onScout: () => void;
 	readonly onRaid: (request: RaidRequest) => void;
+	readonly onNight: (request: NightRequest) => void;
+	/** A night is under way, and right now nobody is playing: a choice, or the road. */
+	readonly onRoad: boolean;
+}
+
+/** Whoever picks up the phone wants to go out. The old jobs are only for a family that has not had its first night. */
+function Phone() {
+	return hasBeenOut(useDesk().view.state) ? <NightTab /> : <JobsTab />;
 }
 
 const PAGES: Record<TabId, () => React.Element> = {
@@ -88,7 +100,8 @@ const PAGES: Record<TabId, () => React.Element> = {
 	history: HistoryTab,
 	memorial: MemorialTab,
 	person: PersonTab,
-	jobs: JobsTab,
+	jobs: Phone,
+	night: NightTab,
 	district: DistrictTab,
 	plan: PlanTab,
 	defense: DefenseTab,
@@ -164,7 +177,7 @@ export function App(props: AppProps) {
 	const [trail, setTrail] = useState<ReadonlyArray<Place>>(() => trailTo(start));
 	const [question, setQuestion] = useState<Question>();
 	const kept = useRef(new Map<string, defined>()).current!;
-	const open = props.open && view !== undefined && !view.busy;
+	const open = props.open && view !== undefined && !view.busy && !props.onRoad;
 
 	useEffect(() => {
 		setQuestion(undefined);
@@ -190,6 +203,7 @@ export function App(props: AppProps) {
 		board: props.board,
 		scout: props.onScout,
 		raid: props.onRaid,
+		night: props.onNight,
 	};
 	// A report has nothing behind it: every way out of it closes it first.
 	const reading = (tab: TabId, done: (goTo?: Place) => void): Desk | undefined =>
@@ -242,6 +256,13 @@ export function App(props: AppProps) {
 					</Hall>
 				</DeskContext.Provider>
 			)}
+			{props.onRoad && quiet && report === undefined && desk !== undefined && (
+				<DeskContext.Provider key="Night" value={desk}>
+					<Hall sizes={sizes}>
+						<NightScreen />
+					</Hall>
+				</DeskContext.Provider>
+			)}
 			{card !== undefined && quiet && desk !== undefined && (
 				<DeskContext.Provider key={`Card${card.card.id}`} value={reading("strip", props.onCardRead)}>
 					<Hall sizes={sizes}>
@@ -259,7 +280,7 @@ export function App(props: AppProps) {
 				</DeskContext.Provider>
 			)}
 			{report !== undefined && quiet && desk !== undefined && (
-				<DeskContext.Provider key="Report" value={reading("jobs", props.onReportRead)}>
+				<DeskContext.Provider key="Report" value={reading("night", props.onReportRead)}>
 					<Hall sizes={sizes}>
 						<ReportScreen report={report} />
 						{bar}

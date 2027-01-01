@@ -11,6 +11,7 @@ import { StreetsView } from "client/ui/family/StreetsView";
 import { FamilyState } from "shared/family/familyTypes";
 import { hasToken, canMeetNell } from "shared/family/gear";
 import { streetsOf } from "shared/family/leads";
+import { hasBeenOut } from "shared/ui/nightText";
 import { isAgreement, isProject } from "shared/family/projects";
 
 type BoardView = "streets" | "facilities" | "people" | "contacts" | "next";
@@ -24,15 +25,23 @@ export interface BoardPage {
 
 function viewsOf(state: FamilyState): ReadonlyArray<View> {
 	return [
-		{ id: "streets", title: "Streets", mark: streetsOf(state).some((street) => street.phase === "prepare") },
-		{ id: "facilities", title: "Facilities" },
-		{ id: "people", title: "People" },
+		{ id: "facilities", title: "Building" },
+		{ id: "people", title: "Guards" },
 		{
 			id: "contacts",
 			title: "Contacts",
 			mark: canMeetNell(state) || (hasToken(state) && state.works.contacts === undefined),
 		},
-		{ id: "next", title: "Next operation" },
+		{ id: "next", title: "Plans" },
+		...(hasBeenOut(state)
+			? []
+			: [
+					{
+						id: "streets",
+						title: "Streets",
+						mark: streetsOf(state).some((street) => street.phase === "prepare"),
+					},
+				]),
 	];
 }
 
@@ -46,7 +55,7 @@ function viewFor(about: string | number | undefined): BoardView | undefined {
 export function DistrictTab() {
 	const { view, place, kept } = useDesk();
 	const wanted = viewFor(place.about);
-	const [shown, show] = useKept<BoardView>("board", "streets");
+	const [shown, show] = useKept<BoardView>("board", "facilities");
 	// Arriving with something to show opens there once. After that, whatever was open last.
 	const first = React.useRef(wanted);
 	if (first.current !== undefined) {

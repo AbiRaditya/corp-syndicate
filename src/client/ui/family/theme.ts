@@ -32,15 +32,21 @@ export const INSET = 5;
 const FAMILIES = "rbxasset://fonts/families/";
 /** Station names and tabs: the geometric letters on shop fronts of the time. Always capitals. */
 export const HEADING = new Font(`${FAMILIES}JosefinSans.json`, Enum.FontWeight.Bold);
+/** Only in the paper: its name, and whatever happened last night. */
+export const MASTHEAD = new Font(`${FAMILIES}Merriweather.json`, Enum.FontWeight.Bold);
+export const HEADLINE = new Font(`${FAMILIES}Oswald.json`, Enum.FontWeight.Bold);
 /** Gauges, ammunition, amounts and short commands. */
 export const GAUGE = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold);
 /** One word shouted in a fight. */
 export const SHOUT = new Font(`${FAMILIES}TitilliumWeb.json`, Enum.FontWeight.Bold, Enum.FontStyle.Italic);
 /** The brief, captions and everything to be read. */
-export const BODY = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Regular);
-export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold);
+export const BODY = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold);
+export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Bold);
 /** In somebody's own words. */
-export const SAID = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.SemiBold, Enum.FontStyle.Italic);
+export const SAID = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Bold, Enum.FontStyle.Italic);
+
+/** Sign letters are painted thicker than their font is cut: this much around them, as a share of their size. */
+export const WEIGHT = 0.022;
 
 /** Words change color with what they are written on. */
 export interface Surface {
@@ -127,12 +133,12 @@ export const TOPBAR = 58;
 
 const PHONE = {
 	compact: true,
-	small: 14,
-	body: 16,
-	heading: 17,
-	title: 22,
+	small: 15,
+	body: 18,
+	heading: 19,
+	title: 24,
 	page: 21,
-	figure: 15,
+	figure: 20,
 	gap: 8,
 	pad: 12,
 	margin: 8,
@@ -142,34 +148,34 @@ const PHONE = {
 };
 const LARGE = {
 	compact: false,
-	small: 17,
-	body: 19,
-	heading: 22,
-	title: 31,
-	page: 30,
-	figure: 19,
+	small: 18,
+	body: 22,
+	heading: 25,
+	title: 34,
+	page: 32,
+	figure: 26,
 	gap: 14,
 	pad: 20,
-	margin: 24,
-	band: 66,
+	margin: 14,
+	band: 70,
 	header: 46,
 	foot: 84,
 };
 const TAP = 44;
-const DESIGN = new Vector2(1280, 720);
+const DESIGN = new Vector2(1180, 650);
 
 export function isCompact(screen: Vector2): boolean {
 	return math.min(screen.X, screen.Y) <= 500;
 }
 
-/** Everything is drawn for 1280 by 720 and grows with the screen. Phones are laid out in their own pixels. */
+/** Everything is drawn for 1180 by 650 and grows with the screen. Phones are laid out in their own pixels. */
 export function sizesFor(pixels: Vector2, menuEnd = 0): Sizes {
 	const compact = isCompact(pixels);
 	const fit = math.min(pixels.X / DESIGN.X, pixels.Y / DESIGN.Y);
 	const zoom = compact ? 1 : math.clamp(fit, 0.76, 2);
 	const screen = new Vector2(math.floor(pixels.X / zoom), math.floor(pixels.Y / zoom));
 	const base = compact ? PHONE : LARGE;
-	const margin = compact ? base.margin : math.max(base.margin, math.floor((screen.X - 1232) / 2));
+	const margin = compact ? base.margin : math.max(base.margin, math.floor((screen.X - 1360) / 2));
 	return {
 		...base,
 		narrow: screen.X < 760,

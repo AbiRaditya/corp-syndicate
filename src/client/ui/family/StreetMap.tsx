@@ -4,7 +4,7 @@ import React from "@rbxts/react";
 import { Icon, Rim, Tick } from "client/ui/family/enamel";
 import { Box } from "client/ui/family/kit";
 import { BRASS, ENAMEL, HEADING, IGNITION, IVORY, MINT, NIGHT, PETROL, useSizes } from "client/ui/family/theme";
-import { capitals } from "client/ui/letters";
+import { capitals, signWidth } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
 import { Area } from "shared/family/familyTypes";
 import { Street } from "shared/family/leads";
@@ -53,19 +53,17 @@ function Sign({ street, picked, onPress }: SignProps) {
 	const [x, y] = SIGNS[street.area];
 	const owned = street.phase === "owned";
 	const locked = street.phase === "locked";
-	const size = compact ? 13 : 17;
+	const size = compact ? 14 : 19;
+	const name = capitals(street.title);
+	const before = locked ? size + 18 : 14;
 	return (
 		<textbutton
 			AnchorPoint={new Vector2(0.5, 0.5)}
 			Position={UDim2.fromScale(x, y)}
-			Size={UDim2.fromOffset(0, tap)}
-			AutomaticSize={Enum.AutomaticSize.X}
+			Size={UDim2.fromOffset(signWidth(name, size) + before + 14, tap)}
 			BackgroundTransparency={1}
 			AutoButtonColor={false}
-			FontFace={HEADING}
-			Text={capitals(street.title)}
-			TextTransparency={1}
-			TextSize={size}
+			Text=""
 			ZIndex={5}
 			Event={{
 				Activated: () => {
@@ -74,12 +72,11 @@ function Sign({ street, picked, onPress }: SignProps) {
 				},
 			}}
 		>
-			<uipadding PaddingLeft={new UDim(0, locked ? size + 18 : 14)} PaddingRight={new UDim(0, 14)} />
 			<frame
 				key="Plate"
 				AnchorPoint={new Vector2(0, 0.5)}
-				Position={new UDim2(0, locked ? -size - 18 : -14, 0.5, 0)}
-				Size={new UDim2(1, locked ? size + 32 : 28, 0, size + 16)}
+				Position={UDim2.fromScale(0, 0.5)}
+				Size={new UDim2(1, 0, 0, size + 16)}
 				BackgroundColor3={picked ? IGNITION : NIGHT}
 				BorderSizePixel={0}
 			>
@@ -95,11 +92,11 @@ function Sign({ street, picked, onPress }: SignProps) {
 				)}
 				<textlabel
 					key="Name"
-					Position={UDim2.fromOffset(locked ? size + 18 : 14, 2)}
-					Size={new UDim2(1, locked ? -size - 32 : -28, 1, 0)}
+					Position={UDim2.fromOffset(before, 2)}
+					Size={new UDim2(1, -before - 14, 1, 0)}
 					BackgroundTransparency={1}
 					FontFace={HEADING}
-					Text={capitals(street.title)}
+					Text={name}
 					TextColor3={IVORY}
 					TextSize={size}
 				/>

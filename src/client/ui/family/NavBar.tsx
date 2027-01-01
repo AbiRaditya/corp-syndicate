@@ -1,4 +1,4 @@
-/** The header over every page: the six stations, the switches, what is in the till, and the way back to the street. */
+/** The header over every page: the five stations, the switches, what is in the till, and the way back to the street. */
 
 import React from "@rbxts/react";
 import { TabId, useDesk } from "client/ui/family/desk";
@@ -10,13 +10,19 @@ import { unfold } from "client/ui/motion";
 import { IconName } from "client/ui/pictures";
 import { playTune } from "client/ui/tunes";
 import { money } from "client/world";
+import { hasBeenOut } from "shared/ui/nightText";
 
-const STATIONS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly inside: ReadonlyArray<TabId> }> = [
+const STATIONS: ReadonlyArray<{
+	readonly id: TabId;
+	readonly title: string;
+	readonly inside: ReadonlyArray<TabId>;
+	readonly old?: boolean;
+}> = [
 	{ id: "home", title: "Home", inside: [] },
 	{ id: "family", title: "Family", inside: ["hire", "business", "clinic", "history", "memorial", "person"] },
-	{ id: "jobs", title: "Jobs", inside: [] },
-	{ id: "district", title: "District", inside: ["plan", "defense", "gear"] },
-	{ id: "raid", title: "Raids", inside: [] },
+	{ id: "night", title: "Tonight", inside: ["jobs"] },
+	{ id: "district", title: "Block", inside: ["plan", "defense", "gear"] },
+	{ id: "raid", title: "Raids", inside: [], old: true },
 	{ id: "strip", title: "The Strip", inside: ["style", "house", "club", "offers"] },
 ];
 
@@ -29,9 +35,9 @@ interface SwitchProps {
 	readonly onPress: () => void;
 }
 
-function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
+export function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 	const { tap, compact } = useSizes();
-	const size = compact ? 32 : 38;
+	const size = compact ? 32 : 44;
 	const middle = { anchor: new Vector2(0.5, 0.5), position: UDim2.fromScale(0.5, 0.5) };
 	return (
 		<textbutton
@@ -70,8 +76,8 @@ function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 /** An amount in the header. It is only there to be read. */
 function Count({ text, icon, order }: { readonly text: string; readonly icon?: IconName; readonly order?: number }) {
 	const { compact, body } = useSizes();
-	const size = compact ? body - 1 : body + 2;
-	const sign = icon !== undefined ? size + 4 : 0;
+	const size = compact ? body + 1 : body + 6;
+	const sign = icon !== undefined ? size + (compact ? 11 : 16) : 0;
 	return (
 		<textlabel
 			LayoutOrder={order}
@@ -84,7 +90,7 @@ function Count({ text, icon, order }: { readonly text: string; readonly icon?: I
 			TextSize={size}
 		>
 			<uipadding
-				PaddingLeft={new UDim(0, (compact ? 5 : 14) + sign + (sign > 0 ? 4 : 0))}
+				PaddingLeft={new UDim(0, (compact ? 4 : 12) + sign + (sign > 0 ? 4 : 0))}
 				PaddingRight={new UDim(0, compact ? 5 : 14)}
 			/>
 			{icon !== undefined && (
@@ -103,6 +109,9 @@ function Count({ text, icon, order }: { readonly text: string; readonly icon?: I
 export function NavBar() {
 	const { place, start, goTo, close, view } = useDesk();
 	const { margin, menu, band, compact, body, screen } = useSizes();
+	const out = hasBeenOut(view.state);
+	const stations = STATIONS.filter(({ old = false }) => !(old && out));
+	const crowded = stations.size() > 5;
 	const bar = React.useRef<Frame>();
 	React.useEffect(() => {
 		if (bar.current !== undefined) unfold(bar.current);
@@ -113,7 +122,7 @@ export function NavBar() {
 	// Roblox's own buttons keep their corner.
 	const left = math.max(margin, menu + 6) + fin;
 	const wide = screen.X - left - margin - fin;
-	const tall = compact ? 44 : 50;
+	const tall = compact ? 44 : 56;
 	const { cash, crates } = view.spendable;
 	return (
 		<frame Size={new UDim2(1, 0, 0, band)} BackgroundTransparency={1}>
@@ -131,7 +140,7 @@ export function NavBar() {
 				))}
 			<frame
 				key="Place"
-				Position={new UDim2(0, left, 0.5, -tall / 2 - 3)}
+				Position={new UDim2(0, left, 0.5, -tall / 2 - (compact ? 1 : 3))}
 				Size={UDim2.fromOffset(wide, tall)}
 				BackgroundTransparency={1}
 			>
@@ -154,14 +163,14 @@ export function NavBar() {
 						VerticalAlignment={Enum.VerticalAlignment.Center}
 					/>
 					{inOrder(
-						STATIONS.map(({ id, title, inside }, index) => [
+						stations.map(({ id, title, inside }, index) => [
 							index > 0 && !compact && <Divider key={`Before ${title}`} />,
 							<Tab
 								key={title}
 								view={{ id, title }}
-								size={compact ? body - 3 : body}
-								side={compact ? 6 : 15}
-								tall={compact ? 30 : 36}
+								size={(compact ? body - 3 : body + 1) - (crowded ? 3 : 0)}
+								side={(compact ? 6 : 17) - (crowded ? (compact ? 1 : 5) : 0)}
+								tall={compact ? 32 : 42}
 								on={place.tab === id || inside.includes(place.tab)}
 								onPress={() => start(id)}
 							/>,
@@ -184,13 +193,16 @@ export function NavBar() {
 						VerticalAlignment={Enum.VerticalAlignment.Center}
 					/>
 					{inOrder([
-						<Divider key="BeforeGear" />,
-						<Switch
-							key="Settings"
-							name="gear"
-							lit={place.tab === "settings"}
-							onPress={() => (place.tab === "settings" ? close() : goTo("settings"))}
-						/>,
+						// A phone has no room for it up here. There it is on the first page.
+						!compact && <Divider key="BeforeGear" />,
+						!compact && (
+							<Switch
+								key="Settings"
+								name="gear"
+								lit={place.tab === "settings"}
+								onPress={() => (place.tab === "settings" ? close() : goTo("settings"))}
+							/>
+						),
 						<Divider key="BeforeCash" />,
 						<Count key="Cash" text={money(cash)} />,
 						<Divider key="BeforeCrates" />,

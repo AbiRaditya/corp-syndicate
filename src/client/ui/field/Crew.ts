@@ -4,7 +4,7 @@ import { ALERT, BRASS, DIM, HEADING, IVORY, STRONG } from "client/ui/family/them
 import { Meter } from "client/ui/field/Meter";
 import { isTouch, Stage } from "client/ui/field/Stage";
 import { focus, Pictured, pose } from "client/ui/likeness";
-import { capitals } from "client/ui/letters";
+import { capitals, signWidth } from "client/ui/letters";
 import { move, strike } from "client/ui/motion";
 import { capsule, fins, keyCap, window, words } from "client/ui/plates";
 import { WeaponId, WEAPONS } from "shared/combat/weapons";
@@ -28,8 +28,8 @@ export interface Known {
 }
 
 /** The capsule, its window, the letters and the room between two of them. */
-const LARGE = { wide: 262, tall: 52, window: 58, name: 19, line: 15, gap: 14 };
-const PHONE = { wide: 146, tall: 50, window: 50, name: 15, line: 12, gap: 8 };
+const LARGE = { wide: 356, tall: 60, window: 72, name: 23, line: 18, gap: 10 };
+const PHONE = { wide: 156, tall: 54, window: 54, name: 17, line: 14, gap: 6 };
 const GREY = Color3.fromRGB(120, 130, 130);
 const WHITE = new Color3(1, 1, 1);
 
@@ -48,6 +48,8 @@ class Card {
 	private look = "";
 	private figure: Model | undefined;
 	private picked = false;
+	private brief = false;
+	private usual = LARGE.name;
 	public status = "";
 
 	constructor(
@@ -87,8 +89,13 @@ class Card {
 		const holds = WEAPONS[card.weapon].label;
 		const told = card.selected ? "Your word?" : problem ? card.problem : card.out ? does : "";
 		this.status = does;
-		name.Text = capitals(card.name);
-		line.Text = told !== "" ? told : does !== "" && does !== "With you" ? `${holds} · ${does}` : holds;
+		if (name.Text !== capitals(card.name)) {
+			name.Text = capitals(card.name);
+			this.fit();
+		}
+		const busy = does !== "" && does !== "With you";
+		// A phone has room for one of them, and what they do matters more.
+		line.Text = told !== "" ? told : busy ? (this.brief ? does : `${holds} · ${does}`) : holds;
 		line.TextColor3 = problem || card.out ? ALERT : card.selected ? BRASS : IVORY;
 		weapon.Visible = !fighting && told === "";
 		health.frame.Visible = fighting || card.health < MAX_HEALTH;
@@ -115,9 +122,17 @@ class Card {
 		focus(this.print.frame, false, 0, 1.12);
 	}
 
+	/** A whole name in smaller letters says more than half of one in large letters. */
+	private fit(): void {
+		const { name, usual } = this;
+		const fits = (name.Size.X.Offset / signWidth(name.Text, 100)) * 100;
+		name.TextSize = math.clamp(math.floor(fits), 12, usual);
+	}
+
 	public layout(small: boolean, touch: boolean): void {
 		const { body, button, health, key, line, name, print, weapon } = this;
 		const size = small ? PHONE : LARGE;
+		this.brief = small;
 		const at = this.slot - 1;
 		const apart = small ? 0 : size.window + size.gap;
 		button.Size = UDim2.fromOffset(size.wide, size.window);
@@ -132,19 +147,20 @@ class Card {
 		key.Visible = keyed;
 		key.TextSize = 14;
 		key.Size = UDim2.fromOffset(0, 20);
-		key.Position = UDim2.fromOffset(left, 6);
+		key.Position = UDim2.fromOffset(left, 8);
 		const beside = keyed ? 28 : 0;
-		const meter = small ? 0 : 74;
-		name.TextSize = size.name;
-		name.Position = UDim2.fromOffset(left + beside, small ? 6 : 8);
+		const meter = small ? 0 : 92;
+		name.Position = UDim2.fromOffset(left + beside, small ? 5 : 9);
 		name.Size = UDim2.fromOffset(room - beside - (meter > 0 ? meter + 6 : 0), size.name);
+		this.usual = size.name;
+		this.fit();
 		line.TextSize = size.line;
-		line.Position = UDim2.fromOffset(left, small ? 20 : 29);
+		line.Position = UDim2.fromOffset(left, small ? 21 : 33);
 		line.Size = UDim2.fromOffset(room, size.line + 3);
 		health.frame.Position = small
 			? UDim2.fromOffset(left, size.tall - 14)
-			: UDim2.fromOffset(left + room - meter, 11);
-		health.frame.Size = UDim2.fromOffset(small ? room : meter, small ? 7 : 11);
+			: UDim2.fromOffset(left + room - meter, 13);
+		health.frame.Size = UDim2.fromOffset(small ? room : meter, small ? 9 : 13);
 		this.wing.Visible = !small;
 		weapon.Position = UDim2.fromOffset(size.window, 0);
 		weapon.Size = UDim2.fromOffset(size.wide - size.window, math.max(44, size.window));

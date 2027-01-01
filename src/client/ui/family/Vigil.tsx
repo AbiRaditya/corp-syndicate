@@ -38,7 +38,9 @@ export function Vigil({ recruit }: { readonly recruit: Recruit }) {
 					: why
 			}
 			right={[
-				short > 0 && !over && <Button key="Job" text="Find a job" width="text" onPress={() => start("jobs")} />,
+				short > 0 && !over && (
+					<Button key="Job" text="Out tonight" width="text" onPress={() => start("night")} />
+				),
 				<Button
 					key="Revive"
 					kind="main"

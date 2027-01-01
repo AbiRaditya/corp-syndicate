@@ -97,7 +97,7 @@ export function Outfitter({ card, onBack }: { readonly card: RivalCard; readonly
 			note={compact || npc ? undefined : "The outfitter keeps the fee, win or lose."}
 			left={<Button text="Smaller target" width="text" disabled={sent} onPress={onBack} />}
 			right={[
-				short && <Button key="Job" text="Find a job" width="text" onPress={() => start("jobs")} />,
+				short && <Button key="Job" text="Out tonight" width="text" onPress={() => start("night")} />,
 				changed ? (
 					<Button
 						key="Agree"

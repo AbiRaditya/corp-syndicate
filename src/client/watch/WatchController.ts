@@ -40,6 +40,7 @@ export class WatchController {
 		gui.Name = "Watch";
 		gui.ResetOnSpawn = false;
 		gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
 		gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 
 		const remote = waitForRemote(RemoteName.Watch);
@@ -100,7 +101,7 @@ export class WatchController {
 	/** One word, and who told everybody. Then it is over with words. */
 	private getLoud({ bell, who, why }: Extract<WatchEvent, { kind: "loud" }>): void {
 		this.shout.say("Loud!", who !== undefined ? `${who} ${why}` : why);
-		playTune("horn");
+		playTune("stab");
 		if (bell) for (let i = 0; i < 3; i++) task.delay(i * 0.8, () => playEverywhere("alarm"));
 	}
 }

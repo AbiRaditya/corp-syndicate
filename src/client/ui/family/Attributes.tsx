@@ -1,13 +1,13 @@
 /** Ten scores, what they do, and the points to raise them. Nothing is spent before it is confirmed. */
 
 import React, { useState } from "@rbxts/react";
+import { Icon } from "client/ui/family/enamel";
 import { useDesk } from "client/ui/family/desk";
-import { Beside, Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
+import { Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
 import { Bar } from "client/ui/family/facts";
 import { Pick } from "client/ui/family/Pick";
-import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
-import { BODY, IVORY, STRONG, useSizes, useSurface } from "client/ui/family/theme";
+import { BODY, BRASS, IVORY, STRONG, useSizes, useSurface } from "client/ui/family/theme";
 import { perkChoice } from "shared/family/crewTraits";
 import { gearOf } from "shared/family/familyRules";
 import { firstName, plural } from "shared/family/familyText";
@@ -72,7 +72,7 @@ interface ScoreProps extends Placed {
 }
 
 function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps) {
-	const { compact, narrow, small, body, tap } = useSizes();
+	const { compact, small, body, tap } = useSizes();
 	const surface = useSurface();
 	const size = compact ? small : body;
 	return (
@@ -91,12 +91,22 @@ function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps)
 				Size={new UDim2(1, -52, 0, size)}
 				BackgroundTransparency={1}
 				FontFace={STRONG}
-				Text={`${ATTRIBUTE_INFO[id].title}${talent && !narrow ? " · talent" : ""}`}
+				Text={ATTRIBUTE_INFO[id].title}
 				TextColor3={surface.text}
 				TextSize={size}
 				TextTruncate={Enum.TextTruncate.AtEnd}
 				TextXAlignment={Enum.TextXAlignment.Left}
 			/>
+			{/* A talent that came out. */}
+			{talent && (
+				<Icon
+					name="star"
+					size={size - 2}
+					color={BRASS}
+					anchor={new Vector2(1, 0)}
+					position={new UDim2(1, compact ? -30 : -36, 0, 1)}
+				/>
+			)}
 			<textlabel
 				key="Score"
 				AnchorPoint={new Vector2(1, 0)}
@@ -157,7 +167,6 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 	const shown = previewOf(recruit, picked, math.max(points, recruit.points > 0 ? 1 : 0), gearOf(view.state, recruit));
 	const { now, later, where, note } = shown;
 	const canAdd = left > 0 && score + (points + 1) * POINT <= MOST;
-	const size = compact ? 40 : 64;
 	const change = (by: number) => setSpend({ ...plan, [picked]: points + by });
 	const target = math.min(MOST, score + math.max(1, points) * POINT);
 	return (
@@ -186,13 +195,14 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 				<Note text={`Each point adds ${POINT}. ${discoveryText(recruit)}`} />
 			</Side>
 			<Side on="panel" gap={compact ? 5 : 8}>
-				<Beside
-					sideWidth={size}
-					side={<Face name={recruit.name} look={recruit.look} person={picture(recruit)} size={size} />}
-				>
-					<Kicker text={recruit.points > 0 ? `Preview / ${score} to ${target}` : `Now ${score}`} />
-					<Heading text={ATTRIBUTE_INFO[picked].title} size={compact ? "heading" : "title"} />
-				</Beside>
+				<Kicker text={recruit.points > 0 ? `Preview / ${score} to ${target}` : `Now ${score}`} />
+				<Heading text={ATTRIBUTE_INFO[picked].title} size="heading" />
+				{recruit.points > 0 && (
+					<Columns count={2} gap={8}>
+						<Button text="Undo" disabled={points === 0} onPress={() => change(-1)} />
+						<Button text="Add" disabled={!canAdd} onPress={() => change(1)} />
+					</Columns>
+				)}
 				<Text size="small" text={ATTRIBUTE_INFO[picked].text} />
 				{recruit.talents.includes(picked) && (
 					<Text size="small" tone="good" text="A hidden talent that came out." />
@@ -202,12 +212,6 @@ export function PromoteView({ recruit, promotion, picked, onPick }: PromoteProps
 				<Text face="strong" text={now} />
 				{later !== undefined && <Text face="strong" tone="good" text={`Then: ${later}`} />}
 				{note !== undefined && <Text size="small" tone="bad" text={note} />}
-				{recruit.points > 0 && (
-					<Columns count={2} gap={8}>
-						<Button text="Take back" disabled={points === 0} onPress={() => change(-1)} />
-						<Button text="Add a point" disabled={!canAdd} onPress={() => change(1)} />
-					</Columns>
-				)}
 				{recruit.points > 0 && !canAdd && (
 					<Note
 						text={

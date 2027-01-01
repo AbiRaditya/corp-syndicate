@@ -1,7 +1,7 @@
 /** People: in a round window, always cropped the same way so they are easy to know again, or whole on a small stage. */
 
 import React from "@rbxts/react";
-import { Icon, Rim, Tick } from "client/ui/family/enamel";
+import { Chevron, Icon, Rim, Tick, Weight } from "client/ui/family/enamel";
 import { Placed } from "client/ui/family/kit";
 import {
 	ALERT,
@@ -17,7 +17,8 @@ import {
 	STRONG,
 	useSizes,
 } from "client/ui/family/theme";
-import { focus, LAMP, Pictured, pose } from "client/ui/likeness";
+import { focus, glow, LAMP, Pictured, pose } from "client/ui/likeness";
+import { capitals, signWidth } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
 import { SHEETS } from "client/ui/pictures";
 import { initials } from "shared/family/familyText";
@@ -49,15 +50,27 @@ interface LikenessProps {
 	readonly grey?: boolean;
 	/** In a round window, which cuts the picture itself. */
 	readonly behind?: Color3;
+	/** Nothing but their outline in this light. */
+	readonly glows?: Color3;
 }
 
 /** Somebody's likeness, drawn from what they wear. */
-export function Likeness({ person, whole = false, turn = 0, zoom = 1, high, grey = false, behind }: LikenessProps) {
+export function Likeness({
+	person,
+	whole = false,
+	turn = 0,
+	zoom = 1,
+	high,
+	grey = false,
+	behind,
+	glows,
+}: LikenessProps) {
 	const ref = React.useRef<ViewportFrame>();
 	const { complexion, face, outfit, marks = 0, story } = person;
 	const key = PARTS.map((part) => outfit[part]).join(",");
 	React.useEffect(() => {
 		const figure = ref.current !== undefined ? pose(ref.current, person, whole) : undefined;
+		if (figure !== undefined && glows !== undefined) glow(figure, glows);
 		return () => figure?.Destroy();
 	}, [key, complexion, face, whole, marks, story]);
 	React.useEffect(() => {
@@ -86,15 +99,17 @@ interface FaceProps extends Placed {
 	readonly grey?: boolean;
 	/** Who it is. Without this, only their initials show. */
 	readonly person?: Pictured;
+	/** A player, who has a face of their own. */
+	readonly player?: number;
 	/** Comes along, or is the one being looked at. Brass and a tick, never only the color. */
 	readonly picked?: boolean;
 	readonly rim?: Color3;
 }
 
 /** A round window with somebody in it, or their initials when nobody knows what they looked like. */
-export function Face({ name, look, size, person, grey = false, picked = false, rim, order }: FaceProps) {
+export function Face({ name, look, size, person, player, grey = false, picked = false, rim, order }: FaceProps) {
 	const thick = math.clamp(math.floor(size / 26), 2, 4);
-	const behind = grey ? ASH : backdropOf(look).Lerp(NIGHT, 0.25);
+	const behind = grey ? ASH : backdropOf(look).Lerp(IVORY, 0.08);
 	return (
 		<frame LayoutOrder={order} Size={UDim2.fromOffset(size, size)} BackgroundTransparency={1}>
 			<frame
@@ -105,7 +120,15 @@ export function Face({ name, look, size, person, grey = false, picked = false, r
 				BorderSizePixel={0}
 			>
 				<Rim color={rim ?? (picked ? BRASS : grey ? ASH : IVORY)} thick={thick} />
-				{person !== undefined ? (
+				{player !== undefined ? (
+					<imagelabel
+						Size={UDim2.fromScale(1, 1)}
+						BackgroundTransparency={1}
+						Image={`rbxthumb://type=AvatarHeadShot&id=${player}&w=150&h=150`}
+					>
+						<uicorner CornerRadius={ROUND} />
+					</imagelabel>
+				) : person !== undefined ? (
 					<Likeness person={person} grey={grey} zoom={1.06} behind={behind} />
 				) : (
 					<textlabel
@@ -140,14 +163,20 @@ interface SeatProps extends Omit<FaceProps, "size"> {
 
 /** How much room the name under a window takes. */
 export function seatHeight(size: number, compact: boolean, lined = false): number {
-	return size + (compact ? 19 : 28) + (lined ? (compact ? 14 : 20) : 0);
+	return size + (compact ? 19 : 31) + (lined ? (compact ? 14 : 21) : 0);
 }
 
 /** Somebody in their window, with their name. All of it can be tapped. */
 export function Seat(props: SeatProps) {
 	const { beside = false, disabled = false, line, mark = false, name, onPress, order, size, width } = props;
 	const { compact, body, small } = useSizes();
-	const text = compact ? body : body + 3;
+	const usual = compact ? body : beside ? body + 1 : body + 5;
+	const room = (width?.Offset ?? 0) - size - (compact ? 9 : 14);
+	// A whole name in smaller letters says more than half of one in large letters.
+	const text =
+		beside && width?.Scale === 0
+			? math.clamp(math.floor((room / signWidth(capitals(name), 100)) * 100), 12, usual)
+			: usual;
 	const names = (
 		<textlabel
 			key="Name"
@@ -159,13 +188,15 @@ export function Seat(props: SeatProps) {
 			}
 			Size={beside ? new UDim2(1, -size - 8, 0, text + 3) : new UDim2(1, 0, 0, text + 3)}
 			BackgroundTransparency={1}
-			FontFace={GAUGE}
-			Text={name}
-			TextColor3={disabled ? DIM : IVORY}
+			FontFace={beside ? HEADING : GAUGE}
+			Text={beside ? capitals(name) : name}
+			TextColor3={disabled ? DIM : props.bad === true ? ALERT : IVORY}
 			TextSize={text}
 			TextXAlignment={beside ? Enum.TextXAlignment.Left : Enum.TextXAlignment.Center}
 			TextTruncate={Enum.TextTruncate.AtEnd}
-		/>
+		>
+			{beside && <Weight size={text} color={disabled ? DIM : IVORY} />}
+		</textlabel>
 	);
 	const tall = beside ? size : seatHeight(size, compact, line !== undefined);
 	return (
@@ -342,36 +373,21 @@ interface StageProps {
 }
 
 const QUARTER = 45;
+/** Room for the lamp over their head, with their feet still on the stage. */
+const SMALLER = 0.86;
+const UNDER_LAMP = 3;
 const LIGHT = Color3.fromRGB(255, 222, 150);
 
 /** Somebody on a round stage under a lamp. Turn them with the two arrows. */
+/** Where the light from behind shows past them, in pixels. */
+const RIMS: ReadonlyArray<readonly [x: number, y: number]> = [
+	[-2, -2],
+	[2, -2],
+];
+
 export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 	const { compact, tap, body } = useSizes();
 	const [turn, setTurn] = React.useState(-14);
-	const arrow = (way: 1 | -1) => (
-		<textbutton
-			key={way > 0 ? "Right" : "Left"}
-			LayoutOrder={way > 0 ? 3 : 1}
-			Size={UDim2.fromOffset(tap, tap)}
-			BackgroundTransparency={1}
-			AutoButtonColor={false}
-			Text=""
-			Event={{
-				Activated: () => {
-					playTune("click");
-					setTurn(turn + way * QUARTER);
-				},
-			}}
-		>
-			<Icon
-				name="arrow"
-				size={compact ? 18 : 24}
-				color={IVORY}
-				anchor={new Vector2(0.5, 0.5)}
-				position={UDim2.fromScale(0.5, 0.5)}
-			/>
-		</textbutton>
-	);
 	const foot = still ? 0.05 : 0.13;
 	return (
 		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ClipsDescendants={true}>
@@ -389,7 +405,34 @@ export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 				<Lamplight foot={foot} />
 			)}
 			<frame key="Figure" Size={UDim2.fromScale(1, 1 - foot)} BackgroundTransparency={1} ZIndex={3}>
-				<Likeness person={person} grey={grey} whole={true} turn={turn} zoom={zoom} />
+				{/* A lamp behind them, as a thin line of light around their whole outline. */}
+				{RIMS.map(([x, y], index) => (
+					<frame
+						key={`Rim${index}`}
+						Position={UDim2.fromOffset(x, y)}
+						Size={UDim2.fromScale(1, 1)}
+						BackgroundTransparency={1}
+					>
+						<Likeness
+							person={person}
+							whole={true}
+							turn={turn}
+							zoom={zoom * SMALLER}
+							high={zoom === 1 ? UNDER_LAMP : undefined}
+							glows={LIGHT}
+						/>
+					</frame>
+				))}
+				<frame key="Person" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={2}>
+					<Likeness
+						person={person}
+						grey={grey}
+						whole={true}
+						turn={turn}
+						zoom={zoom * SMALLER}
+						high={zoom === 1 ? UNDER_LAMP : undefined}
+					/>
+				</frame>
 			</frame>
 			{!still && (
 				<frame
@@ -406,15 +449,7 @@ export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 						VerticalAlignment={Enum.VerticalAlignment.Center}
 						SortOrder={Enum.SortOrder.LayoutOrder}
 					/>
-					<frame
-						key="LeftSide"
-						LayoutOrder={1}
-						Size={UDim2.fromOffset(tap, tap)}
-						Rotation={180}
-						BackgroundTransparency={1}
-					>
-						{arrow(-1)}
-					</frame>
+					<Chevron key="Left" order={1} way={-1} onPress={() => setTurn(turn - QUARTER)} />
 					<textlabel
 						key="Word"
 						LayoutOrder={2}
@@ -425,7 +460,7 @@ export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 						TextColor3={IVORY}
 						TextSize={compact ? body : body + 1}
 					/>
-					{arrow(1)}
+					<Chevron key="Right" order={3} way={1} onPress={() => setTurn(turn + QUARTER)} />
 				</frame>
 			)}
 		</frame>

@@ -19,8 +19,21 @@ const HOME: Landmark = "pool hall";
 /** From one dot to the next, as a share of the picture, and the most there ever are. */
 const APART = 0.021;
 const MOST_DOTS = 96;
+/** A city smaller than this only has room for the name of the picked place. */
+const FITS_NAMES = 560;
 /** Names closer together than this would lie on each other. */
 const CROWDED = { x: 0.24, y: 0.085 };
+/** How far a roof is over the middle of its picture, and what is left under the lowest street, as shares of the city. */
+const ROOF = 0.125;
+const STREET_ROOM = 0.055;
+/** A window this much wider than it is tall shows the city from edge to edge, and a whole way through it. */
+const WIDER = 1.5;
+
+/** How wide a map may be that is this tall. Whatever stands beside it has the rest. */
+export function mapWidth(tall: number): number {
+	return math.floor(tall * WIDER);
+}
+
 const RIVER = Color3.fromRGB(28, 118, 138);
 const STREET = Color3.fromRGB(104, 168, 138);
 const BLOCK = Color3.fromRGB(9, 42, 48);
@@ -307,7 +320,9 @@ function Marker({ pin, picked, bare, onPress }: MarkerProps) {
 	const sign = React.useRef<TextLabel>();
 	const { x, y } = curbOf(pin.place);
 	const locked = pin.locked !== undefined;
-	const size = compact ? (picked ? 13 : 11) : picked ? 15 : 13;
+	// Never across the building itself.
+	const under = PLACES[pin.place].art.y < y;
+	const size = compact ? (picked ? 15 : 13) : picked ? 20 : 16;
 	const dot = picked ? 20 : 14;
 	// Names at the right edge grow to the left.
 	const lean = math.clamp(x, 0.16, 0.84);
@@ -343,8 +358,8 @@ function Marker({ pin, picked, bare, onPress }: MarkerProps) {
 				<textlabel
 					key="Name"
 					ref={sign}
-					AnchorPoint={new Vector2(lean, 1)}
-					Position={new UDim2(0.5, 0, 0.5, -dot / 2 - 7)}
+					AnchorPoint={new Vector2(lean, under ? 0 : 1)}
+					Position={new UDim2(0.5, 0, 0.5, (dot / 2 + 7) * (under ? 1 : -1))}
 					Size={UDim2.fromOffset(0, size + 12)}
 					AutomaticSize={Enum.AutomaticSize.X}
 					BackgroundColor3={NIGHT}
@@ -380,7 +395,7 @@ function Marker({ pin, picked, bare, onPress }: MarkerProps) {
 function Garage() {
 	const { compact } = useSizes();
 	const { x, y } = curbOf(HOME);
-	const size = compact ? 30 : 46;
+	const size = compact ? 32 : 48;
 	return (
 		<frame
 			AnchorPoint={MIDDLE}
@@ -444,25 +459,25 @@ interface CityMapProps {
 const GLIDES = new TweenInfo(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out);
 
 export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
-	const { compact, zoom } = useSizes();
+	const { zoom } = useSizes();
 	const scroller = React.useRef<ScrollingFrame>();
 	const [room, setRoom] = React.useState(Vector2.zero);
 	const chosen = pins.find((each) => each.id === picked);
 	const way = stops ?? (chosen !== undefined ? [HOME, chosen.place] : []);
-	// A square as wide as its window. What is too tall can be swept up and down.
-	const side = math.max(room.X, room.Y);
 	const shown = pinsToShow(pins, picked);
 	const key = way.join(">");
+	// From the roof of the highest place to the street in front of the lowest one: all of that has to be seen at once.
+	const spots = way.size() > 0 ? way : [HOME];
+	const top = math.max(0, math.min(...spots.map((each) => math.min(PLACES[each].art.y - ROOF, curbOf(each).y))));
+	const bottom = math.min(1, math.max(...spots.map((each) => curbOf(each).y)) + STREET_ROOM);
+	const side = math.floor(math.min(room.X, room.Y / (bottom - top)));
+	const tall = math.min(room.Y, side);
 	React.useEffect(() => {
 		const frame = scroller.current;
 		if (frame === undefined || side === 0) return;
-		const spots = way.size() > 0 ? way.map(curbOf) : [curbOf(HOME)];
-		const heights = spots.map(({ y }) => y);
-		// Names stand over their pins, so there has to be more room at the top.
-		const middle = (math.min(...heights) - 0.1 + math.max(...heights) + 0.05) / 2;
-		const to = math.clamp(middle * side - room.Y / 2, 0, math.max(0, side - room.Y));
+		const to = math.clamp(((top + bottom) / 2) * side - tall / 2, 0, side - tall);
 		TweenService.Create(frame, GLIDES, { CanvasPosition: new Vector2(0, to * zoom) }).Play();
-	}, [key, side, room.Y]);
+	}, [key, side, tall]);
 	const near = (a: Spot, b: Spot) => math.abs(a.x - b.x) < CROWDED.x && math.abs(a.y - b.y) < CROWDED.y;
 	const named = new Array<Pin>();
 	// The picked one always keeps its name, then whatever is open.
@@ -470,7 +485,8 @@ export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
 	for (const pin of [...shown].sort((a, b) => first(a) < first(b))) {
 		const here = curbOf(pin.place);
 		const free = !named.some((other) => near(here, curbOf(other.place)));
-		if (pin.id === picked || (free && !(compact && named.size() > 2))) named.push(pin);
+		// On a small map even two names are one too many.
+		if (pin.id === picked || (free && side > FITS_NAMES)) named.push(pin);
 	}
 	return (
 		<frame
@@ -480,7 +496,9 @@ export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
 		>
 			<scrollingframe
 				ref={scroller}
-				Size={UDim2.fromScale(1, 1)}
+				AnchorPoint={MIDDLE}
+				Position={UDim2.fromScale(0.5, 0.5)}
+				Size={UDim2.fromOffset(side, tall)}
 				BackgroundColor3={LAND}
 				BorderSizePixel={0}
 				ScrollBarThickness={0}
@@ -510,7 +528,14 @@ export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
 					</frame>
 				)}
 			</scrollingframe>
-			<frame key="Edge" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ZIndex={9}>
+			<frame
+				key="Edge"
+				AnchorPoint={MIDDLE}
+				Position={UDim2.fromScale(0.5, 0.5)}
+				Size={UDim2.fromOffset(side, tall)}
+				BackgroundTransparency={1}
+				ZIndex={9}
+			>
 				<Rim radius={4} color={BRASS} thick={2} />
 			</frame>
 		</frame>

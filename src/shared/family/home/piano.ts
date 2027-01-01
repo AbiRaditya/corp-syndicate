@@ -150,7 +150,7 @@ export const LISTENS: Record<TraitId, GestureId> = {
 const NO_EAR: ReadonlyArray<TraitId> = ["grudge", "loner", "cautious", "sleepyhead", "greedy", "quick"];
 export const LEAVES_SAYING: ReadonlyArray<string> = [
 	"Is it broken, or is that the song?",
-	"I've heard tyres make a nicer noise.",
+	"I've heard tires make a nicer noise.",
 	"I'll be outside. Listening to traffic.",
 	"My grandmother's cat does that one.",
 ];

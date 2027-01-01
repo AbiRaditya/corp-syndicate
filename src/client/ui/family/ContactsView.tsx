@@ -108,7 +108,7 @@ export function ContactsView({ page }: { readonly page: BoardPage }) {
 					/>
 				),
 				running && lead !== undefined && works.lead === "contacts" && (
-					<Button key="Job" kind="main" text="Choose a job" width="text" onPress={() => start("jobs")} />
+					<Button key="Job" kind="main" text="Out tonight" width="text" onPress={() => start("night")} />
 				),
 				wiring && (
 					<Button

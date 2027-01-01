@@ -47,7 +47,7 @@ export function useDeskArea(): {
 	readonly wide: number;
 } {
 	const { margin, band, compact, screen } = useSizes();
-	const foot = compact ? 6 : 16;
+	const foot = compact ? 6 : 12;
 	return {
 		position: UDim2.fromOffset(margin, band),
 		size: new UDim2(1, -margin * 2, 1, -band - foot),

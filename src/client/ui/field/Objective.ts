@@ -7,12 +7,17 @@ import { strike, unfold } from "client/ui/motion";
 import { capsule, fins, icon, measured, rim, round, showIcon, words } from "client/ui/plates";
 
 /** Longer than this is a sentence, and is set like one. */
-const SHORT = 27;
+const SHORT = 28;
+/** And a name longer than this is set smaller. */
+const LONG = 24;
 const PAD = { x: 22, y: 7 };
 const SETTLED = 0.3;
 
 /** Quiet, and out of sight as well, or loud. */
 export type Mood = "quiet" | "hidden" | "loud";
+
+/** The speaker beside the word, in pixels. */
+const SIGN = 18;
 
 export class Objective {
 	public readonly frame: Frame;
@@ -86,10 +91,12 @@ export class Objective {
 		this.wide = most;
 		const { small, zoom } = this.stage;
 		const short = this.title.Text.size() <= SHORT;
-		const size = small ? 16 : short ? 23 : 18;
+		const size = small ? 17 : short ? (this.title.Text.size() > LONG ? 21 : 27) : 21;
 		this.title.FontFace = short ? HEADING : STRONG;
 		this.title.TextSize = size;
-		this.under.TextSize = small ? 13 : 15;
+		const weight = this.title.FindFirstChildOfClass("UIStroke");
+		if (weight !== undefined) weight.Enabled = short;
+		this.under.TextSize = small ? 15 : 18;
 		this.under.FontFace = small ? BODY : STRONG;
 		const room = most - PAD.x * 2;
 		const title = measured(this.title, room, zoom);
@@ -110,9 +117,18 @@ export class Objective {
 
 	private layoutTab(): void {
 		const { small } = this.stage;
-		const wide = this.mood === "hidden" ? 152 : 104;
-		this.tab.Size = UDim2.fromOffset(small ? wide - 12 : wide, small ? 26 : 30);
+		const loud = this.mood === "loud";
+		const wide = this.mood === "hidden" ? 172 : loud ? 128 : 116;
+		const tall = small ? 28 : loud ? 38 : 34;
+		this.tab.Size = UDim2.fromOffset(small ? wide - 12 : wide, tall);
 		this.tab.Position = new UDim2(0.5, 0, 1, small ? 4 : -2);
-		this.word.TextSize = small ? 15 : 17;
+		const letters = small ? 17 : loud ? 27 : 20;
+		this.word.TextSize = letters;
+		// Sign and word stand in the middle together.
+		const inside = SIGN + 7 + measured(this.word, wide, this.stage.zoom).X;
+		const left = math.floor((this.tab.Size.X.Offset - inside) / 2);
+		this.sign.Position = new UDim2(0, left, 0.5, -SIGN / 2);
+		this.word.Position = UDim2.fromOffset(left + SIGN + 7, 0);
+		this.word.Size = new UDim2(1, 0, 1, 0);
 	}
 }

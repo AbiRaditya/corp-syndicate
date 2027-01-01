@@ -10,7 +10,7 @@ const Workspace = game.GetService("Workspace");
 
 const TALL = 42;
 /** Whoever is being faced stays in sight: nothing comes closer to the middle than this. */
-const CLEAR = { x: 96, top: 0.34, bottom: 0.76 };
+const CLEAR = { x: 96, top: 0.34, bottom: 0.68 };
 const SIDE = 0.14;
 /** Without anything to point at, it stands beside the Boss. */
 const BESIDE = new Vector2(0.5, 0.64);
@@ -90,12 +90,13 @@ export class Action {
 		word.Visible = !touch;
 		tip.Visible = !touch;
 		button.Text = touch ? said : "";
+		word.Text = said;
 		this.plate.setMain(false);
 		if (touch) {
 			const size = small ? 64 : 84;
 			const long = said.size() > ROUND;
 			button.FontFace = GAUGE;
-			button.TextSize = small ? 15 : 20;
+			button.TextSize = small ? 17 : 22;
 			button.AnchorPoint = new Vector2(1, 1);
 			// Left of Strike, where the thumb rolls to.
 			button.Size = UDim2.fromOffset(long ? size * 2 : size, long ? size - 10 : size);

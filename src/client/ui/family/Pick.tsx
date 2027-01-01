@@ -62,6 +62,9 @@ export function Pick(props: PickProps) {
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}
 				>
+					{/* A title alone stands in the middle of the smallest row. */}
+					<uisizeconstraint MinSize={new Vector2(0, tap)} />
+					<uilistlayout VerticalAlignment={Enum.VerticalAlignment.Center} />
 					<Pad x={pad} y={compact ? 7 : slim ? 9 : 12} />
 					{side !== undefined ? (
 						<Beside sideWidth={sideWidth} side={side}>
@@ -87,7 +90,7 @@ function Words({ title, note, noteTone, value, valueTone = "accent", slim, child
 	);
 	if (value === undefined) return words;
 	return (
-		<Beside after={true} sideWidth={compact ? 70 : 110} side={<Value text={value} tone={valueTone} />}>
+		<Beside after={true} sideWidth={compact ? 70 : 84} side={<Value text={value} tone={valueTone} />}>
 			{words}
 		</Beside>
 	);

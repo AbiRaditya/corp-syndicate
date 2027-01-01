@@ -2,11 +2,82 @@
 
 import React from "@rbxts/react";
 import { Icon } from "client/ui/family/enamel";
-import { Items, On, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
-import { BODY, BRASS, GAUGE, NEWSPRINT, PRINT, STRONG, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { inOrder, Items, On, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import {
+	BODY,
+	BRASS,
+	GAUGE,
+	NEWSPRINT,
+	PETROL,
+	PRINT,
+	STRONG,
+	Tone,
+	useSizes,
+	useSurface,
+} from "client/ui/family/theme";
 import { arrive } from "client/ui/motion";
 import { IconName } from "client/ui/pictures";
 import { Figure } from "shared/raid/raidText";
+
+/** How much is missing at the torn corner, and the scraps along the tear: how far along it, how large, and how turned. */
+const TORN = { compact: 30, large: 58 };
+const SCRAPS: ReadonlyArray<readonly [along: number, size: number, turn: number]> = [
+	...([
+		[0.02, 0.2, 12],
+		[0.14, 0.3, 70],
+		[0.29, 0.2, 35],
+		[0.4, 0.38, 20],
+	] as const),
+	...([
+		[0.58, 0.24, 62],
+		[0.7, 0.34, 8],
+		[0.86, 0.22, 50],
+		[0.97, 0.26, 28],
+	] as const),
+];
+
+/** Cut out along a ruler, and then somebody was in a hurry: the upper left corner is torn off. */
+function Torn() {
+	const { compact } = useSizes();
+	const size = compact ? TORN.compact : TORN.large;
+	return (
+		<React.Fragment>
+			<frame
+				key="Gone"
+				AnchorPoint={new Vector2(0.5, 0.5)}
+				Size={UDim2.fromOffset(size * math.sqrt(2), size * math.sqrt(2))}
+				Rotation={45}
+				BackgroundColor3={PETROL}
+				BorderSizePixel={0}
+			>
+				{/* Only the half that lies on the paper. The other one would be a dark patch on the city. */}
+				<uigradient
+					Transparency={
+						new NumberSequence([
+							new NumberSequenceKeypoint(0, 1),
+							new NumberSequenceKeypoint(0.49, 1),
+							new NumberSequenceKeypoint(0.5, 0),
+							new NumberSequenceKeypoint(1, 0),
+						])
+					}
+				/>
+			</frame>
+			{SCRAPS.map(([along, share, turn], index) => (
+				<frame
+					key={`Scrap${index}`}
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={UDim2.fromOffset(along * size + 3, (1 - along) * size + 3)}
+					Size={UDim2.fromOffset(share * size, share * size)}
+					Rotation={turn}
+					BackgroundColor3={NEWSPRINT}
+					BorderSizePixel={0}
+				>
+					<uicorner CornerRadius={new UDim(0.25, 0)} />
+				</frame>
+			))}
+		</React.Fragment>
+	);
+}
 
 interface CuttingProps extends Placed {
 	readonly children?: Items;
@@ -15,10 +86,12 @@ interface CuttingProps extends Placed {
 	readonly keep?: string;
 	/** Degrees. Nobody tears out a story straight. */
 	readonly turned?: number;
+	/** All of it at once, for a sheet that lies askew: nothing turned is ever cut off at its edge. */
+	readonly whole?: boolean;
 }
 
 /** Torn out of the Ironvale Ledger. The only paper left on the desk. It is fed out from under the desk. */
-export function Cutting({ children, gap = 6, keep, turned = 0 }: CuttingProps) {
+export function Cutting({ children, gap = 6, keep, turned = 0, whole = false }: CuttingProps) {
 	const { pad, compact } = useSizes();
 	const room = pad + (compact ? 0 : 8);
 	const sheet = React.useRef<Frame>();
@@ -40,15 +113,23 @@ export function Cutting({ children, gap = 6, keep, turned = 0 }: CuttingProps) {
 					BlurRadius={new UDim(0, 16)}
 					Offset={UDim2.fromOffset(0, 8)}
 				/>
+				{whole && <Torn />}
 				<frame
 					key="Written"
 					Position={UDim2.fromOffset(room, room)}
-					Size={new UDim2(1, -room - (compact ? 5 : 12), 1, -room)}
+					Size={new UDim2(1, -room - (whole ? room : compact ? 5 : 12), 1, whole ? -room * 2 : -room)}
 					BackgroundTransparency={1}
 				>
-					<Scroll gap={gap} keep={keep}>
-						{children}
-					</Scroll>
+					{whole ? (
+						<React.Fragment>
+							<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
+							{inOrder(children)}
+						</React.Fragment>
+					) : (
+						<Scroll gap={gap} keep={keep}>
+							{children}
+						</Scroll>
+					)}
 				</frame>
 			</frame>
 		</On>
@@ -73,7 +154,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 	const { compact, narrow, small, body } = useSizes();
 	const surface = useSurface();
 	const sign = icon !== undefined ? (compact ? 26 : 44) : 0;
-	const asks = (compact ? (narrow ? 62 : 74) : 132) + sign;
+	const asks = (compact ? (narrow ? 94 : 100) : 176) + sign;
 	return (
 		<frame
 			LayoutOrder={order}
@@ -93,13 +174,26 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 			)}
 			<frame
 				key="Label"
-				Position={UDim2.fromOffset(sign, compact ? 8 : 14)}
-				Size={UDim2.fromOffset(asks - sign, 0)}
+				Position={UDim2.fromOffset(sign, compact ? 6 : 10)}
+				Size={
+					title === undefined && text === undefined
+						? new UDim2(1, -sign - sideWidth, 0, 0)
+						: UDim2.fromOffset(asks - sign, 0)
+				}
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
-				<Text text={label} face="heading" size={compact ? 13 : 16} tone="accent" />
+				<uipadding PaddingBottom={new UDim(0, compact ? 6 : 11)} />
+				<Text text={label} face="heading" size={compact ? 15 : 23} tone="accent" />
 			</frame>
+			<frame
+				key="Between"
+				Position={new UDim2(0, asks - (compact ? 10 : 20), 0.24, 0)}
+				Size={new UDim2(0, 1, 0.52, 0)}
+				BackgroundColor3={surface.text}
+				BackgroundTransparency={title === undefined && text === undefined ? 1 : 0.5}
+				BorderSizePixel={0}
+			/>
 			<frame
 				key="Filled"
 				Position={UDim2.fromOffset(asks, 0)}
@@ -110,7 +204,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				<uipadding PaddingTop={new UDim(0, compact ? 6 : 11)} PaddingBottom={new UDim(0, compact ? 7 : 12)} />
 				<Stack gap={1}>
 					{title !== undefined && (
-						<Text text={title} face="strong" size={compact ? body - 1 : body + 1} tone={tone} />
+						<Text text={title} face="strong" size={compact ? body : body + 2} tone={tone} />
 					)}
 					{text !== undefined && <Text text={text} size={small} tone="faded" />}
 				</Stack>
@@ -118,8 +212,8 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 			{side !== undefined && (
 				<frame
 					key="Side"
-					AnchorPoint={new Vector2(1, 0)}
-					Position={new UDim2(1, 0, 0, compact ? -6 : 1)}
+					AnchorPoint={new Vector2(1, 0.5)}
+					Position={new UDim2(1, 0, 0.5, 1)}
 					Size={UDim2.fromOffset(sideWidth, 0)}
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}

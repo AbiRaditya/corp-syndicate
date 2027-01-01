@@ -3,6 +3,45 @@
 import { cinematic } from "shared/cinematic/cinematic";
 
 export const CINEMATICS = {
+	/** The night shift gets off the bus, and Dee has a word with the Boss. */
+	"payroll arrival": cinematic({
+		roles: ["boss", "dee"],
+		/** The main gate, looking at the street, and the switch cabin, looking into the hall. */
+		places: ["gate", "cabin"],
+		words: [],
+		shots: [
+			{ on: "gate", eye: [26, 5, 30], aim: [-4, 20, 0], to: { eye: [22, 7, 24] }, seconds: 2.8, view: 62 },
+			{ on: "dee", eye: [2.2, 1.6, 5.4], view: 42, seconds: 3.2 },
+			{ on: "cabin", eye: [-4, 12, 6], aim: [30, 8, -6], to: { eye: [0, 13, 6] }, seconds: 2.6, view: 64 },
+		],
+		cues: [
+			{ kind: "fade", at: 0, to: "black", seconds: 0 },
+			{ kind: "fade", at: 0.1, to: "clear", seconds: 0.5 },
+			{ kind: "title", at: 0.5, text: "Ironvale Steel", under: "The night shift starts", seconds: 2.2 },
+			{ kind: "face", at: 2.8, who: "dee", feels: "smirk", looks: "boss" },
+			{
+				kind: "line",
+				at: 2.9,
+				who: "Dee",
+				by: "dee",
+				text: "Crane pays himself twice. The second one flies.",
+				seconds: 3,
+			},
+			{ kind: "line", at: 6, who: "Dee", by: "dee", text: "Over our heads.", seconds: 2.4 },
+			{ kind: "fade", at: 8.2, to: "black", seconds: 0.35 },
+		],
+	}),
+	/** In the car, with the works behind them. */
+	"payroll getaway": cinematic({
+		roles: ["boss"],
+		places: ["car"],
+		words: ["last"],
+		shots: [{ on: "car", eye: [-16, 5, 12], aim: [10, 6, 0], to: { eye: [-22, 8, 16] }, seconds: 4, view: 60 }],
+		cues: [
+			{ kind: "line", at: 0.3, who: "Dee", text: "{last}", seconds: 3.2 },
+			{ kind: "fade", at: 3.5, to: "black", seconds: 0.5 },
+		],
+	}),
 	/**
 	 * A short look at something that was just put in the pool hall, and an
 	 * example with a little of everything. Nothing in the game plays it yet.

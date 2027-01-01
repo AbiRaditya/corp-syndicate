@@ -19,7 +19,7 @@ import { WALLET_PER_MINUTE } from "shared/family/operations";
 import { HABIT_INFO, historyOf, limitWarning } from "shared/family/people/history";
 import { workAhead } from "shared/family/projects";
 import { JobId, JOBS } from "shared/jobs/catalog";
-import { choices } from "shared/jobs/rotation";
+import { choices, retryOf } from "shared/jobs/rotation";
 import { board, clues, jobLocks } from "shared/jobs/unlocks";
 
 /** Let the caller decide, or the setup they failed. Anything else is a version's id. */
@@ -32,7 +32,7 @@ function versionsOf(state: FamilyState, job: JobId) {
 	if (versions.size() <= 1) return [];
 	return [
 		{ id: SURPRISE, title: "Surprise me" },
-		...(state.calls[job]?.retry !== undefined ? [{ id: RETRY, title: "Same as last time" }] : []),
+		...(retryOf(state, job) !== undefined ? [{ id: RETRY, title: "Same as last time" }] : []),
 		...options,
 	];
 }

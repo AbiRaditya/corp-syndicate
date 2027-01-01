@@ -2,7 +2,7 @@ import { describe, expect, it } from "../framework";
 import { knownFamily } from "../people";
 import { FamilyState } from "shared/family/familyTypes";
 import { JOB_ORDER, JobId, JOBS, releasedVersions } from "shared/jobs/catalog";
-import { choices, commit, recordOf, rememberFailure } from "shared/jobs/rotation";
+import { choices, commit, recordOf, rememberFailure, retryOf } from "shared/jobs/rotation";
 import { onTrack, secondsFor, Track } from "shared/jobs/track";
 import { board, clues, jobLocks } from "shared/jobs/unlocks";
 import { Rng } from "shared/rng";
@@ -46,21 +46,21 @@ describe("Job catalog", () => {
 		}
 	});
 
-	it("has three versions of everything, with something to say before a playable one", () => {
+	it("has something to say before every playable version", () => {
 		for (const id of JOB_ORDER) {
 			const { versions } = JOBS[id];
-			expect(versions.size()).toBe(3);
+			expect(versions.size() > 0).toBe(true);
 			for (const each of versions) if (each.released) expect(each.pitch !== "").toBe(true);
 		}
 	});
 
 	it("keeps unfinished calls off the board", () => {
-		for (const id of board(true)) expect(releasedVersions(id, true).size()).toBe(3);
-		// The first public test: three jobs, seven versions, and a tester can see the rest.
+		for (const id of board(true)) expect(releasedVersions(id, true).size() > 0).toBe(true);
+		// The first public test: three jobs, and a tester can see the rest.
 		expect(board()).toEqual(["payroll", "tow yard", "double cross"]);
 		let versions = 0;
 		for (const id of board()) versions += releasedVersions(id).size();
-		expect(versions).toBe(7);
+		expect(versions).toBe(5);
 		const state = settled();
 		expect(jobLocks(state, "tuesday")).toEqual(["Opens in a later round"]);
 		state.everything = true;
@@ -142,6 +142,14 @@ describe("Job versions", () => {
 		rememberFailure(state, "payroll", setup);
 		expect(commit(state, "payroll", "retry", rng)).toEqual(setup);
 		expect(recordOf(state, "payroll").retry).toBe(undefined);
+	});
+
+	it("forget a failed setup of a version nobody plays any more", () => {
+		const state = settled();
+		state.cleared["payroll"] = true;
+		rememberFailure(state, "payroll", { version: "shift", seed: 3 });
+		expect(retryOf(state, "payroll")).toBe(undefined);
+		expect(commit(state, "payroll", "retry", rng)!.version).toBe("line");
 	});
 
 	it("refuse versions that don't exist", () => {

@@ -37,3 +37,21 @@ export function mannerOf({ loud, noticed, shots }: Tally): Manner {
 	if (loud) return "loud";
 	return noticed === 0 ? "ghost" : "quiet";
 }
+
+/** For anything the Ledger has nothing of its own to say about. */
+export function plainClipping(success: boolean, hurt: boolean): Clipping {
+	if (!success)
+		return {
+			headline: "NOTHING HAPPENED LAST NIGHT",
+			text: "So says everybody we asked. Two of them were limping.",
+		};
+	if (hurt)
+		return {
+			headline: "A ROUGH NIGHT FOR SOMEBODY",
+			text: "The clinic on the corner kept its lights on until morning and would not say for whom.",
+		};
+	return {
+		headline: "QUIET NIGHT, SAY NEIGHBORS",
+		text: "A car was seen leaving at a perfectly normal speed. Nobody could say whose it was.",
+	};
+}

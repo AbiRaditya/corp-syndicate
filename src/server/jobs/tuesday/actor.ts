@@ -166,6 +166,11 @@ export class Actor {
 		this.settled = false;
 	}
 
+	/** Their body, once it has loaded. */
+	public body(): Model | undefined {
+		return this.model;
+	}
+
 	public where(): Spot {
 		return (this.walkingAt !== undefined ? this.scene.whereIs(this.mover) : undefined) ?? this.spot;
 	}

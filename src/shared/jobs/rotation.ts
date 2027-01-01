@@ -45,6 +45,12 @@ export function recordOf(state: FamilyState, job: JobId): CallRecord {
 	return fresh;
 }
 
+/** What they failed last time, unless that version is not played any more. */
+export function retryOf(state: FamilyState, job: JobId): Setup | undefined {
+	const retry = state.calls[job]?.retry;
+	return retry !== undefined && choices(state, job).some((each) => each.id === retry.version) ? retry : undefined;
+}
+
 /** Pick for a Boss who wants to be surprised. */
 export function surprise(state: FamilyState, job: JobId, rng: Rng): string | undefined {
 	const open = choices(state, job);
@@ -61,7 +67,7 @@ export function surprise(state: FamilyState, job: JobId, rng: Rng): string | und
  */
 export function commit(state: FamilyState, job: JobId, wanted: string | undefined, rng: Rng): Setup | undefined {
 	const record = recordOf(state, job);
-	const again = wanted === "retry" ? record.retry : undefined;
+	const again = wanted === "retry" ? retryOf(state, job) : undefined;
 	const id = again?.version ?? (wanted === undefined || wanted === "retry" ? surprise(state, job, rng) : wanted);
 	if (id === undefined || choices(state, job).every((each) => each.id !== id)) return undefined;
 	const setup = again ?? { version: id, seed: rng.nextInteger(1, SEEDS), twist: nextTwist(record, id) };

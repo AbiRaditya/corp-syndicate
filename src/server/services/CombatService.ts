@@ -82,6 +82,9 @@ function flat(v: Vector3): Point {
 }
 
 /** Where a hit came from, for the one it lands on. */
+/** How long a blast carries somebody who stays on their feet. */
+const BLAST_SECONDS = 0.28;
+
 interface Blow {
 	readonly by: Body;
 	readonly heavy: boolean;
@@ -529,6 +532,13 @@ export class CombatService {
 		this.fighters.knock(target.setup.id, velocity, strength, blow?.part);
 		this.fighters.refresh(target.setup.id);
 		if (blow !== undefined) this.onFelled(blow.by, target);
+	}
+
+	/** Steam, or a load on a chain: it hurts and throws whoever is in the way, and nobody did it. */
+	public blast(target: Body, amount: number, velocity: Vector3): void {
+		this.hurt(target, amount);
+		if (isUp(target.fighter)) this.push(target.root, velocity.mul(FLAT), BLAST_SECONDS);
+		else this.fighters.knock(target.setup.id, velocity, velocity.Magnitude);
 	}
 
 	private doingOf({ setup, root, hurrying }: Body): Doing {

@@ -1,6 +1,8 @@
 /** Client entry point: controls, screen and effects. The server owns every rule. */
 
 import { OcclusionFade } from "client/camera/OcclusionFade";
+import { startCrowds } from "client/places/CrowdPlayer";
+import { startHazards } from "client/places/HazardView";
 import { startWallGap } from "client/camera/wallGap";
 import { BalanceRings } from "client/combat/BalanceRings";
 import { BodyPoser } from "client/combat/BodyPoser";
@@ -44,6 +46,8 @@ new PoolController(hud, poser.cues);
 startDriveCamera();
 startCinematics(poser, faces);
 startWallGap();
+startCrowds();
+startHazards();
 const fade = new OcclusionFade();
 
 let elapsed = REFRESH_SECONDS;

@@ -2,19 +2,20 @@
 
 import React from "@rbxts/react";
 import { Place, useDesk } from "client/ui/family/desk";
-import { Beside, Button, Card, Heading, Kicker, Note, Placed, Rule, Text } from "client/ui/family/kit";
+import { Beside, Button, Heading, Items, Note, Placed, Rule, Stack, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
-import { Row } from "client/ui/family/paper";
+import { FullPaper, Row } from "client/ui/family/paper";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
 import { NextStep } from "shared/campaign/next";
 import { REVIVE_COST, treat } from "shared/family/familyRules";
-import { firstName, listNames, plural, waitingPromotions, whyNot } from "shared/family/familyText";
+import { firstName, listNames, waitingPromotions, whyNot } from "shared/family/familyText";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import { leadsOf, placeOf } from "shared/family/leads";
 import { OperationReport } from "shared/family/messages";
+import { plainClipping } from "shared/jobs/deeds";
 import { ReportLine } from "shared/family/operations";
 
 /** Whoever a line is about, so their face can stand beside it. */
@@ -22,17 +23,26 @@ function about(state: FamilyState, line: ReportLine): Recruit | undefined {
 	return state.recruits.find((each) => line.text.find(each.name, 1, true)[0] !== undefined);
 }
 
+/** One line about somebody or something, in the margin of the paper. */
 function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 	const { state } = useDesk().view;
 	const { compact } = useSizes();
 	const who = about(state, line);
-	const size = compact ? 36 : 52;
-	const words = <Text size="small" face={line.good ? "body" : "strong"} text={`${line.text}.`} />;
+	const size = compact ? 34 : 46;
+	const words = (
+		<Text
+			size="small"
+			face={line.good ? "body" : "strong"}
+			tone={line.good ? "text" : "bad"}
+			text={`${line.text}.`}
+		/>
+	);
 	return (
-		<Card order={order} shade={line.good ? "quiet" : "warning"}>
+		<Stack order={order} gap={compact ? 5 : 8}>
+			<Rule />
 			{who !== undefined ? (
 				<Beside
-					sideWidth={size}
+					sideWidth={size + (compact ? 6 : 10)}
 					side={<Face name={who.name} look={who.look} person={picture(who)} size={size} />}
 				>
 					{words}
@@ -40,9 +50,31 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 			) : (
 				words
 			)}
-		</Card>
+		</Stack>
 	);
 }
+
+/** What the town reads next morning, and below it what the family knows better. */
+function Ledger({ report, children }: { readonly report: OperationReport; readonly children?: Items }) {
+	const { compact, title, heading } = useSizes();
+	const { clipping, success, lines } = report;
+	const { headline, text } =
+		clipping ??
+		plainClipping(
+			success,
+			lines.some((line) => !line.good),
+		);
+	return (
+		<FullPaper color={NEWSPRINT} gap={compact ? 6 : 11} keep="ledger">
+			<Text key="Name" text="The Ironvale Ledger" face="typed" size={compact ? "small" : "body"} tone="faded" />
+			<Text key="Headline" text={headline} face="heading" size={compact ? heading + 3 : title} />
+			<Text key="Story" text={text} />
+			{children}
+		</FullPaper>
+	);
+}
+/** Newspaper, not yet yellow. */
+const NEWSPRINT = Color3.fromRGB(226, 219, 201);
 
 /** The clinic, and the extra pair of hands from the ringside while this report is open. */
 function Care({ order }: Placed) {
@@ -54,8 +86,9 @@ function Care({ order }: Placed) {
 	if (patients.size() === 0) return undefined;
 	const extra = state.works.extra === true;
 	return (
-		<Card order={order} shade="panel" gap={6}>
-			<Kicker text={extra ? "Ringside care / one extra treatment" : "The clinic is ready"} />
+		<Stack order={order} gap={6}>
+			<Rule />
+			<Text face="strong" text={extra ? "Ringside care: one extra treatment" : "The clinic is ready"} />
 			<Note
 				text={
 					extra
@@ -71,7 +104,7 @@ function Care({ order }: Placed) {
 					onPress={() => send({ kind: "treat", id: each.id })}
 				/>
 			))}
-		</Card>
+		</Stack>
 	);
 }
 
@@ -81,8 +114,7 @@ function Money({ report }: { readonly report: OperationReport }) {
 	const { pay, income, wallet } = report;
 	return (
 		<Side on="paper" gap={compact ? 5 : 9}>
-			<Kicker text="Pool hall / Receipt" />
-			<Heading text="Family earnings" size={compact ? "heading" : "title"} />
+			<Heading text="What it brought" size={compact ? "heading" : "title"} />
 			<Row label="Contract" value={money(pay.cash)} />
 			<Row label="From your managers" value={income > 0 ? money(income) : "Nobody earning"} />
 			<Row label="Family total" value={`+${money(pay.cash + income)}`} tone="good" />
@@ -134,7 +166,6 @@ interface ReportProps {
 
 export function ReportScreen({ report }: ReportProps) {
 	const { view, close, goTo, send } = useDesk();
-	const { compact } = useSizes();
 	const { state } = view;
 	const { success, title, pay, income, wallet, lines, next: story } = report;
 	const paid = pay.cash + pay.crates + income + wallet > 0;
@@ -149,29 +180,20 @@ export function ReportScreen({ report }: ReportProps) {
 		} else goTo(step.tab, step.about);
 	};
 	const people = (
-		<Side key="People" gap={compact ? 6 : 10}>
+		<Ledger key="Ledger" report={report}>
 			{bad.map((line, index) => (
 				<Told key={`Bad${index}`} line={line} />
 			))}
-			<Care />
+			<Care key="Care" />
 			{good.map((line, index) => (
 				<Told key={`Good${index}`} line={line} />
 			))}
-			{lines.size() === 0 && <Note text="Everybody came home the way they left." />}
-		</Side>
+		</Ledger>
 	);
 	return (
 		<Page
-			kicker={`${title} / ${bad.size() === 0 ? "Everybody came home" : plural(bad.size(), "thing")}${bad.size() === 0 ? "" : " to deal with"}`}
+			kicker={title}
 			title={success ? (paid ? "The job is done" : "It's done") : "It fell apart"}
-			tag={
-				compact
-					? undefined
-					: {
-							text: success ? "It went to plan" : "Nothing was lost but time",
-							tone: success ? "good" : "bad",
-						}
-			}
 			noBack={true}
 			note={
 				ready.size() > 1 && story === undefined
@@ -196,7 +218,6 @@ export function ReportScreen({ report }: ReportProps) {
 					<Money report={report} />
 				) : (
 					<Side on="paper" gap={8}>
-						<Kicker text="What comes next" />
 						<Heading text={step.title} size="title" />
 						<Text text={step.text} />
 						<Rule />

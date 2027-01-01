@@ -6,6 +6,7 @@
 
 import { CarryService } from "server/services/CarryService";
 import { CinematicService } from "server/services/CinematicService";
+import { CombatService } from "server/services/CombatService";
 import { bossId, CrewService } from "server/services/CrewService";
 import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
@@ -92,6 +93,7 @@ export interface Comeback {
 export interface Services {
 	readonly fighters: FighterService;
 	readonly carry: CarryService;
+	readonly combat: CombatService;
 	readonly crew: CrewService;
 	readonly families: FamilyService;
 	readonly stages: StageService;
@@ -300,6 +302,26 @@ export class Scene {
 		this.moving.delete(mover);
 		clearTrack(mover);
 		mover.PivotTo(frameOn(at, ahead));
+	}
+
+	/** Hold it where it is. Returns how to send it on from there, or nothing if it was not moving. */
+	public pause(mover: PVInstance): (() => void) | undefined {
+		const moving = this.moving.get(mover);
+		if (moving === undefined) return undefined;
+		const { at } = onTrack(moving.track, this.now());
+		const { points, speed } = moving.track;
+		// Everything it has not come past yet.
+		let gone = 0;
+		const ahead = new Array<Vector3>();
+		const travelled = (this.now() - moving.track.startedAt) * speed;
+		for (let i = 1; i < points.size(); i++) {
+			gone += points[i].sub(points[i - 1]).Magnitude;
+			if (gone > travelled) ahead.push(points[i]);
+		}
+		this.halt(mover);
+		const { originX, originZ } = this.placement;
+		const rest = [at, ...ahead].map((point) => point.sub(new Vector3(originX, 0, originZ)));
+		return () => this.send(mover, rest, speed, { arrived: moving.arrived });
 	}
 
 	public whereIs(mover: PVInstance): Spot | undefined {

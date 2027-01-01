@@ -65,25 +65,13 @@ export const JOBS: Record<JobId, JobInfo> = {
 		caller: "Dee, night foreman",
 		minutes: 2,
 		pay: { cash: 300, crates: 1 },
-		exit: "Your car outside the works",
-		helps: "driver",
+		exit: "Your car on Foundry Street",
+		helps: "fixer",
 		versions: [
 			version(
 				"line",
-				"Ride the line",
-				"The pay case rides the overhead belt tonight. Throw the switch: send it to the dock by your car, or bring it down early in the yard.",
-				true,
-			),
-			version(
-				"shift",
-				"Shift change",
-				"They hide the case in a lunch cart now. A checker looks into one lane at a time. Steer ours past him.",
-				true,
-			),
-			version(
-				"truck",
-				"Wrong truck",
-				"Somebody loaded the case on a truck. The board by the gate says which color goes to which dock. Be there first.",
+				"The second payroll",
+				"Foreman Crane pays himself twice. The second one rides the overhead line when the shift changes, over all our heads. Get up to the switch cabin, and it goes wherever you like.",
 				true,
 			),
 		],
@@ -493,7 +481,7 @@ export function isJob(id: unknown): id is JobId {
 
 /** What new players get in the first public test. Everything else waits, although it is built. */
 export const FIRST_TEST: Partial<Record<JobId, ReadonlyArray<string>>> = {
-	payroll: ["line", "shift", "truck"],
+	payroll: ["line"],
 	"tow yard": ["side", "decoy"],
 	"double cross": ["places", "down"],
 };

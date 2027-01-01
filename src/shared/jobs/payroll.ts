@@ -1,0 +1,126 @@
+/**
+ * Payroll Run. The foreman of Ironvale Steel keeps a second payroll for
+ * himself, and sends it out over everybody's heads when the shift changes.
+ * Numbers and words of it, without anything that moves.
+ */
+
+import { Clipping, Manner } from "shared/jobs/deeds";
+import { Landing } from "shared/places/steelworks";
+import { High } from "shared/places/place";
+import { Spot } from "shared/world/districtLayout";
+
+/** Where the case ends up decides who gets to see it. */
+export type Share = "shared" | "kept";
+export function shareOf(landing: Landing): Share {
+	return landing === "canteen" ? "shared" : "kept";
+}
+
+/** What goes wrong. Everybody meets the siren first. */
+export const SURPRISES = ["siren", "foreman", "steam"] as const;
+export type Surprise = (typeof SURPRISES)[number];
+
+/** Slow enough to be followed by eye, and to get a hand on a lever. */
+export const LINE_SPEED = 5;
+export const BRANCH_SPEED = 15;
+/** The office waits this long for the bell once somebody is on the gallery. */
+export const BELL_AFTER = 3;
+/** And this long altogether, for whoever takes a look around first. */
+export const BELL_LATEST = 75;
+
+export interface Guard {
+	readonly name: string;
+	readonly weapon: "fists" | "bat" | "crowbar" | "knuckles";
+	readonly round: ReadonlyArray<High>;
+}
+
+export const GATEKEEPER: Guard = { name: "Gatekeeper", weapon: "fists", round: [{ x: -11, z: -49 }] };
+export const INSIDE: ReadonlyArray<Guard> = [
+	{
+		name: "Yard watch",
+		weapon: "bat",
+		round: [
+			{ x: 10, z: -46 },
+			{ x: 40, z: -56 },
+			{ x: 8, z: -70 },
+		],
+	},
+	{
+		name: "Floor watch",
+		weapon: "fists",
+		round: [
+			{ x: -50, z: -102 },
+			{ x: -50, z: -162 },
+			{ x: 8, z: -142 },
+			{ x: 8, z: -112 },
+		],
+	},
+	{
+		name: "Gallery watch",
+		weapon: "bat",
+		round: [
+			{ x: -65, y: 16, z: -172 },
+			{ x: -65, y: 16, z: -90 },
+			{ x: 4, y: 16, z: -85 },
+		],
+	},
+];
+export const FOREMAN: Guard = { name: "Foreman Crane", weapon: "crowbar", round: [{ x: 32, y: 16, z: -94 }] };
+/** By his car, waiting for it. */
+export const DOCK: ReadonlyArray<Guard> = [
+	{
+		name: "Loader",
+		weapon: "crowbar",
+		round: [
+			{ x: 84, z: -132 },
+			{ x: 98, z: -130 },
+		],
+	},
+	{ name: "Driver", weapon: "fists", round: [{ x: 100, z: -76 }] },
+];
+
+/** Three valves along the wall of the hall, and the hook that runs past them. */
+export const VENTS: ReadonlyArray<{ readonly at: High; readonly way: Spot; readonly reach: number }> = [
+	{ at: { x: 53, z: -146 }, way: { x: 1, z: 0 }, reach: 20 },
+	{ at: { x: 53, z: -104 }, way: { x: 1, z: 0 }, reach: 20 },
+	{ at: { x: 69, z: -62 }, way: { x: 1, z: 0 }, reach: 18 },
+];
+export const HOOK = { from: { x: 82, z: -160 }, to: { x: 82, z: -60 }, lever: { x: 62, z: -134 } } as const;
+
+const LEDGER: Record<Share, Record<Manner, Clipping>> = {
+	shared: {
+		ghost: {
+			headline: "STEELWORKERS FIND MISSING WAGES IN SOUP POT",
+			text: "Nobody saw who brought it. The cook has been promoted, pending paperwork.",
+		},
+		quiet: {
+			headline: "CANTEEN PAYS FOR ONCE",
+			text: "Foreman Crane calls it a theft. The night shift calls it Thursday.",
+		},
+		loud: {
+			headline: "BRAWL AT STEELWORKS ENDS IN SECOND HELPINGS",
+			text: "Management regrets the noise. The workers regret nothing.",
+		},
+		gunfire: { headline: "SHOTS, THEN SOUP", text: "Police arrived after dessert and were offered some." },
+	},
+	kept: {
+		ghost: {
+			headline: "FOREMAN'S PRIVATE PAYROLL VANISHES IN MID-AIR",
+			text: "“It was on the hook,” said Mr. Crane. He was asked what “it” was, and went quiet.",
+		},
+		quiet: {
+			headline: "SHORT COUNT AT IRONVALE STEEL",
+			text: "The overhead line arrived with one hook empty. So did the foreman's explanation.",
+		},
+		loud: {
+			headline: "DOCKSIDE SCUFFLE STOPS THE WORKS",
+			text: "Three men and a crane hook are being treated for bruises. The hook is expected to recover.",
+		},
+		gunfire: {
+			headline: "GUNFIRE AT THE LOADING DOCK",
+			text: "The siren was mistaken for the shots, and the shots for the siren.",
+		},
+	},
+};
+export function clippingOf(share: Share, manner: Manner): Clipping {
+	return LEDGER[share][manner];
+}

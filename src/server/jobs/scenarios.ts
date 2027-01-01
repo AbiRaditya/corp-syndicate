@@ -18,9 +18,7 @@ import { RadioJob } from "server/jobs/fare/radio";
 import { CaseJob } from "server/jobs/pickup/case";
 import { FloorJob } from "server/jobs/pickup/floor";
 import { WayJob } from "server/jobs/pickup/way";
-import { LineJob } from "server/jobs/payroll/line";
-import { ShiftJob } from "server/jobs/payroll/shift";
-import { TruckJob } from "server/jobs/payroll/truck";
+import { SteelJob } from "server/jobs/payroll/steel";
 import { Scenario, Scene } from "server/jobs/scene";
 import { TableJob } from "server/jobs/seat/table";
 import { ToastJob } from "server/jobs/seat/toast";
@@ -46,9 +44,7 @@ type Maker = (scene: Scene) => Scenario;
 
 const MAKERS: Partial<Record<JobId, Record<string, Maker>>> = {
 	payroll: {
-		line: (scene) => new LineJob(scene),
-		shift: (scene) => new ShiftJob(scene),
-		truck: (scene) => new TruckJob(scene),
+		line: (scene) => new SteelJob(scene),
 	},
 	"tow yard": {
 		side: (scene) => new SideJob(scene),

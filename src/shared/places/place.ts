@@ -13,6 +13,15 @@ export interface Solid extends Block {
 	readonly clear?: boolean;
 	/** Only there to be walked into: a finished model shows what it is. */
 	readonly unseen?: boolean;
+	/** A step: seen, but feet walk on the slope over it. */
+	readonly step?: boolean;
+}
+
+/** What feet walk on where there are stairs. Drawn as steps, and smooth to run up. */
+export interface Slope {
+	readonly from: Vector3;
+	readonly to: Vector3;
+	readonly width: number;
 }
 
 /** A spot on any floor. */
@@ -46,6 +55,7 @@ export interface WallStyle {
 /** Puts a place together. Everything ends up in `solids`, in the order it was built. */
 export class Plan {
 	public readonly solids = new Array<Solid>();
+	public readonly slopes = new Array<Slope>();
 
 	public box(
 		name: string,
@@ -53,7 +63,7 @@ export class Plan {
 		x: Span,
 		z: Span,
 		y: Span,
-		more: Partial<Pick<Solid, "clear" | "unseen">> = {},
+		more: Partial<Pick<Solid, "clear" | "unseen" | "step">> = {},
 	): void {
 		this.solids.push({ name, look, x0: x[0], x1: x[1], y0: y[0], y1: y[1], z0: z[0], z1: z[1], ...more });
 	}
@@ -114,9 +124,15 @@ export class Plan {
 			const top = math.min(y[1], y[0] + (i + 1) * RISE);
 			// Solid to the ground only where it is low, so that one can walk below the upper half.
 			const rise: Span = [top - y[0] < 7 ? y[0] : top - 1.4, top];
-			if (axis === "z") this.box(name, look, across, along, rise);
-			else this.box(name, look, along, across, rise);
+			if (axis === "z") this.box(name, look, across, along, rise, { step: true });
+			else this.box(name, look, along, across, rise, { step: true });
 		}
+		const middle = (across[0] + across[1]) / 2;
+		// From half a step before the first edge, so that the slope touches every edge.
+		const [start, finish] = [foot - way * RUN, foot + way * (steps - 1) * RUN];
+		const spot = (at: number, height: number) =>
+			axis === "z" ? new Vector3(middle, height, at) : new Vector3(at, height, middle);
+		this.slopes.push({ from: spot(start, y[0]), to: spot(finish, y[1]), width: across[1] - across[0] });
 		return steps * RUN;
 	}
 }
@@ -126,4 +142,5 @@ export interface Place {
 	readonly name: string;
 	readonly bounds: Rect;
 	readonly solids: ReadonlyArray<Solid>;
+	readonly slopes: ReadonlyArray<Slope>;
 }

@@ -5,6 +5,7 @@
  * the left. An overhead line runs from the pay office over everybody's heads.
  */
 
+import { Crowd } from "shared/places/crowd";
 import { High, Place, Plan } from "shared/places/place";
 import { Rect, Spot } from "shared/world/districtLayout";
 
@@ -127,7 +128,12 @@ p.box("SlagHeap", "concrete", [-128, 52], [-248, -200], [0, 20]);
 p.box("Car", "car", [96, 114], [-20, -12], [0, 5]);
 p.box("BusShelter", "metal", [-88, -74], [-8, -4], [0, 9]);
 
-export const STEELWORKS: Place = { name: "Ironvale Steel", bounds: BOUNDS, solids: p.solids };
+export const STEELWORKS: Place = {
+	name: "Ironvale Steel",
+	bounds: BOUNDS,
+	solids: p.solids,
+	slopes: p.slopes,
+};
 
 // ── What happens where ─────────────────────────────────────────────────────
 /** By the bus stop, where the shift gets off. */
@@ -139,7 +145,7 @@ export const CAR_BOOT: Spot = { x: 92, z: -16 };
 export type Landing = "dock" | "coal" | "canteen";
 /** Above everything that moves below. */
 const LINE = 30;
-export const LINE_START = new Vector3(38, LINE, -101);
+export const LINE_START = new Vector3(38, LINE, -103);
 export const LINE_FORK = new Vector3(-12, LINE, -110);
 /** Where the case hangs at the end of each branch, and how it gets there. */
 export const BRANCHES: Record<Landing, ReadonlyArray<Vector3>> = {
@@ -193,4 +199,53 @@ export const PLACES_TO_BE: Record<string, High> = {
 	"coal crest": { x: -126, y: CREST, z: -28 },
 	dock: { x: 84, z: -120 },
 	"dock gate": { x: 82, z: -42 },
+};
+
+// ── Who works here ─────────────────────────────────────────────────────────
+/** From the bus to a place in the works, and home again. */
+const IN: ReadonlyArray<High> = [
+	{ x: -70, z: -12 },
+	{ x: -44, z: -22 },
+	{ x: -25, z: -29 },
+	{ x: -23, z: -50 },
+];
+const toHall: ReadonlyArray<High> = [
+	...IN,
+	{ x: -21, z: -76 },
+	{ x: -18, z: -98 },
+	{ x: 0, z: -144 },
+	{ x: 24, z: -168 },
+	{ x: 44, z: -170 },
+];
+const toCanteen: ReadonlyArray<High> = [...IN, { x: -38, z: -60 }, { x: -58, z: -58 }];
+const home: ReadonlyArray<High> = [
+	{ x: -40, z: -164 },
+	{ x: -14, z: -138 },
+	{ x: -17, z: -74 },
+	{ x: -18, z: -30 },
+	{ x: 20, z: -22 },
+	{ x: 70, z: -25 },
+];
+
+export const STEEL_CROWD: Crowd = {
+	walkers: [
+		{ look: 1, way: toHall, speed: 7.2, late: 0 },
+		{ look: 2, way: toHall, speed: 6.8, late: 9 },
+		{ look: 3, way: toHall, speed: 7.5, late: 17 },
+		{ look: 4, way: toCanteen, speed: 7, late: 4 },
+		{ look: 5, way: toCanteen, speed: 6.6, late: 13 },
+		{ look: 6, way: home, speed: 7.4, late: 6, carries: true },
+		{ look: 7, way: home, speed: 6.9, late: 21 },
+	],
+	workers: [
+		{ look: 11, at: { x: -12, z: -168 }, turn: 0, chore: "shovel" },
+		{ look: 12, at: { x: 4, z: -168 }, turn: 10, chore: "shovel" },
+		{ look: 13, at: { x: -35, z: -145 }, turn: 0, chore: "hammer" },
+		{ look: 14, at: { x: 24, z: -147 }, turn: 0, chore: "lever" },
+		{ look: 15, at: { x: -68, z: -66 }, turn: 90, chore: "eat", seated: true },
+		{ look: 16, at: { x: -60, z: -70 }, turn: -90, chore: "talk", seated: true },
+		{ look: 17, at: { x: -68, z: -54 }, turn: 90, chore: "eat", seated: true },
+		{ look: 18, at: { x: -76, z: -62 }, turn: 90, chore: "lean" },
+		{ look: 19, at: { x: -106, z: -170 }, turn: 90, chore: "shovel" },
+	],
 };

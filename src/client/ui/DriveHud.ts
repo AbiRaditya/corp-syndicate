@@ -79,7 +79,7 @@ export class DriveHud {
 			const [size, right, bottom] = small ? phone : tablet;
 			button.Size = UDim2.fromOffset(size, size);
 			button.Position = new UDim2(1, -right, 1, -bottom);
-			button.TextSize = pedal === "Horn" || pedal === "Lights" ? (small ? 12 : 15) : small ? 15 : 20;
+			button.TextSize = pedal === "Horn" || pedal === "Lights" ? (small ? 14 : 18) : small ? 19 : 26;
 			button.Visible = touch && !(this.rolls && pedal === "Gas");
 		}
 		const { line, number, plate: holder } = this;

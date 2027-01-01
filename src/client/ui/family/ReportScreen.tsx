@@ -11,7 +11,7 @@ import { Face, picture } from "client/ui/family/portrait";
 import { ALERT, BRASS, IGNITION, IVORY, PETROL, PRINT, useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
 import { strike } from "client/ui/motion";
-import { SHEETS } from "client/ui/pictures";
+import { IconName, SHEETS } from "client/ui/pictures";
 import { playTune } from "client/ui/tunes";
 import { crateCount, money } from "client/world";
 import { NextStep } from "shared/campaign/next";
@@ -324,6 +324,13 @@ export function ReportScreen({ report }: ReportProps) {
 	const half = compact ? 0.45 : 0.49;
 	const tall = compact ? tap + 2 : 64;
 	const told = ranked(state, lines);
+	// What there was none of is not worth a place.
+	const coming: ReadonlyArray<{ readonly icon: IconName; readonly text: string }> = [
+		{ icon: "cash", text: money(pay.cash) },
+		{ icon: "crate", text: crateCount(pay.crates) },
+		...(wallet > 0 ? [{ icon: "people" as const, text: `You ${money(wallet)}` }] : []),
+		...(income > 0 ? [{ icon: "shop" as const, text: `+${money(income)}` }] : []),
+	];
 	// The verdict names whose night it was, and the room is for people.
 	const crown = night !== undefined ? (compact ? 0 : 4) : plaqueHeight(heading);
 	const coins = compact ? 48 : 92;
@@ -391,15 +398,12 @@ export function ReportScreen({ report }: ReportProps) {
 								VerticalAlignment={Enum.VerticalAlignment.Center}
 								SortOrder={Enum.SortOrder.LayoutOrder}
 							/>
-							{inOrder([
-								<Sign key="Cash" icon="cash" text={money(pay.cash)} />,
-								<Divider key="One" tall={0.8} />,
-								<Sign key="Crates" icon="crate" text={crateCount(pay.crates)} />,
-								<Divider key="Two" tall={0.8} />,
-								<Sign key="Pocket" icon="people" text={`You ${money(wallet)}`} />,
-								<Divider key="Three" tall={0.8} />,
-								<Sign key="Shops" icon="shop" text={`+${money(income)}`} />,
-							])}
+							{inOrder(
+								coming.map(({ icon, text }, index) => [
+									index > 0 && <Divider key={`Before ${icon}`} tall={0.8} />,
+									<Sign key={icon} icon={icon} text={text} share={1 / coming.size()} />,
+								]),
+							)}
 						</frame>
 					)}
 					<frame

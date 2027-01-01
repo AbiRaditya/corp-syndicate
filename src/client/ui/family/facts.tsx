@@ -49,7 +49,19 @@ function Torn() {
 				Rotation={45}
 				BackgroundColor3={PETROL}
 				BorderSizePixel={0}
-			/>
+			>
+				{/* Only the half that lies on the paper. The other one would be a dark patch on the city. */}
+				<uigradient
+					Transparency={
+						new NumberSequence([
+							new NumberSequenceKeypoint(0, 1),
+							new NumberSequenceKeypoint(0.49, 1),
+							new NumberSequenceKeypoint(0.5, 0),
+							new NumberSequenceKeypoint(1, 0),
+						])
+					}
+				/>
+			</frame>
 			{SCRAPS.map(([along, share, turn], index) => (
 				<frame
 					key={`Scrap${index}`}

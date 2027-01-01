@@ -43,6 +43,7 @@ import {
 	WAY_OUT,
 } from "shared/proto/chaseLayout";
 import { RemoteName } from "shared/remotes";
+import { DECOR } from "shared/sim/sight";
 import { Rect, Spot } from "shared/world/districtLayout";
 
 const RunService = game.GetService("RunService");
@@ -195,6 +196,7 @@ export class ChaseTryOut implements Scenario {
 				{ color: LOOKS[what], material: Enum.Material.WoodPlanks },
 				this.level,
 			);
+			part.RemoveTag(DECOR);
 			if (what === "barrels") part.Shape = Enum.PartType.Cylinder;
 			parts.push(part);
 		}
@@ -351,8 +353,11 @@ export class ChaseTryOut implements Scenario {
 		const { scene, milk } = this;
 		const out = [{ at: milk.where(), wide: 3, pace: milk.real() }];
 		if (this.car.isDriven()) return out;
-		const boss = scene.boss();
-		if (boss !== undefined) out.push({ at: scene.spotOf(boss), wide: 4, pace: 0 });
+		// Lying down or standing, ours or theirs: nobody is ever run over.
+		for (const id of scene.stage.people) {
+			const body = scene.on.fighters.get(id);
+			if (body !== undefined) out.push({ at: scene.spotOf(body), wide: 4, pace: 0 });
+		}
 		return out;
 	}
 

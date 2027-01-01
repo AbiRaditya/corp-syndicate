@@ -1,6 +1,7 @@
 import { describe, expect, it } from "../framework";
 import { carBox, crosses, isOpen, overlap, rectBox, seenFrom } from "shared/chase/boxes";
-import { Ground, Hunt, NERVE, You } from "shared/chase/hunt";
+import { Ground, Hunt, MANNERS, NERVE, You } from "shared/chase/hunt";
+import { takeWheel } from "shared/chase/wheelman";
 import { cornerAhead, lengthOf, nearestStreet, wayTo } from "shared/chase/streets";
 import { clips, doorHeight, FALLS_SECONDS, LIES_SECONDS, spillDoes, TUMBLES_SECONDS } from "shared/chase/traps";
 import {
@@ -22,7 +23,7 @@ import {
 import { Motion, STANDING_CAR } from "shared/sim/carMotion";
 import { shoved } from "shared/sim/shove";
 import { Rng } from "shared/rng";
-import { playChase } from "./world";
+import { playChase, TestCar } from "./world";
 
 const SHUT = new Set<string>(["lot"]);
 
@@ -175,6 +176,43 @@ describe("Two cars after you", () => {
 			const report = playChase("beginner", seed * 11);
 			expect(report.stuck).toBeLessThan(3);
 			expect(report.mixed).toBeLessThan(0.5);
+		}
+	});
+
+	it("stops for anybody on foot, however fast it comes", () => {
+		for (const aside of [0, 2, -3]) {
+			for (const most of [20, 38, 54]) {
+				const car = new TestCar({ x: 0, z: -40 }, { x: 0, z: -1 });
+				const person = { x: aside, z: -140 };
+				let nearest = math.huge;
+				for (let tick = 0; tick < 60 * 8; tick++) {
+					const sight = {
+						now: tick / 60,
+						at: car.at,
+						motion: car.motion,
+						real: car.real,
+						hazards: [{ at: person, wide: 4, pace: 0 }],
+						walls: CHASE_WALLS,
+					};
+					car.top = most;
+					// Somebody in the way of a narrow alley, so there is no way round either.
+					const errand = { way: [car.at, { x: 0, z: -260 }], most };
+					if (tick % 3 === 0) {
+						const { pedals, trouble } = takeWheel(
+							sight,
+							errand,
+							{ ...MANNERS.rammer, side: 0 },
+							car.trouble,
+						);
+						car.pedals = pedals;
+						car.trouble = trouble;
+					}
+					car.move(CHASE_WALLS, []);
+					const inWay = overlap(car.box(), { at: person, yaw: 0, long: 1, wide: 1 });
+					if (inWay !== undefined) nearest = -inWay.depth;
+				}
+				expect(nearest).toBeGreaterThan(0);
+			}
 		}
 	});
 

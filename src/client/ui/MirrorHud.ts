@@ -23,8 +23,8 @@ export interface Follower {
 
 const MOST_NERVE = 4;
 /** A car this near fills the glass. */
-const FILLS = 13;
-const LEAST = 0.2;
+const FILLS = 17;
+const LEAST = 0.3;
 /** How far to the side the glass still shows, as a share of how far behind. */
 const WIDE = 0.55;
 const SINKS = 6;
@@ -74,6 +74,7 @@ export class MirrorHud {
 	private readonly glass = new Instance("CanvasGroup");
 	private readonly rim = new Instance("Frame");
 	private readonly faces = new Map<number, Face>();
+	private shown: ReadonlyArray<Follower> = [];
 
 	constructor() {
 		const { gui, glass, rim } = this;
@@ -168,6 +169,7 @@ export class MirrorHud {
 	public show(followers: ReadonlyArray<Follower> | undefined, dt: number): void {
 		const now = os.clock();
 		const shown = followers ?? [];
+		this.shown = shown;
 		for (const [id, face] of this.faces) {
 			if (shown.some((each) => each.id === id)) continue;
 			face.frame.Destroy();
@@ -204,6 +206,16 @@ export class MirrorHud {
 		}
 	}
 
+	/** Whether somebody nearer, or with something to say, already writes in the same spot. */
+	private beside({ id, front, right }: Follower, face: Face): boolean {
+		const far = front * front + right * right;
+		return this.shown.some((other) => {
+			if (other.id === id) return false;
+			const nearer = other.front * other.front + other.right * other.right < far;
+			return math.abs(this.faceOf(other).x - face.x) < 0.26 && (nearer || WORDS[other.sign] !== undefined);
+		});
+	}
+
 	private draw(follower: Follower, now: number): boolean {
 		const face = this.faceOf(follower);
 		const { front, right, sign, nerve } = follower;
@@ -228,6 +240,9 @@ export class MirrorHud {
 		const arrow = beside ? (right < 0 ? "◀ " : " ▶") : "";
 		const text = WORDS[sign] ?? metres;
 		face.word.Text = gone ? (since < 2.5 ? "Gone!" : "") : right < 0 ? arrow + text : text + arrow;
+		// Two words on top of each other say nothing. The nearer one speaks, unless the other has news.
+		const other = this.beside(follower, face);
+		if (other && WORDS[sign] === undefined) face.word.Text = "";
 		face.word.TextColor3 = coming || sign === "blocks" ? Color3.fromRGB(255, 176, 130) : CREAM;
 		face.word.TextSize = coming ? 20 : 15;
 		face.word.Position = new UDim2(face.x, 0, 1, 2);

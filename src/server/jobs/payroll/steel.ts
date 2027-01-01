@@ -211,7 +211,7 @@ export class SteelJob extends StagedJob<Stage> {
 			scene,
 			{ name: "Dee", jacket: Color3.fromRGB(70, 74, 82), hat: Color3.fromRGB(58, 52, 48), pockets: false },
 			level,
-			{ x: START.x + 7, z: START.z + 2 },
+			{ x: START.x + 12, z: START.z + 1 },
 			{ x: -1, z: 0 },
 		);
 		return level;

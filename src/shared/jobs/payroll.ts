@@ -115,7 +115,7 @@ export const ALARMS: ReadonlyArray<AlarmPoint> = [
 /** What Dee has in a bag for whoever asks. */
 export const OVERALLS: WorkClothes = {
 	title: "the overalls",
-	at: { x: -50, z: -19 },
+	at: { x: -46, z: -19 },
 	outfit: {
 		jacket: "work shirt",
 		jacketColor: "ash",

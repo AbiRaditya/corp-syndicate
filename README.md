@@ -55,6 +55,7 @@ Open `mafia-districts.rbxlx` in Roblox Studio and press Play.
 | Light strike, heavy strike                   | Click, hold click                                                     | Tap Strike, hold Strike                       |
 | Guard, or parry just in time                 | Hold right click                                                      | Hold Guard                                    |
 | Sidestep                                     | `F` and a direction                                                   | Step                                          |
+| Toss something, while nobody knows           | `Z`                                                                   | Toss                                          |
 | Draw or holster a gun, reload                | `V`, `R`                                                              | Tap the gun                                   |
 | Steer, gas                                   | `A` `D`, `W`                                                          | The stick, Gas                                |
 | Brake, then press again to reverse           | `S`                                                                   | Brake                                         |

@@ -281,3 +281,22 @@ describe("The signed receipt", () => {
 		).toBe(1);
 	});
 });
+
+describe("What hangs in the hall", () => {
+	beforeEach(reset);
+
+	it("hangs where the Boss wanted it", () => {
+		const mark = { by: 1, name: "Sam", goal: "reunion", text: "a reunion photo", at: 1 } as const;
+		state.marks.push({ ...mark, choice: "By the pool tables" }, { ...mark, choice: "Over the counter" });
+		expect(wallOf(state).map(({ where }) => where)).toEqual(["tables", "counter"]);
+	});
+
+	it("remembers a job by the way it was done, and only once", () => {
+		work({ job: "payroll", aftermath: { deed: "kept" } });
+		expect(wallOf(state).size()).toBe(1);
+		const [hook] = wallOf(state);
+		work({ job: "payroll", aftermath: { deed: "shared" } });
+		expect(wallOf(state).size()).toBe(1);
+		expect(wallOf(state)[0].text === hook.text).toBe(false);
+	});
+});

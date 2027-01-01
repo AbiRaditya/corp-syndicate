@@ -95,9 +95,9 @@ function face(part: BasePart, pixels: number): SurfaceGui {
 	return gui;
 }
 
-/** On a wall that looks towards +x. */
-export function hangPicture(at: Vector3, text: string, name: string, parent: Instance): void {
-	const facing = CFrame.lookAt(at, at.add(Vector3.xAxis));
+/** On a wall that looks this way. */
+export function hangPicture(at: Vector3, way: Vector3, text: string, name: string, parent: Instance): void {
+	const facing = CFrame.lookAt(at, at.add(way));
 	block(new Vector3(3, 2.3, 0.2), facing, WALNUT, Enum.Material.Wood, parent);
 	const mat = block(new Vector3(2.7, 2, 0.06), facing.mul(new CFrame(0, 0, -0.1)), MAT, Enum.Material.Fabric, parent);
 	const motif = motifOf(text);

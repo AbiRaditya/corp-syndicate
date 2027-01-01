@@ -20,7 +20,7 @@ import {
 	SIGNS,
 } from "shared/world/districtLayout";
 import { BAYS, STRIP_BLOCKS } from "shared/world/stripLayout";
-import { Framed } from "shared/family/home/goals";
+import { Framed, Hangs } from "shared/family/home/goals";
 import { HouseSigns } from "shared/family/house";
 import { Rgb } from "shared/family/style";
 import { Placement, toWorld } from "shared/world/worldMap";
@@ -295,16 +295,53 @@ function hangDeco(placement: Placement, parent: Instance): void {
 		);
 }
 
-/** Small framed things on the wall by the front door, the newest nearest to it. */
-function hangMarks(placement: Placement, marks: ReadonlyArray<Framed>, parent: Instance): void {
-	const newest = marks.map((_, index) => marks[marks.size() - 1 - index]).filter((_, index) => index < MARKS_SHOWN);
-	newest.forEach(({ text, name }, index) => {
-		const at = toWorld(placement, { x: 32.5, z: -116.4 - (index % 5) * 3.8 });
-		const y = 9.6 - math.floor(index / 5) * 3;
-		hangPicture(new Vector3(at.x, y, at.z), text, name, parent);
-	});
+interface Wall {
+	/** The first place on it, and the way to the next one. */
+	readonly from: Vector3;
+	readonly apart: Vector3;
+	readonly way: Vector3;
+	readonly rows: number;
+	readonly room: number;
 }
-const MARKS_SHOWN = 10;
+/** Where small framed things hang, the newest first. */
+const HANGS: Record<Hangs, Wall> = {
+	door: {
+		from: new Vector3(32.5, 9.6, -116.4),
+		apart: new Vector3(0, 0, -3.8),
+		way: Vector3.xAxis,
+		rows: 2,
+		room: 5,
+	},
+	counter: { from: new Vector3(41, 12.6, -134.5), apart: new Vector3(4, 0, 0), way: Vector3.zAxis, rows: 1, room: 3 },
+	tables: {
+		from: new Vector3(47, 9.6, -78.5),
+		apart: new Vector3(4, 0, 0),
+		way: new Vector3(0, 0, -1),
+		rows: 1,
+		room: 4,
+	},
+	back: {
+		from: new Vector3(83.5, 10.4, -116),
+		apart: new Vector3(0, 0, -4),
+		way: new Vector3(-1, 0, 0),
+		rows: 1,
+		room: 3,
+	},
+};
+
+function hangMarks(placement: Placement, marks: ReadonlyArray<Framed>, parent: Instance): void {
+	const hung: Record<Hangs, number> = { door: 0, counter: 0, tables: 0, back: 0 };
+	for (let i = marks.size() - 1; i >= 0; i--) {
+		const { text, name, where = "door" } = marks[i];
+		const { from, apart, way, rows, room } = HANGS[where];
+		const index = hung[where];
+		if (index >= rows * room) continue;
+		hung[where] = index + 1;
+		const { X, Y, Z } = from.add(apart.mul(index % room));
+		const at = toWorld(placement, { x: X, z: Z });
+		hangPicture(new Vector3(at.x, Y - math.floor(index / room) * 3, at.z), way, text, name, parent);
+	}
+}
 
 const TO_ROAD = new Vector3(-1, 0, 0);
 /** The top of the pool hall with this many floors added, and how far its front stands back. */

@@ -3,6 +3,7 @@
  * usual. It pays nothing. It leaves something behind.
  */
 
+import { JOB_ORDER, JobId } from "shared/jobs/catalog";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import { holdsDistrict, VETERAN_LEVEL } from "shared/family/familyRules";
 import { GoalKind, storyOf } from "shared/family/people/stories";
@@ -154,14 +155,37 @@ export function hasReceipt(state: FamilyState): boolean {
 	return state.cleared["paid in full"] === true;
 }
 
+/** By the front door, unless the Boss said where. */
+export type Hangs = "door" | "counter" | "tables" | "back";
+
 export interface Framed {
 	readonly text: string;
 	readonly name: string;
+	readonly where?: Hangs;
 }
+
+/** What the Boss answered when somebody asked where to hang it. */
+const ASKED: Readonly<Record<string, Hangs>> = {
+	"Over the counter": "counter",
+	"By the pool tables": "tables",
+	"In the back room": "back",
+};
+
+/** Something to remember a job by, and by how it was done. */
+const SOUVENIRS: Partial<Record<JobId, Readonly<Record<string, Framed>>>> = {
+	payroll: {
+		shared: { text: "A soup ladle with forty names scratched in", name: "from the night shift" },
+		kept: { text: "One overhead hook, slightly used", name: "return to Foreman Crane" },
+	},
+};
 
 /** Everything that hangs in the hall, newest last. The receipt keeps the best spot. */
 export function wallOf(state: FamilyState): Array<Framed> {
-	const out = state.marks.map(({ text, name }): Framed => ({ text, name }));
+	const out = state.marks.map(({ text, name, choice }): Framed => ({ text, name, where: ASKED[choice] }));
+	for (const job of JOB_ORDER) {
+		const souvenir = SOUVENIRS[job]?.[state.deeds[job] ?? ""];
+		if (souvenir !== undefined) out.push(souvenir);
+	}
 	for (const { alliance } of state.social.photos.filter((_, index, all) => index >= all.size() - 2)) {
 		out.push({ text: `${alliance}, all in one photo`, name: "three jobs in one week" });
 	}

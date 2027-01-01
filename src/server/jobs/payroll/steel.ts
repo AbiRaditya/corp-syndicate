@@ -13,6 +13,7 @@ import { raise } from "server/places/raise";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { buildLowLever, lightSwitch } from "server/world/JobProps";
+import { distance } from "shared/carry/carryRules";
 import { isUp } from "shared/combat/combatRules";
 import { Aftermath, mannerOf, QUIET, Tally } from "shared/jobs/deeds";
 import {
@@ -61,7 +62,9 @@ const DEE = "Dee, night foreman";
 const INSIDE_FROM = -37;
 const GATE: Spot = { x: -23, z: -29 };
 /** Turns the line on again after somebody has pulled the stop. */
-const BREAKER: Spot = { x: -38, z: -178 };
+const BREAKER: Spot = { x: -38, z: -175 };
+const BREAKER_REACH = 9;
+const LEVER_REACH = 5;
 const BACK_AT_THE_GATE: Comeback = { at: { x: -23, z: -50 }, facing: { x: 0, z: -1 } };
 /** The line stops when the case is this far along its branch. */
 const STOPS_AFTER = 1.6;
@@ -129,7 +132,7 @@ export class SteelJob extends StagedJob<Stage> {
 			task: "Somebody stopped the line. Turn it on again",
 			goal: { at: BREAKER, label: "Breaker" },
 			chores: (_, here) =>
-				this.scene.near(here, BREAKER, 7)
+				this.scene.near(here, BREAKER, BREAKER_REACH)
 					? { key: "breaker", label: "Throw the breaker", seconds: 1.1, done: () => this.restart() }
 					: undefined,
 		},
@@ -259,12 +262,14 @@ export class SteelJob extends StagedJob<Stage> {
 
 	private leverFor(boss: Body): Chore | undefined {
 		if (this.case !== undefined && this.beat !== "lever") return undefined;
-		for (const landing of LANDINGS) {
-			if (this.chosen && this.landing === landing) continue;
-			if (!this.isAt(boss, LEVERS[landing], 2.4)) continue;
-			return { key: `lever ${landing}`, label: THROW[landing], seconds: 0.45, done: () => this.choose(landing) };
-		}
-		return undefined;
+		// Whichever is nearest, so that a thumb does not have to be exact.
+		const here = this.scene.spotOf(boss);
+		let nearest = LANDINGS[0];
+		for (const landing of LANDINGS)
+			if (distance(here, LEVERS[landing]) < distance(here, LEVERS[nearest])) nearest = landing;
+		if (!this.isAt(boss, LEVERS[nearest], LEVER_REACH) || (this.chosen && this.landing === nearest))
+			return undefined;
+		return { key: `lever ${nearest}`, label: THROW[nearest], seconds: 0.45, done: () => this.choose(nearest) };
 	}
 
 	private choose(landing: Landing): void {

@@ -2,7 +2,7 @@
 
 import React from "@rbxts/react";
 import { Icon } from "client/ui/family/enamel";
-import { Items, On, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import { inOrder, Items, On, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
 import { BODY, BRASS, GAUGE, NEWSPRINT, PRINT, STRONG, Tone, useSizes, useSurface } from "client/ui/family/theme";
 import { arrive } from "client/ui/motion";
 import { IconName } from "client/ui/pictures";
@@ -15,10 +15,12 @@ interface CuttingProps extends Placed {
 	readonly keep?: string;
 	/** Degrees. Nobody tears out a story straight. */
 	readonly turned?: number;
+	/** All of it at once, for a sheet that lies askew: nothing turned is ever cut off at its edge. */
+	readonly whole?: boolean;
 }
 
 /** Torn out of the Ironvale Ledger. The only paper left on the desk. It is fed out from under the desk. */
-export function Cutting({ children, gap = 6, keep, turned = 0 }: CuttingProps) {
+export function Cutting({ children, gap = 6, keep, turned = 0, whole = false }: CuttingProps) {
 	const { pad, compact } = useSizes();
 	const room = pad + (compact ? 0 : 8);
 	const sheet = React.useRef<Frame>();
@@ -43,12 +45,19 @@ export function Cutting({ children, gap = 6, keep, turned = 0 }: CuttingProps) {
 				<frame
 					key="Written"
 					Position={UDim2.fromOffset(room, room)}
-					Size={new UDim2(1, -room - (compact ? 5 : 12), 1, -room)}
+					Size={new UDim2(1, -room - (whole ? room : compact ? 5 : 12), 1, whole ? -room * 2 : -room)}
 					BackgroundTransparency={1}
 				>
-					<Scroll gap={gap} keep={keep}>
-						{children}
-					</Scroll>
+					{whole ? (
+						<React.Fragment>
+							<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
+							{inOrder(children)}
+						</React.Fragment>
+					) : (
+						<Scroll gap={gap} keep={keep}>
+							{children}
+						</Scroll>
+					)}
 				</frame>
 			</frame>
 		</On>

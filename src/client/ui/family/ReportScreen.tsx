@@ -61,17 +61,19 @@ function Told({ line, order }: { readonly line: ReportLine } & Placed) {
 
 /** The picture in the paper: a car that was seen leaving. */
 function Press({ order }: Placed) {
-	const { compact } = useSizes();
-	const tall = compact ? 112 : 204;
+	// As tall as the words leave it.
+	const size = UDim2.fromScale(1, 0);
 	if (SHEETS.cutting !== "")
 		return (
 			<imagelabel
 				LayoutOrder={order}
-				Size={new UDim2(1, 0, 0, tall)}
+				Size={size}
 				BackgroundTransparency={1}
 				Image={SHEETS.cutting}
 				ScaleType={Enum.ScaleType.Crop}
-			/>
+			>
+				<uiflexitem FlexMode={Enum.UIFlexMode.Fill} />
+			</imagelabel>
 		);
 	const shape = (name: string, x: number, y: number, wide: number, high: number, color: Color3, round = 0) => (
 		<frame
@@ -88,11 +90,12 @@ function Press({ order }: Placed) {
 	return (
 		<frame
 			LayoutOrder={order}
-			Size={new UDim2(1, 0, 0, tall)}
+			Size={size}
 			BackgroundColor3={PRINT.line}
 			BorderSizePixel={0}
 			ClipsDescendants={true}
 		>
+			<uiflexitem FlexMode={Enum.UIFlexMode.Fill} />
 			{shape("Works", 0.52, 0.3, 0.4, 0.4, PRINT.faded)}
 			{[0.6, 0.68, 0.76].map((x) => shape(`Stack${x}`, x, 0.06, 0.03, 0.3, PRINT.faded))}
 			{shape("Road", 0, 0.78, 1, 0.22, PETROL)}
@@ -117,10 +120,10 @@ function Ledger({ report }: ReportProps) {
 			lines.some((line) => !line.good),
 		);
 	return (
-		<Cutting gap={compact ? 5 : 10} keep="ledger" turned={compact ? -1 : -2}>
+		<Cutting gap={compact ? 5 : 10} keep="ledger" whole={true} turned={compact ? -1 : -2}>
 			<Text key="Name" text="The Ironvale Ledger" face="masthead" size={compact ? 16 : 32} center={true} />
 			<frame key="Under" Size={new UDim2(1, 0, 0, 3)} BackgroundColor3={PRINT.text} BorderSizePixel={0} />
-			<Text key="Headline" text={headline} face="headline" size={compact ? 29 : 72} />
+			<Text key="Headline" text={headline} face="headline" size={compact ? 29 : 62} />
 			<Press key="Picture" />
 			<Text key="Story" text={text} size={compact ? "small" : "body"} />
 		</Cutting>
@@ -248,8 +251,8 @@ export function ReportScreen({ report }: ReportProps) {
 	const night = "ending" in report ? (report as NightReport) : undefined;
 	const verdict = night !== undefined ? verdictOf(night) : jobVerdict(success, paid);
 	const missing = night?.missing ?? { cash: 0, crates: 0 };
-	const big = compact ? 20 : 40;
-	const top = plaqueHeight(big) + (compact ? 2 : 16);
+	const big = compact ? 20 : 36;
+	const top = plaqueHeight(big) + (compact ? 2 : 8);
 	const edge = pad + (compact ? 0 : 6);
 	const wide = math.min(area.wide, 1120);
 	const half = compact ? 0.44 : 0.48;
@@ -358,13 +361,6 @@ export function ReportScreen({ report }: ReportProps) {
 										label="Businesses"
 										sideWidth={change}
 										side={figure(income > 0 ? `+${money(income)}` : "Nobody earning", income > 0)}
-									/>,
-									<Fact
-										key="Now"
-										icon="house"
-										label="Family cash"
-										sideWidth={change}
-										side={figure(money(state.cash), true)}
 									/>,
 								]
 							) : (

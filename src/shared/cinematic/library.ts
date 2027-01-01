@@ -52,7 +52,7 @@ export const CINEMATICS = {
 				at: 2.8,
 				who: "Rosa",
 				by: "rosa",
-				text: "They towed her with me standing right next to her.",
+				text: "They towed her with me standing there.",
 				seconds: 2.9,
 			},
 			{ kind: "line", at: 5.9, who: "Rosa", by: "rosa", text: "And mind the dog.", seconds: 2.4 },

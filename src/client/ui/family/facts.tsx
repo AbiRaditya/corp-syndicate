@@ -73,7 +73,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 	const { compact, narrow, small, body } = useSizes();
 	const surface = useSurface();
 	const sign = icon !== undefined ? (compact ? 26 : 44) : 0;
-	const asks = (compact ? (narrow ? 62 : 74) : 132) + sign;
+	const asks = (compact ? (narrow ? 76 : 88) : 150) + sign;
 	return (
 		<frame
 			LayoutOrder={order}
@@ -98,8 +98,16 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				AutomaticSize={Enum.AutomaticSize.Y}
 				BackgroundTransparency={1}
 			>
-				<Text text={label} face="heading" size={compact ? 13 : 16} tone="accent" />
+				<Text text={label} face="heading" size={compact ? 13 : 18} tone="accent" />
 			</frame>
+			<frame
+				key="Between"
+				Position={new UDim2(0, asks - (compact ? 10 : 20), 0.24, 0)}
+				Size={new UDim2(0, 1, 0.52, 0)}
+				BackgroundColor3={surface.text}
+				BackgroundTransparency={title === undefined && text === undefined ? 1 : 0.5}
+				BorderSizePixel={0}
+			/>
 			<frame
 				key="Filled"
 				Position={UDim2.fromOffset(asks, 0)}
@@ -110,7 +118,7 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 				<uipadding PaddingTop={new UDim(0, compact ? 6 : 11)} PaddingBottom={new UDim(0, compact ? 7 : 12)} />
 				<Stack gap={1}>
 					{title !== undefined && (
-						<Text text={title} face="strong" size={compact ? body - 1 : body + 1} tone={tone} />
+						<Text text={title} face="strong" size={compact ? body - 1 : body + 2} tone={tone} />
 					)}
 					{text !== undefined && <Text text={text} size={small} tone="faded" />}
 				</Stack>
@@ -118,8 +126,8 @@ export function Fact({ icon, label, title, text, tone = "text", side, sideWidth 
 			{side !== undefined && (
 				<frame
 					key="Side"
-					AnchorPoint={new Vector2(1, 0)}
-					Position={new UDim2(1, 0, 0, compact ? -6 : 1)}
+					AnchorPoint={new Vector2(1, 0.5)}
+					Position={new UDim2(1, 0, 0.5, 1)}
 					Size={UDim2.fromOffset(sideWidth, 0)}
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}

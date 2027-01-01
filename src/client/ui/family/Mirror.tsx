@@ -5,7 +5,7 @@
 
 import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Fins } from "client/ui/family/enamel";
+import { Chevron, Fins } from "client/ui/family/enamel";
 import { FilePage, FileProps } from "client/ui/family/File";
 import { Rail, Roll, View } from "client/ui/family/Garments";
 import { Button, Columns, Kicker, Note, Scroll, Stack } from "client/ui/family/kit";
@@ -37,7 +37,7 @@ interface Line {
 	readonly view: View;
 }
 const HEAD: View = { whole: false, zoom: 0.94 };
-const CHEST: View = { whole: true, zoom: 2.2, high: 3.05 };
+const CHEST: View = { whole: true, zoom: 2.2, high: 2.9 };
 const LEGS: View = { whole: true, zoom: 2, high: 1.5 };
 const FEET: View = { whole: true, zoom: 3.4, high: 0.5 };
 const LINES: ReadonlyArray<Line> = [
@@ -140,35 +140,6 @@ interface StepperProps {
 function Stepper({ title, listing, onStep, onList }: StepperProps) {
 	const { compact, tap, heading } = useSizes();
 	const size = compact ? heading : heading + 2;
-	const chevron = (way: 1 | -1) => (
-		<textbutton
-			key={way > 0 ? "Next" : "Before"}
-			AnchorPoint={new Vector2(way > 0 ? 1 : 0, 0)}
-			Position={UDim2.fromScale(way > 0 ? 1 : 0, 0)}
-			Size={UDim2.fromOffset(tap, tap)}
-			BackgroundTransparency={1}
-			AutoButtonColor={false}
-			Text=""
-			Event={{
-				Activated: () => {
-					playTune("click");
-					onStep(way);
-				},
-			}}
-		>
-			{[1, -1].map((half) => (
-				<frame
-					key={`Stroke${half}`}
-					AnchorPoint={new Vector2(0.5, 0.5)}
-					Position={new UDim2(0.5, 0, 0.5, half * 5)}
-					Size={UDim2.fromOffset(16, 3)}
-					Rotation={-45 * half * way}
-					BackgroundColor3={IVORY}
-					BorderSizePixel={0}
-				/>
-			))}
-		</textbutton>
-	);
 	const wide = compact ? 190 : 280;
 	return (
 		<frame Size={new UDim2(1, 0, 0, tap)} BackgroundTransparency={1}>
@@ -179,7 +150,7 @@ function Stepper({ title, listing, onStep, onList }: StepperProps) {
 				Size={UDim2.fromOffset(wide, tap)}
 				BackgroundTransparency={1}
 			>
-				{chevron(-1)}
+				<Chevron key="Before" way={-1} onPress={() => onStep(-1)} />
 				<textbutton
 					key="Name"
 					Position={UDim2.fromOffset(tap, 0)}
@@ -199,7 +170,13 @@ function Stepper({ title, listing, onStep, onList }: StepperProps) {
 				>
 					<uipadding PaddingTop={new UDim(0, math.floor(size * 0.16))} />
 				</textbutton>
-				{chevron(1)}
+				<Chevron
+					key="Next"
+					way={1}
+					anchor={new Vector2(1, 0)}
+					position={UDim2.fromScale(1, 0)}
+					onPress={() => onStep(1)}
+				/>
 			</frame>
 			{!compact &&
 				(["left", "right"] as const).map((side) => (

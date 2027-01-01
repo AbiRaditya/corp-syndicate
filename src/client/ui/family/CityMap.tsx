@@ -307,6 +307,8 @@ function Marker({ pin, picked, bare, onPress }: MarkerProps) {
 	const sign = React.useRef<TextLabel>();
 	const { x, y } = curbOf(pin.place);
 	const locked = pin.locked !== undefined;
+	// Never across the building itself.
+	const under = PLACES[pin.place].art.y < y;
 	const size = compact ? (picked ? 13 : 11) : picked ? 15 : 13;
 	const dot = picked ? 20 : 14;
 	// Names at the right edge grow to the left.
@@ -343,8 +345,8 @@ function Marker({ pin, picked, bare, onPress }: MarkerProps) {
 				<textlabel
 					key="Name"
 					ref={sign}
-					AnchorPoint={new Vector2(lean, 1)}
-					Position={new UDim2(0.5, 0, 0.5, -dot / 2 - 7)}
+					AnchorPoint={new Vector2(lean, under ? 0 : 1)}
+					Position={new UDim2(0.5, 0, 0.5, (dot / 2 + 7) * (under ? 1 : -1))}
 					Size={UDim2.fromOffset(0, size + 12)}
 					AutomaticSize={Enum.AutomaticSize.X}
 					BackgroundColor3={NIGHT}
@@ -458,8 +460,8 @@ export function CityMap({ pins, picked, stops, onPick }: CityMapProps) {
 		if (frame === undefined || side === 0) return;
 		const spots = way.size() > 0 ? way.map(curbOf) : [curbOf(HOME)];
 		const heights = spots.map(({ y }) => y);
-		// Names stand over their pins, so there has to be more room at the top.
-		const middle = (math.min(...heights) - 0.1 + math.max(...heights) + 0.05) / 2;
+		// A little more at the top, where the building stands.
+		const middle = (math.min(...heights) - 0.1 + math.max(...heights) + 0.06) / 2;
 		const to = math.clamp(middle * side - room.Y / 2, 0, math.max(0, side - room.Y));
 		TweenService.Create(frame, GLIDES, { CanvasPosition: new Vector2(0, to * zoom) }).Play();
 	}, [key, side, room.Y]);

@@ -197,3 +197,10 @@ export const DRAWN: Record<IconName, ReadonlyArray<Piece>> = {
 	arrow: [box(2, 10.6, 16, 2.8), bar(45, 12, 7.2, 10, 2.8), bar(-45, 12, 14, 10, 2.8)],
 	star: [0, 36, 72, 108, 144].map((turn) => bar(turn, 10.4, 1, 3.2, 22)),
 };
+
+/** Fetched before the first page opens, so that nobody sees an empty room. */
+export function loadPictures(): void {
+	const all = new Array<string>();
+	for (const [, id] of pairs(SHEETS)) if (id !== "") all.push(id);
+	task.spawn(() => pcall(() => game.GetService("ContentProvider").PreloadAsync(all)));
+}

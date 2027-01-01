@@ -4,6 +4,7 @@ import React from "@rbxts/react";
 import { BRASS, HEADING, IGNITION, INSET, IVORY, NIGHT, PETROL, RIM, useSizes } from "client/ui/family/theme";
 import { capitals } from "client/ui/letters";
 import { arrive } from "client/ui/motion";
+import { playTune } from "client/ui/tunes";
 import { cellOf, DRAWN, ICON_GRID, IconName, ICONS, Piece, SHEETS } from "client/ui/pictures";
 
 const ROUND = new UDim(0.5, 0);
@@ -41,6 +42,8 @@ export function Rim({ radius, color = BRASS, double = false, thick = RIM }: RimP
 }
 
 const FINS: ReadonlyArray<number> = [1, 0.76, 0.5];
+/** How thick one of them is. */
+const FIN = 3;
 
 interface FinsProps {
 	readonly side: "left" | "right";
@@ -52,16 +55,16 @@ interface FinsProps {
 }
 
 /** Three short lines beside an instrument, longest at the top. */
-export function Fins({ side, long, color = BRASS, order, apart = 6 }: FinsProps) {
+export function Fins({ side, long, color = BRASS, order, apart = 7 }: FinsProps) {
 	const left = side === "left";
 	return (
-		<frame LayoutOrder={order} Size={UDim2.fromOffset(long, apart * 2 + RIM)} BackgroundTransparency={1}>
+		<frame LayoutOrder={order} Size={UDim2.fromOffset(long, apart * 2 + FIN)} BackgroundTransparency={1}>
 			{FINS.map((share, index) => (
 				<frame
 					key={`Fin${index}`}
 					AnchorPoint={new Vector2(left ? 1 : 0, 0)}
 					Position={new UDim2(left ? 1 : 0, 0, 0, index * apart)}
-					Size={new UDim2(share, 0, 0, RIM)}
+					Size={new UDim2(share, 0, 0, FIN)}
 					BackgroundColor3={color}
 					BorderSizePixel={0}
 				/>
@@ -77,22 +80,30 @@ interface PlaqueProps {
 	/** Half a sun behind it, for the one title of a page or a panel. */
 	readonly sun?: boolean;
 	readonly width?: UDim;
+	/** How long its fins are, where there is little room. */
+	readonly fin?: number;
 }
 
-/** How tall the line of a plaque is, for whoever places one. */
+/** The sun behind a plaque, as a share of its height. */
+const SUN = 1.52;
+
+function boxHeight(letters: number): number {
+	return math.floor(letters * 1.62);
+}
+
+/** How tall the line of a plaque is, sun and all, for whoever places one. */
 export function plaqueHeight(letters: number): number {
-	return math.floor(letters * 1.62) + 10;
+	return math.ceil(boxHeight(letters) * SUN) + 3;
 }
 
 /** A station name in its frame, with fins on both sides and the sun behind it. */
-export function Plaque({ text, size, order, sun = true, width = new UDim(1, 0) }: PlaqueProps) {
+export function Plaque({ text, size, order, sun = true, width = new UDim(1, 0), fin }: PlaqueProps) {
 	const { compact, heading } = useSizes();
 	const tall = size ?? heading;
-	const box = plaqueHeight(tall) - 10;
-	const fin = compact ? 22 : 40;
-	const disc = math.floor(box * 1.7);
+	const box = boxHeight(tall);
+	const disc = math.floor(box * SUN);
 	return (
-		<frame LayoutOrder={order} Size={new UDim2(width, new UDim(0, box + 10))} BackgroundTransparency={1}>
+		<frame LayoutOrder={order} Size={new UDim2(width, new UDim(0, plaqueHeight(tall)))} BackgroundTransparency={1}>
 			{sun && (
 				<frame
 					key="Sun"
@@ -114,7 +125,7 @@ export function Plaque({ text, size, order, sun = true, width = new UDim(1, 0) }
 					SortOrder={Enum.SortOrder.LayoutOrder}
 					Padding={new UDim(0, 7)}
 				/>
-				<Fins key="Left" side="left" long={fin} order={1} />
+				<Fins key="Left" side="left" long={fin ?? (compact ? 22 : 40)} order={1} />
 				<textlabel
 					key="Name"
 					LayoutOrder={2}
@@ -135,7 +146,7 @@ export function Plaque({ text, size, order, sun = true, width = new UDim(1, 0) }
 					<uicorner CornerRadius={new UDim(0, 8)} />
 					<uistroke Color={IVORY} Thickness={1.5} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
 				</textlabel>
-				<Fins key="Right" side="right" long={fin} order={3} />
+				<Fins key="Right" side="right" long={fin ?? (compact ? 22 : 40)} order={3} />
 			</frame>
 		</frame>
 	);
@@ -274,6 +285,50 @@ export function Tick({ size, position = UDim2.fromScale(0.86, 0.86) }: TickProps
 				position={UDim2.fromScale(0.5, 0.5)}
 			/>
 		</frame>
+	);
+}
+
+interface ChevronProps {
+	readonly way: 1 | -1;
+	readonly onPress: () => void;
+	readonly order?: number;
+	readonly position?: UDim2;
+	readonly anchor?: Vector2;
+}
+
+/** One further, or one back. */
+export function Chevron({ way, onPress, order, position, anchor }: ChevronProps) {
+	const { tap } = useSizes();
+	return (
+		<textbutton
+			LayoutOrder={order}
+			AnchorPoint={anchor}
+			Position={position}
+			Size={UDim2.fromOffset(tap, tap)}
+			BackgroundTransparency={1}
+			AutoButtonColor={false}
+			Text=""
+			Event={{
+				Activated: () => {
+					playTune("click");
+					onPress();
+				},
+			}}
+		>
+			{[1, -1].map((half) => (
+				<frame
+					key={`Stroke${half}`}
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={new UDim2(0.5, 0, 0.5, half * 5)}
+					Size={UDim2.fromOffset(17, 4)}
+					Rotation={-45 * half * way}
+					BackgroundColor3={IVORY}
+					BorderSizePixel={0}
+				>
+					<uicorner CornerRadius={new UDim(0, 2)} />
+				</frame>
+			))}
+		</textbutton>
 	);
 }
 

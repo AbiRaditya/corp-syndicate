@@ -1,7 +1,7 @@
 /** People: in a round window, always cropped the same way so they are easy to know again, or whole on a small stage. */
 
 import React from "@rbxts/react";
-import { Icon, Rim, Tick } from "client/ui/family/enamel";
+import { Chevron, Icon, Rim, Tick } from "client/ui/family/enamel";
 import { Placed } from "client/ui/family/kit";
 import {
 	ALERT,
@@ -18,6 +18,7 @@ import {
 	useSizes,
 } from "client/ui/family/theme";
 import { focus, LAMP, Pictured, pose } from "client/ui/likeness";
+import { capitals } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
 import { SHEETS } from "client/ui/pictures";
 import { initials } from "shared/family/familyText";
@@ -147,7 +148,7 @@ export function seatHeight(size: number, compact: boolean, lined = false): numbe
 export function Seat(props: SeatProps) {
 	const { beside = false, disabled = false, line, mark = false, name, onPress, order, size, width } = props;
 	const { compact, body, small } = useSizes();
-	const text = compact ? body : body + 3;
+	const text = compact ? body : beside ? body + 1 : body + 4;
 	const names = (
 		<textlabel
 			key="Name"
@@ -159,8 +160,8 @@ export function Seat(props: SeatProps) {
 			}
 			Size={beside ? new UDim2(1, -size - 8, 0, text + 3) : new UDim2(1, 0, 0, text + 3)}
 			BackgroundTransparency={1}
-			FontFace={GAUGE}
-			Text={name}
+			FontFace={beside ? HEADING : GAUGE}
+			Text={beside ? capitals(name) : name}
 			TextColor3={disabled ? DIM : IVORY}
 			TextSize={text}
 			TextXAlignment={beside ? Enum.TextXAlignment.Left : Enum.TextXAlignment.Center}
@@ -342,36 +343,15 @@ interface StageProps {
 }
 
 const QUARTER = 45;
+/** Room for the lamp over their head, with their feet still on the stage. */
+const SMALLER = 0.86;
+const UNDER_LAMP = 3;
 const LIGHT = Color3.fromRGB(255, 222, 150);
 
 /** Somebody on a round stage under a lamp. Turn them with the two arrows. */
 export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 	const { compact, tap, body } = useSizes();
 	const [turn, setTurn] = React.useState(-14);
-	const arrow = (way: 1 | -1) => (
-		<textbutton
-			key={way > 0 ? "Right" : "Left"}
-			LayoutOrder={way > 0 ? 3 : 1}
-			Size={UDim2.fromOffset(tap, tap)}
-			BackgroundTransparency={1}
-			AutoButtonColor={false}
-			Text=""
-			Event={{
-				Activated: () => {
-					playTune("click");
-					setTurn(turn + way * QUARTER);
-				},
-			}}
-		>
-			<Icon
-				name="arrow"
-				size={compact ? 18 : 24}
-				color={IVORY}
-				anchor={new Vector2(0.5, 0.5)}
-				position={UDim2.fromScale(0.5, 0.5)}
-			/>
-		</textbutton>
-	);
 	const foot = still ? 0.05 : 0.13;
 	return (
 		<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ClipsDescendants={true}>
@@ -389,7 +369,14 @@ export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 				<Lamplight foot={foot} />
 			)}
 			<frame key="Figure" Size={UDim2.fromScale(1, 1 - foot)} BackgroundTransparency={1} ZIndex={3}>
-				<Likeness person={person} grey={grey} whole={true} turn={turn} zoom={zoom} />
+				<Likeness
+					person={person}
+					grey={grey}
+					whole={true}
+					turn={turn}
+					zoom={zoom * SMALLER}
+					high={zoom === 1 ? UNDER_LAMP : undefined}
+				/>
 			</frame>
 			{!still && (
 				<frame
@@ -406,15 +393,7 @@ export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 						VerticalAlignment={Enum.VerticalAlignment.Center}
 						SortOrder={Enum.SortOrder.LayoutOrder}
 					/>
-					<frame
-						key="LeftSide"
-						LayoutOrder={1}
-						Size={UDim2.fromOffset(tap, tap)}
-						Rotation={180}
-						BackgroundTransparency={1}
-					>
-						{arrow(-1)}
-					</frame>
+					<Chevron key="Left" order={1} way={-1} onPress={() => setTurn(turn - QUARTER)} />
 					<textlabel
 						key="Word"
 						LayoutOrder={2}
@@ -425,7 +404,7 @@ export function Stage({ person, grey, zoom = 1, still = false }: StageProps) {
 						TextColor3={IVORY}
 						TextSize={compact ? body : body + 1}
 					/>
-					{arrow(1)}
+					<Chevron key="Right" order={3} way={1} onPress={() => setTurn(turn + QUARTER)} />
 				</frame>
 			)}
 		</frame>

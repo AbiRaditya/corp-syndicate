@@ -70,7 +70,7 @@ function Switch({ name, lit, ringed = false, onPress, order }: SwitchProps) {
 /** An amount in the header. It is only there to be read. */
 function Count({ text, icon, order }: { readonly text: string; readonly icon?: IconName; readonly order?: number }) {
 	const { compact, body } = useSizes();
-	const size = compact ? body - 1 : body + 2;
+	const size = compact ? body : body + 5;
 	const sign = icon !== undefined ? size + 4 : 0;
 	return (
 		<textlabel
@@ -131,7 +131,7 @@ export function NavBar() {
 				))}
 			<frame
 				key="Place"
-				Position={new UDim2(0, left, 0.5, -tall / 2 - 3)}
+				Position={new UDim2(0, left, 0.5, -tall / 2 - (compact ? 1 : 3))}
 				Size={UDim2.fromOffset(wide, tall)}
 				BackgroundTransparency={1}
 			>

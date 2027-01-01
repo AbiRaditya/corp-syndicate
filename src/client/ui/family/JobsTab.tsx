@@ -284,8 +284,8 @@ function Seats() {
 	const { state } = view;
 	const crew = going(state);
 	const home = state.recruits.filter((each) => isHealthy(each) && each.assignment !== "field");
-	const size = compact ? 56 : 104;
-	const wide = compact ? 132 : 216;
+	const size = compact ? 56 : 92;
+	const wide = compact ? 128 : 176;
 	const tap = (each: Recruit, along: boolean) => {
 		if (along) send({ kind: "assign", id: each.id, to: "reserve" });
 		// The car is full: whoever was asked last gives up the seat.
@@ -388,7 +388,7 @@ export function JobsTab() {
 	const between = compact ? 6 : gap;
 	const window = compact ? (narrow ? 232 : 262) : 400;
 	const starter = compact ? 148 : 260;
-	const badge = compact ? 92 : 176;
+	const badge = compact ? 112 : 196;
 	const edge = compact ? 10 : 20;
 	return (
 		<frame Position={area.position} Size={area.size} BackgroundTransparency={1}>
@@ -435,10 +435,14 @@ export function JobsTab() {
 								key="Badge"
 								AnchorPoint={new Vector2(0, 0.5)}
 								Position={new UDim2(0, edge - 2, 0.5, 0)}
-								Size={UDim2.fromOffset(badge, plaqueHeight(compact ? 13 : 20))}
+								Size={UDim2.fromOffset(badge, plaqueHeight(compact ? 12 : 19))}
 								BackgroundTransparency={1}
 							>
-								<Plaque text={`Crew ${crew.size()}/${SEATS}`} size={compact ? 13 : 20} />
+								<Plaque
+									text={`Crew ${crew.size()}/${SEATS}`}
+									size={compact ? 12 : 19}
+									fin={compact ? 10 : 24}
+								/>
 							</frame>
 							<frame
 								key="Seats"

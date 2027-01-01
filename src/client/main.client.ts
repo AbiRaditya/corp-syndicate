@@ -26,6 +26,7 @@ import { FacePlayer } from "client/face/FacePlayer";
 import { ThingView } from "client/props/ThingView";
 import { ToyController } from "client/toys/ToyController";
 import { Hud } from "client/ui/Hud";
+import { loadPictures } from "client/ui/pictures";
 import { loadTunes } from "client/ui/tunes";
 import { WatchController } from "client/watch/WatchController";
 import { allFighters, colorPlates, residents } from "client/world";
@@ -34,6 +35,7 @@ const RunService = game.GetService("RunService");
 const REFRESH_SECONDS = 0.05;
 
 loadTunes();
+loadPictures();
 const hud = new Hud();
 const faces = new FacePlayer();
 const poser = new BodyPoser(faces);

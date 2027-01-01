@@ -88,7 +88,7 @@ export function fins(parent: GuiObject, side: "left" | "right", long = 44): Fram
 		fin.BorderSizePixel = 0;
 		fin.AnchorPoint = new Vector2(side === "left" ? 1 : 0, 0);
 		fin.Position = new UDim2(side === "left" ? 1 : 0, 0, 0, index * 7);
-		fin.Size = new UDim2(share, 0, 0, RIM);
+		fin.Size = new UDim2(share, 0, 0, 3);
 		outline(fin, NIGHT, 1).Transparency = 0.5;
 		fin.Parent = holder;
 	});

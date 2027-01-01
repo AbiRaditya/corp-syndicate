@@ -60,44 +60,47 @@ export function Tab({ view, on, size, side, tall, rimmed = false, width, onPress
 		>
 			<uipadding PaddingLeft={new UDim(0, side)} PaddingRight={new UDim(0, side)} />
 			<uisizeconstraint MinSize={new Vector2(tap, tap)} />
-			{(on || rimmed) && (
-				<frame
-					key="Lit"
-					ref={lit}
-					AnchorPoint={new Vector2(0.5, 0.5)}
-					Position={UDim2.fromScale(0.5, 0.5)}
-					Size={new UDim2(1, side * 2 - 4, 0, tall)}
-					BackgroundColor3={on ? IGNITION : PETROL}
-					BorderSizePixel={0}
-				>
-					<Rim color={on ? BRASS : IVORY} thick={on ? 2 : 1.5} />
-				</frame>
-			)}
-			<textlabel
-				key="Word"
-				Position={UDim2.fromOffset(-side, math.floor(size * 0.16))}
-				Size={new UDim2(1, side * 2, 1, -math.floor(size * 0.16))}
-				BackgroundTransparency={1}
-				FontFace={HEADING}
-				Text={capitals(view.title)}
-				TextColor3={view.mark === true && !on ? BRASS : IVORY}
-				TextSize={size}
-				ZIndex={2}
-			/>
-			{/* A lamp beside whatever wants the Boss. */}
-			{view.mark === true && !on && (
-				<frame
-					key="Lamp"
-					AnchorPoint={new Vector2(0.5, 0.5)}
-					Position={new UDim2(1, side * 0.45, 0.5, -math.floor(size * 0.5))}
-					Size={UDim2.fromOffset(8, 8)}
-					BackgroundColor3={IGNITION}
-					BorderSizePixel={0}
+			{/* Exactly as wide as the word, or the button would grow with every layout. */}
+			<frame key="Word width" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+				{(on || rimmed) && (
+					<frame
+						key="Lit"
+						ref={lit}
+						AnchorPoint={new Vector2(0.5, 0.5)}
+						Position={UDim2.fromScale(0.5, 0.5)}
+						Size={new UDim2(1, side * 2 - 4, 0, tall)}
+						BackgroundColor3={on ? IGNITION : PETROL}
+						BorderSizePixel={0}
+					>
+						<Rim color={on ? BRASS : IVORY} thick={on ? 2 : 1.5} />
+					</frame>
+				)}
+				<textlabel
+					key="Word"
+					Position={UDim2.fromOffset(-side, math.floor(size * 0.16))}
+					Size={new UDim2(1, side * 2, 1, -math.floor(size * 0.16))}
+					BackgroundTransparency={1}
+					FontFace={HEADING}
+					Text={capitals(view.title)}
+					TextColor3={view.mark === true && !on ? BRASS : IVORY}
+					TextSize={size}
 					ZIndex={2}
-				>
-					<Rim color={BRASS} thick={1} />
-				</frame>
-			)}
+				/>
+				{/* A lamp beside whatever wants the Boss. */}
+				{view.mark === true && !on && (
+					<frame
+						key="Lamp"
+						AnchorPoint={new Vector2(0.5, 0.5)}
+						Position={new UDim2(1, side * 0.45, 0.5, -math.floor(size * 0.5))}
+						Size={UDim2.fromOffset(8, 8)}
+						BackgroundColor3={IGNITION}
+						BorderSizePixel={0}
+						ZIndex={2}
+					>
+						<Rim color={BRASS} thick={1} />
+					</frame>
+				)}
+			</frame>
 		</textbutton>
 	);
 }

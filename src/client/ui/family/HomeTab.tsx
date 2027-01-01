@@ -24,6 +24,7 @@ import { projectTitle, workOf } from "shared/family/projects";
 
 /** "$300" and "Free" fit beside a title. A sentence does not. */
 const SHORT_REWARD = 8;
+const SHORT_ACTION = 10;
 /** What a lead is about, by where it leads. */
 const SIGNS: Record<Lead["screen"], IconName> = {
 	person: "star",
@@ -77,6 +78,8 @@ function ForTheBoss() {
 	const now = useNow(urgent);
 	const fallen = urgent ? state.recruits.find((each) => each.fellAt !== undefined) : undefined;
 	const left = fallen !== undefined ? reviveSecondsLeft(fallen, now) : undefined;
+	// "Try it" on the largest button says nothing. What it is about does.
+	const named = main.action.size() < SHORT_ACTION;
 	const edge = pad + (compact ? 0 : 4);
 	const top = plaqueHeight(heading) + (compact ? 8 : 20);
 	const tall = compact ? tap + 2 : 68;
@@ -99,7 +102,7 @@ function ForTheBoss() {
 				<Scroll keep="home" gap={compact ? 6 : 10}>
 					<Stack gap={2}>
 						{left !== undefined && <Text text={`Time left: ${countdown(left)}`} face="gauge" tone="bad" />}
-						<Text text={main.title} face="strong" size={compact ? "body" : "heading"} />
+						{!named && <Text text={main.title} face="strong" size={compact ? "body" : "heading"} />}
 						<Text text={main.text} size="small" tone="faded" />
 						{main.reward !== undefined && (
 							<Text text={main.reward} face="gauge" size="small" tone="accent" />
@@ -149,7 +152,7 @@ function ForTheBoss() {
 				<Button
 					kind="main"
 					tall={tall}
-					text={main.action}
+					text={named ? main.title : main.action}
 					disabled={main.locked !== undefined}
 					sends={main.request !== undefined}
 					onPress={() => follow(main)}
@@ -261,76 +264,78 @@ function WhoIsWhere() {
 	]).filter(([, people]) => people.size() > 0);
 	return (
 		<Panel>
-			<uilistlayout
-				FillDirection={Enum.FillDirection.Horizontal}
-				HorizontalAlignment={Enum.HorizontalAlignment.Center}
-				VerticalAlignment={Enum.VerticalAlignment.Center}
-				SortOrder={Enum.SortOrder.LayoutOrder}
-			/>
-			{groups.map(([title, people], index) => {
-				const shown = people.filter((_, at) => at < FACES);
-				const more = people.size() - shown.size();
-				const overlap = math.floor(size * (shown.size() > 2 ? 0.74 : 0.98));
-				const wide = overlap * (shown.size() - 1) + size;
-				return (
-					<React.Fragment key={title}>
-						{index > 0 && <Divider key="Line" order={index * 2 - 1} tall={0.66} />}
-						<textbutton
-							key="Group"
-							LayoutOrder={index * 2}
-							Size={new UDim2(1 / groups.size(), -2, 1, 0)}
-							BackgroundTransparency={1}
-							AutoButtonColor={false}
-							Text=""
-							Event={{
-								Activated: () => {
-									playTune("click");
-									start("family");
-								},
-							}}
-						>
-							<frame
-								key="Faces"
-								AnchorPoint={new Vector2(0.5, 0)}
-								Position={new UDim2(0.5, 0, 0, compact ? 7 : 12)}
-								Size={UDim2.fromOffset(wide, size)}
+			<frame key="Groups" Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1}>
+				<uilistlayout
+					FillDirection={Enum.FillDirection.Horizontal}
+					HorizontalAlignment={Enum.HorizontalAlignment.Center}
+					VerticalAlignment={Enum.VerticalAlignment.Center}
+					SortOrder={Enum.SortOrder.LayoutOrder}
+				/>
+				{groups.map(([title, people], index) => {
+					const shown = people.filter((_, at) => at < FACES);
+					const more = people.size() - shown.size();
+					const overlap = math.floor(size * (shown.size() > 2 ? 0.74 : 0.98));
+					const wide = overlap * (shown.size() - 1) + size;
+					return (
+						<React.Fragment key={title}>
+							{index > 0 && <Divider key="Line" order={index * 2 - 1} tall={0.66} />}
+							<textbutton
+								key="Group"
+								LayoutOrder={index * 2}
+								Size={new UDim2(1 / groups.size(), -2, 1, 0)}
 								BackgroundTransparency={1}
+								AutoButtonColor={false}
+								Text=""
+								Event={{
+									Activated: () => {
+										playTune("click");
+										start("family");
+									},
+								}}
 							>
-								{shown.map((each, at) => (
-									<frame
-										key={`Face${each.id}`}
-										Position={UDim2.fromOffset(at * overlap, 0)}
-										Size={UDim2.fromOffset(size, size)}
-										BackgroundTransparency={1}
-										ZIndex={at + 1}
-									>
-										<Face
-											name={firstName(each.name)}
-											look={each.look}
-											person={picture(each)}
-											size={size}
-										/>
-									</frame>
-								))}
-							</frame>
-							<frame
-								key="Plate"
-								AnchorPoint={new Vector2(0, 1)}
-								Position={new UDim2(0, 0, 1, compact ? -3 : -10)}
-								Size={new UDim2(1, 0, 0, plaqueHeight(compact ? 12 : 17))}
-								BackgroundTransparency={1}
-								ZIndex={8}
-							>
-								<Plaque
-									text={more > 0 ? `${title} +${more}` : title}
-									size={compact ? 12 : 17}
-									sun={!compact}
-								/>
-							</frame>
-						</textbutton>
-					</React.Fragment>
-				);
-			})}
+								<frame
+									key="Faces"
+									AnchorPoint={new Vector2(0.5, 0)}
+									Position={new UDim2(0.5, 0, 0, compact ? 7 : 12)}
+									Size={UDim2.fromOffset(wide, size)}
+									BackgroundTransparency={1}
+								>
+									{shown.map((each, at) => (
+										<frame
+											key={`Face${each.id}`}
+											Position={UDim2.fromOffset(at * overlap, 0)}
+											Size={UDim2.fromOffset(size, size)}
+											BackgroundTransparency={1}
+											ZIndex={at + 1}
+										>
+											<Face
+												name={firstName(each.name)}
+												look={each.look}
+												person={picture(each)}
+												size={size}
+											/>
+										</frame>
+									))}
+								</frame>
+								<frame
+									key="Plate"
+									AnchorPoint={new Vector2(0, 1)}
+									Position={new UDim2(0, 0, 1, compact ? -3 : -10)}
+									Size={new UDim2(1, 0, 0, plaqueHeight(compact ? 12 : 17))}
+									BackgroundTransparency={1}
+									ZIndex={8}
+								>
+									<Plaque
+										text={more > 0 ? `${title} +${more}` : title}
+										size={compact ? 12 : 17}
+										sun={!compact}
+									/>
+								</frame>
+							</textbutton>
+						</React.Fragment>
+					);
+				})}
+			</frame>
 		</Panel>
 	);
 }

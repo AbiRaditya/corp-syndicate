@@ -8,7 +8,8 @@ const { Metal, Neon, SmoothPlastic } = Enum.Material;
 const rgb = Color3.fromRGB;
 const BAKELITE = rgb(46, 34, 30);
 const BRASS = rgb(168, 130, 66);
-const INSIDE: Point = { x: 32.3, z: -115.6 };
+/** On the boards, which stand out a little from the wall. */
+const INSIDE: Point = { x: 32.5, z: -115.6 };
 const OUTSIDE: Point = { x: 29.5, z: -115.3 };
 /** What a lamp looks like without its light. */
 const DARK = 0.28;

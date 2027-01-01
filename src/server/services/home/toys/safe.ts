@@ -19,7 +19,7 @@ const GREEN = rgb(78, 98, 68);
 const BAND = rgb(150, 142, 118);
 const SWINGS = 1.1;
 /** Towards the room. */
-const OPEN = -112;
+const OPEN = 112;
 /** Somebody always shuts it in the end. */
 const STANDS_OPEN = 16;
 
@@ -53,15 +53,11 @@ function build({ make }: Ground): Inside {
 	const bread = rgb(150, 118, 74);
 	make.block([0.7, 0.3, 0.7], [x - 0.5, 0.82, z1 - 1.3], bread, Enum.Material.Sandstone, [0, 24, 0], box);
 	const door = make.group("SafeDoor");
-	// Hinged on the same side as the one that always stands there.
-	const hinge = make.block([0.1, high - 0.9, 0.1], [x0 - 0.1, y, z0 + 0.3], STEEL, Metal, undefined, door);
-	// It was drawn with its hinges on the other side, so here it stands on its head.
+	const hinge = make.block([0.1, high - 0.9, 0.1], [x0 - 0.1, y, z1 - 0.3], STEEL, Metal, undefined, door);
 	const size: V3 = [0.7, high - 0.65, wide - 0.6];
-	if (make.model("hall/safe door", size, [x0 - 0.3, y, z], [180, 0, 0], door) === undefined) drawDoor(make, door);
+	if (make.model("hall/safe door", size, [x0 - 0.3, y, z], [0, 0, 0], door) === undefined) drawDoor(make, door);
 	door.PrimaryPart = hinge;
 	const shut = hinge.CFrame;
-	box.Parent = undefined;
-	door.Parent = undefined;
 	return { door, shut, box, bundles };
 }
 
@@ -88,8 +84,8 @@ function drawDoor(make: Workbench, door: Model): void {
 	make.block([0.16, high - 1.9, wide - 1.9], [x0 + 0.22, y, z], INSIDE, Metal, undefined, door);
 	// The bolts on its edge, and the bars that move them.
 	for (const level of [-1.8, 0, 1.8]) {
-		make.tube(0.9, 0.3, [x0 + 0.1, y + level, z1 - 0.6], BRASS, Metal, [0, 90, 0], door);
-		make.block([0.12, 0.2, 3.6], [x0 + 0.34, y + level, z + 1.1], BRASS, Metal, undefined, door);
+		make.tube(0.9, 0.3, [x0 + 0.1, y + level, z0 + 0.6], BRASS, Metal, [0, 90, 0], door);
+		make.block([0.12, 0.2, 3.6], [x0 + 0.34, y + level, z - 1.1], BRASS, Metal, undefined, door);
 	}
 	make.tube(0.3, 2, [x0 - 0.46, y, z], BRASS, Metal, undefined, door);
 	for (const turn of [0, 60, 120]) make.block([0.16, 2.9, 0.2], [x0 - 0.6, y, z], BRASS, Metal, [turn, 0, 0], door);
@@ -113,11 +109,19 @@ export function safe(ground: Ground): ReadonlyArray<Play> {
 	let visits = 0;
 	let turn = 0;
 
+	/** Always there and only out of sight, or the first look would come before the inside has been loaded. */
 	const reveal = (on: boolean) => {
 		for (const part of outside) part.Transparency = on ? 1 : 0;
-		box.Parent = on ? make.folder : undefined;
-		door.Parent = on ? make.folder : undefined;
+		const hidden = new Set<Instance>();
+		const many = bundlesFor(family.state.cash);
+		bundles.forEach((pile, index) => {
+			if (index >= many) for (const part of pile) hidden.add(part);
+		});
+		for (const model of [box, door])
+			for (const part of model.GetDescendants())
+				if (part.IsA("BasePart")) part.Transparency = on && !hidden.has(part) ? 0 : 1;
 	};
+	reveal(false);
 	const close = () => {
 		turn += 1;
 		const mine = turn;
@@ -148,10 +152,6 @@ export function safe(ground: Ground): ReadonlyArray<Play> {
 				const mine = turn;
 				shutsAt = os.clock() + STANDS_OPEN;
 				const { cash } = family.state;
-				const many = bundlesFor(cash);
-				bundles.forEach((pair, index) => {
-					for (const part of pair) part.Transparency = index < many ? 0 : 1;
-				});
 				noise("dial", shut.Position);
 				task.delay(0.8, () => {
 					if (turn !== mine || make.folder.Parent === undefined) return;

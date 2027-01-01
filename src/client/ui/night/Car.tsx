@@ -23,6 +23,8 @@ const SHAPES: Record<Shape, string> = {
 	out: "Out, but safe",
 	lost: "Left behind",
 };
+/** The same in one word, under a face. */
+const SHORT = { hurt: "Hurt", out: "Out, safe", lost: "Left" } as const;
 const TONES = { fine: "faded", hurt: "bad", out: "accent", lost: "bad" } as const;
 
 function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
@@ -71,6 +73,66 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 					<Text text={SHAPES[shape]} size={small + 1} face="strong" tone={TONES[shape]} cut={true} />
 				</frame>
 			</frame>
+		</frame>
+	);
+}
+
+/** A phone has room for all of them only side by side: a face, a name, and what there is to know. */
+function Row({ night, order }: { readonly night: Night } & Placed) {
+	const { state } = useDesk().view;
+	const { body, small } = useSizes();
+	const size = 46;
+	return (
+		<frame LayoutOrder={order} Size={new UDim2(1, 0, 0, size + body + small + 3)} BackgroundTransparency={1}>
+			{standings(night).map(({ id, shape, health }, index) => {
+				const recruit = state.recruits.find((each) => each.id === id);
+				const name = id === 0 ? "You" : recruit !== undefined ? firstName(recruit.name) : "Gone";
+				const told = shape === "fine" ? `${math.floor(health * 100 + 0.5)} HP` : SHORT[shape];
+				return (
+					<frame
+						key={`Rider${id}`}
+						Position={UDim2.fromScale(index / 3, 0)}
+						Size={UDim2.fromScale(1 / 3, 1)}
+						BackgroundTransparency={1}
+					>
+						<frame
+							key="Face"
+							AnchorPoint={new Vector2(0.5, 0)}
+							Position={UDim2.fromScale(0.5, 0)}
+							Size={UDim2.fromOffset(size, size)}
+							BackgroundTransparency={1}
+						>
+							<Face
+								name={name}
+								look={recruit?.look ?? 1}
+								person={recruit && picture(recruit)}
+								player={id === 0 ? Players.LocalPlayer.UserId : undefined}
+								size={size}
+								grey={shape === "lost"}
+								rim={shape === "fine" ? IVORY : BRASS}
+							/>
+						</frame>
+						<frame
+							key="Words"
+							Position={UDim2.fromOffset(0, size + 1)}
+							Size={new UDim2(1, 0, 0, body + small + 2)}
+							BackgroundTransparency={1}
+						>
+							<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} />
+							<Text order={1} text={name} face="strong" size={body - 2} center={true} cut={true} />
+							<Text
+								order={2}
+								text={told}
+								face="strong"
+								size="small"
+								center={true}
+								tone={TONES[shape]}
+								cut={true}
+							/>
+						</frame>
+					</frame>
+				);
+			})}
 		</frame>
 	);
 }
@@ -139,7 +201,7 @@ export function Car({ night }: { readonly night: Night }) {
 				Size={new UDim2(1, -edge - 8, 1, -top - edge + 2)}
 				BackgroundTransparency={1}
 			>
-				<Scroll keep="car" gap={compact ? 5 : 9}>
+				<Scroll keep="car" gap={compact ? 6 : 9}>
 					<frame Size={new UDim2(1, 0, 0, compact ? 30 : 52)} BackgroundTransparency={1}>
 						{(
 							[
@@ -168,12 +230,15 @@ export function Car({ night }: { readonly night: Night }) {
 						<Stack gap={compact ? 3 : 6}>
 							{/* The half that stays whatever happens, and the half that does not. */}
 							<Bar share={0.5} more={0.5} height={compact ? 8 : 12} />
-							<Text face="strong" text={`Caught: lose ${goodsText(atRisk(car), "nothing")}`} />
+							<Text
+								face="strong"
+								size={compact ? "small" : "body"}
+								text={`Caught: lose ${goodsText(atRisk(car), "nothing")}`}
+							/>
 						</Stack>
 					)}
-					{standings(night).map((each) => (
-						<Rider key={`Rider${each.id}`} standing={each} />
-					))}
+					{compact && <Row night={night} />}
+					{!compact && standings(night).map((each) => <Rider key={`Rider${each.id}`} standing={each} />)}
 					{(night.tricks.size() > 0 || !compact) && <Boot night={night} />}
 				</Scroll>
 			</frame>

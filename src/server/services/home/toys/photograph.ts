@@ -2,6 +2,7 @@
 
 import { Ground, Play } from "server/services/home/ToyBox";
 import { Body } from "server/services/FighterService";
+import { V3 } from "server/world/Workbench";
 import { FamilyPhotograph, Posed } from "shared/family/familyTypes";
 import { readGesture } from "shared/family/home/gestures";
 import { BEHIND_CAMERA, BOSS_POSE, COUNTS_FROM, isInFrame, posed, TRIPOD } from "shared/family/home/photograph";
@@ -43,7 +44,9 @@ function build({ make }: Ground): void {
 		make.block([0.9, 0.1, 1.5], [x - 1.1, LENS + 0.6, z], CLOTH, Fabric, [0, 0, 16]);
 		for (const side of [-0.74, 0.74])
 			make.block([0.9, 0.8, 0.06], [x - 1.05, LENS + 0.16, z + side], CLOTH, Fabric, [0, 0, 10]);
-		// And the pan that flashes, on its own arm.
+	});
+	// And the pan that flashes, on its own arm.
+	make.finished("hall/camera flash", [1.337, 1.699, 0.568], [x - 0.34, 6.38, z - 1], 90, () => {
 		make.block([0.14, 0.14, 0.9], [x - 0.3, LENS + 0.5, z - 0.95], BRASS, Metal);
 		make.tube(1.1, 0.12, [x - 0.3, LENS + 1, z - 1.36], BRASS, Metal, [0, 0, 90]);
 		make.block([0.12, 0.34, 1], [x - 0.2, LENS + 1.7, z - 1.36], rgb(150, 146, 138), Metal, [0, 0, 18]);
@@ -65,13 +68,25 @@ export function photograph(ground: Ground): ReadonlyArray<Play> {
 		picture?.Destroy();
 		const { x, y, z } = WALL;
 		const model = make.group("Photograph");
-		make.block([0.3, 4, 5.4], [x - 0.1, y, z], WALNUT, Wood, undefined, model);
-		make.block([0.1, 3.5, 4.9], [x + 0.08, y, z], MAT, Enum.Material.SmoothPlastic, undefined, model);
-		const print = make.block([0.06, 3, 4.4], [x + 0.13, y, z], rgb(120, 98, 72), undefined, undefined, model);
+		const framed = make.model("hall/photo frame", [5.4, 4, 0.3], [x - 0.15, y, z], [0, 90, 0], model) !== undefined;
+		if (!framed) {
+			make.block([0.3, 4, 5.4], [x - 0.1, y, z], WALNUT, Wood, undefined, model);
+			make.block([0.1, 3.5, 4.9], [x + 0.08, y, z], MAT, Enum.Material.SmoothPlastic, undefined, model);
+			make.block([0.1, 0.36, 2], [x + 0.12, y - 1.86, z], BRASS, Metal, undefined, model);
+		}
+		// Behind the edge of the frame when it has one.
+		const size: V3 = framed ? [0.06, 3.1, 4.5] : [0.06, 3, 4.4];
+		const print = make.block(
+			size,
+			[x + (framed ? -0.1 : 0.13), y, z],
+			rgb(120, 98, 72),
+			undefined,
+			undefined,
+			model,
+		);
 		print.Name = "Print";
 		print.SetAttribute("Taken", at);
 		print.SetAttribute("People", who.size());
-		make.block([0.1, 0.36, 2], [x + 0.12, y - 1.86, z], BRASS, Metal, undefined, model);
 		print.AddTag(PHOTOGRAPH_TAG);
 		picture = model;
 	};

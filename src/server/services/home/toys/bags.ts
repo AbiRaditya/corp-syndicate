@@ -6,6 +6,8 @@
 
 import { Ground, Play } from "server/services/home/ToyBox";
 import { Body } from "server/services/FighterService";
+import { wear } from "server/world/Kit";
+import { V3 } from "server/world/Workbench";
 import { distance } from "shared/carry/carryRules";
 import { chainStep } from "shared/combat/melee";
 import { isBareHanded, Strike } from "shared/combat/weapons";
@@ -36,7 +38,18 @@ function hang({ make }: Ground, { drop, height, hook, id }: BagPlace): void {
 	const pin = make.block([0.2, 0.2, 0.2], [x, height, z], IRON, Metal, undefined, model);
 	pin.Name = "Hook";
 	const middle = height - drop;
-	if (id === "heavy") {
+	const heavy = id === "heavy";
+	const size: V3 = heavy ? [1.65, 7, 1.65] : [0.9, 1.5, 0.9];
+	// Both hang by the very top of them.
+	const finished = make.model(
+		heavy ? "yard/heavy bag" : "yard/speed bag",
+		size,
+		[x, height - size[1] / 2, z],
+		[0, 0, 0],
+		model,
+	);
+	if (finished !== undefined) pin.Transparency = 1;
+	else if (heavy) {
 		make.tube(4, 1.6, [x, middle, z], LEATHER, Fabric, [0, 0, 90], model).CastShadow = true;
 		for (const y of [-1.7, 1.5]) make.tube(0.3, 1.66, [x, middle + y, z], WORN, Fabric, [0, 0, 90], model);
 		// Somebody has mended it more than once.
@@ -74,19 +87,27 @@ function build(ground: Ground): void {
 	const { x, z } = heavy.hook;
 	const wall = -137;
 	// An arm from the wall with a brace under it.
-	make.block([0.4, 2.2, 0.2], [x, heavy.height - 0.5, wall - 0.1], IRON, Metal);
-	make.block([0.3, 0.3, 5], [x, heavy.height + 0.16, wall - 2.5], IRON, Metal);
-	make.block([0.16, 0.16, 2.3], [x, heavy.height - 0.66, wall - 0.95], IRON, Metal, [-45, 0, 0]);
+	make.finished("yard/bracket", [0.4, 2.5, 5], [x, heavy.height - 0.4, wall - 2.5], 0, () => {
+		make.block([0.4, 2.2, 0.2], [x, heavy.height - 0.5, wall - 0.1], IRON, Metal);
+		make.block([0.3, 0.3, 5], [x, heavy.height + 0.16, wall - 2.5], IRON, Metal);
+		make.block([0.16, 0.16, 2.3], [x, heavy.height - 0.66, wall - 0.95], IRON, Metal, [-45, 0, 0]);
+	});
 	make.solid([1.4, 6, 1.4], [x, 3, z]);
 	// A mat, so nobody slips.
 	make.block([6, 0.12, 6], [x, 0.07, z - 1.4], rgb(62, 66, 60), Fabric);
 	const { hook, height } = speed;
-	make.block([0.3, 1.9, 2.4], [85.85, height + 0.5, hook.z], OAK, Wood);
-	make.tube(0.24, 2.5, [hook.x, height + 0.2, hook.z], OAK, Wood, [0, 0, 90]).CastShadow = true;
-	for (const side of [-0.8, 0.8])
-		make.block([1.6, 0.14, 0.14], [85.1, height + 0.72, hook.z + side], IRON, Metal, [0, 0, 24]);
+	make.finished("yard/speed board", [2.5, 2.1, 2.5], [84.75, height + 0.5, hook.z], -90, () => {
+		make.block([0.3, 1.9, 2.4], [85.85, height + 0.5, hook.z], OAK, Wood);
+		make.tube(0.24, 2.5, [hook.x, height + 0.2, hook.z], OAK, Wood, [0, 0, 90]).CastShadow = true;
+		for (const side of [-0.8, 0.8])
+			make.block([1.6, 0.14, 0.14], [85.1, height + 0.72, hook.z + side], IRON, Metal, [0, 0, 24]);
+	});
 	// Gloves for anybody who wants them.
-	for (const side of [0.3, 0.8]) make.ball(0.62, [x - 3.4, 4.6 - side * 0.5, wall - 0.4], GLOVE, Fabric);
+	for (const side of [-1, 1]) {
+		const at: V3 = [x - 3.4 + side * 0.34, 4.5 - side * 0.14, wall - 0.5];
+		if (make.model("hall/glove", [0.9, 0.98, 1.02], at, [0, side * 14, side * 10]) === undefined)
+			make.ball(0.62, at, GLOVE, Fabric);
+	}
 	make.block([0.1, 0.5, 0.1], [x - 3.4, 5.2, wall - 0.14], IRON, Metal);
 	const shade = make.tube(0.4, 1.5, [81.6, 11.2, -143.6], rgb(40, 66, 54), Metal, [0, 0, 90]);
 	make.block([0.12, 0.12, 6.8], [81.6, 11.5, wall - 3.4], IRON, Metal);
@@ -110,6 +131,13 @@ function wearGloves(model: Model, on: boolean): void {
 	for (const side of ["Left", "Right"]) {
 		const hand = model.FindFirstChild(`${side}Hand`) as BasePart | undefined;
 		if (hand === undefined) continue;
+		// Over the fist, with the lacing at the wrist.
+		const over = new CFrame(0, -0.1, 0);
+		const finished = wear("hall/glove", new Vector3(1.15, 1.25, 1.3), hand, over);
+		if (finished !== undefined) {
+			finished.Parent = pair;
+			continue;
+		}
 		const glove = new Instance("Part");
 		glove.Shape = Enum.PartType.Ball;
 		glove.Size = new Vector3(1.15, 1.15, 1.15);

@@ -2,12 +2,12 @@
 
 import { Ground, Play } from "server/services/home/ToyBox";
 import { Mover } from "server/world/HallGames";
+import { V3, Workbench } from "server/world/Workbench";
 import { Point } from "shared/carry/carryRules";
-import { bundlesFor, inventory } from "shared/family/home/safeBox";
+import { bundlesFor, inventory, MOST_BUNDLES } from "shared/family/home/safeBox";
 
 const STANDS: Point = { x: 77.9, z: -107 };
-/** The inside of the old one, from side to side: x, y and z. */
-/** The wall behind it has a pier of bricks, so it is not as deep as it looks. */
+/** The inside of it. The wall behind has a pier of bricks, so it is not as deep as it looks. */
 const BOX = { x0: 80.9, x1: 83.1, y0: 0.1, y1: 7.05, z0: -110.9, z1: -103.1 };
 const { Metal, SmoothPlastic } = Enum.Material;
 const rgb = Color3.fromRGB;
@@ -18,7 +18,8 @@ const BRASS = rgb(190, 148, 74);
 const GREEN = rgb(78, 98, 68);
 const BAND = rgb(150, 142, 118);
 const SWINGS = 1.1;
-const OPEN = 112;
+/** Towards the room. */
+const OPEN = -112;
 /** Somebody always shuts it in the end. */
 const STANDS_OPEN = 16;
 
@@ -34,6 +35,41 @@ function build({ make }: Ground): Inside {
 	const { x0, x1, y0, y1, z0, z1 } = BOX;
 	const [x, y, z] = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
 	const [deep, high, wide] = [x1 - x0, y1 - y0, z1 - z0];
+	if (make.model("hall/safe open", [deep, high, wide], [x, y, z], [0, 0, 0], box) === undefined) drawBox(make, box);
+	const bundles = new Array<ReadonlyArray<BasePart>>();
+	for (let i = 0; i < MOST_BUNDLES; i++) {
+		const [shelf, column] = [math.floor(i / 5), i % 5];
+		const at: V3 = [x + 0.1 - (i % 2) * 0.2, [4.97, 2.77, 0.85][shelf], z0 + 1.4 + column * 1.25];
+		const turn: V3 = [0, (i * 37) % 13, 0];
+		const pile = 0.34 + (i % 3) * 0.05;
+		bundles.push(
+			make.model("hall/cash bundle", [1.3, 0.4, 0.66], at, turn, box) ?? [
+				make.block([1.3, pile, 0.66], at, GREEN, SmoothPlastic, turn, box),
+				make.block([0.3, pile + 0.02, 0.68], at, BAND, SmoothPlastic, turn, box),
+			],
+		);
+	}
+	// The sandwich. It has been there for a while.
+	const bread = rgb(150, 118, 74);
+	make.block([0.7, 0.3, 0.7], [x - 0.5, 0.82, z1 - 1.3], bread, Enum.Material.Sandstone, [0, 24, 0], box);
+	const door = make.group("SafeDoor");
+	// Hinged on the same side as the one that always stands there.
+	const hinge = make.block([0.1, high - 0.9, 0.1], [x0 - 0.1, y, z0 + 0.3], STEEL, Metal, undefined, door);
+	// It was drawn with its hinges on the other side, so here it stands on its head.
+	const size: V3 = [0.7, high - 0.65, wide - 0.6];
+	if (make.model("hall/safe door", size, [x0 - 0.3, y, z], [180, 0, 0], door) === undefined) drawDoor(make, door);
+	door.PrimaryPart = hinge;
+	const shut = hinge.CFrame;
+	box.Parent = undefined;
+	door.Parent = undefined;
+	return { door, shut, box, bundles };
+}
+
+/** Five plates of steel and two shelves, until the finished one is there. */
+function drawBox(make: Workbench, box: Model): void {
+	const { x0, x1, y0, y1, z0, z1 } = BOX;
+	const [x, y, z] = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+	const [deep, high, wide] = [x1 - x0, y1 - y0, z1 - z0];
 	const T = 0.55;
 	make.block([0.3, high, wide], [x1 - 0.15, y, z], INSIDE, Metal, undefined, box);
 	for (const side of [z0 + T / 2, z1 - T / 2])
@@ -42,42 +78,22 @@ function build({ make }: Ground): Inside {
 		make.block([deep, T, wide - T * 2], [x, level, z], STEEL, Metal, undefined, box);
 	for (const level of [2.5, 4.7])
 		make.block([deep - 0.5, 0.14, wide - T * 2], [x + 0.2, level, z], STEEL, Metal, undefined, box);
-	const bundles = new Array<ReadonlyArray<BasePart>>();
-	for (let i = 0; i < 15; i++) {
-		const [shelf, column] = [math.floor(i / 5), i % 5];
-		const at = [x + 0.1 - (i % 2) * 0.2, [4.97, 2.77, 0.85][shelf], z0 + 1.4 + column * 1.25] as const;
-		const pile = 0.34 + (i % 3) * 0.05;
-		bundles.push([
-			make.block([1.3, pile, 0.66], at, GREEN, SmoothPlastic, [0, (i * 37) % 13, 0], box),
-			make.block([0.3, pile + 0.02, 0.68], at, BAND, SmoothPlastic, [0, (i * 37) % 13, 0], box),
-		]);
-	}
-	// The sandwich. It has been there for a while.
-	make.block(
-		[0.7, 0.3, 0.7],
-		[x - 0.5, 0.82, z1 - 1.3],
-		rgb(198, 160, 104),
-		Enum.Material.Sandstone,
-		[0, 24, 0],
-		box,
-	);
-	const door = make.group("SafeDoor");
-	const hinge = make.block([0.3, high - 0.6, 0.3], [x0 - 0.1, y, z1 - 0.3], STEEL, Metal, undefined, door);
+}
+
+function drawDoor(make: Workbench, door: Model): void {
+	const { x0, y0, y1, z0, z1 } = BOX;
+	const [y, z] = [(y0 + y1) / 2, (z0 + z1) / 2];
+	const [high, wide] = [y1 - y0, z1 - z0];
 	make.block([0.5, high - 0.7, wide - 0.7], [x0 - 0.1, y, z], DOOR, Metal, undefined, door);
 	make.block([0.16, high - 1.9, wide - 1.9], [x0 + 0.22, y, z], INSIDE, Metal, undefined, door);
 	// The bolts on its edge, and the bars that move them.
 	for (const level of [-1.8, 0, 1.8]) {
-		make.tube(0.9, 0.3, [x0 + 0.1, y + level, z0 + 0.6], BRASS, Metal, [0, 90, 0], door);
-		make.block([0.12, 0.2, 3.6], [x0 + 0.34, y + level, z - 1.1], BRASS, Metal, undefined, door);
+		make.tube(0.9, 0.3, [x0 + 0.1, y + level, z1 - 0.6], BRASS, Metal, [0, 90, 0], door);
+		make.block([0.12, 0.2, 3.6], [x0 + 0.34, y + level, z + 1.1], BRASS, Metal, undefined, door);
 	}
 	make.tube(0.3, 2, [x0 - 0.46, y, z], BRASS, Metal, undefined, door);
 	for (const turn of [0, 60, 120]) make.block([0.16, 2.9, 0.2], [x0 - 0.6, y, z], BRASS, Metal, [turn, 0, 0], door);
 	make.tube(0.2, 0.7, [x0 - 0.42, y + 1.9, z], BRASS, Metal, undefined, door);
-	door.PrimaryPart = hinge;
-	const shut = hinge.CFrame;
-	box.Parent = undefined;
-	door.Parent = undefined;
-	return { door, shut, box, bundles };
 }
 
 export function safe(ground: Ground): ReadonlyArray<Play> {

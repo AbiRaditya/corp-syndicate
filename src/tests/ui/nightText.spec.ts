@@ -1,6 +1,6 @@
 import { describe, expect, it } from "../framework";
 import { beginNight, endStop, Night, setOut, startRaid } from "shared/night/night";
-import { atRisk, goodsText, heading, standings, wayOf } from "shared/ui/nightText";
+import { atRisk, goodsText, heading, stakesText, standings, wayOf } from "shared/ui/nightText";
 
 const lineup = { crew: [7, 9] } as unknown as Night["lineup"];
 const fresh = () => beginNight({ id: "n", rival: "hale", seed: 5, lineup, first: false });
@@ -23,6 +23,14 @@ describe("what the night's screens say", () => {
 		expect(risk.cash).toBe(322);
 		expect(risk.crates).toBe(1);
 		expect(atRisk({ cash: 0, crates: 1 }).crates).toBe(0);
+	});
+
+	it("says what is at stake, people first of all when the car is empty", () => {
+		const night = fresh();
+		expect(stakesText(night, false)).toBe(undefined);
+		expect(stakesText(night, true)).toBe("Caught: lose whoever is down");
+		night.car = { cash: 640, crates: 2 };
+		expect(stakesText(night, true)).toBe("Caught: lose $320, 1 crate and whoever is down");
 	});
 
 	it("tells who is hurt, who is out and who was left", () => {

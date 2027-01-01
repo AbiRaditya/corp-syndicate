@@ -116,7 +116,9 @@ export class CrownRaid extends NightRaid {
 			return { key: "staff door", label: "Unlock the staff door", seconds: 0.5, done: () => this.unlock() };
 		if (this.has("truck") && !shaft.coming && isAt(scene, boss, { ...BY_THE_SHAFT, y: 0 }, NEAR))
 			return { key: "truck", label: "Whistle for the tow truck", seconds: 0.6, done: () => this.pull() };
-		return this.trunkFor(boss) ?? this.lift.choreFor(boss);
+		// Nobody gets at the lift from the ground floor while the shutter is on.
+		const shut = !shaft.open && !this.lift.carries(boss) && (scene.on.fighters.standingAt(boss).y ?? 0) < DECK / 2;
+		return shut ? undefined : (this.trunkFor(boss) ?? this.lift.choreFor(boss));
 	}
 
 	private unlock(): void {

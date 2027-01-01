@@ -5,14 +5,15 @@ import { Person } from "shared/family/wardrobe/finished";
 import { isFirstRaid, RivalRecords } from "shared/night/night";
 import { HALE } from "shared/night/places/hale";
 import { CROWN_PLACE } from "shared/night/places/nico";
-import { RaidSite } from "shared/night/places/site";
+import { guardsOf as standing, RaidSite } from "shared/night/places/site";
 import { RivalId, RIVALS } from "shared/night/rivals";
+import { TrickId } from "shared/night/tricks";
 
 const SITES: Record<RivalId, RaidSite> = { hale: HALE, nico: CROWN_PLACE };
 
-/** How many are on watch. Some of them have the night off while a family has never raided anybody. */
-export function guardsOf(rival: RivalId, records: RivalRecords): number {
-	return RIVALS[rival].guards - (isFirstRaid(records) ? SITES[rival].notTheFirstTime.size() : 0);
+/** How many are on watch tonight, without those who have the night off for whatever reason. */
+export function guardsOf(rival: RivalId, records: RivalRecords, tricks: ReadonlyArray<TrickId> = []): number {
+	return standing(SITES[rival], tricks, isFirstRaid(records)).size();
 }
 
 export function bossOf(rival: RivalId): Person & { readonly jacket?: Color3 } {

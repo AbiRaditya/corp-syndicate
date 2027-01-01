@@ -163,6 +163,15 @@ describe("Coming home from a night", () => {
 		expect(headlines.has("FIRST")).toBe(false);
 	});
 
+	it("holds it against a Boss to leave somebody, but not to go down with them", () => {
+		for (const caught of [false, true]) {
+			const night = out(family(), `night:${caught}`);
+			stop(night, { ...fine, units: caught ? 0 : 1, left: [night.lineup.crew[0]], caught });
+			expect(night.lost.size()).toBe(1);
+			expect(night.abandoned.size()).toBe(caught ? 0 : 1);
+		}
+	});
+
 	it("opens in a save that has never heard of nights", () => {
 		const state = family();
 		(state as Partial<FamilyState>).rivals = undefined;

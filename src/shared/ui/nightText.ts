@@ -28,6 +28,19 @@ export function atRisk(car: Goods): Goods {
 	return { cash: car.cash - kept.cash, crates: car.crates - kept.crates };
 }
 
+/** What is at stake from here on, people included. Only in a family's very first stop is nobody ever left behind. */
+export function stakesText({ car, done }: Night, opened: boolean): string | undefined {
+	const goods = atRisk(car);
+	const people = opened || done.size() > 0;
+	const parts = new Array<string>();
+	if (goods.cash > 0) parts.push(dollars(goods.cash));
+	if (goods.crates > 0) parts.push(goods.crates === 1 ? "1 crate" : `${goods.crates} crates`);
+	if (people) parts.push("whoever is down");
+	if (parts.size() === 0) return undefined;
+	const last = parts.pop()!;
+	return `Caught: lose ${parts.size() > 0 ? `${parts.join(", ")} and ${last}` : last}`;
+}
+
 /** "out" is safe in the car and no use before morning. "lost" was left behind. */
 export type Shape = "fine" | "hurt" | "out" | "lost";
 /** With less than this they say so. */

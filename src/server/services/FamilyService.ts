@@ -567,10 +567,6 @@ export class FamilyService {
 			for (const each of ask.ids as Array<defined>) if (isWhole(each)) ids.push(each);
 			refusal = wearFamilyColors(state, ids, ask.slot as Slot, clothFor(house.main), clothFor(house.accent));
 			this.dressAtHome(family);
-		} else if (kind === "bring" && typeIs(ask.ids, "table")) {
-			const [first, second] = ask.ids as Array<unknown>;
-			if (!isWhole(first) || !isWhole(second)) return undefined;
-			refusal = bringPair(state, first, second);
 		} else if (kind === "tailor" && typeIs(ask.ids, "table") && typeIs(ask.color, "string")) {
 			const chosen = (ask.ids as Array<defined>).filter((each): each is number => isWhole(each));
 			refusal = hasPass(state, "tailor") ? suitUp(state, chosen, ask.color) : "That comes with Midnight Tailor";
@@ -603,7 +599,11 @@ export class FamilyService {
 			if (ask.publish === true && family.activity === undefined) refusal = this.publishPlan(family, plan);
 			else state.draft = plan;
 		} else if (family.activity !== undefined) return "Not while you're busy";
-		else if (kind === "hire" && isWhole(ask.index)) {
+		else if (kind === "bring" && typeIs(ask.ids, "table")) {
+			const [first, second] = ask.ids as Array<unknown>;
+			if (!isWhole(first) || !isWhole(second)) return undefined;
+			refusal = bringPair(state, first, second);
+		} else if (kind === "hire" && isWhole(ask.index)) {
 			const founders = state.founders.size();
 			refusal = hire(state, ask.index, pay, now);
 			if (state.founders.size() > founders && state.founders.size() === FOUNDERS) {

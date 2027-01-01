@@ -12,7 +12,7 @@ import { money } from "client/world";
 import { firstName } from "shared/family/familyText";
 import { Night } from "shared/night/night";
 import { MOST_TRICKS, TrickId } from "shared/night/tricks";
-import { atRisk, goodsText, Shape, Standing, standings } from "shared/ui/nightText";
+import { Shape, stakesText, Standing, standings } from "shared/ui/nightText";
 
 const Players = game.GetService("Players");
 
@@ -183,6 +183,7 @@ export function Car({ night }: { readonly night: Night }) {
 	const { compact, heading, pad } = useSizes();
 	const { car } = night;
 	const empty = car.cash === 0 && car.crates === 0;
+	const stakes = stakesText(night, useDesk().view.state.opened === true);
 	const edge = pad + (compact ? -2 : 4);
 	const top = plaqueHeight(heading) + (compact ? 6 : 14);
 	return (
@@ -226,15 +227,11 @@ export function Car({ night }: { readonly night: Night }) {
 							</frame>
 						))}
 					</frame>
-					{!empty && (
+					{stakes !== undefined && (
 						<Stack gap={compact ? 3 : 6}>
 							{/* The half that stays whatever happens, and the half that does not. */}
-							<Bar share={0.5} more={0.5} height={compact ? 8 : 12} />
-							<Text
-								face="strong"
-								size={compact ? "small" : "body"}
-								text={`Caught: lose ${goodsText(atRisk(car), "nothing")}`}
-							/>
+							{!empty && <Bar key="Half" share={0.5} more={0.5} height={compact ? 8 : 12} />}
+							<Text key="Stakes" face="strong" size={compact ? "small" : "body"} text={stakes} />
 						</Stack>
 					)}
 					{compact && <Row night={night} />}

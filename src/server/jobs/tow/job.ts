@@ -540,7 +540,34 @@ export class TowJob extends StagedJob<Stage> {
 		);
 	}
 
+	/** Who lies somewhere and has not been carried to the car. */
+	private missing(): ReadonlyArray<string> {
+		const { families, fighters } = this.scene.on;
+		const names = new Array<string>();
+		for (const id of families.fieldCrew(this.scene.family)) {
+			const body = fighters.get(id);
+			if (body?.fighter.downSince !== undefined && !this.scene.saved.has(id)) names.push(body.setup.name);
+		}
+		return names;
+	}
+
+	/** On foot somewhere on the way: whoever goes down is carried to the car, and not to where it all began. */
+	private loadHere(): void {
+		const { scene } = this;
+		const { carry, families, fighters } = scene.on;
+		// Beside it, where somebody can stand.
+		const at = scene.world(this.car.door() ?? this.car.where());
+		carry.moveVan(scene.site, at);
+		for (const id of families.fieldCrew(scene.family)) {
+			const body = fighters.get(id);
+			if (body !== undefined) body.rescueAt = at;
+		}
+	}
+
 	private take(boss: Body): void {
+		const missing = this.missing();
+		if (missing.size() > 0 && this.beat !== "boxed")
+			this.scene.say(ON_THE_RADIO, `Is that ${missing.join(" and ")} on the ground? Stop, and go get them!`);
 		const { scene, car } = this;
 		car.enter(boss);
 		scene.on.fighters.draw(boss.setup.id, false);
@@ -555,7 +582,9 @@ export class TowJob extends StagedJob<Stage> {
 			return { key: "get out", label: "Get out", seconds: 0, done: () => this.getOut(boss) };
 		}
 		if (!scene.near(here, car.where(), LOOK_REACH)) return undefined;
-		return { key: "get in", label: "Get back in", seconds: 0, done: () => this.take(boss) };
+		const missing = this.missing();
+		const label = missing.size() > 0 ? `Get in without ${missing.join(" and ")}` : "Get back in";
+		return { key: "get in", label, seconds: missing.size() > 0 ? 1.2 : 0, done: () => this.take(boss) };
 	}
 
 	/** To wind the shutter up, say. Whoever sat beside them comes along. */
@@ -571,6 +600,7 @@ export class TowJob extends StagedJob<Stage> {
 			fighters.root(body.setup.id, false);
 			fighters.setEncounter(body.setup.id, scene.stage.encounter);
 		}
+		this.loadHere();
 	}
 
 	// ── The chase ──────────────────────────────────────────────────────────
@@ -614,6 +644,7 @@ export class TowJob extends StagedJob<Stage> {
 		if (event.kind === "out") {
 			this.near = event.cars;
 			this.boxed?.begin(streets.pursuit!, event.cars);
+			this.loadHere();
 			scene.say(DRIVERS[0].name, "End of the road. Out!");
 			this.go("boxed");
 		} else if (event.kind === "lost") {

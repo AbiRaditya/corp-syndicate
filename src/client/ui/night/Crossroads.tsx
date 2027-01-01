@@ -69,7 +69,7 @@ function wayToRaid({ rival, tricks }: Night, records: RivalRecords): Way {
 		title: `Raid ${title}`,
 		place,
 		pays: goodsText(haulOf(rival)),
-		watch: `${guardsOf(rival, records)} on watch`,
+		watch: `${guardsOf(rival, records, tricks)} on watch`,
 		lines: helps.size() > 0 ? helps : [{ icon: "raid", title: "No tricks in the trunk" }],
 		rows: true,
 		request: { kind: "raid" },

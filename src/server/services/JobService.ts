@@ -363,7 +363,7 @@ export class JobService {
 			const { holdUntil } = job;
 			this.finish(job, "left");
 			// Gone during the last scene: nobody is going to come back to this job.
-			if (holdUntil !== undefined) this.on.families.disband(job.family);
+			if (holdUntil !== undefined && job.family.gone) this.on.families.disband(job.family);
 		});
 	}
 
@@ -374,7 +374,8 @@ export class JobService {
 		const now = Workspace.GetServerTimeNow();
 		for (const [, job] of this.jobs) {
 			if (job.holdUntil !== undefined) {
-				if (now >= job.holdUntil) this.giveUp(job);
+				// Whoever is back and only waits for a body is not given up.
+				if (now >= job.holdUntil && job.family.gone) this.giveUp(job);
 				continue;
 			}
 			if (job.asking) continue;
@@ -448,7 +449,7 @@ export class JobService {
 		const names = this.leftInside(job).map((id) => this.on.fighters.get(id)!.setup.name);
 		let text = job.scenario.task();
 		if (this.on.fighters.get(bossId(job.family.id))?.fighter.downSince !== undefined) text = "You're down. Hold on";
-		else if (names.size() > 0) text = `${names.join(" and ")} down. Carry them to the exit`;
+		else if (names.size() > 0) text = `${names.join(" and ")} down. Carry them to safety`;
 		const goal = job.scenario.goal?.();
 		showTask(player, text, goal && { at: job.scene.world(goal.at), label: goal.label, height: goal.height });
 	}
@@ -610,6 +611,7 @@ export class JobService {
 			saved: scene.saved,
 			left: this.leftInside(job),
 			pickedUp,
+			caught: how === "beaten",
 			rescuers,
 			rescues,
 			absent,

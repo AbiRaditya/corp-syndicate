@@ -28,6 +28,8 @@ export interface Stage {
 	/** Whether people here can hurt each other yet. */
 	live: boolean;
 	closed: boolean;
+	/** Who was kept out of the fight when everything stopped, such as people sitting in a car. */
+	aside?: ReadonlySet<string>;
 }
 
 export interface Entrance {
@@ -154,13 +156,27 @@ export class StageService {
 		});
 	}
 
-	/** Let everyone fight, or hold them all still and safe. */
+	/** Let everyone fight, or hold them all still and safe. Whoever was kept out of it before stays out of it. */
 	public setLive(stage: Stage, live: boolean): void {
+		if (!live && stage.live) stage.aside = this.keptOut(stage);
+		const aside = live ? stage.aside : undefined;
+		if (live) stage.aside = undefined;
 		stage.live = live;
 		for (const id of stage.people) {
+			if (aside?.has(id) === true) continue;
 			this.fighters.root(id, !live);
 			this.fighters.setEncounter(id, live ? stage.encounter : 0);
 		}
+	}
+
+	/** A Boss is never among them: one who comes back stands on their own feet. */
+	private keptOut(stage: Stage): ReadonlySet<string> {
+		const out = new Set<string>();
+		for (const id of stage.people) {
+			const body = this.fighters.get(id);
+			if (body !== undefined && !body.setup.isPlayer && body.fighter.encounter === 0) out.add(id);
+		}
+		return out;
 	}
 
 	/** Everyone on this side who is still on their feet. */

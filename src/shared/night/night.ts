@@ -78,6 +78,8 @@ export interface Night {
 	out: Array<number>;
 	/** Left behind. */
 	lost: Array<number>;
+	/** Those of them the Boss chose to leave. Nobody holds it against a Boss who lay there as well. */
+	abandoned: Array<number>;
 	/** Everybody has been picked up once. */
 	pickedUp: boolean;
 	notes: Notes;
@@ -141,6 +143,7 @@ export function beginNight({ id, rival, seed, lineup, first, friend }: NewNight)
 		conditions: {},
 		out: [],
 		lost: [],
+		abandoned: [],
 		pickedUp: false,
 		notes: { practiced: [], proofs: [], heavy: [], rescues: [], rescuers: [] },
 		drops: 0,
@@ -205,6 +208,8 @@ export interface StopEnd {
 	readonly saved: ReadonlyArray<number>;
 	/** Down, and not in the car. */
 	readonly left: ReadonlyArray<number>;
+	/** The Boss went down as well, so it was nobody's choice. */
+	readonly caught?: boolean;
 	readonly pickedUp: boolean;
 	readonly notes?: Notes;
 	readonly aftermath?: Aftermath;
@@ -212,11 +217,15 @@ export interface StopEnd {
 
 function takeStock(
 	night: Night,
-	{ conditions, saved, left, pickedUp, notes }: Omit<StopEnd, "units" | "aftermath">,
+	{ caught, conditions, saved, left, pickedUp, notes }: Omit<StopEnd, "units" | "aftermath">,
 ): void {
 	night.conditions = conditions;
 	for (const id of saved) if (!night.out.includes(id)) night.out.push(id);
-	for (const id of left) if (!night.lost.includes(id)) night.lost.push(id);
+	for (const id of left) {
+		if (night.lost.includes(id)) continue;
+		night.lost.push(id);
+		if (caught !== true) night.abandoned.push(id);
+	}
 	night.pickedUp = pickedUp;
 	if (notes === undefined) return;
 	const all = night.notes;

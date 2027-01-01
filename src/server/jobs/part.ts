@@ -54,7 +54,7 @@ export interface Absent {
 	readonly fired: Fired | undefined;
 }
 
-interface Happened extends Pick<StopEnd, "units" | "pickedUp" | "aftermath"> {
+interface Happened extends Pick<StopEnd, "units" | "pickedUp" | "caught" | "aftermath"> {
 	/** Carried to the exit, and down without that, by body. */
 	readonly saved: ReadonlySet<string>;
 	readonly left: ReadonlyArray<string>;
@@ -66,7 +66,7 @@ interface Happened extends Pick<StopEnd, "units" | "pickedUp" | "aftermath"> {
 
 /** What is written down at the end, while everybody can still be asked. */
 export function endOf({ families, fighters }: Services, family: Family, happened: Happened): StopEnd {
-	const { absent, aftermath, left, pickedUp, rescuers, rescues, saved, units } = happened;
+	const { absent, aftermath, caught, left, pickedUp, rescuers, rescues, saved, units } = happened;
 	const conditions: Record<string, Condition> = {};
 	const inCar = new Array<number>();
 	const lost = new Array<number>();
@@ -90,6 +90,7 @@ export function endOf({ families, fighters }: Services, family: Family, happened
 		saved: inCar,
 		left: lost,
 		pickedUp,
+		caught,
 		notes: {
 			practiced: families.practiceOf(family),
 			proofs: families.proofsOf(family),

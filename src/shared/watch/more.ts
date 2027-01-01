@@ -10,10 +10,14 @@ export function withMoreGuards(plan: WatchPlan): WatchPlan {
 	const rounds = plan.guards.filter((each) => each.round.size() > 1 && each.harmless !== true);
 	const more = new Array<GuardPlan>();
 	NAMES.forEach((name, index) => {
-		const like = rounds[index] as GuardPlan | undefined;
+		const like = rounds[index % math.max(1, rounds.size())] as GuardPlan | undefined;
 		if (like === undefined) return;
-		const last = like.round.size() - 1;
-		more.push({ ...like, name, round: like.round.map((_, step) => like.round[last - step]) });
+		const { round } = like;
+		const count = round.size();
+		// With one round for both of them, the second starts half of it later.
+		const shift = index >= rounds.size() ? math.floor(count / 2) : 0;
+		const back = round.map((_, step) => round[(count - 1 - step + shift) % count]);
+		more.push({ ...like, name, chief: undefined, round: back });
 	});
 	return { ...plan, guards: [...plan.guards, ...more] };
 }

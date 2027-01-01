@@ -46,7 +46,7 @@ export function bookNight(
 	rng: Rng,
 ): NightReport | undefined {
 	state.night = undefined;
-	const { car, done, lineup, lost, notes, out, rival } = night;
+	const { abandoned, car, done, lineup, lost, notes, out, rival } = night;
 	const kept = ending === "caught" ? afterCaught(car) : car;
 	const worked = done.filter((each) => each.paid);
 	const won = ending === "home" && (beaten || worked.size() > 0);
@@ -65,7 +65,7 @@ export function bookNight(
 			hurt: out.map((id) => ({ id, misses: 1 })),
 			rescuers: notes.rescuers,
 			rescues: notes.rescues,
-			abandoned: lost,
+			abandoned,
 			clean: out.size() === 0 && lost.size() === 0,
 			practiced: notes.practiced,
 			proofs: notes.proofs,

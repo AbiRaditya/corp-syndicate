@@ -2,6 +2,7 @@
 
 import { dollars, holdsDistrict, REVIVE_COST } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
+import { hasBeenOut } from "shared/ui/nightText";
 
 /** What it costs to bring back everybody who is waiting. */
 function due(state: FamilyState): number {
@@ -10,11 +11,11 @@ function due(state: FamilyState): number {
 
 /**
  * What to say before paying this much, or undefined when there is nothing to
- * worry about. Nobody can die before the last stand, so it stays quiet until then.
+ * worry about. Nobody can die before their first night out, so it stays quiet until then.
  */
 export function reviveWarning(state: FamilyState, price: number): string | undefined {
 	const owed = due(state);
-	if (!holdsDistrict(state) && owed === 0) return undefined;
+	if (!holdsDistrict(state) && !hasBeenOut(state) && owed === 0) return undefined;
 	const needed = math.max(REVIVE_COST, owed);
 	const left = state.cash - price;
 	if (price <= 0 || left >= needed) return undefined;

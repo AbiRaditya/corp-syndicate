@@ -26,7 +26,7 @@ import { FightEvent } from "shared/combat/events";
 import { GunId, isGun, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
 import { FacePlayer } from "client/face/FacePlayer";
 import { ExpressionId } from "shared/face/expressions";
-import { feelingInFight, feelingOf } from "shared/face/feelings";
+import { feelingInFight, feelingOf, feelingOnWatch } from "shared/face/feelings";
 import { EasePose, LEG_JOINTS, LegJoint } from "shared/family/home/beats";
 import { beatAt, hopAt, readGesture } from "shared/family/home/gestures";
 import { Manner, readManner } from "shared/family/home/signature";
@@ -437,7 +437,10 @@ export class BodyPoser {
 		const { feels, eyes } = this.faces;
 		const fights = view.encounter !== 0 && (view.drawn || now < doll.aimUntil || playing !== undefined);
 		const charges = doll.chargeSince !== undefined && now - doll.chargeSince > 0.1;
+		// Whoever calls for help is not angry yet, and whoever sleeps feels nothing at all.
+		const calls = view.alert === "alarmed" && !view.down && now >= doll.hurtUntil;
 		const feeling =
+			(view.alert === "asleep" ? "asleep" : calls ? this.feelingAtEase(doll, now) : undefined) ??
 			feelingInFight({
 				fights,
 				down: view.down && !view.carried,
@@ -447,7 +450,9 @@ export class BodyPoser {
 				open: view.phase === "broken" || view.phase === "open",
 				aims: now < doll.aimUntil || (this.aiming && view.mine && view.slot === 0),
 				gloats: now < doll.gloatsUntil,
-			}) ?? this.feelingAtEase(doll, now);
+			}) ??
+			this.feelingAtEase(doll, now) ??
+			(view.alert !== undefined ? feelingOnWatch(view.alert) : undefined);
 		if (feeling === undefined) feels.delete(model);
 		else feels.set(model, feeling);
 		if (typeIs(view.eyes, "Vector3")) eyes.set(model, view.eyes);

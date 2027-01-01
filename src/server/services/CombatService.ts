@@ -108,6 +108,8 @@ export class CombatService {
 	public onDown: (body: Body) => void = () => {};
 	/** Somebody has been knocked down by somebody else. */
 	public onFelled: (by: Body, target: Body) => void = () => {};
+	/** Something that others nearby can hear. */
+	public onSound: (by: Body, kind: "swing" | "fight" | "shot") => void = () => {};
 
 	/** Everything but people and loot. */
 	private readonly scenery = new RaycastParams();
@@ -182,6 +184,7 @@ export class CombatService {
 		});
 		this.fighters.refresh(id);
 		task.delay(lands - now, () => this.land(body, strike, lands, step));
+		this.onSound(body, "swing");
 		return "ok";
 	}
 
@@ -225,6 +228,7 @@ export class CombatService {
 		const { melee } = body.fighter;
 		const contact: Contact = holding ? "hit" : meet(stance, strike, front, landed, target.stats, melee);
 		body.metAt = os.clock();
+		this.onSound(body, "fight");
 		const heavy = strike === "heavy";
 		const at = target.root.Position.add(from.mul(0.9)).add(CHEST.mul(heavy ? 0.6 : 1));
 		(contact === "blocked" || contact === "parried" ? target : body).practiced.add("melee");
@@ -345,6 +349,7 @@ export class CombatService {
 		if (verdict !== "ok" || !isGun(body.fighter.weapon)) return verdict;
 		body.fired += 1;
 		this.noteFire(body);
+		this.onSound(body, "shot");
 		this.fire(body, GUNS[body.fighter.weapon], this.onTarget(body, aim, at), cone);
 		if (body.fighter.ammo === 0) this.reload(id);
 		// Nothing left to load: back to what never runs out.

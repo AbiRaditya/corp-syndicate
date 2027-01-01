@@ -46,6 +46,8 @@ export const enum PlayerAttribute {
 	Entry = "Entry",
 	/** They want fights without flashes and shaking. */
 	Calm = "Calm",
+	/** In a place with people on watch: "quiet" until somebody raises the alarm, and "loud" from then on. */
+	Watch = "Watch",
 }
 
 /**
@@ -128,6 +130,11 @@ export const enum FighterAttribute {
 	Manner = "Manner",
 	/** Who or what they are looking at, as a place in the world. */
 	Eyes = "Eyes",
+	/** Somebody on watch: how worried they are, as a WatchState, and how sure, from 0 to 1. */
+	Alert = "Alert",
+	Notice = "Notice",
+	/** Bosses only: out of sight in a hiding place. */
+	Hidden = "Hidden",
 }
 
 /** Whatever somebody holds while they are at ease, as a part of their body with its kind on it. */

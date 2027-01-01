@@ -11,11 +11,14 @@ import { Family, FamilyService } from "server/services/FamilyService";
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { Stage, StageService } from "server/services/StageService";
+import { WatchService } from "server/services/WatchService";
+import { Watch } from "server/watch/Watch";
 import { distance } from "shared/carry/carryRules";
 import { WeaponId } from "shared/combat/weapons";
 import { clearTrack, frameOn, writeTrack } from "shared/jobs/moving";
 import { onTrack, Track } from "shared/jobs/track";
 import { RemoteName } from "shared/remotes";
+import { WatchPlan } from "shared/watch/plan";
 import { Rng } from "shared/rng";
 import { Post, Spot } from "shared/world/districtLayout";
 import { SITES } from "shared/world/sites";
@@ -76,6 +79,7 @@ export interface Services {
 	readonly stages: StageService;
 	readonly remotes: Map<RemoteName, RemoteEvent>;
 	readonly cinematics: CinematicService;
+	readonly watches: WatchService;
 }
 
 /** On a first job, rivals leave more time between attacks. */
@@ -93,6 +97,8 @@ export interface Rival {
 	readonly health?: number;
 	/** Where they carry what they take. Without one they only defend their post. */
 	readonly van?: Spot;
+	/** They have a body now, and are where they belong. */
+	readonly ready?: (id: string) => void;
 }
 
 interface Moving {
@@ -112,6 +118,8 @@ export class Scene {
 	private calm = false;
 	/** Set by the job service as soon as the place stands. */
 	public stage!: Stage;
+	/** People on watch who notice, and everything to get past them quietly. Missing where nobody asked for it. */
+	public watch: Watch | undefined;
 
 	constructor(
 		public readonly on: Services,
@@ -184,6 +192,12 @@ export class Scene {
 		return this.calm;
 	}
 
+	/** From now on people here walk their rounds, and it stays quiet until one of them raises the alarm. */
+	public watchOver(plan: WatchPlan): Watch {
+		this.watch = this.on.watches.open(this, plan);
+		return this.watch;
+	}
+
 	public wakeUp(): void {
 		if (!this.calm) return;
 		this.calm = false;
@@ -192,10 +206,13 @@ export class Scene {
 		for (const id of this.rivals) this.on.fighters.setEncounter(id, stage.encounter);
 	}
 
-	public hire(rivals: ReadonlyArray<Rival>): void {
-		for (const { name, weapon, at, walksTo, jacket, health, van } of rivals) {
+	/** Returns their ids. Their bodies take a moment longer. */
+	public hire(rivals: ReadonlyArray<Rival>): Array<string> {
+		const hired = new Array<string>();
+		for (const { name, weapon, at, walksTo, jacket, health, van, ready } of rivals) {
 			const id = `job:${this.family.id}:${this.rivals.size()}`;
 			this.rivals.push(id);
+			hired.push(id);
 			const post = { ...this.world(at), floor: at.y };
 			this.on.stages.hire(
 				this.stage,
@@ -222,10 +239,12 @@ export class Scene {
 					ready: () => {
 						if (health !== undefined) this.weaken(id, health);
 						if (this.calm) this.on.fighters.setEncounter(id, 0);
+						ready?.(id);
 					},
 				},
 			);
 		}
+		return hired;
 	}
 
 	private holds(): number {

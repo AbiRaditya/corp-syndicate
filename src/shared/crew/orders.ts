@@ -21,6 +21,8 @@ export type OrderKind =
 export interface CrewOrder {
 	readonly kind: OrderKind;
 	readonly point: Point;
+	/** How high the floor is there, for places with more than one. */
+	readonly floor?: number;
 	/** The other end of a patrol. */
 	readonly to?: Point;
 	/** Who to cover or rescue. */

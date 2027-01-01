@@ -36,6 +36,13 @@ export const NOISES = {
 	"bullet wall": { ids: [9118597462, 9118597103], volume: 0.35, speed: 1.2 },
 	step: { ids: [9118683884], volume: 0.3, speed: 1.1 },
 	alarm: { ids: [12221990], volume: 0.9, speed: 0.8 },
+	// Sneaking: a bolt on a stone floor, a receiver, and how worried somebody is.
+	bolt: { ids: [9113105142, 9113105344], volume: 0.7, speed: 0.8 },
+	phone: { ids: [12221990], volume: 0.5, speed: 1.5 },
+	hiss: { ids: [9113661517], volume: 0.5, speed: 1 },
+	wonders: { ids: [9113439770], volume: 0.6, speed: 0.75 },
+	searches: { ids: [9113439770], volume: 0.9, speed: 0.55 },
+	knows: { ids: [9119072660], volume: 0.9, speed: 0.6 },
 } satisfies Record<string, Noise>;
 export type NoiseName = keyof typeof NOISES;
 

@@ -171,7 +171,7 @@ export function App(props: AppProps) {
 	const [trail, setTrail] = useState<ReadonlyArray<Place>>(() => trailTo(start));
 	const [question, setQuestion] = useState<Question>();
 	const kept = useRef(new Map<string, defined>()).current!;
-	const open = props.open && view !== undefined && !view.busy;
+	const open = props.open && view !== undefined && !view.busy && !props.onRoad;
 
 	useEffect(() => {
 		setQuestion(undefined);

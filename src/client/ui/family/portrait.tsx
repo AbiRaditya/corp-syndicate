@@ -18,7 +18,7 @@ import {
 	useSizes,
 } from "client/ui/family/theme";
 import { focus, LAMP, Pictured, pose } from "client/ui/likeness";
-import { capitals } from "client/ui/letters";
+import { capitals, signWidth } from "client/ui/letters";
 import { playTune } from "client/ui/tunes";
 import { SHEETS } from "client/ui/pictures";
 import { initials } from "shared/family/familyText";
@@ -87,13 +87,15 @@ interface FaceProps extends Placed {
 	readonly grey?: boolean;
 	/** Who it is. Without this, only their initials show. */
 	readonly person?: Pictured;
+	/** A player, who has a face of their own. */
+	readonly player?: number;
 	/** Comes along, or is the one being looked at. Brass and a tick, never only the color. */
 	readonly picked?: boolean;
 	readonly rim?: Color3;
 }
 
 /** A round window with somebody in it, or their initials when nobody knows what they looked like. */
-export function Face({ name, look, size, person, grey = false, picked = false, rim, order }: FaceProps) {
+export function Face({ name, look, size, person, player, grey = false, picked = false, rim, order }: FaceProps) {
 	const thick = math.clamp(math.floor(size / 26), 2, 4);
 	const behind = grey ? ASH : backdropOf(look).Lerp(NIGHT, 0.25);
 	return (
@@ -106,7 +108,15 @@ export function Face({ name, look, size, person, grey = false, picked = false, r
 				BorderSizePixel={0}
 			>
 				<Rim color={rim ?? (picked ? BRASS : grey ? ASH : IVORY)} thick={thick} />
-				{person !== undefined ? (
+				{player !== undefined ? (
+					<imagelabel
+						Size={UDim2.fromScale(1, 1)}
+						BackgroundTransparency={1}
+						Image={`rbxthumb://type=AvatarHeadShot&id=${player}&w=150&h=150`}
+					>
+						<uicorner CornerRadius={ROUND} />
+					</imagelabel>
+				) : person !== undefined ? (
 					<Likeness person={person} grey={grey} zoom={1.06} behind={behind} />
 				) : (
 					<textlabel
@@ -148,7 +158,13 @@ export function seatHeight(size: number, compact: boolean, lined = false): numbe
 export function Seat(props: SeatProps) {
 	const { beside = false, disabled = false, line, mark = false, name, onPress, order, size, width } = props;
 	const { compact, body, small } = useSizes();
-	const text = compact ? body : beside ? body + 1 : body + 4;
+	const usual = compact ? body : beside ? body + 1 : body + 4;
+	const room = (width?.Offset ?? 0) - size - (compact ? 9 : 14);
+	// A whole name in smaller letters says more than half of one in large letters.
+	const text =
+		beside && width?.Scale === 0
+			? math.clamp(math.floor((room / signWidth(capitals(name), 100)) * 100), 12, usual)
+			: usual;
 	const names = (
 		<textlabel
 			key="Name"

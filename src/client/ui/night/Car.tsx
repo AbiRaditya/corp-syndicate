@@ -14,6 +14,8 @@ import { Night } from "shared/night/night";
 import { MOST_TRICKS, TRICKS } from "shared/night/tricks";
 import { atRisk, goodsText, Shape, Standing, standings } from "shared/ui/nightText";
 
+const Players = game.GetService("Players");
+
 /** In words, because a color alone says nothing to some. */
 const SHAPES: Record<Shape, string> = {
 	fine: "Ready",
@@ -21,6 +23,7 @@ const SHAPES: Record<Shape, string> = {
 	out: "Out for tonight, safe in the car",
 	lost: "Left behind",
 };
+const TONES = { fine: "faded", hurt: "bad", out: "accent", lost: "bad" } as const;
 
 function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 	const { state } = useDesk().view;
@@ -36,6 +39,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 				name={name}
 				look={recruit?.look ?? 1}
 				person={recruit && picture(recruit)}
+				player={id === 0 ? Players.LocalPlayer.UserId : undefined}
 				size={size}
 				grey={gone}
 				rim={shape === "fine" ? IVORY : BRASS}
@@ -64,7 +68,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 					Size={new UDim2(1, 0, 0, small + 2)}
 					BackgroundTransparency={1}
 				>
-					<Text text={SHAPES[shape]} size="small" tone={shape === "fine" ? "faded" : "bad"} cut={true} />
+					<Text text={SHAPES[shape]} size="small" tone={TONES[shape]} cut={true} />
 				</frame>
 			</frame>
 		</frame>

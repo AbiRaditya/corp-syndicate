@@ -205,7 +205,7 @@ function jobVerdict(success: boolean, paid: boolean): string {
 /** A whole night in three words at most. */
 function verdictOf({ beaten, ending, raided }: NightReport): string {
 	if (ending === "caught") return "Caught";
-	if (beaten) return "Beaten";
+	if (beaten) return "Raid won";
 	return raided ? "Home by morning" : "Home early";
 }
 

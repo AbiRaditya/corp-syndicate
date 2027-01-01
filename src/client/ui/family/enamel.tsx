@@ -224,7 +224,13 @@ function Shape({ piece, unit, color, behind }: ShapeProps) {
 					BottomRightRadius={corner(round[1])}
 				/>
 			)}
-			{line !== undefined && <uistroke Color={color} Thickness={edge} LineJoinMode={Enum.LineJoinMode.Miter} />}
+			{line !== undefined && (
+				<uistroke
+					Color={color}
+					Thickness={edge}
+					LineJoinMode={round !== undefined ? Enum.LineJoinMode.Round : Enum.LineJoinMode.Miter}
+				/>
+			)}
 		</frame>
 	);
 }

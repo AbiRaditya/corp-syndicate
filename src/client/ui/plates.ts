@@ -174,7 +174,8 @@ export function showIcon(holder: Frame, name: AnyIcon, color = IVORY, behind = P
 		}
 		if (line !== undefined) {
 			piece.BackgroundTransparency = 1;
-			outline(piece, color, edge).LineJoinMode = Enum.LineJoinMode.Miter;
+			outline(piece, color, edge).LineJoinMode =
+				radii !== undefined ? Enum.LineJoinMode.Round : Enum.LineJoinMode.Miter;
 		}
 		piece.Parent = holder;
 	}

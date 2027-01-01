@@ -32,17 +32,21 @@ interface Way {
 	readonly id: string;
 	readonly title: string;
 	readonly place: Landmark;
+	readonly where: string;
 	readonly pays: string;
 	readonly lines: ReadonlyArray<Line>;
 	readonly request: NightRequest;
 }
 
-function wayTo({ stop, dangers, take }: Offer, index: number): Way {
+function wayTo({ stop, dangers, take }: Offer, index: number, offers: ReadonlyArray<Offer>): Way {
 	const { title, place } = STOPS[stop];
+	// The same place twice: the calmer way in always comes first.
+	const twice = offers.size() > 1 && offers.every((each) => each.stop === stop);
 	return {
 		id: `offer ${index}`,
 		title,
 		place,
+		where: `${PLACES[place].name}${twice ? (index === 0 ? ", the quieter way" : ", the rougher way") : ""}`,
 		pays: goodsText(take),
 		lines:
 			dangers.size() > 0
@@ -58,6 +62,7 @@ function wayToRaid({ rival }: Night): Way {
 		id: "raid",
 		title,
 		place,
+		where: PLACES[place].name,
 		pays: goodsText(haulOf(rival)),
 		lines: [
 			{ icon: "raid", title: "The raid", text: "Tonight's last stop, whatever comes of it" },
@@ -66,6 +71,10 @@ function wayToRaid({ rival }: Night): Way {
 		request: { kind: "raid" },
 	};
 }
+
+/** How tall a card is before its dangers begin, and how tall each of them is, on a large screen. */
+const HEAD = 128;
+const ROW = 48;
 
 interface CardProps extends Placed {
 	readonly way: Way;
@@ -76,12 +85,12 @@ interface CardProps extends Placed {
 /** A place, what it pays and what is wrong with it tonight. */
 function WayCard({ way, picked, onPress, order }: CardProps) {
 	const { compact, heading, small, pad } = useSizes();
-	const { title, place, pays, lines } = way;
+	const { title, place, pays, where, lines } = way;
 	const cell = cellOf(LANDMARKS.indexOf(place), LANDMARK_GRID);
 	const art = compact ? 0 : 96;
 	const edge = compact ? pad - 2 : pad - 4;
 	const sign = compact ? 18 : 26;
-	const row = compact ? 24 : 46;
+	const row = compact ? 24 : ROW;
 	return (
 		<textbutton
 			LayoutOrder={order}
@@ -120,14 +129,13 @@ function WayCard({ way, picked, onPress, order }: CardProps) {
 				<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, compact ? 1 : 3)} />
 				{inOrder([
 					<Text key="Title" text={title} face="heading" size={compact ? 15 : heading - 1} />,
-					<Text key="Where" text={PLACES[place].name} size="small" tone="faded" />,
+					<Text key="Where" text={where} size="small" tone="faded" />,
 					<Amount key="Pays" text={pays} size={compact ? 16 : 23} tone="accent" />,
 				])}
 			</frame>
 			<frame
 				key="Dangers"
-				AnchorPoint={new Vector2(0, 1)}
-				Position={new UDim2(0, edge, 1, compact ? -9 : -12)}
+				Position={UDim2.fromOffset(edge, compact ? 82 : HEAD)}
 				Size={new UDim2(1, -edge * 2, 0, lines.size() * row)}
 				BackgroundTransparency={1}
 			>
@@ -183,7 +191,9 @@ export function Crossroads({ night, onAsk }: CrossroadsProps) {
 	const between = compact ? 6 : gap;
 	const foot = compact ? 62 : 96;
 	const side = compact ? 232 : 380;
-	const cards = compact ? 1 : 0.56;
+	// As tall as the longest list needs, and the city has the rest.
+	const most = ways.reduce((sum, each) => math.max(sum, each.lines.size()), 1);
+	const cards = HEAD + most * ROW + 16;
 	const pins = ways.map((each): Pin => ({ id: each.id, place: each.place, title: each.title }));
 	if (!begun)
 		pins.push({ id: "rival", place: RIVALS[night.rival].place, title: RIVALS[night.rival].title, locked: "Later" });
@@ -198,7 +208,7 @@ export function Crossroads({ night, onAsk }: CrossroadsProps) {
 				<frame
 					key="City"
 					Position={UDim2.fromOffset(side + between, 0)}
-					Size={new UDim2(1, -side - between, 1 - cards, -foot * (1 - cards) - between * 2)}
+					Size={new UDim2(1, -side - between, 1, -foot - cards - between * 2)}
 					BackgroundTransparency={1}
 				>
 					<CityMap
@@ -213,7 +223,7 @@ export function Crossroads({ night, onAsk }: CrossroadsProps) {
 				key="Ways"
 				AnchorPoint={new Vector2(0, 1)}
 				Position={new UDim2(0, side + between, 1, -foot - between)}
-				Size={new UDim2(1, -side - between, cards, -(foot + between) * cards)}
+				Size={new UDim2(1, -side - between, compact ? 1 : 0, compact ? -foot - between : cards)}
 				BackgroundTransparency={1}
 			>
 				{ways.map((each, index) => (

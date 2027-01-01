@@ -214,7 +214,11 @@ export const DRAWN: Record<AnyIcon, ReadonlyArray<Piece>> = {
 		...[box(6, 2, 2.4, 7), box(15.6, 2, 2.4, 7), { at: [6, 7.4, 12, 9], round: [1, 0] } satisfies Piece],
 		...[box(5, 13, 6, 9), box(13, 13, 6, 9), { at: [9.4, 9.4, 5.2, 3.6], cut: true } satisfies Piece],
 	],
-	cutters: [bar(28, 8, 1, 3, 15), bar(-28, 13, 1, 3, 15), ring(3, 14, 7, 2.2), ring(14, 14, 7, 2.2)],
+	cutters: [
+		...[bar(18, 9.4, 2.8, 2.8, 20), bar(-18, 11.8, 2.8, 2.8, 20), bar(18, 11.1, 1.4, 4.6, 6.4)],
+		...[bar(-18, 8.3, 1.4, 4.6, 6.4), disc(10.7, 7.7, 2.6, true)],
+		...[bar(18, 6.2, 16.6, 4.2, 7), bar(-18, 13.6, 16.6, 4.2, 7)],
+	],
 };
 
 /** Fetched before the first page opens, so that nobody sees an empty room. */

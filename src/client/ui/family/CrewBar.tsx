@@ -35,7 +35,7 @@ function Seats() {
 	const crew = going(state);
 	const home = state.recruits.filter((each) => isHealthy(each) && each.assignment !== "field");
 	const size = compact ? 56 : 92;
-	const wide = compact ? 128 : 176;
+	const wide = compact ? 132 : 192;
 	const tap = (each: Recruit, along: boolean) => {
 		if (along) send({ kind: "assign", id: each.id, to: "reserve" });
 		// The car is full: whoever was asked last gives up the seat.

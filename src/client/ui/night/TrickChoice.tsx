@@ -23,7 +23,7 @@ function TrickCard({ trick, night, onTake }: TrickProps) {
 	const { title, text } = TRICKS[trick];
 	const { title: rival, soft } = RIVALS[night.rival];
 	const letters = compact ? heading : heading + 6;
-	const art = compact ? 58 : 150;
+	const art = compact ? 58 : 168;
 	const top = plaqueHeight(letters) + (compact ? 10 : 30);
 	const edge = pad + (compact ? 2 : 12);
 	const tall = compact ? tap + 4 : 76;
@@ -79,18 +79,22 @@ interface TrickChoiceProps {
 }
 
 export function TrickChoice({ night, found, onAsk }: TrickChoiceProps) {
-	const { compact, gap } = useSizes();
+	const { compact, gap, zoom } = useSizes();
 	const between = compact ? 8 : gap * 2;
-	const foot = night.tricks.size() > 0 && !compact ? 120 : 0;
+	const foot = night.tricks.size() > 0 && !compact ? 110 : 0;
+	// No taller than what is in it, and in the middle of what is left.
+	const tall = 520;
 	return (
 		<NightFrame title={found.size() > 1 ? "One of them fits in the boot" : "This turned up"}>
 			{found.map((trick, index) => (
 				<frame
 					key={trick}
-					Position={new UDim2(index / found.size(), index > 0 ? between / 2 : 0, 0, 0)}
+					AnchorPoint={new Vector2(0, 0.5)}
+					Position={new UDim2(index / found.size(), index > 0 ? between / 2 : 0, 0.5, -foot / 2)}
 					Size={new UDim2(1 / found.size(), -between / 2, 1, -foot)}
 					BackgroundTransparency={1}
 				>
+					{!compact && <uisizeconstraint MaxSize={new Vector2(math.huge, tall * zoom)} />}
 					<TrickCard trick={trick} night={night} onTake={() => onAsk({ kind: "trick", trick })} />
 				</frame>
 			))}

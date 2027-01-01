@@ -5,6 +5,7 @@
 
 import { FamilyState } from "shared/family/familyTypes";
 import { JobId, JobVersion, releasedVersions } from "shared/jobs/catalog";
+import { DangerId } from "shared/night/stops";
 import { Rng } from "shared/rng";
 
 /** What a family remembers about the calls from one client. */
@@ -24,6 +25,8 @@ export interface Setup {
 	readonly seed: number;
 	/** Which of its surprises. They take turns, and everybody meets the first one first. */
 	readonly twist?: number;
+	/** What makes it harder, on a night. */
+	readonly dangers?: ReadonlyArray<DangerId>;
 }
 
 /** Every job has this many things that can go wrong. */

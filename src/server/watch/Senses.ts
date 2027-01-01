@@ -10,7 +10,7 @@ import { isUp } from "shared/combat/combatRules";
 import { WALK_SPEED } from "shared/config/balance";
 import { Hint } from "shared/watch/attention";
 import { Conduct, countNear, FACE_REACH, standsOut } from "shared/watch/conduct";
-import { At, Eyes, FRONT, hearing, mightSee, NOISES, seeing } from "shared/watch/senses";
+import { At, Eyes, FRONT, hearing, mightSee, NOISES, RAIN_SIGHT, RAIN_SOUND, seeing } from "shared/watch/senses";
 
 /** Faster than this is running. */
 const RUNNING = WALK_SPEED + 2;
@@ -41,13 +41,19 @@ export interface Seen {
 }
 
 export class Senses {
+	private readonly rains: boolean;
+	private readonly carried: number;
+
 	constructor(
 		private readonly on: WatchTools,
 		private readonly ground: Ground,
 		private readonly guards: ReadonlyArray<Guard>,
 		private readonly tricks: Tricks,
 		private readonly errands: Errands,
-	) {}
+	) {
+		this.rains = ground.scene.dangers.includes("rain");
+		this.carried = this.rains ? RAIN_SOUND : 1;
+	}
 
 	/** The Boss, and recruits who are out on their own. Whoever follows is where the Boss is. */
 	public people(boss: Body | undefined, now: number): Array<Seen> {
@@ -107,7 +113,7 @@ export class Senses {
 		dt: number,
 		now: number,
 	): Array<Hint> {
-		const eyes = guard.eyes(body);
+		const eyes: Eyes = { ...guard.eyes(body), clear: this.rains ? RAIN_SIGHT : undefined };
 		const head = upright(eyes.at, EARS);
 		const hints = new Array<Hint>();
 		for (const seen of people) {
@@ -159,12 +165,13 @@ export class Senses {
 		// Steps belong here when they are made by somebody in the right shoes.
 		if (kind === "steps" && conduct !== undefined) return undefined;
 		if (apart(ears, at) > NOISES[kind].reach) return undefined;
-		const adds = hearing(kind, ears, at, !this.on.combat.clearLine(head, body.root.Position));
+		const adds = hearing(kind, ears, at, !this.on.combat.clearLine(head, body.root.Position), this.carried);
 		return { adds, at, cause: kind === "run" ? "running" : "steps", sure: false };
 	}
 
 	private heardBy(ears: At, { at, kind }: Sound): number {
-		return hearing(kind, ears, at, !this.on.combat.clearLine(upright(ears, EARS), upright(at, 1.5)));
+		const walled = !this.on.combat.clearLine(upright(ears, EARS), upright(at, 1.5));
+		return hearing(kind, ears, at, walled, this.carried);
 	}
 
 	/** Whoever hears it best goes. The nearest may well be on another floor, and hear nothing. */

@@ -37,6 +37,7 @@ import {
 	Side,
 	TOWN_DRESSING,
 } from "shared/world/dressingLayout";
+import { DECOR, isInTheWay } from "shared/sim/sight";
 import { HALL_NAME } from "shared/world/districtLayout";
 import { FACTORY_PLACEMENTS } from "shared/world/factoryLayout";
 import { ModelId } from "shared/world/models";
@@ -153,8 +154,12 @@ const FACES: Record<Side, Enum.NormalId> = {
 	W: Enum.NormalId.Left,
 };
 
+function boundsOf(piece: Piece): Vector3 {
+	return new Vector3(piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0);
+}
+
 function sizeOf(piece: Piece): Vector3 {
-	const [x, y, z] = [piece.x1 - piece.x0, piece.y1 - piece.y0, piece.z1 - piece.z0];
+	const { X: x, Y: y, Z: z } = boundsOf(piece);
 	if (piece.shape === "tubeY") return new Vector3(y, x, z);
 	if (piece.shape === "tubeZ" || piece.shape === "wedgeE" || piece.shape === "wedgeW") return new Vector3(z, y, x);
 	return new Vector3(x, y, z);
@@ -214,7 +219,10 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 	for (const piece of pieces) {
 		if (isReplaced(piece)) continue;
 		const made = modelFor(piece, origin.mul(middleOf(piece)), piece.paint === "car" ? colors.car : colors.accent);
+		// Whatever lies on a wall is part of the wall.
+		const standsFree = piece.skin !== true && isInTheWay(piece.y1, boundsOf(piece));
 		if (made !== undefined) {
+			if (standsFree) made.AddTag(DECOR);
 			const lamp = lampOf(made);
 			if (piece.light !== undefined && lamp !== undefined)
 				addLamp(lamp, piece.light, LAMP_COLORS[piece.paint] ?? FINISHES[piece.paint].color);
@@ -242,6 +250,7 @@ function build(name: string, pieces: ReadonlyArray<Piece>, origin: CFrame, famil
 		if (piece.light !== undefined)
 			addLamp(part, piece.light, LAMP_COLORS[piece.paint] ?? FINISHES[piece.paint].color);
 		if (piece.lettering !== undefined) addLettering(part, piece.lettering);
+		if (standsFree) part.AddTag(DECOR);
 		part.Parent = model;
 	}
 	return model;
@@ -254,10 +263,14 @@ export function drawCar(at: CFrame, color: Color3, id?: ModelId): Model {
 	if (id !== undefined && hasModel(id)) {
 		const size = new Vector3(CAR_SIZE.width, CAR_HEIGHT, CAR_SIZE.length);
 		const made = fromKit(id, size, at.mul(new CFrame(0, CAR_HEIGHT / 2, 0)), color);
-		if (made?.IsA("Model") === true) return made;
+		if (made?.IsA("Model") === true) {
+			made.AddTag(DECOR);
+			return made;
+		}
 	}
 	const car = build("ParkedCar", PARKED_CAR, at, 0);
 	paintCar(car, color);
+	car.AddTag(DECOR);
 	return car;
 }
 

@@ -11,94 +11,170 @@ export interface Swatch {
 export interface Piece<T extends string = string> {
 	readonly id: T;
 	readonly title: string;
+	/** The level at which a member may wear it. Anything else is for everybody. */
+	readonly from?: number;
 }
+/** Soldier, Veteran and Capo. familyRules has the same levels, and a test holds them together. */
+export const SOLDIER = 2;
+export const VETERAN = 4;
+export const CAPO = 7;
 
 export type HairId =
 	| "bald"
-	| "fringe"
-	| "sleek"
+	| "quiff"
+	| "slick"
 	| "side part"
-	| "fade"
-	| "short curls"
-	| "afro"
-	| "middle part"
+	| "swept"
+	| "temples"
+	| "receding"
+	| "crew cut"
+	| "curls"
+	| "rolled"
+	| "pin curls"
 	| "waves"
 	| "bangs"
-	| "ponytail"
-	| "top knot"
-	| "surfer"
-	| "dreads"
-	| "braids"
-	| "updo";
+	| "bob"
+	| "bun";
 export const HAIR: ReadonlyArray<Piece<HairId>> = [
 	{ id: "bald", title: "Shaved" },
-	{ id: "fringe", title: "Short fringe" },
-	{ id: "sleek", title: "Short and sleek" },
+	{ id: "quiff", title: "Quiff" },
+	{ id: "slick", title: "Slicked back" },
 	{ id: "side part", title: "Side part" },
-	{ id: "fade", title: "Curly fade" },
-	{ id: "short curls", title: "Short curls" },
-	{ id: "afro", title: "Afro" },
-	{ id: "middle part", title: "Middle part" },
-	{ id: "waves", title: "Waves" },
+	{ id: "swept", title: "Swept back" },
+	{ id: "temples", title: "Grey temples" },
+	{ id: "receding", title: "Receding" },
+	{ id: "crew cut", title: "Crew cut" },
+	{ id: "curls", title: "Tight curls" },
+	{ id: "rolled", title: "Victory rolls" },
+	{ id: "pin curls", title: "Pin curls" },
+	{ id: "waves", title: "Long waves" },
 	{ id: "bangs", title: "Straight bangs" },
-	{ id: "ponytail", title: "Ponytail" },
-	{ id: "top knot", title: "Top knot" },
-	{ id: "surfer", title: "Long and loose" },
-	{ id: "dreads", title: "Swept dreads" },
-	{ id: "braids", title: "Braids" },
-	{ id: "updo", title: "Bun" },
+	{ id: "bob", title: "Curled under" },
+	{ id: "bun", title: "Bun" },
 ];
 
-export type BeardId = "none" | "stubble" | "mustache" | "goatee" | "beard";
+export type BeardId = "none" | "stubble" | "pencil" | "mustache" | "beard";
 export const BEARDS: ReadonlyArray<Piece<BeardId>> = [
 	{ id: "none", title: "Clean shaven" },
 	{ id: "stubble", title: "Stubble" },
-	{ id: "mustache", title: "Mustache" },
-	{ id: "goatee", title: "Goatee" },
-	{ id: "beard", title: "Full beard" },
+	{ id: "pencil", title: "Pencil mustache" },
+	{ id: "mustache", title: "Full mustache" },
+	{ id: "beard", title: "Short beard" },
 ];
 
-export type JacketId = "none" | "work" | "suit" | "denim" | "bowling" | "waistcoat";
+/** What they wear over everything else. A coat brings its own shirt. */
+export type JacketId =
+	| "none"
+	| "polo"
+	| "bowling"
+	| "vest"
+	| "cardigan"
+	| "waistcoat"
+	| "leather"
+	| "work"
+	| "suit"
+	| "belted"
+	| "trench"
+	| "double"
+	| "three piece"
+	| "overcoat"
+	| "draped";
 export const JACKETS: ReadonlyArray<Piece<JacketId>> = [
-	{ id: "none", title: "Rolled sleeves" },
-	{ id: "work", title: "Work jacket" },
-	{ id: "suit", title: "Suit jacket" },
-	{ id: "denim", title: "Denim jacket" },
+	{ id: "none", title: "Shirt and suspenders" },
+	{ id: "polo", title: "Knit polo" },
 	{ id: "bowling", title: "Bowling shirt" },
+	{ id: "vest", title: "Knitted vest" },
+	{ id: "cardigan", title: "Cardigan" },
 	{ id: "waistcoat", title: "Waistcoat" },
+	{ id: "leather", title: "Leather jacket" },
+	{ id: "work", title: "Dock jacket" },
+	{ id: "suit", title: "Suit" },
+	{ id: "belted", title: "Belted jacket" },
+	{ id: "trench", title: "Trench coat" },
+	{ id: "double", title: "Double-breasted suit", from: SOLDIER },
+	{ id: "three piece", title: "Three-piece suit", from: VETERAN },
+	{ id: "overcoat", title: "Overcoat", from: VETERAN },
+	{ id: "draped", title: "Coat over the shoulders", from: CAPO },
 ];
 
-export type ShoeId = "loafers" | "trainers" | "boots";
+/** What is woven into a jacket, and into trousers of the same color. */
+export type PatternId = "plain" | "pin" | "chalk" | "check" | "herring";
+export const PATTERNS: ReadonlyArray<Piece<PatternId>> = [
+	{ id: "plain", title: "Plain" },
+	{ id: "pin", title: "Pinstripe" },
+	{ id: "chalk", title: "Chalk stripe" },
+	{ id: "check", title: "Check" },
+	{ id: "herring", title: "Herringbone" },
+];
+
+export type LegsId = "trousers" | "turn-ups" | "wide" | "skirt" | "pleated";
+export const LEGS: ReadonlyArray<Piece<LegsId>> = [
+	{ id: "trousers", title: "Pressed trousers" },
+	{ id: "turn-ups", title: "Turn-ups" },
+	{ id: "wide", title: "Wide trousers" },
+	{ id: "skirt", title: "Straight skirt" },
+	{ id: "pleated", title: "Pleated skirt" },
+];
+
+export type ShoeId = "oxfords" | "two-tone" | "loafers" | "boots" | "heels";
 export const SHOES: ReadonlyArray<Piece<ShoeId>> = [
+	{ id: "oxfords", title: "Oxfords" },
+	{ id: "two-tone", title: "Two-tone shoes" },
 	{ id: "loafers", title: "Loafers" },
-	{ id: "trainers", title: "Trainers" },
 	{ id: "boots", title: "Work boots" },
+	{ id: "heels", title: "Low heels" },
 ];
 
-export type HatId = "none" | "fedora" | "cap" | "beanie" | "flat cap";
+export type HatId = "none" | "fedora" | "flat cap" | "cap" | "beanie" | "headscarf" | "pillbox" | "homburg";
 export const HATS: ReadonlyArray<Piece<HatId>> = [
 	{ id: "none", title: "No hat" },
 	{ id: "fedora", title: "Fedora" },
-	{ id: "flat cap", title: "Flat cap" },
-	{ id: "cap", title: "Baseball cap" },
-	{ id: "beanie", title: "Beanie" },
+	{ id: "flat cap", title: "Newsboy cap" },
+	{ id: "cap", title: "Peaked cap" },
+	{ id: "beanie", title: "Docker's knit cap" },
+	{ id: "headscarf", title: "Headscarf" },
+	{ id: "pillbox", title: "Pillbox hat" },
+	{ id: "homburg", title: "Homburg", from: CAPO },
 ];
 
-export type GlassesId = "none" | "round" | "square" | "shades";
+export type GlassesId = "none" | "round" | "square" | "cat eye" | "shades";
 export const GLASSES: ReadonlyArray<Piece<GlassesId>> = [
 	{ id: "none", title: "None" },
 	{ id: "round", title: "Round" },
-	{ id: "square", title: "Square" },
-	{ id: "shades", title: "Shades" },
+	{ id: "square", title: "Horn-rimmed" },
+	{ id: "cat eye", title: "Cat-eye" },
+	{ id: "shades", title: "Tinted" },
 ];
 
-export type NeckId = "none" | "tie" | "bow tie" | "scarf" | "chain";
+export type NeckId = "none" | "tie" | "bow tie" | "scarf" | "neckerchief";
 export const NECKWEAR: ReadonlyArray<Piece<NeckId>> = [
 	{ id: "none", title: "Open collar" },
 	{ id: "tie", title: "Tie" },
 	{ id: "bow tie", title: "Bow tie" },
 	{ id: "scarf", title: "Scarf" },
-	{ id: "chain", title: "Chain" },
+	{ id: "neckerchief", title: "Neckerchief" },
+];
+
+export type LapelId = "none" | "square" | "flower" | "pin";
+export const LAPEL: ReadonlyArray<Piece<LapelId>> = [
+	{ id: "none", title: "Nothing" },
+	{ id: "square", title: "Pocket square" },
+	{ id: "flower", title: "Flower" },
+	{ id: "pin", title: "Family pin", from: SOLDIER },
+];
+
+export type HandsId = "none" | "gloves" | "ring";
+export const HANDS: ReadonlyArray<Piece<HandsId>> = [
+	{ id: "none", title: "Nothing" },
+	{ id: "gloves", title: "Gloves" },
+	{ id: "ring", title: "Signet ring", from: CAPO },
+];
+
+export type EarsId = "none" | "pearls" | "gold";
+export const EARS: ReadonlyArray<Piece<EarsId>> = [
+	{ id: "none", title: "Nothing" },
+	{ id: "pearls", title: "Pearl earrings" },
+	{ id: "gold", title: "Gold earrings" },
 ];
 
 export type WristId = "none" | "watch" | "bracelet";
@@ -106,6 +182,24 @@ export const WRIST: ReadonlyArray<Piece<WristId>> = [
 	{ id: "none", title: "Nothing" },
 	{ id: "watch", title: "Watch" },
 	{ id: "bracelet", title: "Bracelet" },
+];
+
+/** A face belongs to the person and never changes. What it can express is in shared/face. */
+export interface FaceKind {
+	readonly id: string;
+	/** How old somebody with this face looks. */
+	readonly ages: readonly [number, number];
+	/** Which shape of head goes with it. */
+	readonly head: "broad" | "long" | "soft";
+	/** Drawn with the first names, so that a face and a name sound like the same person. */
+	readonly goes: "he" | "she";
+}
+export const FACES: ReadonlyArray<FaceKind> = [
+	{ id: "young", ages: [18, 34], head: "broad", goes: "he" },
+	{ id: "rival", ages: [26, 48], head: "broad", goes: "he" },
+	{ id: "boss", ages: [36, 58], head: "long", goes: "he" },
+	{ id: "capo", ages: [50, 80], head: "broad", goes: "he" },
+	{ id: "iris", ages: [22, 52], head: "soft", goes: "she" },
 ];
 
 export const HAIR_COLORS: ReadonlyArray<Swatch> = [
@@ -131,21 +225,22 @@ export const COMPLEXION_COLORS: ReadonlyArray<Rgb> = [
 	[242, 208, 182],
 ];
 
+/** Wool, cotton and leather as they were dyed around 1950: deep and a little dusty, nothing that shouts. */
 export const CLOTH: ReadonlyArray<Swatch> = [
-	{ id: "coal", title: "Coal", color: [40, 38, 42] },
-	{ id: "slate", title: "Slate", color: [84, 92, 106] },
-	{ id: "ash", title: "Ash", color: [146, 146, 148] },
-	{ id: "ivory", title: "Ivory", color: [236, 226, 204] },
-	{ id: "sand", title: "Sand", color: [196, 170, 128] },
-	{ id: "camel", title: "Camel", color: [166, 118, 64] },
-	{ id: "umber", title: "Umber", color: [96, 64, 44] },
-	{ id: "rust", title: "Rust", color: [158, 78, 44] },
-	{ id: "crimson", title: "Crimson", color: [146, 40, 48] },
-	{ id: "plum", title: "Plum", color: [96, 58, 100] },
-	{ id: "navy", title: "Navy", color: [42, 56, 98] },
-	{ id: "denim", title: "Denim blue", color: [82, 112, 152] },
-	{ id: "teal", title: "Teal", color: [44, 112, 112] },
-	{ id: "forest", title: "Forest", color: [50, 84, 62] },
-	{ id: "mustard", title: "Mustard", color: [204, 152, 48] },
-	{ id: "rose", title: "Rose", color: [204, 128, 136] },
+	{ id: "coal", title: "Coal", color: [36, 34, 37] },
+	{ id: "slate", title: "Slate", color: [70, 74, 82] },
+	{ id: "ash", title: "Ash", color: [124, 116, 106] },
+	{ id: "ivory", title: "Ivory", color: [222, 208, 184] },
+	{ id: "sand", title: "Sand", color: [166, 146, 118] },
+	{ id: "camel", title: "Camel", color: [146, 108, 72] },
+	{ id: "umber", title: "Umber", color: [76, 54, 44] },
+	{ id: "rust", title: "Rust", color: [120, 70, 48] },
+	{ id: "crimson", title: "Crimson", color: [98, 40, 38] },
+	{ id: "plum", title: "Plum", color: [70, 42, 58] },
+	{ id: "navy", title: "Navy", color: [34, 36, 52] },
+	{ id: "denim", title: "Work blue", color: [70, 84, 104] },
+	{ id: "teal", title: "Teal", color: [44, 76, 76] },
+	{ id: "forest", title: "Forest", color: [44, 54, 42] },
+	{ id: "mustard", title: "Mustard", color: [156, 118, 58] },
+	{ id: "rose", title: "Rose", color: [150, 104, 100] },
 ];

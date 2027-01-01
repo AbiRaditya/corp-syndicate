@@ -36,7 +36,7 @@ export class MarkController {
 		label.BackgroundColor3 = INK;
 		label.BorderSizePixel = 0;
 		label.FontFace = HEADING;
-		label.Text = "CRATE TAKEN HERE";
+		label.Text = "Crate taken here";
 		label.TextColor3 = BRASS;
 		label.TextSize = 19;
 		label.Parent = gui;

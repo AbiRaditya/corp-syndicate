@@ -4,6 +4,7 @@
  * in the game may depend on whether anybody saw it.
  */
 
+import { ExpressionId } from "shared/face/expressions";
 import { GestureId } from "shared/family/home/gestures";
 
 /** Studs to the right, up and ahead of whoever or whatever it is measured from. Somebody faces a camera that is ahead of them. */
@@ -43,10 +44,12 @@ interface Timed {
 }
 
 /** Somebody speaks. `{word}` stands for one of the words that are handed in. */
-export interface LineCue extends Timed {
+export interface LineCue<Role extends string = string> extends Timed {
 	readonly kind: "line";
-	/** Nobody, for what is only written. */
+	/** The name over the words. Nobody, for what is only written. */
 	readonly who?: string;
+	/** Whose mouth moves. Everybody else in it looks at them, unless a cue says otherwise. */
+	readonly by?: Role;
 	readonly text: string;
 	/** As long as it takes to read when it is missing. */
 	readonly seconds?: number;
@@ -75,6 +78,18 @@ export interface GestureCue<Role extends string = string> extends Timed {
 	readonly seconds?: number;
 }
 
+/** What somebody's face does. Only what it names changes, so a look and a mood can come one after the other. */
+export interface FaceCue<Role extends string = string, Subject extends string = string> extends Timed {
+	readonly kind: "face";
+	readonly who: Role;
+	/** One of src/shared/face/expressions.ts. Without one they look the way their body feels. */
+	readonly feels?: ExpressionId;
+	/** The role or place they have their eyes on. */
+	readonly looks?: Subject;
+	/** Until their next one when it is missing. */
+	readonly seconds?: number;
+}
+
 export interface SoundCue extends Timed {
 	readonly kind: "sound";
 	/** "rbxassetid://" and a number, or empty for one that is still to be found. */
@@ -88,7 +103,14 @@ export interface EventCue extends Timed {
 	readonly name: string;
 }
 
-export type Cue<Role extends string = string> = LineCue | TitleCue | FadeCue | GestureCue<Role> | SoundCue | EventCue;
+export type Cue<Role extends string = string, Subject extends string = string> =
+	| LineCue<Role>
+	| TitleCue
+	| FadeCue
+	| GestureCue<Role>
+	| FaceCue<Role, Subject>
+	| SoundCue
+	| EventCue;
 
 export interface Cinematic<Role extends string = string, Place extends string = string, Word extends string = string> {
 	/** Who is in it. Whoever plays it says which bodies, or cars, they are. */
@@ -99,7 +121,7 @@ export interface Cinematic<Role extends string = string, Place extends string = 
 	readonly words: ReadonlyArray<Word>;
 	readonly shots: ReadonlyArray<Shot<Role | Place>>;
 	/** In the order they start. */
-	readonly cues: ReadonlyArray<Cue<Role>>;
+	readonly cues: ReadonlyArray<Cue<Role, Role | Place>>;
 }
 
 /** Only there so that a role or a place that is not in the lists is caught while typing. */

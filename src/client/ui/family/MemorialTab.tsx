@@ -1,16 +1,15 @@
 /** The graveyard and the alumni. It is kept quiet: no counts, no color, nothing to buy. */
 
-import { capitals } from "client/ui/letters";
 import React, { useState } from "@rbxts/react";
 import { TabId, useDesk } from "client/ui/family/desk";
 import { familyViews } from "client/ui/family/familyViews";
 import { newestFirst } from "client/ui/family/HistorySections";
-import { Beside, Button, Card, Columns, Heading, Kicker, Note, Placed, Quote, Round, Text } from "client/ui/family/kit";
+import { Beside, Button, Card, Columns, Heading, Kicker, Note, Placed, Quote, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
-import { BODY, FADED, FIGURES, HEADING, INK, STONE, useSizes } from "client/ui/family/theme";
+import { BODY, FADED, HEADING, INK, STONE, TYPED, useSizes } from "client/ui/family/theme";
 import { localDate, useNow } from "client/ui/family/time";
 import { money } from "client/world";
 import { SPECIALTIES } from "shared/family/crewTraits";
@@ -26,7 +25,7 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 	return (
 		<frame LayoutOrder={order} Size={new UDim2(1, 0, 0, compact ? 88 : 124)} BackgroundTransparency={1}>
 			<frame key="Top" Size={UDim2.fromScale(1, 1)} BackgroundColor3={STONE} BorderSizePixel={0}>
-				<Round radius={compact ? 30 : 44} />
+				<uicorner CornerRadius={new UDim(0, compact ? 30 : 44)} />
 			</frame>
 			<frame
 				key="Foot"
@@ -42,7 +41,7 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 				Size={new UDim2(1, -16, 0.44, 0)}
 				BackgroundTransparency={1}
 				FontFace={HEADING}
-				Text={capitals(grave.name)}
+				Text={grave.name}
 				TextColor3={ENGRAVED}
 				TextSize={body + 1}
 				TextWrapped={true}
@@ -53,7 +52,7 @@ function Headstone({ grave, order }: { readonly grave: Memorial } & Placed) {
 				Position={new UDim2(0, 4, 0.68, 0)}
 				Size={new UDim2(1, -8, 0, figure + 2)}
 				BackgroundTransparency={1}
-				FontFace={FIGURES}
+				FontFace={TYPED}
 				Text={localDate(grave.leftAt)}
 				TextColor3={ENGRAVED}
 				TextSize={figure}
@@ -159,7 +158,7 @@ export function MemorialTab() {
 							ClearTextOnFocus={false}
 							Change={{ Text: (box) => setSearch(box.Text) }}
 						>
-							<Round />
+							<uicorner CornerRadius={new UDim(0, 4)} />
 						</textbox>
 					)}
 					{listed.map((grave) => (

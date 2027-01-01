@@ -107,7 +107,7 @@ function Timeline({ log, order }: { readonly log: ReadonlyArray<LogLine> } & Pla
 				<Beside
 					key={`Moment${index}`}
 					sideWidth={44}
-					side={<Text size="figure" face="figure" tone="accent" text={clockText(line.at)} />}
+					side={<Text size="figure" face="typed" tone="accent" text={clockText(line.at)} />}
 				>
 					<Text size="small" text={line.text} />
 				</Beside>

@@ -1,10 +1,8 @@
 /** The five areas on a paper map, pinned to the wall. The same choices as the list. */
 
-import { capitals } from "client/ui/letters";
 import React from "@rbxts/react";
-import { Round } from "client/ui/family/kit";
-import { Box } from "client/ui/family/Room";
-import { BRASS, CREAM, HEADING, INK, MINT, PAPER, useSizes } from "client/ui/family/theme";
+import { Box } from "client/ui/family/kit";
+import { CREAM, HEADING, INK, PAPER, RED, useSizes } from "client/ui/family/theme";
 import { Area } from "shared/family/familyTypes";
 import { Street } from "shared/family/leads";
 
@@ -58,30 +56,24 @@ function Sign({ street, picked, onPress }: SignProps) {
 			Position={UDim2.fromScale(x, y)}
 			Size={UDim2.fromOffset(0, tap)}
 			AutomaticSize={Enum.AutomaticSize.X}
-			BackgroundColor3={picked ? BRASS : INK}
+			BackgroundColor3={picked ? RED : owned ? INK : CREAM}
 			BackgroundTransparency={locked && !picked ? 0.35 : 0}
 			BorderSizePixel={0}
 			FontFace={HEADING}
-			Text={`${owned ? "• " : ""}${capitals(street.title)}`}
-			TextColor3={picked ? INK : owned ? MINT : locked ? PAPER.line : CREAM}
-			TextSize={body + 3}
+			Text={street.title}
+			TextColor3={picked || owned ? CREAM : PAPER.text}
+			TextSize={body + 2}
 			ZIndex={5}
 			Event={{ Activated: onPress }}
 		>
-			<Round radius={3} />
-			<uipadding PaddingLeft={new UDim(0, 12)} PaddingRight={new UDim(0, 12)} />
-			<uistroke
-				Color={picked ? INK : BRASS}
-				Thickness={street.phase === "prepare" ? 2 : 1}
-				ApplyStrokeMode={Enum.ApplyStrokeMode.Border}
-			/>
+			<uipadding PaddingLeft={new UDim(0, 12)} PaddingRight={new UDim(0, 12)} PaddingTop={new UDim(0, 4)} />
 		</textbutton>
 	);
 }
 
 const Ground = React.memo(() => (
 	<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={LAND} BorderSizePixel={0}>
-		<Round radius={3} />
+		<uicorner CornerRadius={new UDim(0, 3)} />
 		<uigradient Rotation={50} Color={new ColorSequence(new Color3(1, 1, 1), Color3.fromRGB(214, 206, 196))} />
 		{ROADS.map(([x, y, width, height], index) => (
 			<Box key={`Road${index}`} x={x} y={y} width={width} height={height} color={ROAD} />

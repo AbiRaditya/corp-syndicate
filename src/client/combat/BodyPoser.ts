@@ -23,7 +23,10 @@ import {
 import { Cueing } from "client/combat/Cueing";
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
-import { isGun, MeleeId, Strike } from "shared/combat/weapons";
+import { GunId, isGun, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
+import { FacePlayer } from "client/face/FacePlayer";
+import { ExpressionId } from "shared/face/expressions";
+import { feelingInFight, feelingOf } from "shared/face/feelings";
 import { EasePose, LEG_JOINTS, LegJoint } from "shared/family/home/beats";
 import { beatAt, hopAt, readGesture } from "shared/family/home/gestures";
 import { Manner, readManner } from "shared/family/home/signature";
@@ -61,6 +64,14 @@ const SLOW_SECONDS = 0.45;
 const STIFFNESS = 210;
 const DAMPING = 17;
 const MOST_BEND = 58;
+/** How long a blow shows on somebody's face. */
+const HURTS = 0.7;
+/** And how long somebody is pleased with themselves. */
+const GLOATS = 1.8;
+/** Far enough away to be straight ahead, in studs. */
+const AHEAD = 20;
+/** How hard each gun jumps in the hand. */
+const KICK: Record<GunId, number> = { revolver: 1.3, pistol: 1, sawnoff: 2, shotgun: 1.7 };
 
 interface Bone {
 	readonly joint: AnimationConstraint;
@@ -114,6 +125,9 @@ interface Doll {
 	lean: number;
 	/** Everything about them stands still until then, for the weight of a hit. */
 	frozenUntil: number;
+	/** Until when something hurts, and until when they enjoy having put somebody down. */
+	hurtUntil: number;
+	gloatsUntil: number;
 	/** The last strike that was drawn before the server confirmed it. */
 	ownStrikeAt: number;
 }
@@ -135,7 +149,7 @@ export class BodyPoser {
 	/** What a cinematic has somebody do, by their body. It comes before their own mood. */
 	public readonly staged = new Map<Instance, string>();
 
-	constructor() {
+	constructor(private readonly faces: FacePlayer) {
 		// Anywhere else, Roblox's own animation is laid over this again.
 		RunService.BindToSimulation((dt: number) => this.step(dt), Enum.StepFrequency.Hz60);
 	}
@@ -188,6 +202,8 @@ export class BodyPoser {
 			guarding: false,
 			chargeSince: undefined,
 			aimUntil: 0,
+			hurtUntil: 0,
+			gloatsUntil: 0,
 			stepUntil: 0,
 			lean: 0,
 			frozenUntil: 0,
@@ -207,6 +223,17 @@ export class BodyPoser {
 		doll.ownStrikeAt = now;
 		doll.chargeSince = undefined;
 		doll.playing = { swing: swingOf(weapon, strike, step), strike, startedAt: now, landsAt: now + seconds };
+	}
+
+	/** Your own shot, the moment you press. */
+	public shotNow(id: string, gun: GunId): void {
+		const doll = this.dolls.get(id);
+		if (doll !== undefined) this.fired(doll, gun);
+	}
+
+	private fired(doll: Doll, gun: GunId): void {
+		doll.aimUntil = math.max(doll.aimUntil, os.clock() + 0.6);
+		this.kick(doll, KICK[gun]);
 	}
 
 	/** Drawing back for a heavy strike, for as long as the button is held. */
@@ -238,8 +265,8 @@ export class BodyPoser {
 			};
 		} else if (event.kind === "aim") doll.aimUntil = now + event.seconds + 0.35;
 		else if (event.kind === "shot") {
-			doll.aimUntil = math.max(doll.aimUntil, now + 0.6);
-			this.kick(doll, event.gun === "shotgun" ? 1.7 : 1);
+			// The player's own gun has jumped already.
+			if (!(doll.view.mine && doll.view.slot === 0)) this.fired(doll, event.gun);
 		} else if (event.kind === "step") {
 			const side = doll.root.CFrame.VectorToObjectSpace(event.way);
 			doll.stepUntil = now + 0.22;
@@ -284,8 +311,10 @@ export class BodyPoser {
 			this.jolt(attacker, "RightShoulder", new Vector3(500, 0, 700));
 			this.jolt(attacker, "Waist", new Vector3(-300, -200, 0));
 		}
+		if (event.down && attacker !== undefined) attacker.gloatsUntil = now + GLOATS;
 		if (target === undefined) return;
 		target.frozenUntil = now + pause;
+		if (contact === "hit" || contact === "broken") target.hurtUntil = now + (heavy ? HURTS * 1.6 : HURTS);
 		// Whatever they had begun, nothing comes of it.
 		if (event.stops === true || event.reels === true) target.playing = undefined;
 		// Joints that give way are moved by the server, and look the same to everyone.
@@ -341,7 +370,7 @@ export class BodyPoser {
 				return { pose: belt ? RELOADING_BELT : RELOADING, speed: EASY * 1.3 };
 			}
 			const up = now < doll.aimUntil || (this.aiming && view.mine && view.slot === 0);
-			if (view.weapon === "pistol") return { pose: up ? PISTOL_UP : PISTOL_LOW, speed: up ? SNAP : EASY };
+			if (!isShotgun(view.weapon)) return { pose: up ? PISTOL_UP : PISTOL_LOW, speed: up ? SNAP : EASY };
 			return { pose: up ? SHOTGUN_UP : SHOTGUN_LOW, speed: up ? SNAP : EASY };
 		}
 		// At ease on the move, ready when somebody could swing at them.
@@ -366,11 +395,12 @@ export class BodyPoser {
 			pose = speed > MOVING ? this.striding(manner.walk, now) : manner.rest;
 		// One hand around the cue, in front of them, walking or not.
 		if (beat === undefined && this.cues.holdsCue(doll.model)) pose = { ...pose, ...WITH_CUE };
-		if (speed > MOVING || !typeIs(view.eyes, "Vector3")) {
+		const eyes = this.eyesOf(doll);
+		if (speed > MOVING || eyes === undefined) {
 			return pose !== undefined ? { pose, low: beat?.low, side: beat?.side, speed: EASY } : undefined;
 		}
 		// Whatever their hands are doing, their face is turned to whoever they are with.
-		const { X, Z } = root.CFrame.PointToObjectSpace(view.eyes);
+		const { X, Z } = root.CFrame.PointToObjectSpace(eyes);
 		const [nod, , tilt] = pose?.Neck ?? [0, 0, 0];
 		const [, bodyTurn] = pose?.Waist ?? [0, 0, 0];
 		const turn = math.clamp(math.deg(math.atan2(-X, -Z)) - bodyTurn, -MOST_TURN, MOST_TURN);
@@ -378,6 +408,13 @@ export class BodyPoser {
 		const own = math.abs(pose?.Neck?.[1] ?? 0) > 8 ? pose!.Neck! : ([nod, turn, tilt] as const);
 		const { low, side } = beat ?? {};
 		return { pose: { ...pose, Neck: own }, low, side, speed: beat !== undefined ? EASY : LAZY };
+	}
+
+	/** What their head is turned to. In a cinematic that is straight ahead, unless it says otherwise. */
+	private eyesOf({ model, root, view }: Doll): Vector3 | undefined {
+		const asked = this.faces.staged.get(model);
+		if (asked !== undefined) return asked.looksAt ?? root.CFrame.mul(new Vector3(0, 0, -AHEAD));
+		return typeIs(view.eyes, "Vector3") ? view.eyes : undefined;
 	}
 
 	/** The shoulders of a walk. The feet are Roblox's. */
@@ -388,10 +425,40 @@ export class BodyPoser {
 		return { ...pose, Waist: [x, y + swing * roll, swing * roll * 0.5] };
 	}
 
+	/** A gesture that is over no longer shows on their face either. */
+	private feelingAtEase({ gesture, gestureSince }: Doll, now: number): ExpressionId | undefined {
+		const id = readGesture(gesture);
+		return id !== undefined && beatAt(id, now - gestureSince) !== undefined ? feelingOf(id) : undefined;
+	}
+
+	/** What somebody is doing, for their face to go along with. */
+	private look(doll: Doll, now: number): void {
+		const { model, playing, view } = doll;
+		const { feels, eyes } = this.faces;
+		const fights = view.encounter !== 0 && (view.drawn || now < doll.aimUntil || playing !== undefined);
+		const charges = doll.chargeSince !== undefined && now - doll.chargeSince > 0.1;
+		const feeling =
+			feelingInFight({
+				fights,
+				down: view.down && !view.carried,
+				hurt: view.carried || view.sittingOut || now < doll.hurtUntil,
+				strikes: charges ? "heavy" : playing?.strike,
+				guards: view.phase === "guard" || doll.guarding,
+				open: view.phase === "broken" || view.phase === "open",
+				aims: now < doll.aimUntil || (this.aiming && view.mine && view.slot === 0),
+				gloats: now < doll.gloatsUntil,
+			}) ?? this.feelingAtEase(doll, now);
+		if (feeling === undefined) feels.delete(model);
+		else feels.set(model, feeling);
+		if (typeIs(view.eyes, "Vector3")) eyes.set(model, view.eyes);
+		else eyes.delete(model);
+	}
+
 	private step(dt: number): void {
 		const now = os.clock();
 		const eye = Workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero;
 		for (const [, doll] of this.dolls) {
+			this.look(doll, now);
 			if (doll.humanoid.PlatformStand || doll.root.Parent === undefined) continue;
 			if (doll.root.Position.sub(eye).Magnitude > FARTHEST || doll.animator?.EvaluationThrottled === true)
 				continue;

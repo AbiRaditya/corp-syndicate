@@ -27,6 +27,7 @@ import { endRivalry, startRivalry } from "shared/family/community/ties";
 import { CommandRequest, isCommand } from "shared/crew/commands";
 import { StripService } from "server/services/StripService";
 import { BOSS_GROUP, putInGroup, setupCollisionGroups } from "server/world/CrewModels";
+import { giveStandardBody } from "server/world/BossBody";
 import { buildWorld } from "server/world/WorldBuilder";
 import { planProblem } from "shared/defense/layout";
 import { parsePlan } from "shared/defense/plan";
@@ -98,6 +99,8 @@ function onCharacter(family: Family, character: Model): void {
 	// Wait a frame: Roblox places the character itself right after this event.
 	task.wait();
 	if (family.gone) return;
+	giveStandardBody(character);
+	if (family.gone || character.Parent === undefined) return;
 	const known = fighters.get(id);
 	const setup = {
 		id,
@@ -111,6 +114,7 @@ function onCharacter(family: Family, character: Model): void {
 	};
 	const body = fighters.add(setup, character);
 	if (body === undefined) return;
+	strip.dressBoss(family);
 	putInGroup(character, BOSS_GROUP);
 	if (known !== undefined) {
 		// A respawn during a raid or a job goes back to that side's start.
@@ -277,9 +281,9 @@ handle(RemoteName.Strike, (_, boss, strike, aim) => {
 		combat.strikeAt(boss.setup.id, strike, point);
 	}
 });
-handle(RemoteName.Shoot, (_, boss, aim) => {
+handle(RemoteName.Shoot, (_, boss, aim, at) => {
 	const point = readPoint(aim);
-	if (point !== undefined) combat.shoot(boss.setup.id, point);
+	if (point !== undefined) combat.shoot(boss.setup.id, point, 0, typeIs(at, "string") ? at : undefined);
 });
 handle(RemoteName.Draw, (_, boss) => combat.draw(boss.setup.id));
 handle(RemoteName.Reload, (_, boss) => combat.reload(boss.setup.id));

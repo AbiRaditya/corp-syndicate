@@ -1,10 +1,9 @@
 /** Naming the family and choosing its two colors. */
 
-import { capitals } from "client/ui/letters";
 import React, { useState } from "@rbxts/react";
 import { Choice } from "client/ui/family/Choice";
 import { TabId, useDesk } from "client/ui/family/desk";
-import { Button, Card, Columns, Kicker, Note, Outline, Placed, Round } from "client/ui/family/kit";
+import { Button, Card, Columns, Kicker, Note, Placed, Shadow } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { Side, Split } from "client/ui/family/Split";
 import { stripViews } from "client/ui/family/StripTab";
@@ -30,8 +29,8 @@ function Signboard({ house, order }: { readonly house: House } & Placed) {
 			BackgroundColor3={accent.Lerp(INK, 0.74)}
 			BorderSizePixel={0}
 		>
-			<Round radius={3} />
-			<Outline color={BRASS} thickness={2} />
+			<Shadow />
+			<uistroke Color={BRASS} Thickness={2} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
 			<frame key="Main" Size={new UDim2(1, 0, 0, 7)} BackgroundColor3={main} BorderSizePixel={0} />
 			<frame
 				key="Accent"
@@ -46,7 +45,7 @@ function Signboard({ house, order }: { readonly house: House } & Placed) {
 				Size={new UDim2(1, -24, 1, -22)}
 				BackgroundTransparency={1}
 				FontFace={HEADING}
-				Text={capitals(house.name)}
+				Text={house.name}
 				TextColor3={main}
 				TextScaled={true}
 			/>
@@ -78,8 +77,9 @@ function Colors({ title, picked, onPick, order }: ColorsProps) {
 						TextSize={small + 2}
 						Event={{ Activated: () => onPick(id) }}
 					>
-						<Round radius={4} />
-						{id === picked && <Outline color={BRASS} thickness={4} />}
+						{id === picked && (
+							<uistroke Color={CREAM} Thickness={3} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
+						)}
 					</textbutton>
 				))}
 			</Columns>

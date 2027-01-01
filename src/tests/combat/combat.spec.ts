@@ -17,12 +17,32 @@ import {
 	tryReload,
 	tryShoot,
 } from "shared/combat/combatRules";
-import { GUNS, MELEE, MeleeId, nextMelee, pelletDamageAt, strikeDamage, WeaponId } from "shared/combat/weapons";
+import {
+	GUNS,
+	isBareHanded,
+	isGun,
+	MELEE,
+	MeleeId,
+	nextMelee,
+	pelletDamageAt,
+	pelletPaths,
+	strikeDamage,
+	WeaponId,
+} from "shared/combat/weapons";
 import { attackAllowed, crosses, isCombatSpot } from "shared/combat/zones";
 import { ATTACK_START, HOME, LOOKOUT_POST, STANDBY, VAN_DROP, WAREHOUSE_POST } from "shared/world/districtLayout";
 
-const ALL: ReadonlyArray<WeaponId> = ["fists", "bat", "crowbar", "pistol", "shotgun"];
-const { pistol, shotgun } = GUNS;
+const ALL: ReadonlyArray<WeaponId> = [
+	"fists",
+	"knuckles",
+	"bat",
+	"crowbar",
+	"revolver",
+	"pistol",
+	"sawnoff",
+	"shotgun",
+];
+const { revolver, pistol, sawnoff, shotgun } = GUNS;
 let boss: Fighter;
 let rival: Fighter;
 
@@ -32,6 +52,7 @@ describe("Weapons match the GDD", () => {
 		expect(row("fists")).toEqual([15, 28, 4, 0.35]);
 		expect(row("bat")).toEqual([20, 35, 7, 0.55]);
 		expect(row("crowbar")).toEqual([25, 42, 5, 0.75]);
+		expect(row("knuckles")).toEqual([18, 34, 4, 0.38]);
 	});
 
 	it("rounds strength once, before armor", () => {
@@ -40,9 +61,27 @@ describe("Weapons match the GDD", () => {
 
 	it("follows the range table for guns", () => {
 		expect([45, 46, 75, 76].map((range) => pelletDamageAt(pistol, range))).toEqual([55, 35, 35, 0]);
-		expect([12, 13, 25, 26].map((range) => pelletDamageAt(shotgun, range))).toEqual([18, 8, 8, 0]);
+		expect([12, 13, 25, 26].map((range) => pelletDamageAt(shotgun, range))).toEqual([20, 8, 8, 0]);
 		expect([pistol.magazine, pistol.carried, pistol.interval, pistol.reload]).toEqual([6, 12, 0.45, 1.5]);
+		expect([30, 31, 55, 56].map((range) => pelletDamageAt(revolver, range))).toEqual([60, 30, 30, 0]);
+		expect([7, 8, 14, 15].map((range) => pelletDamageAt(sawnoff, range))).toEqual([22, 6, 6, 0]);
+		expect([revolver.magazine, revolver.reload, sawnoff.magazine, sawnoff.reload]).toEqual([6, 3, 2, 2]);
 		expect([shotgun.magazine, shotgun.carried, shotgun.interval, shotgun.reload]).toEqual([2, 4, 0.9, 2]);
+	});
+
+	it("fells anyone without a vest with a whole shell up close, and nobody in one", () => {
+		for (const gun of [shotgun, sawnoff]) {
+			const shell = pelletPaths(gun).size() * pelletDamageAt(gun, 5);
+			expect(applyDamage(createFighter("t", "T", "b", 1, "fists"), shell, 0)).toBe(true);
+			const vested = createFighter("v", "V", "b", 1, "fists");
+			vested.armor = 30;
+			expect(applyDamage(vested, shell, 0)).toBe(false);
+		}
+	});
+
+	it("never fires a melee weapon, and never swings a gun", () => {
+		expect(ALL.filter((each) => isGun(each))).toEqual(["revolver", "pistol", "sawnoff", "shotgun"]);
+		expect(ALL.filter((each) => isBareHanded(each))).toEqual(["fists", "knuckles"]);
 	});
 
 	it("knocks down an unarmored target with two close pistol hits, and leaves 20 health through a vest", () => {
@@ -58,6 +97,9 @@ describe("Weapons match the GDD", () => {
 
 	it("goes round the three free weapons", () => {
 		expect([nextMelee("bat"), nextMelee("crowbar"), nextMelee("fists")]).toEqual(["crowbar", "fists", "bat"]);
+		// Brass knuckles come round only for somebody who bought them, and are left behind by anyone else.
+		expect([nextMelee("fists", true), nextMelee("knuckles", true)]).toEqual(["knuckles", "bat"]);
+		expect(nextMelee("knuckles")).toBe("bat");
 	});
 });
 

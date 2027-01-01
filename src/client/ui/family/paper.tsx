@@ -1,92 +1,131 @@
-/** Receipts, quotes and records: what is written down on cream paper, or along the wall. */
+/** Receipts, quotes and records: sheets of paper on the wall, and the lines filled in on them. */
 
-import { capitals } from "client/ui/letters";
 import React from "@rbxts/react";
-import { Items, inOrder, On, Outline, Placed, Round, Scroll, Stack } from "client/ui/family/kit";
-import { BODY, BRASS, FIGURES, HEADING, LIP, PAPER, STRONG, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { Items, On, Placed, Scroll, Shadow, Stack, Text } from "client/ui/family/kit";
+import { BODY, BRASS, MANILA, PAPER, STRONG, Surface, Tone, useSizes, useSurface } from "client/ui/family/theme";
+import { lay } from "client/ui/motion";
 import { Figure } from "shared/raid/raidText";
 
-const SHEET = new ColorSequence(Color3.fromRGB(252, 243, 220), Color3.fromRGB(234, 219, 184));
+interface SheetProps {
+	readonly color?: Color3;
+	readonly surface?: Surface;
+	/** Degrees. Nobody pins a slip up straight. */
+	readonly turned?: number;
+	readonly children?: React.ReactNode;
+}
 
-/** The sheet itself, with the thin printed border. */
-function Sheet() {
-	const { compact } = useSizes();
-	const inset = compact ? 4 : 8;
+/** A sheet of paper that fills the room it is given. It is put down when it first shows. */
+export function Sheet({ color = MANILA, surface = PAPER, turned = 0, children }: SheetProps) {
+	const sheet = React.useRef<Frame>();
+	React.useEffect(() => {
+		if (sheet.current !== undefined) lay(sheet.current);
+	}, []);
 	return (
-		<frame
-			Position={UDim2.fromOffset(inset, inset)}
-			Size={new UDim2(1, -inset * 2, 1, -inset * 2)}
-			BackgroundTransparency={1}
-			ZIndex={0}
-		>
-			<uistroke Color={PAPER.line} Thickness={1} />
-		</frame>
+		<On surface={surface}>
+			<frame
+				ref={sheet}
+				Size={UDim2.fromScale(1, 1)}
+				Rotation={turned}
+				BackgroundColor3={color}
+				BorderSizePixel={0}
+			>
+				<Shadow />
+				{children}
+			</frame>
+		</On>
 	);
 }
 
 interface PaperProps extends Placed {
 	readonly children?: Items;
 	readonly gap?: number;
+	readonly color?: Color3;
+	/** Remembers how far it was scrolled, by this name. */
+	readonly keep?: string;
 }
 
-/** A slip of paper as long as what is on it. */
-export function Slip({ children, gap = 6, order }: PaperProps) {
+/** A written page that scrolls when there is more on it. */
+export function FullPaper({ children, gap = 6, color, keep }: PaperProps) {
 	const { pad, compact } = useSizes();
-	const room = pad + (compact ? 4 : 8);
+	const room = pad + (compact ? 2 : 6);
 	return (
-		<On surface={PAPER}>
+		<Sheet color={color}>
 			<frame
-				LayoutOrder={order}
-				Size={UDim2.fromScale(1, 0)}
-				AutomaticSize={Enum.AutomaticSize.Y}
-				BackgroundColor3={new Color3(1, 1, 1)}
-				BorderSizePixel={0}
+				key="Written"
+				Position={UDim2.fromOffset(room, room)}
+				Size={new UDim2(1, -room - (compact ? 5 : 12), 1, -room)}
+				BackgroundTransparency={1}
 			>
-				<Round radius={3} />
-				<uigradient Rotation={40} Color={SHEET} />
-				<Sheet />
-				<frame
-					key="Written"
-					Size={UDim2.fromScale(1, 0)}
-					AutomaticSize={Enum.AutomaticSize.Y}
-					BackgroundTransparency={1}
-				>
-					<uipadding
-						PaddingLeft={new UDim(0, room)}
-						PaddingRight={new UDim(0, room)}
-						PaddingTop={new UDim(0, room)}
-						PaddingBottom={new UDim(0, room)}
-					/>
-					<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
-					{inOrder(children)}
-				</frame>
+				<Scroll gap={gap} keep={keep}>
+					{children}
+				</Scroll>
 			</frame>
-		</On>
+		</Sheet>
 	);
 }
 
-/** A page that fills the room it is given, and scrolls when there is more on it. */
-export function FullPaper({ children, gap = 6, keep }: PaperProps & { readonly keep?: string }) {
-	const { pad, compact } = useSizes();
-	const room = pad + (compact ? 2 : 8);
+interface FactProps extends Placed {
+	readonly label: string;
+	/** What matters about it, in a few words. */
+	readonly title?: string;
+	/** And the rest of it. */
+	readonly text?: string;
+	readonly tone?: Tone;
+	/** Something to change it with, and how wide that is. */
+	readonly side?: React.Element;
+	readonly sideWidth?: number;
+}
+
+/** One line of a form: what it asks in small print, and beside it what somebody filled in. */
+export function Fact({ label, title, text, tone = "text", side, sideWidth = 0, order }: FactProps) {
+	const { compact, narrow, small, body } = useSizes();
+	const surface = useSurface();
+	const asks = compact ? (narrow ? 62 : 74) : 128;
 	return (
-		<On surface={PAPER}>
-			<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={new Color3(1, 1, 1)} BorderSizePixel={0}>
-				<Round radius={3} />
-				<uigradient Rotation={40} Color={SHEET} />
-				<Sheet />
+		<frame
+			LayoutOrder={order}
+			Size={UDim2.fromScale(1, 0)}
+			AutomaticSize={Enum.AutomaticSize.Y}
+			BackgroundTransparency={1}
+		>
+			<frame key="Line" Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={surface.line} BorderSizePixel={0} />
+			<frame
+				key="Label"
+				Position={UDim2.fromOffset(0, compact ? 7 : 13)}
+				Size={UDim2.fromOffset(asks, 0)}
+				AutomaticSize={Enum.AutomaticSize.Y}
+				BackgroundTransparency={1}
+			>
+				<Text text={label} size="small" tone="faded" />
+			</frame>
+			<frame
+				key="Filled"
+				Position={UDim2.fromOffset(asks, 0)}
+				Size={new UDim2(1, -asks - sideWidth, 0, 0)}
+				AutomaticSize={Enum.AutomaticSize.Y}
+				BackgroundTransparency={1}
+			>
+				<uipadding PaddingTop={new UDim(0, compact ? 6 : 11)} PaddingBottom={new UDim(0, compact ? 7 : 12)} />
+				<Stack gap={1}>
+					{title !== undefined && (
+						<Text text={title} face="strong" size={compact ? body - 1 : body + 1} tone={tone} />
+					)}
+					{text !== undefined && <Text text={text} size={compact ? small : small + 1} tone="text" />}
+				</Stack>
+			</frame>
+			{side !== undefined && (
 				<frame
-					key="Written"
-					Position={UDim2.fromOffset(room, room)}
-					Size={new UDim2(1, -room - (compact ? 7 : 14), 1, -room * 2)}
+					key="Side"
+					AnchorPoint={new Vector2(1, 0)}
+					Position={new UDim2(1, 0, 0, compact ? -6 : 1)}
+					Size={UDim2.fromOffset(sideWidth, 0)}
+					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}
 				>
-					<Scroll gap={gap} keep={keep}>
-						{children}
-					</Scroll>
+					{side}
 				</frame>
-			</frame>
-		</On>
+			)}
+		</frame>
 	);
 }
 
@@ -127,7 +166,7 @@ export function Row({ label, value, tone = "text", sum = false, bare = false, or
 					Size={UDim2.fromScale(0.43, 0)}
 					AutomaticSize={Enum.AutomaticSize.Y}
 					BackgroundTransparency={1}
-					FontFace={sum ? HEADING : STRONG}
+					FontFace={STRONG}
 					Text={value}
 					TextColor3={surface[tone]}
 					TextSize={sum ? heading : size}
@@ -135,11 +174,7 @@ export function Row({ label, value, tone = "text", sum = false, bare = false, or
 					TextXAlignment={Enum.TextXAlignment.Right}
 				/>
 			</frame>
-			{!bare && (
-				<frame Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={surface.line} BorderSizePixel={0}>
-					<uigradient Transparency={new NumberSequence(0.4)} />
-				</frame>
-			)}
+			{!bare && <frame Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={surface.line} BorderSizePixel={0} />}
 		</Stack>
 	);
 }
@@ -164,41 +199,32 @@ export function NowAndThen(props: {
 	readonly worse?: boolean;
 	readonly order?: number;
 }) {
-	const { figure, title } = useSizes();
-	const surface = useSurface();
+	const { small, title } = useSizes();
 	const half = ([label, value]: readonly [string, string], right: boolean) => (
 		<frame
 			key={right ? "After" : "Now"}
-			AnchorPoint={new Vector2(right ? 1 : 0, 0)}
-			Position={UDim2.fromScale(right ? 1 : 0, 0)}
-			Size={UDim2.fromScale(0.49, 1)}
+			Position={UDim2.fromScale(right ? 0.5 : 0, 0)}
+			Size={UDim2.fromScale(0.5, 1)}
 			BackgroundTransparency={1}
 		>
-			<textlabel
-				key="Label"
-				Size={new UDim2(1, 0, 0, figure)}
-				BackgroundTransparency={1}
-				FontFace={FIGURES}
-				Text={capitals(label)}
-				TextColor3={surface.accent}
-				TextSize={figure}
-				TextXAlignment={right ? Enum.TextXAlignment.Right : Enum.TextXAlignment.Left}
-			/>
-			<textlabel
-				key="Value"
-				Position={UDim2.fromOffset(0, figure + 2)}
-				Size={new UDim2(1, 0, 0, title)}
-				BackgroundTransparency={1}
-				FontFace={HEADING}
-				Text={capitals(value)}
-				TextColor3={right ? (props.worse === true ? surface.bad : surface.good) : surface.text}
-				TextSize={title}
-				TextXAlignment={right ? Enum.TextXAlignment.Right : Enum.TextXAlignment.Left}
-			/>
+			<Stack gap={2}>
+				<Text text={label} size="small" tone="faded" />
+				<Text
+					text={value}
+					face="heading"
+					size="title"
+					tone={right ? (props.worse === true ? "bad" : "good") : "text"}
+					cut={true}
+				/>
+			</Stack>
 		</frame>
 	);
 	return (
-		<frame LayoutOrder={props.order} Size={new UDim2(1, 0, 0, figure + title + 4)} BackgroundTransparency={1}>
+		<frame
+			LayoutOrder={props.order}
+			Size={new UDim2(1, 0, 0, small + math.floor(title * 1.3) + 4)}
+			BackgroundTransparency={1}
+		>
 			{half(props.now, false)}
 			{half(props.after, true)}
 		</frame>
@@ -256,10 +282,7 @@ export function Steps(props: {
 					Size={new UDim2(1 / need, step === need ? 0 : -5, 1, 0)}
 					BackgroundColor3={step <= done ? surface.good : step <= done + adds ? BRASS : surface.track}
 					BorderSizePixel={0}
-				>
-					<Round radius={2} />
-					{step > done && step <= done + adds && <Outline color={LIP} />}
-				</frame>
+				/>
 			))}
 		</frame>
 	);

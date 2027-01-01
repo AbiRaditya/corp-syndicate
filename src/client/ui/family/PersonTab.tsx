@@ -4,40 +4,28 @@ import React, { useState } from "@rbxts/react";
 import { PerkView, PromoteView, usePromotion } from "client/ui/family/Attributes";
 import { useDesk, useKept } from "client/ui/family/desk";
 import { isReady } from "client/ui/family/FamilyTab";
+import { FilePage, SheetId } from "client/ui/family/File";
 import { KitView } from "client/ui/family/GearParts";
 import { Button, Card, Heading, Note } from "client/ui/family/kit";
 import { Mirror } from "client/ui/family/Mirror";
-import { Page, View } from "client/ui/family/Page";
+import { Page } from "client/ui/family/Page";
 import { PostView } from "client/ui/family/PostView";
-import { RecordView } from "client/ui/family/RecordView";
+import { Photo, picture } from "client/ui/family/portrait";
+import { Back, Front } from "client/ui/family/RecordView";
 import { Side } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { Vigil } from "client/ui/family/Vigil";
-import { WEAPONS } from "shared/combat/weapons";
-import { perkChoice, SPECIALTIES } from "shared/family/crewTraits";
-import { rankOf } from "shared/family/familyRules";
+import { perkChoice } from "shared/family/crewTraits";
 import { firstName, plural } from "shared/family/familyText";
 import { Assignment, Recruit } from "shared/family/familyTypes";
 import { hasDecision } from "shared/family/home/talk";
 import { previewMove } from "shared/family/moves";
 import { AttributeId } from "shared/family/people/attributes";
 
-type Sheet = "record" | "post" | "promote" | "gear" | "style";
-
-function viewsOf(recruit: Recruit): ReadonlyArray<View & { readonly id: Sheet }> {
-	return [
-		{ id: "record", title: "Record" },
-		{ id: "post", title: "Post" },
-		{ id: "promote", title: "Promote", mark: isReady(recruit) },
-		{ id: "gear", title: "Gear" },
-		{ id: "style", title: "Style" },
-	];
-}
-
 /** "12 promote" opens straight on a page. */
-function readPlace(about: string | number | undefined): { readonly id: number; readonly sheet?: Sheet } {
+function readPlace(about: string | number | undefined): { readonly id: number; readonly sheet?: SheetId } {
 	const [id, sheet] = tostring(about ?? "").split(" ");
-	return { id: tonumber(id) ?? 0, sheet: sheet as Sheet | undefined };
+	return { id: tonumber(id) ?? 0, sheet: sheet as SheetId | undefined };
 }
 
 export function PersonTab() {
@@ -46,7 +34,7 @@ export function PersonTab() {
 	const recruit = view.state.recruits.find((each) => each.id === id);
 	if (recruit === undefined) {
 		return (
-			<Page kicker="Family / Record" title="Nobody here">
+			<Page title="Nobody here">
 				<Side>
 					<Card shade="panel">
 						<Heading text="They're no longer in the family" />
@@ -60,17 +48,17 @@ export function PersonTab() {
 	return <File key={`File${id}`} recruit={recruit} first={sheet} />;
 }
 
-function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: Sheet }) {
+function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: SheetId }) {
 	const { view, send } = useDesk();
 	const { compact } = useSizes();
 	const { state } = view;
 	const name = firstName(recruit.name);
-	const [kept, setSheet] = useKept<Sheet>(`sheet ${recruit.id}`, "record");
+	const [kept, setSheet] = useKept<SheetId>(`sheet ${recruit.id}`, "record");
 	const [opened, setOpened] = useState(first);
 	const sheet = opened ?? kept;
-	const show = (to: string) => {
+	const show = (to: SheetId) => {
 		setOpened(undefined);
-		setSheet(to as Sheet);
+		setSheet(to);
 	};
 	const promotion = usePromotion(recruit);
 	const [attribute, setAttribute] = useState<AttributeId>("strength");
@@ -78,45 +66,42 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 	const [perkSide, setPerkSide] = useState(recruit.points === 0 && perks !== undefined);
 	const [perk, setPerk] = useState<string>();
 	const [post, setPost] = useState<Assignment>(recruit.assignment);
-	const page = {
-		kicker: `${SPECIALTIES[recruit.specialty].title} / ${rankOf(recruit.level)} / Level ${recruit.level}`,
-		title: recruit.name,
-		views: viewsOf(recruit),
-		view: sheet,
-		onView: show,
-	};
+	const [back, turn] = useState(false);
+	const ready = isReady(recruit);
+	const file = { name: compact ? name : recruit.name, sheet, onSheet: show, ready };
 
-	if (sheet === "style") return <Mirror recruit={recruit} page={page} />;
-	if (sheet === "gear") return <KitView who={recruit.id} page={page} />;
+	if (sheet === "style") return <Mirror recruit={recruit} file={file} />;
+	if (sheet === "gear") return <KitView who={recruit.id} file={file} />;
 	if (sheet === "post") {
 		const move = previewMove(state, recruit, post);
 		const here = post === recruit.assignment;
 		return (
-			<Page
-				{...page}
+			<FilePage
+				{...file}
 				why={here ? undefined : move.blocked}
 				right={
-					<Button
-						kind="main"
-						sends={true}
-						width="text"
-						text={here ? `${name} is here now` : `Move ${name}`}
-						disabled={here || move.blocked !== undefined}
-						onPress={() => send({ kind: "assign", id: recruit.id, to: post })}
-					/>
+					!here && (
+						<Button
+							kind="main"
+							sends={true}
+							width="text"
+							text={`Move ${name}`}
+							disabled={move.blocked !== undefined}
+							onPress={() => send({ kind: "assign", id: recruit.id, to: post })}
+						/>
+					)
 				}
 			>
 				<PostView recruit={recruit} picked={post} onPick={setPost} />
-			</Page>
+			</FilePage>
 		);
 	}
 	if (sheet === "promote") {
 		const onPerks = perkSide && perks !== undefined;
 		const chosen = perks?.find((each) => each.id === perk) ?? perks?.[0];
 		return (
-			<Page
-				{...page}
-				title={onPerks && !compact ? "Choose a perk" : compact ? recruit.name : "Promotion"}
+			<FilePage
+				{...file}
 				left={
 					!onPerks &&
 					promotion.used > 0 && <Button text="Undo" width="text" onPress={() => promotion.setSpend({})} />
@@ -125,7 +110,7 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 					perks !== undefined && (
 						<Button
 							key="Side"
-							text={onPerks ? "Attributes" : "Field perk"}
+							text={onPerks ? "Attributes" : "Choose a perk"}
 							width="text"
 							onPress={() => setPerkSide(!perkSide)}
 						/>
@@ -143,24 +128,24 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 							}}
 						/>
 					) : (
-						<Button
-							key="Train"
-							kind="main"
-							sends={true}
-							width="text"
-							text={
-								promotion.used > 0
-									? `Confirm ${plural(promotion.used, "point")}`
-									: recruit.points > 0
-										? "Add a point first"
-										: "No points to spend"
-							}
-							disabled={promotion.used === 0}
-							onPress={() => {
-								send({ kind: "train", id: recruit.id, spend: promotion.plan });
-								promotion.setSpend({});
-							}}
-						/>
+						recruit.points > 0 && (
+							<Button
+								key="Train"
+								kind="main"
+								sends={true}
+								width="text"
+								text={
+									promotion.used > 0
+										? `Confirm ${plural(promotion.used, "point")}`
+										: "Add a point first"
+								}
+								disabled={promotion.used === 0}
+								onPress={() => {
+									send({ kind: "train", id: recruit.id, spend: promotion.plan });
+									promotion.setSpend({});
+								}}
+							/>
+						)
 					),
 				]}
 				note={
@@ -174,20 +159,21 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 				) : (
 					<PromoteView recruit={recruit} promotion={promotion} picked={attribute} onPick={setAttribute} />
 				)}
-			</Page>
+			</FilePage>
 		);
 	}
 	return (
-		<Page
-			{...page}
-			left={[
+		<FilePage
+			{...file}
+			beside={<Photo look={recruit.look} person={picture(recruit)} zoom={0.98} />}
+			left={
 				<Button
-					key="Weapon"
-					text={`Weapon: ${WEAPONS[recruit.weapon].label}`}
+					key="Turn"
+					text={back ? "Turn it back" : "Turn it over"}
 					width="text"
-					onPress={() => send({ kind: "weapon", id: recruit.id })}
-				/>,
-			]}
+					onPress={() => turn(!back)}
+				/>
+			}
 			right={[
 				<Button
 					key="Talk"
@@ -196,14 +182,24 @@ function File({ recruit, first }: { readonly recruit: Recruit; readonly first?: 
 					width="text"
 					onPress={() => send({ kind: "talk", id: recruit.id })}
 				/>,
-				isReady(recruit) ? (
-					<Button key="Main" kind="main" text="Promote" width="text" onPress={() => show("promote")} />
+				ready ? (
+					<Button
+						key="Main"
+						kind="main"
+						text={`Promote ${name}`}
+						width="text"
+						onPress={() => show("promote")}
+					/>
 				) : (
 					<Button key="Main" kind="main" text="Change post" width="text" onPress={() => show("post")} />
 				),
 			]}
 		>
-			<RecordView recruit={recruit} />
-		</Page>
+			{back ? (
+				<Back key="Back" recruit={recruit} />
+			) : (
+				<Front key="Front" recruit={recruit} onPost={() => show("post")} />
+			)}
+		</FilePage>
 	);
 }

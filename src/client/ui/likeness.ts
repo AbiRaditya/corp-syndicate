@@ -1,0 +1,43 @@
+/** Somebody in front of a camera: the one way people are drawn on any screen, on the wall and in the corner of the street. */
+
+import { buildFigure } from "shared/family/wardrobe/dress";
+import { Person } from "shared/family/wardrobe/finished";
+import { showKeepsake } from "shared/family/wardrobe/keepsakes";
+
+/** What a portrait needs to know about somebody. */
+export interface Pictured extends Person {
+	/** Their past, for the one thing they always have on them. */
+	readonly story?: string;
+}
+
+/** Stand somebody in the frame, whole or from the shoulders up. Destroy what comes back to take them out again. */
+export function pose(frame: ViewportFrame, person: Pictured, whole = false): Model {
+	const figure = buildFigure(person, whole);
+	if (person.story !== undefined) showKeepsake(figure, person.story);
+	figure.Name = "Figure";
+	figure.Parent = frame;
+	return figure;
+}
+
+/** Point the camera: `turn` in degrees around them, and closer with more `zoom`. */
+export function focus(frame: ViewportFrame, whole = false, turn = 0, zoom = 1): void {
+	const camera = (frame.FindFirstChild("Eye") as Camera | undefined) ?? new Instance("Camera");
+	camera.Name = "Eye";
+	camera.FieldOfView = whole ? 30 : 24;
+	const middle = whole ? new Vector3(0, 2.58 + (zoom - 1) * 1.8, 0) : new Vector3(0, zoom > 1 ? 4.6 : 4.42, 0);
+	const far = (whole ? 12.9 : 6.6) / zoom;
+	const angle = math.rad(turn + (whole ? 0 : 14));
+	camera.CFrame = CFrame.lookAt(
+		middle.add(new Vector3(math.sin(angle) * far, whole ? 0.5 : 0.12, -math.cos(angle) * far)),
+		middle,
+	);
+	camera.Parent = frame;
+	frame.CurrentCamera = camera;
+}
+
+/** One warm lamp from the front left, as in a photographer's shop. */
+export const LAMP = {
+	Ambient: Color3.fromRGB(150, 140, 134),
+	LightColor: Color3.fromRGB(255, 226, 186),
+	LightDirection: new Vector3(0.6, -0.8, 1),
+};

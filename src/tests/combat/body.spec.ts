@@ -13,7 +13,16 @@ import { WeaponId } from "shared/combat/weapons";
 import { MOST_FALL_REACH, PICKUP_REACH } from "shared/config/balance";
 
 const PLAIN = { contact: "hit", weapon: "bat", heavy: false, armored: false, right: true } as const;
-const ALL: ReadonlyArray<WeaponId> = ["fists", "bat", "crowbar", "pistol", "shotgun"];
+const ALL: ReadonlyArray<WeaponId> = [
+	"fists",
+	"knuckles",
+	"bat",
+	"crowbar",
+	"revolver",
+	"pistol",
+	"sawnoff",
+	"shotgun",
+];
 
 describe("A body that is hit", () => {
 	it("gives way a little to a light hit, on the side it came from", () => {

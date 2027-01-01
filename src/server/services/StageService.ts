@@ -5,6 +5,7 @@
  */
 
 import { CarryService } from "server/services/CarryService";
+import { dressOf } from "shared/family/people/looks";
 import { bossId, CrewService, CrewSetup } from "server/services/CrewService";
 import { Family, FamilyService, GUARD_SLOTS, streamTo } from "server/services/FamilyService";
 import { FighterService } from "server/services/FighterService";
@@ -136,7 +137,7 @@ export class StageService {
 					slot: GUARD_SLOTS[index],
 					weapon: recruit.weapon,
 					jacket: Color3.fromRGB(...LOOK_COLORS[recruit.look % LOOK_COLORS.size()]),
-					dress: { outfit: recruit.wardrobe.field, complexion: recruit.complexion, story: recruit.story },
+					dress: dressOf(recruit, "field"),
 					manner: mannerOf(recruit),
 					stats: statsOf(recruit, gear),
 					arms,

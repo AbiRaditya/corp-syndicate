@@ -25,8 +25,9 @@ what matters before it starts or in `over`, never in an event halfway.
 	],
 	cues: [
 		{ kind: "title", at: 0.6, text: "Last night in town", seconds: 3 },
+		{ kind: "face", at: 4, who: "friend", feels: "sad" },
 		{ kind: "gesture", at: 4, who: "friend", gesture: "wave" },
-		{ kind: "line", at: 4.4, who: "{friend}", text: "Water the plant, Boss. Not the plastic one." },
+		{ kind: "line", at: 4.4, who: "{friend}", by: "friend", text: "Water the plant, Boss. Not the plastic one." },
 		{ kind: "fade", at: 11, to: "black", seconds: 1 },
 	],
 }),
@@ -54,11 +55,11 @@ const stop = this.scene.on.cinematics.play(
 
 ## Who sees it
 
-| Audience | Who |
-|---|---|
-| `{ player }` | One player. A `Family` can be handed in as it is |
-| `{ players: [a.player, b.player] }` | Several, such as both families of a job for two |
-| `{ near, within }` | Everybody within so many studs of a place. Whoever is watching something else is left alone |
+| Audience                            | Who                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| `{ player }`                        | One player. A `Family` can be handed in as it is                                            |
+| `{ players: [a.player, b.player] }` | Several, such as both families of a job for two                                             |
+| `{ near, within }`                  | Everybody within so many studs of a place. Whoever is watching something else is left alone |
 
 All of them start at the same server time. `over` is told once, with how it was for each user id: `"ended"`,
 `"skipped"`, `"interrupted"`, `"left"` or `"no answer"`. It comes at the latest 2 seconds after the end. Before the
@@ -69,15 +70,15 @@ start, up to 5 seconds can go by while a place far away is sent to a screen. `pl
 An offset is `[right, up, ahead]` in studs, measured from `on` and the way it faces. So `ahead: 6` stands in front of
 somebody and sees their face. A place is measured from the ground, a person from the middle of their body.
 
-| Field | Meaning |
-|---|---|
-| `on`, `eye` | What the camera is measured from, and where it is. It goes along with somebody who walks, without swinging round when they turn |
-| `look`, `aim` | What it looks at when that is something else, and where exactly. Otherwise a face |
-| `view` | Field of view, 55 when missing. Lower is closer |
-| `to` | Where the shot ends. Whatever is left out stays as it was |
-| `orbit` | Degrees round `on` during the shot, towards their right |
-| `ease` | `"in out"`, or `"linear"`, `"in"`, `"out"` |
-| `glide` | Seconds to move over from the shot before, instead of a cut |
+| Field         | Meaning                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `on`, `eye`   | What the camera is measured from, and where it is. It goes along with somebody who walks, without swinging round when they turn |
+| `look`, `aim` | What it looks at when that is something else, and where exactly. Otherwise a face                                               |
+| `view`        | Field of view, 55 when missing. Lower is closer                                                                                 |
+| `to`          | Where the shot ends. Whatever is left out stays as it was                                                                       |
+| `orbit`       | Degrees round `on` during the shot, towards their right                                                                         |
+| `ease`        | `"in out"`, or `"linear"`, `"in"`, `"out"`                                                                                      |
+| `glide`       | Seconds to move over from the shot before, instead of a cut                                                                     |
 
 The camera does not know about walls. Pick offsets that are clear, and mind furniture that can be somewhere else.
 
@@ -85,14 +86,19 @@ The camera does not know about walls. Pick offsets that are clear, and mind furn
 
 Written in the order they start, with `at` in seconds from the beginning.
 
-| Kind | What it does |
-|---|---|
-| `line` | Somebody speaks, for as long as it takes to read. Give `seconds` for longer |
-| `title` | Large words in the middle, with a smaller line `under` them |
-| `fade` | To `"black"`, and dark until one to `"clear"` |
-| `gesture` | Any gesture of `src/shared/family/home/gestures.ts`. Only bodies that can fight and whoever is about at home can do them |
-| `sound` | `rbxassetid://` and a number. Leave it empty until there is one |
-| `event` | Something of its own on this screen. `startCinematics` in `main.client.ts` returns the player: `cinematics.when("lamp", () => …)` |
+| Kind      | What it does                                                                                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `line`    | Somebody speaks, for as long as it takes to read. Give `seconds` for longer. `who` is the name over the words, and `by` the role whose mouth moves                                |
+| `title`   | Large words in the middle, with a smaller line `under` them                                                                                                                       |
+| `fade`    | To `"black"`, and dark until one to `"clear"`                                                                                                                                     |
+| `gesture` | Any gesture of `src/shared/family/home/gestures.ts`. Only bodies that can fight and whoever is about at home can do them                                                          |
+| `face`    | What somebody's face does: `feels` is one of `src/shared/face/expressions.ts`, `looks` the role or place they have their eyes on. It stays until their next one, or for `seconds` |
+| `sound`   | `rbxassetid://` and a number. Leave it empty until there is one                                                                                                                   |
+| `event`   | Something of its own on this screen. `startCinematics` in `main.client.ts` returns the player: `cinematics.when("lamp", () => …)`                                                 |
+
+Faces do a lot by themselves. They blink, everybody looks at whoever speaks, and without a `face` cue they go along with
+their gesture: somebody who is `startled` also looks it. A player's own head joins in when Roblox made it to move, and
+holds still when it did not.
 
 `{friend}` in a text becomes the word that was handed in. Words that a player typed have to be filtered first.
 

@@ -77,6 +77,18 @@ describe("checking a cinematic", () => {
 		expect(problemsIn(plotOf(cues({ kind: "line", at: 1, who: "{friend}", text: "Evening" }))).size()).toBe(0);
 	});
 
+	it("knows every face, and who can look at what", () => {
+		expect(problemsIn(plotOf(cues({ kind: "face", at: 1, who: "boss", feels: "smirk", looks: "hall" })))).toEqual(
+			[],
+		);
+		expectProblem(cues({ kind: "face", at: 1, who: "nobody", feels: "calm" }), "nobody is called");
+		expectProblem(cues({ kind: "face", at: 1, who: "boss", feels: "smug" as "smirk" }), "nobody looks");
+		expectProblem(cues({ kind: "face", at: 1, who: "boss", looks: "moon" }), "nobody and nowhere");
+		expectProblem(cues({ kind: "face", at: 1, who: "boss", looks: "boss" }), "look at themselves");
+		expectProblem(cues({ kind: "face", at: 1, who: "boss" }), "changes nothing");
+		expectProblem(cues({ kind: "line", at: 1, by: "ghost", text: "Boo" }), "nobody is called");
+	});
+
 	it("takes a sound by its number, or none yet", () => {
 		expectProblem(cues({ kind: "sound", at: 1, id: "a bell" }), "not a sound");
 		const fine = cues({ kind: "sound", at: 1, id: "" }, { kind: "sound", at: 1, id: "rbxassetid://123" });

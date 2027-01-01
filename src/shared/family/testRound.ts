@@ -3,7 +3,7 @@
 import { FamilyState } from "shared/family/familyTypes";
 import { AREAS, newFamily, VETERAN_LEVEL } from "shared/family/familyRules";
 import { JOBS } from "shared/jobs/catalog";
-import { AMMO, BOSS, GUN_LIST } from "shared/family/gear";
+import { AMMO, BOSS, CALIBERS, GUN_LIST } from "shared/family/gear";
 import { Rng } from "shared/rng";
 import { board } from "shared/jobs/unlocks";
 import { RaidRecord } from "shared/raid/raidRules";
@@ -42,8 +42,8 @@ export function useShortcut(state: FamilyState, shortcut: Shortcut, now: number)
 		state.metNell = true;
 		for (const gun of GUN_LIST) {
 			if (!state.bossKit.owned.includes(gun)) state.bossKit.owned.push(gun);
-			state.ammo[gun] += AMMO[gun].rounds * 2;
 		}
+		for (const caliber of CALIBERS) state.ammo[caliber] += AMMO[caliber].rounds * 4;
 		state.fieldArms = { who: BOSS, gun: "pistol", rounds: 12, policy: "will" };
 	} else if (shortcut === "jobs") {
 		// Everything a job waits for, and return calls to pick from.

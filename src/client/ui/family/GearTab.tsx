@@ -11,13 +11,15 @@ import { Pick } from "client/ui/family/Pick";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
-import { GunId } from "shared/combat/weapons";
+import { Caliber, roundName } from "shared/combat/weapons";
 import { plural } from "shared/family/familyText";
 import {
 	ACCESSORIES,
 	AccessoryId,
 	AMMO,
 	BOSS,
+	BOUGHT_MELEE,
+	CALIBERS,
 	GARMENTS,
 	GarmentId,
 	GearId,
@@ -25,8 +27,7 @@ import {
 	hasToken,
 	kitOf,
 	nameOf,
-	notForSale,
-	roundPrice,
+	roundsNotForSale,
 	GEAR,
 } from "shared/family/gear";
 import { reviveWarning } from "shared/family/safety";
@@ -37,7 +38,7 @@ const VIEWS: ReadonlyArray<View & { readonly id: Counter }> = [
 	{ id: "rounds", title: "Rounds" },
 	{ id: "armed", title: "Armed" },
 ];
-const SHELF: ReadonlyArray<GearId> = [...GUN_LIST, ...GARMENTS, ...ACCESSORIES];
+const SHELF: ReadonlyArray<GearId> = [...GUN_LIST, ...BOUGHT_MELEE, ...GARMENTS, ...ACCESSORIES];
 
 export function GearTab() {
 	const { view, send, goTo } = useDesk();
@@ -45,7 +46,7 @@ export function GearTab() {
 	const { state, spendable } = view;
 	const [counter, setCounter] = useKept<Counter>("counter", "shelf");
 	const [item, pick] = useKept<GearId>("on the counter", "padded");
-	const [gun, pickGun] = useKept<GunId>("rounds for", "pistol");
+	const [gun, pickGun] = useKept<Caliber>("rounds for", "pistol");
 	const [wanted, setWho] = useKept("wearer", BOSS);
 	const who = kitOf(state, wanted) !== undefined ? wanted : BOSS;
 	const met = state.metNell === true;
@@ -72,10 +73,10 @@ export function GearTab() {
 	}
 	if (counter === "rounds") {
 		const { title, cost, rounds } = AMMO[gun];
-		const closed = notForSale(state, gun);
+		const closed = roundsNotForSale(state, gun);
 		const left = spendable.cash - cost;
 		const why = closed ?? (left < 0 ? `You need ${money(-left)} more` : undefined);
-		const unit = gun === "pistol" ? "round" : "shell";
+		const unit = roundName(gun);
 		return (
 			<Page
 				{...page}
@@ -94,17 +95,17 @@ export function GearTab() {
 			>
 				<Split shares={[0.5, 0.5]}>
 					<Side>
-						{GUN_LIST.map((each) => (
+						{CALIBERS.map((each) => (
 							<Pick
 								key={each}
 								title={AMMO[each].title}
 								note={
-									notForSale(state, each) ??
-									`${state.ammo[each]} in stock · ${money(roundPrice(each))} a shot`
+									roundsNotForSale(state, each) ??
+									`${state.ammo[each]} in stock · ${money(AMMO[each].cost / AMMO[each].rounds)} a shot`
 								}
-								noteTone={notForSale(state, each) !== undefined ? "bad" : "faded"}
+								noteTone={roundsNotForSale(state, each) !== undefined ? "bad" : "faded"}
 								value={money(AMMO[each].cost)}
-								valueTone={notForSale(state, each) !== undefined ? "faded" : "accent"}
+								valueTone={roundsNotForSale(state, each) !== undefined ? "faded" : "accent"}
 								picked={each === gun}
 								onPress={() => pickGun(each)}
 							/>

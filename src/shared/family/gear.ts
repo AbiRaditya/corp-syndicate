@@ -4,7 +4,7 @@
  * the family carries a gun at a time: one in the field, one at home.
  */
 
-import { GunId, GUNS } from "shared/combat/weapons";
+import { Caliber, GunId, GUNS, MeleeId } from "shared/combat/weapons";
 import { FamilyState, Recruit } from "shared/family/familyTypes";
 import {
 	Cost,
@@ -19,7 +19,9 @@ import {
 
 export type GarmentId = "padded" | "vest" | "heavy";
 export type AccessoryId = "wraps" | "harness";
-export type GearId = GarmentId | AccessoryId | GunId;
+/** A hand weapon that is not free. It belongs to one person, like a gun. */
+export type BoughtMelee = Extract<MeleeId, "knuckles">;
+export type GearId = GarmentId | AccessoryId | BoughtMelee | GunId;
 /** The Boss, among everyone else's ids. */
 export const BOSS = 0;
 
@@ -27,7 +29,7 @@ interface GearInfo {
 	readonly title: string;
 	readonly text: string;
 	readonly cost: number;
-	readonly kind: "garment" | "accessory" | "gun";
+	readonly kind: "garment" | "accessory" | "melee" | "gun";
 	readonly seller: "workwear" | "nell";
 }
 
@@ -67,6 +69,20 @@ export const GEAR: Record<GearId, GearInfo> = {
 		kind: "accessory",
 		seller: "workwear",
 	},
+	knuckles: {
+		title: "Brass knuckles",
+		text: "Fists that hurt: 18 a punch, 34 for a heavy one",
+		cost: 400,
+		kind: "melee",
+		seller: "workwear",
+	},
+	revolver: {
+		title: "Revolver",
+		text: "60 damage up to 30 studs, 30 up to 55. Six rounds, and slow to reload",
+		cost: 2000,
+		kind: "gun",
+		seller: "nell",
+	},
 	pistol: {
 		title: "Pistol",
 		text: "55 damage up to 45 studs, 35 up to 75. Six rounds at a time",
@@ -74,9 +90,16 @@ export const GEAR: Record<GearId, GearInfo> = {
 		kind: "gun",
 		seller: "nell",
 	},
+	sawnoff: {
+		title: "Sawn-off shotgun",
+		text: "Five pellets of 22 damage up to 7 studs, next to nothing beyond. Two shells at a time",
+		cost: 4500,
+		kind: "gun",
+		seller: "nell",
+	},
 	shotgun: {
 		title: "Shotgun",
-		text: "Five pellets of 18 damage up to 12 studs, 8 up to 25. Two shells at a time",
+		text: "Five pellets of 20 damage up to 12 studs, 8 up to 25. Two shells at a time",
 		cost: 6000,
 		kind: "gun",
 		seller: "nell",
@@ -84,16 +107,19 @@ export const GEAR: Record<GearId, GearInfo> = {
 };
 export const GARMENTS: ReadonlyArray<GarmentId> = ["padded", "vest", "heavy"];
 export const ACCESSORIES: ReadonlyArray<AccessoryId> = ["wraps", "harness"];
-export const GUN_LIST: ReadonlyArray<GunId> = ["pistol", "shotgun"];
+export const BOUGHT_MELEE: ReadonlyArray<BoughtMelee> = ["knuckles"];
+export const GUN_LIST: ReadonlyArray<GunId> = ["revolver", "pistol", "sawnoff", "shotgun"];
+export const CALIBERS: ReadonlyArray<Caliber> = ["pistol", "shotgun"];
 
-export const AMMO: Record<GunId, { readonly title: string; readonly rounds: number; readonly cost: number }> = {
+export const AMMO: Record<Caliber, { readonly title: string; readonly rounds: number; readonly cost: number }> = {
 	pistol: { title: "6 pistol rounds", rounds: 6, cost: 300 },
 	shotgun: { title: "4 shotgun shells", rounds: 4, cost: 400 },
 };
 
 /** What one round costs to replace. */
 export function roundPrice(gun: GunId): number {
-	return AMMO[gun].cost / AMMO[gun].rounds;
+	const { cost, rounds } = AMMO[GUNS[gun].takes];
+	return cost / rounds;
 }
 
 /** When someone else's gun hand may fire. The Boss always decides for themselves. */
@@ -171,7 +197,7 @@ export function notForSale(state: FamilyState, item: GearId): string | undefined
 		return state.areas["garage row"] === true ? undefined : "Take Garage Row first";
 	}
 	if (state.metNell !== true) return "Meet Nell first";
-	if (item === "heavy" || item === "shotgun") {
+	if (item === "heavy" || item === "shotgun" || item === "sawnoff") {
 		if (!holdsDistrict(state)) return "Hold all five areas first";
 		if (item === "shotgun" && !everReached(state, MAX_LEVEL)) return "Promote someone to Capo first";
 	}
@@ -209,13 +235,18 @@ export function wearGear(state: FamilyState, who: number, item: GarmentId | Acce
 
 // ── Ammunition ─────────────────────────────────────────────────────────────
 
-export function buyRounds(state: FamilyState, gun: GunId, pay: Pay): string | undefined {
-	const closed = notForSale(state, gun);
+/** Nell sells rounds as soon as she sells anything that fires them. */
+export function roundsNotForSale(state: FamilyState, caliber: Caliber): string | undefined {
+	return notForSale(state, caliber === "pistol" ? "revolver" : "sawnoff");
+}
+
+export function buyRounds(state: FamilyState, caliber: Caliber, pay: Pay): string | undefined {
+	const closed = roundsNotForSale(state, caliber);
 	if (closed !== undefined) return closed;
-	const { rounds, cost } = AMMO[gun];
+	const { rounds, cost } = AMMO[caliber];
 	const short = charge(pay, { cash: cost, crates: 0 });
 	if (short !== undefined) return short;
-	state.ammo[gun] += rounds;
+	state.ammo[caliber] += rounds;
 	return undefined;
 }
 
@@ -229,7 +260,7 @@ function canCarry(state: FamilyState, who: number, gun: GunId): boolean {
 function release(state: FamilyState): void {
 	const { homeArms } = state;
 	if (homeArms === undefined) return;
-	state.ammo[homeArms.gun] += homeArms.rounds;
+	state.ammo[GUNS[homeArms.gun].takes] += homeArms.rounds;
 	state.homeArms = undefined;
 }
 
@@ -241,15 +272,15 @@ export function setArms(state: FamilyState, side: Side, wanted: Arms | undefined
 		return undefined;
 	}
 	const { who, gun, policy } = wanted;
-	if (!canCarry(state, who, gun)) return `${nameOf(state, who)} doesn't own a ${gun}`;
+	if (!canCarry(state, who, gun)) return `${nameOf(state, who)} doesn't own a ${GEAR[gun].title.lower()}`;
 	if (wanted.rounds < 0 || wanted.rounds !== math.floor(wanted.rounds)) return "That isn't a whole number of rounds";
 	if (side === "field") {
 		state.fieldArms = { who, gun, policy, rounds: math.min(wanted.rounds, GUNS[gun].carried) };
 		return undefined;
 	}
 	release(state);
-	const rounds = math.min(wanted.rounds, GUNS[gun].carried, state.ammo[gun]);
-	state.ammo[gun] -= rounds;
+	const rounds = math.min(wanted.rounds, GUNS[gun].carried, state.ammo[GUNS[gun].takes]);
+	state.ammo[GUNS[gun].takes] -= rounds;
 	state.homeArms = { who, gun, policy, rounds };
 	return undefined;
 }
@@ -271,14 +302,15 @@ export function tidyArms(state: FamilyState): void {
 export function issuedArms(state: FamilyState, side: Side): Arms | undefined {
 	const arms = side === "field" ? state.fieldArms : state.homeArms;
 	if (arms === undefined || !canCarry(state, arms.who, arms.gun)) return undefined;
-	const rounds = side === "field" ? math.min(arms.rounds, state.ammo[arms.gun]) : arms.rounds;
+	const rounds = side === "field" ? math.min(arms.rounds, state.ammo[GUNS[arms.gun].takes]) : arms.rounds;
 	return rounds > 0 ? { ...arms, rounds } : undefined;
 }
 
 /** Rounds that were fired are gone, win or lose. */
 export function spendRounds(state: FamilyState, side: Side, gun: GunId, fired: number): void {
 	if (fired <= 0) return;
-	if (side === "field") state.ammo[gun] = math.max(0, state.ammo[gun] - fired);
+	const { takes } = GUNS[gun];
+	if (side === "field") state.ammo[takes] = math.max(0, state.ammo[takes] - fired);
 	else if (state.homeArms !== undefined && state.homeArms.gun === gun) {
 		state.homeArms = { ...state.homeArms, rounds: math.max(0, state.homeArms.rounds - fired) };
 	}

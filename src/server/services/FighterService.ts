@@ -11,7 +11,7 @@ import { createFighter, equip, Fighter, issue, isUp, postureOf, recover } from "
 import { seenPhase } from "shared/combat/events";
 import { blocksLeft, isExposed, maySidestep } from "shared/combat/melee";
 import { BROKEN, FightPose, GUARDS, PISTOL_LOW, SHOTGUN_LOW, STANCES } from "shared/combat/poses";
-import { GunId, MeleeId, WeaponId } from "shared/combat/weapons";
+import { GunId, isGun, isShotgun, MeleeId, WeaponId } from "shared/combat/weapons";
 import { EXPOSED_SPEED, GUARD_SPEED, NATIVE_FALLS, WALK_SPEED } from "shared/config/balance";
 import { Skill } from "shared/family/people/practice";
 import { bossStats, CrewStats, NORMAL_STATS } from "shared/family/crewTraits";
@@ -126,31 +126,38 @@ function buildPlate(name: string, head: Instance, hideFrom: Player | undefined):
 	gui.StudsOffset = new Vector3(0, 1.9, 0);
 	gui.MaxDistance = 120;
 	const label = new Instance("TextLabel");
-	label.Size = UDim2.fromScale(1, 0.52);
+	label.Size = UDim2.fromScale(1, 0.62);
 	label.BackgroundTransparency = 1;
-	label.Font = Enum.Font.GothamBold;
-	label.TextScaled = true;
-	label.TextStrokeTransparency = 0.4;
+	// The same painted letters as on the signs and in the back room.
+	label.FontFace = new Font("rbxasset://fonts/families/JosefinSans.json", Enum.FontWeight.Bold);
+	label.TextSize = 16;
 	label.TextColor3 = Color3.fromRGB(255, 240, 214);
 	label.Text = name;
+	const edge = new Instance("UIStroke");
+	edge.Color = Color3.fromRGB(27, 20, 15);
+	edge.Thickness = 1.6;
+	edge.Transparency = 0.3;
+	edge.Parent = label;
 	label.Parent = gui;
+	// Only there once it says something: whoever is unhurt needs no bar.
 	const back = new Instance("Frame");
-	back.Position = UDim2.fromScale(0, 0.76);
-	back.Size = UDim2.fromScale(1, 0.2);
-	back.BackgroundColor3 = Color3.fromRGB(28, 26, 28);
+	back.Position = UDim2.fromScale(0.15, 0.8);
+	back.Size = UDim2.fromScale(0.7, 0.13);
+	back.BackgroundColor3 = Color3.fromRGB(27, 20, 15);
+	back.Visible = false;
 	back.BorderSizePixel = 0;
 	back.Parent = gui;
 	const bar = new Instance("Frame");
 	bar.Name = "Bar";
 	bar.Size = UDim2.fromScale(1, 1);
 	bar.BorderSizePixel = 0;
-	bar.BackgroundColor3 = Color3.fromRGB(110, 178, 104);
+	bar.BackgroundColor3 = Color3.fromRGB(245, 235, 212);
 	bar.Parent = back;
 	// What the vest still takes. Without one there is nothing to see.
 	const vest = new Instance("Frame");
 	vest.Name = "Vest";
-	vest.Position = UDim2.fromScale(0, 0.58);
-	vest.Size = UDim2.fromScale(1, 0.14);
+	vest.Position = UDim2.fromScale(0.15, 0.66);
+	vest.Size = UDim2.fromScale(0.7, 0.09);
 	vest.BorderSizePixel = 0;
 	vest.BackgroundColor3 = Color3.fromRGB(150, 176, 190);
 	vest.Visible = false;
@@ -424,11 +431,14 @@ export class FighterService {
 		record.SetAttribute(FighterAttribute.SittingOut, fighter.sittingOut);
 		record.SetAttribute(FighterAttribute.Encounter, fighter.encounter);
 		const bar = body.model.FindFirstChild("Bar", true) as Frame | undefined;
-		if (bar !== undefined) bar.Size = UDim2.fromScale(fighter.health / fighter.maxHealth, 1);
+		if (bar !== undefined) {
+			bar.Size = UDim2.fromScale(fighter.health / fighter.maxHealth, 1);
+			(bar.Parent as Frame).Visible = fighter.health < fighter.maxHealth && !fighter.sittingOut;
+		}
 		const vest = bar?.Parent?.Parent?.FindFirstChild("Vest") as Frame | undefined;
 		if (vest !== undefined) {
 			vest.Visible = fighter.armor > 0;
-			vest.Size = UDim2.fromScale(fighter.armor / math.max(1, fighter.maxArmor), vest.Size.Y.Scale);
+			vest.Size = UDim2.fromScale((0.7 * fighter.armor) / math.max(1, fighter.maxArmor), vest.Size.Y.Scale);
 		}
 
 		if (!up || this.rooted.has(id)) humanoid.WalkSpeed = 0;
@@ -550,8 +560,7 @@ export class FighterService {
 	/** How everybody sees them stand in a fight. */
 	private poseOf({ fighter, setup }: Body): FightPose | undefined {
 		if (this.isHolding(setup.id) || !this.drawn.has(setup.id)) return undefined;
-		if (fighter.weapon === "pistol") return PISTOL_LOW;
-		if (fighter.weapon === "shotgun") return SHOTGUN_LOW;
+		if (isGun(fighter.weapon)) return isShotgun(fighter.weapon) ? SHOTGUN_LOW : PISTOL_LOW;
 		if (fighter.stance.phase === "broken") return BROKEN;
 		return (fighter.stance.phase === "guard" ? GUARDS : STANCES)[fighter.weapon];
 	}

@@ -58,6 +58,9 @@ export type ModelId =
 	| "weapon/crowbar"
 	| "weapon/pistol"
 	| "weapon/shotgun"
+	| "weapon/revolver"
+	| "weapon/sawnoff"
+	| "weapon/knuckles"
 	| "loot/cash"
 	| "loot/crate"
 	| "loot/case"
@@ -138,6 +141,9 @@ export const MODELS: Record<ModelId, Credit> = {
 	"weapon/crowbar": OWN,
 	"weapon/pistol": OWN,
 	"weapon/shotgun": OWN,
+	"weapon/revolver": OWN,
+	"weapon/sawnoff": OWN,
+	"weapon/knuckles": OWN,
 	"loot/cash": OWN,
 	"loot/crate": OWN,
 	"loot/case": OWN,

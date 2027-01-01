@@ -1,13 +1,11 @@
 /** What a family shows off, opened by tapping its car on the Strip. Tapping anything says how to get the same. */
 
-import { capitals } from "client/ui/letters";
 import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import { Button, Columns, inOrder, Kicker, Note, Outline, Placed, Rule, Stack, Text } from "client/ui/family/kit";
+import { Box, Button, Columns, inOrder, Kicker, Note, Placed, Rule, Stack, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { Pick } from "client/ui/family/Pick";
 import { Likeness } from "client/ui/family/portrait";
-import { Box } from "client/ui/family/Room";
 import { Side, Split } from "client/ui/family/Split";
 import { BRASS, CREAM, HEADING, INK, useSizes } from "client/ui/family/theme";
 import { cardItems, FamilyCard } from "shared/family/card";
@@ -30,7 +28,6 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 			BorderSizePixel={0}
 			ClipsDescendants={true}
 		>
-			<uicorner CornerRadius={new UDim(0, 5)} />
 			<uigradient
 				Rotation={90}
 				Color={
@@ -43,7 +40,6 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 					])
 				}
 			/>
-			<Outline />
 			{[0.04, 0.13, 0.25, 0.7, 0.8, 0.9].map((x, index) => (
 				<Box
 					key={`Tower${index}`}
@@ -100,7 +96,7 @@ export function Showcase({ card }: { readonly card: FamilyCard }) {
 				Size={new UDim2(1, -20, 0, heading)}
 				BackgroundTransparency={1}
 				FontFace={HEADING}
-				Text={capitals(card.friend?.name ?? "Just the car")}
+				Text={card.friend?.name ?? "Just the car"}
 				TextColor3={CREAM}
 				TextSize={heading}
 				TextTruncate={Enum.TextTruncate.AtEnd}

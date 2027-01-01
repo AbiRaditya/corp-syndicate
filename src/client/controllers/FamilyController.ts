@@ -1,6 +1,6 @@
 /** Opens the family's back room, and shows whatever the server says about it. */
 
-import { ClearView } from "client/clearView";
+import { showClearly } from "client/camera/view";
 import { CloseUp } from "client/closeUp";
 import React from "@rbxts/react";
 import { createPortal, createRoot } from "@rbxts/react-roblox";
@@ -20,7 +20,9 @@ import {
 	RescueAnswer,
 	RescuePrompt,
 } from "shared/family/messages";
+import { firstName } from "shared/family/familyText";
 import { Conversation, isGame } from "shared/family/home/talk";
+import { dressOf } from "shared/family/people/looks";
 import { firstLookProblem } from "shared/family/style";
 import { RaidBoard, RaidRequest, RemoteName, ScreenName, waitForRemote } from "shared/remotes";
 
@@ -70,7 +72,6 @@ export class FamilyController {
 	private talk: Conversation | undefined;
 	/** Whether what they are asked is part of a game. */
 	private plays = false;
-	private readonly sight = new ClearView();
 	private readonly closeUp = new CloseUp();
 	private invitation: Invitation | undefined;
 	/** The free suit, paint and pose come up by themselves once. */
@@ -93,10 +94,13 @@ export class FamilyController {
 		// Under the alerts, so notices stay readable.
 		this.gui.DisplayOrder = 1;
 		this.gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
+		// The wall goes on behind a notch, and draws that part itself.
+		this.gui.ClipToDeviceSafeArea = false;
+		this.gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None;
 		this.gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
 		this.gui.Parent = Players.LocalPlayer.WaitForChild("PlayerGui");
 		bind({ name: "FamilyMenu", key: Enum.KeyCode.B, button: hud.room }, () => this.toggle({ tab: "home" }));
-		bind({ name: "RaidMenu", key: Enum.KeyCode.T, button: hud.raid }, () => this.toggle({ tab: "raid" }));
+		bind({ name: "RaidMenu", key: Enum.KeyCode.T }, () => this.toggle({ tab: "raid" }));
 
 		const render = () => this.render();
 		this.gui.GetPropertyChangedSignal("AbsoluteSize").Connect(render);
@@ -106,6 +110,12 @@ export class FamilyController {
 		waitForRemote(RemoteName.Family).OnClientEvent.Connect((view) => {
 			this.view = view as FamilyView;
 			this.waiting = undefined;
+			hud.setFaces(
+				this.view.state.recruits.map((each) => ({
+					name: firstName(each.name),
+					person: dressOf(each, "field"),
+				})),
+			);
 			if (this.view.busy) {
 				// Nothing may cover a raid. Promotions wait on the portrait wall.
 				this.open = false;
@@ -144,14 +154,16 @@ export class FamilyController {
 		RunService.RenderStepped.Connect((dt) => {
 			const close = this.closeUp.target() !== undefined;
 			const eye = this.closeUp.step(dt);
-			if (close && eye === undefined && this.closeUp.target() === undefined) {
-				this.sight.reset();
-				this.render();
-			}
+			if (close && eye === undefined && this.closeUp.target() === undefined) this.render();
 			const look = this.closeUp.target() ?? (this.plays ? this.talk?.look : undefined);
 			const from = eye ?? Workspace.CurrentCamera?.CFrame.Position;
 			if (look !== undefined && from !== undefined)
-				this.sight.look(from, look, eye !== undefined ? CLOSE_BY : undefined);
+				showClearly({
+					eye: from,
+					ends: [look],
+					keep: [],
+					over: { room: eye !== undefined ? CLOSE_BY : undefined, boss: "seen" },
+				});
 		});
 		waitForRemote(RemoteName.Talk).OnClientEvent.Connect((talk?: Conversation) => {
 			if (talk === undefined) {
@@ -247,16 +259,16 @@ export class FamilyController {
 		if (covered === this.covered) return;
 		this.covered = covered;
 		showRobloxScreens(!covered);
+		// Its buttons would still answer from behind a page.
+		this.hud.setShown(!covered, "page");
+		if (!covered) this.hud.remind();
 	}
 
 	private render(): void {
 		this.hud.showMenus(this.view !== undefined && !this.view.busy);
 		// During a game people still have to be able to walk away.
 		const plays = this.talk !== undefined && isGame(this.talk);
-		if (plays !== this.plays) {
-			this.plays = plays;
-			if (!plays) this.sight.reset();
-		}
+		this.plays = plays;
 		this.hud.setShown(!plays && this.closeUp.target() === undefined, "close up");
 		this.clearTheWay(this.open || (this.isReading() && !plays));
 		const app = React.createElement(App, {

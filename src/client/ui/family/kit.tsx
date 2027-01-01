@@ -1,33 +1,27 @@
-/** The few building blocks every screen is made of. */
+/** The few building blocks every screen is made of: paper, print, typing, handwriting, and the Boss's red pencil. */
 
-import { capitals } from "client/ui/letters";
 import React from "@rbxts/react";
 import { DeskContext } from "client/ui/family/desk";
 import {
 	BODY,
-	BRASS,
-	CORAL,
+	BRICK,
 	CREAM,
-	EDGE,
-	FADED,
-	FIGURES,
-	GLOW,
+	HAND,
 	HEADING,
 	INK,
-	LIP,
-	PANEL,
-	PINE,
-	ROOM,
-	RUST,
-	SPOKEN,
+	MANILA,
+	PAPER,
+	RED,
 	STRONG,
 	Surface,
 	SurfaceContext,
 	Tone,
 	TOPBAR,
+	TYPED,
 	useSizes,
 	useSurface,
 } from "client/ui/family/theme";
+import { drawn, lay, stamp } from "client/ui/motion";
 
 /** `false` leaves something out, so a screen can write `condition && <Thing />`. */
 export type Items = React.Element | false | undefined | ReadonlyArray<Items>;
@@ -56,10 +50,6 @@ export function inOrder(children: Items): Array<React.Element> {
 	return out;
 }
 
-export function Round({ radius = 5 }: { readonly radius?: number }) {
-	return <uicorner CornerRadius={new UDim(0, radius)} />;
-}
-
 export function Pad({ x, y }: { readonly x: number; readonly y: number }) {
 	return (
 		<uipadding
@@ -71,63 +61,109 @@ export function Pad({ x, y }: { readonly x: number; readonly y: number }) {
 	);
 }
 
-export function Outline({ color = EDGE, thickness = 1 }: { readonly color?: Color3; readonly thickness?: number }) {
-	return <uistroke Color={color} Thickness={thickness} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />;
+/** Whatever hangs or lies a little in front of something else. */
+export function Shadow({ near = false }: { readonly near?: boolean }) {
+	return (
+		<uishadow
+			Color={new Color3(0, 0, 0)}
+			Transparency={near ? 0.62 : 0.45}
+			BlurRadius={new UDim(0, near ? 6 : 18)}
+			Offset={UDim2.fromOffset(0, near ? 2 : 8)}
+		/>
+	);
+}
+
+interface BoxProps {
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly height: number;
+	readonly color: Color3;
+	readonly fade?: number;
+	readonly radius?: number;
+	readonly layer?: number;
+	readonly children?: React.ReactNode;
+}
+
+/** One shape in a drawing. Placed by shares of the picture, so it fits any screen. */
+export function Box({ x, y, width, height, color, fade = 0, radius, layer, children }: BoxProps) {
+	return (
+		<frame
+			Position={UDim2.fromScale(x, y)}
+			Size={UDim2.fromScale(width, height)}
+			BackgroundColor3={color}
+			BackgroundTransparency={fade}
+			BorderSizePixel={0}
+			ZIndex={layer}
+		>
+			{radius !== undefined && <uicorner CornerRadius={new UDim(radius, 0)} />}
+			{children}
+		</frame>
+	);
 }
 
 // ── Words ──────────────────────────────────────────────────────────────────
 
-type Face = "body" | "strong" | "heading" | "figure" | "spoken";
+/** Print, print that matters, letters as on a sign, the typewriter, and somebody's own hand. */
+type Face = "body" | "strong" | "heading" | "typed" | "hand";
 type Height = "small" | "body" | "heading" | "title" | "page" | "figure";
-const FACES: Record<Face, Font> = {
-	body: BODY,
-	strong: STRONG,
-	heading: HEADING,
-	figure: FIGURES,
-	spoken: SPOKEN,
-};
+const FACES: Record<Face, Font> = { body: BODY, strong: STRONG, heading: HEADING, typed: TYPED, hand: HAND };
+/** Sign letters sit high in their line, and the pen needs more room between lines. */
+const DROP: Partial<Record<Face, number>> = { heading: 0.16, typed: 0.08 };
 
 interface TextProps extends Placed {
 	readonly text: string;
 	readonly face?: Face;
-	readonly size?: Height;
+	/** One of the sizes, or pixels. */
+	readonly size?: Height | number;
 	readonly tone?: Tone;
 	readonly center?: boolean;
+	readonly right?: boolean;
 	/** One line, cut off with dots when it is too long. */
 	readonly cut?: boolean;
 }
 
-export function Text({ text, face = "body", size = "body", tone = "text", center = false, cut, order }: TextProps) {
+export function Text({ text, face = "body", size = "body", tone = "text", center, right, cut, order }: TextProps) {
 	const sizes = useSizes();
 	const surface = useSurface();
+	const tall = typeIs(size, "number") ? size : sizes[size];
+	const drop = math.floor(tall * (DROP[face] ?? 0));
 	return (
 		<textlabel
 			LayoutOrder={order}
-			Size={cut === true ? new UDim2(1, 0, 0, sizes[size]) : UDim2.fromScale(1, 0)}
+			Size={cut === true ? new UDim2(1, 0, 0, tall + drop) : UDim2.fromScale(1, 0)}
 			AutomaticSize={cut === true ? Enum.AutomaticSize.None : Enum.AutomaticSize.Y}
 			BackgroundTransparency={1}
 			FontFace={FACES[face]}
 			Text={text}
 			TextColor3={surface[tone]}
-			TextSize={sizes[size]}
+			TextSize={tall}
 			TextWrapped={cut !== true}
 			TextTruncate={cut === true ? Enum.TextTruncate.AtEnd : Enum.TextTruncate.None}
-			TextXAlignment={center ? Enum.TextXAlignment.Center : Enum.TextXAlignment.Left}
+			TextXAlignment={
+				center === true
+					? Enum.TextXAlignment.Center
+					: right === true
+						? Enum.TextXAlignment.Right
+						: Enum.TextXAlignment.Left
+			}
 			TextYAlignment={Enum.TextYAlignment.Top}
-		/>
+		>
+			{drop > 0 && <uipadding PaddingTop={new UDim(0, drop)} />}
+		</textlabel>
 	);
 }
 
 type WordsProps = Omit<TextProps, "face">;
 
-/** Tall and narrow capitals. */
+/** Letters as on a shop front. */
 export function Heading(props: WordsProps) {
-	return <Text size="heading" {...props} text={capitals(props.text)} face="heading" />;
+	return <Text size="heading" {...props} face="heading" />;
 }
 
-/** "FAMILY / 5 OF 6 SEATS", over a heading. */
+/** What the next few lines are about, in small print. */
 export function Kicker(props: Omit<WordsProps, "size">) {
-	return <Text tone="accent" {...props} text={capitals(props.text)} size="figure" face="figure" />;
+	return <Text tone="faded" {...props} size="small" face="strong" />;
 }
 
 /** Less important, but still worth reading. */
@@ -135,8 +171,66 @@ export function Note(props: WordsProps) {
 	return <Text tone="faded" size="small" {...props} />;
 }
 
+/** Filled in by whoever sat at the typewriter. */
+export function Typed(props: WordsProps) {
+	return <Text tone="written" size="figure" {...props} face="typed" />;
+}
+
+/** In somebody's own words, and their own hand. */
 export function Quote(props: WordsProps) {
-	return <Text {...props} text={`“${props.text}”`} face="spoken" />;
+	return <Text tone="written" {...props} text={`“${props.text}”`} face="hand" />;
+}
+
+// ── The Boss's pencil ──────────────────────────────────────────────────────
+
+const TICK: ReadonlyArray<Vector2> = [
+	new Vector2(0.02, 0.56),
+	new Vector2(0.14, 0.7),
+	new Vector2(0.27, 0.92),
+	new Vector2(0.4, 0.62),
+	new Vector2(0.62, 0.3),
+	new Vector2(0.98, 0.02),
+];
+const STROKE: ReadonlyArray<Vector2> = [
+	new Vector2(0, 0.7),
+	new Vector2(0.24, 0.42),
+	new Vector2(0.5, 0.5),
+	new Vector2(0.78, 0.3),
+	new Vector2(1, 0.34),
+];
+const MARKS = { tick: TICK, stroke: STROKE };
+
+/** A line drawn by hand, as large as whatever it is in: a tick beside a name, or a stroke under a word. */
+export function Pencil({
+	mark,
+	thick,
+	color,
+}: {
+	readonly mark: keyof typeof MARKS;
+	readonly thick?: number;
+	/** Chalk, on dark cloth. */
+	readonly color?: Color3;
+}) {
+	const { compact } = useSizes();
+	const { pencil } = useSurface();
+	const line = React.useRef<Path2D>();
+	React.useEffect(() => (line.current !== undefined ? drawn(line.current, MARKS[mark]) : undefined), [mark]);
+	return <path2d ref={line} Color3={color ?? pencil} Thickness={thick ?? (compact ? 3 : 4)} ZIndex={5} />;
+}
+
+/** The stroke under what is picked. Never only a color. */
+export function Underline({ inset = 0 }: { readonly inset?: number }) {
+	return (
+		<frame
+			key="Picked"
+			AnchorPoint={new Vector2(0, 1)}
+			Position={new UDim2(0, inset, 1, -3)}
+			Size={new UDim2(1, -inset * 2, 0, 8)}
+			BackgroundTransparency={1}
+		>
+			<Pencil mark="stroke" />
+		</frame>
+	);
 }
 
 // ── Putting things together ────────────────────────────────────────────────
@@ -162,44 +256,58 @@ export function Stack({ gap, order, children }: StackProps) {
 	);
 }
 
-export type Shade = "panel" | "picked" | "warning" | "quiet";
-const SHADES: Record<Shade, { readonly fill: Color3; readonly edge: Color3 }> = {
-	panel: { fill: PINE, edge: EDGE },
-	picked: { fill: GLOW, edge: BRASS },
-	warning: { fill: RUST, edge: CORAL },
-	quiet: { fill: PANEL, edge: Color3.fromRGB(52, 70, 66) },
-};
-
-/** Pine cloth under a lamp: a little lighter where the light falls. */
-export function Sheen({ rotation = 35 }: { readonly rotation?: number }) {
-	return (
-		<uigradient Rotation={rotation} Color={new ColorSequence(new Color3(1, 1, 1), Color3.fromRGB(176, 186, 182))} />
-	);
+/** Puts everything inside on another surface, such as paper. */
+export function On({ surface, children }: { readonly surface: Surface; readonly children?: React.ReactNode }) {
+	return <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>;
 }
+
+/** How something lies there: part of the page, on a slip of its own, marked by the Boss, or a warning. */
+export type Shade = "quiet" | "panel" | "picked" | "warning";
 
 interface CardProps extends StackProps {
 	readonly shade?: Shade;
 }
 
+/** One subject in a list. Only what is picked or wrong gets paper of its own. */
 export function Card({ gap = 4, order, shade = "quiet", children }: CardProps) {
-	const sizes = useSizes();
-	const { fill, edge } = SHADES[shade];
-	const warning = shade === "warning";
+	const { pad } = useSizes();
+	const surface = useSurface();
+	const quiet = shade === "quiet";
+	const marked = shade === "picked" || shade === "warning";
 	return (
-		<frame
-			LayoutOrder={order}
-			Size={UDim2.fromScale(1, 0)}
-			AutomaticSize={Enum.AutomaticSize.Y}
-			BackgroundColor3={fill}
-			BorderSizePixel={0}
-		>
-			<Round />
-			<Sheen />
-			<Outline color={edge} thickness={shade === "picked" ? 2 : 1} />
-			<Pad x={sizes.pad} y={math.floor(sizes.pad * (warning ? 0.7 : 0.9))} />
-			<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
-			{inOrder(children)}
-		</frame>
+		<On surface={quiet ? surface : PAPER}>
+			<frame
+				LayoutOrder={order}
+				Size={UDim2.fromScale(1, 0)}
+				AutomaticSize={Enum.AutomaticSize.Y}
+				BackgroundColor3={surface.dark ? MANILA : PAPER.track}
+				BackgroundTransparency={quiet ? 1 : surface.dark ? 0 : 0.5}
+				BorderSizePixel={0}
+			>
+				{quiet ? (
+					<frame
+						key="Line"
+						Size={new UDim2(1, 0, 0, 1)}
+						BackgroundColor3={surface.line}
+						BackgroundTransparency={0.4}
+						BorderSizePixel={0}
+					/>
+				) : (
+					surface.dark && <Shadow key="Shadow" near={true} />
+				)}
+				{marked && <frame key="Mark" Size={new UDim2(0, 5, 1, 0)} BackgroundColor3={RED} BorderSizePixel={0} />}
+				<frame
+					key="Contents"
+					Size={UDim2.fromScale(1, 0)}
+					AutomaticSize={Enum.AutomaticSize.Y}
+					BackgroundTransparency={1}
+				>
+					<Pad x={quiet ? 0 : pad} y={math.floor(pad * (quiet ? 0.5 : 0.8))} />
+					<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap)} />
+					{inOrder(children)}
+				</frame>
+			</frame>
+		</On>
 	);
 }
 
@@ -207,7 +315,7 @@ export function Card({ gap = 4, order, shade = "quiet", children }: CardProps) {
 export function Warning({ title, text, order }: { readonly title?: string; readonly text: string } & Placed) {
 	return (
 		<Card order={order} shade="warning" gap={2}>
-			{title !== undefined && <Text text={title} face="strong" size="small" />}
+			{title !== undefined && <Text text={title} face="strong" />}
 			<Text text={text} size="small" />
 		</Card>
 	);
@@ -324,35 +432,24 @@ export function Beside({ side, sideWidth, after = false, gap = 2, order, childre
 /** A thin line between two subjects. */
 export function Rule({ order }: Placed) {
 	const { line } = useSurface();
-	return (
-		<frame LayoutOrder={order} Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={line} BorderSizePixel={0}>
-			<uigradient Transparency={new NumberSequence(0.35)} />
-		</frame>
-	);
+	return <frame LayoutOrder={order} Size={new UDim2(1, 0, 0, 1)} BackgroundColor3={line} BorderSizePixel={0} />;
 }
 
-/** A small stamped label. Available, owned, locked: always in words. */
+/** One or two words about a state: available, owned, locked. */
 export function Tag({ text, tone = "good", order }: { readonly text: string; readonly tone?: Tone } & Placed) {
-	const { figure, compact } = useSizes();
+	const { small } = useSizes();
 	const surface = useSurface();
-	const color = surface[tone];
 	return (
 		<textlabel
 			LayoutOrder={order}
-			Size={UDim2.fromOffset(0, figure + (compact ? 9 : 14))}
+			Size={UDim2.fromOffset(0, small + 4)}
 			AutomaticSize={Enum.AutomaticSize.X}
-			BackgroundColor3={color}
-			BackgroundTransparency={0.86}
-			BorderSizePixel={0}
-			FontFace={FIGURES}
-			Text={capitals(text)}
-			TextColor3={color}
-			TextSize={figure}
-		>
-			<Round radius={2} />
-			<Outline color={color} />
-			<Pad x={compact ? 7 : 10} y={0} />
-		</textlabel>
+			BackgroundTransparency={1}
+			FontFace={STRONG}
+			Text={text}
+			TextColor3={surface[tone]}
+			TextSize={small}
+		/>
 	);
 }
 
@@ -361,7 +458,7 @@ export function Tag({ text, tone = "good", order }: { readonly text: string; rea
 interface ButtonProps extends Placed {
 	readonly text: string;
 	readonly onPress: () => void;
-	/** Brass is for the one main decision. */
+	/** Red is for the one decision of a screen. */
 	readonly kind?: "main" | "plain" | "picked";
 	/** Why it cannot be pressed now, and what to do about it. Shown under the button. */
 	readonly why?: string;
@@ -373,86 +470,81 @@ interface ButtonProps extends Placed {
 	readonly width?: number | "text";
 }
 
-const BRASS_SHINE = new ColorSequence(Color3.fromRGB(255, 219, 138), Color3.fromRGB(255, 174, 74));
-/** The dark edge under a brass plate. */
-const LIP_HEIGHT = 3;
+/** How thick the enamel of the main button is. */
+const LIP = 3;
 
 export function Button({ text, onPress, kind = "plain", why, disabled, sends = false, width, order }: ButtonProps) {
-	const { tap, compact, pad, body } = useSizes();
+	const { tap, compact, pad, body, zoom } = useSizes();
+	const surface = useSurface();
 	const desk = React.useContext(DeskContext);
+	const plate = React.useRef<TextButton>();
 	const waiting = sends && desk?.waiting === true;
 	const off = disabled === true || why !== undefined || waiting;
-	const brass = kind === "main" && !off;
+	const main = kind === "main" && !off;
 	const picked = kind === "picked";
-	const size = compact ? body + 3 : body + 5;
-	const across = typeIs(width, "number") ? new UDim(0, width) : width === "text" ? new UDim(0, 0) : new UDim(1, 0);
+	const words = width === "text";
+	const size = compact ? body + 1 : body + 3;
+	const across = typeIs(width, "number") ? new UDim(0, width) : words ? new UDim(0, 0) : new UDim(1, 0);
 	const face = (
 		<textbutton
 			key="Face"
+			ref={plate}
 			Size={new UDim2(across, new UDim(0, tap))}
-			AutomaticSize={width === "text" ? Enum.AutomaticSize.X : Enum.AutomaticSize.None}
-			BackgroundColor3={brass ? new Color3(1, 1, 1) : picked ? GLOW : INK}
-			BackgroundTransparency={off ? 0.55 : 0}
+			AutomaticSize={words ? Enum.AutomaticSize.X : Enum.AutomaticSize.None}
+			BackgroundColor3={main ? RED : surface.plain}
+			BackgroundTransparency={off ? 1 : 0}
 			BorderSizePixel={0}
 			Active={!off}
 			AutoButtonColor={!off}
 			FontFace={HEADING}
-			Text={capitals(waiting ? "One moment" : text)}
-			TextColor3={brass ? Color3.fromRGB(34, 26, 14) : off ? FADED : picked ? BRASS : CREAM}
+			Text={waiting ? "One moment" : text}
+			TextColor3={main ? CREAM : surface.text}
+			TextTransparency={off ? 0.45 : 0}
 			TextSize={size}
-			TextWrapped={width !== "text"}
-			TextScaled={width !== "text"}
+			TextWrapped={!words}
+			TextScaled={!words}
 			LayoutOrder={why === undefined ? order : 1}
 			Event={{
 				Activated: () => {
-					if (!off) onPress();
+					if (off) return;
+					if (kind === "main" && plate.current !== undefined) stamp(plate.current);
+					onPress();
 				},
 			}}
 		>
-			<Round radius={4} />
-			<Pad x={width === "text" ? pad + (compact ? 6 : 8) : 6} y={width === "text" ? 0 : 3} />
-			{/* Long words on a narrow button get smaller instead of spilling over. */}
-			{width !== "text" && <uitextsizeconstraint MaxTextSize={size} MinTextSize={12} />}
-			{brass ? (
-				<uigradient Rotation={90} Color={BRASS_SHINE} />
-			) : (
-				<Outline color={picked ? BRASS : off ? EDGE.Lerp(INK, 0.4) : Color3.fromRGB(116, 134, 124)} />
-			)}
+			<uicorner CornerRadius={new UDim(0, 2)} />
+			<uipadding
+				PaddingLeft={new UDim(0, words ? pad + 4 : 6)}
+				PaddingRight={new UDim(0, words ? pad + 4 : 6)}
+				PaddingTop={new UDim(0, math.floor(size * 0.2))}
+			/>
+			{/* Long words on a narrow button get smaller instead of spilling over. The limit is in pixels of the screen. */}
+			{!words && <uitextsizeconstraint MaxTextSize={math.floor(size * zoom)} MinTextSize={12} />}
+			{main && <uishadow Color={BRICK} BlurRadius={new UDim(0, 0)} Offset={UDim2.fromOffset(0, LIP)} />}
+			{picked && <Underline key="Picked" />}
 		</textbutton>
 	);
-	if (why !== undefined) {
-		return (
-			<Stack order={order} gap={3}>
-				{face}
-				<Text text={why} size="small" tone="bad" center={width === undefined} />
-			</Stack>
-		);
-	}
-	if (!brass) return face;
+	if (why === undefined) return face;
 	return (
-		<frame
-			LayoutOrder={order}
-			Size={new UDim2(across, new UDim(0, tap))}
-			AutomaticSize={width === "text" ? Enum.AutomaticSize.X : Enum.AutomaticSize.None}
-			BackgroundTransparency={1}
-		>
-			<frame
-				key="Lip"
-				Position={UDim2.fromOffset(0, LIP_HEIGHT)}
-				Size={UDim2.fromScale(1, 1)}
-				BackgroundColor3={LIP}
-				BorderSizePixel={0}
-			>
-				<Round radius={4} />
-			</frame>
+		<Stack order={order} gap={3}>
 			{face}
-		</frame>
+			<Text text={why} size="small" tone="bad" center={width === undefined} />
+		</Stack>
 	);
 }
 
 /** Words to tap, for something that is not the point of the screen. */
-export function Link({ text, onPress, order }: { readonly text: string; readonly onPress: () => void } & Placed) {
-	const { small, tap } = useSizes();
+export function Link({
+	text,
+	onPress,
+	right = false,
+	order,
+}: {
+	readonly text: string;
+	readonly onPress: () => void;
+	readonly right?: boolean;
+} & Placed) {
+	const { body, tap } = useSizes();
 	const { accent } = useSurface();
 	return (
 		<textbutton
@@ -463,8 +555,8 @@ export function Link({ text, onPress, order }: { readonly text: string; readonly
 			Text={`<u>${text}</u>`}
 			RichText={true}
 			TextColor3={accent}
-			TextSize={small + 1}
-			TextXAlignment={Enum.TextXAlignment.Right}
+			TextSize={body}
+			TextXAlignment={right ? Enum.TextXAlignment.Right : Enum.TextXAlignment.Left}
 			Event={{ Activated: onPress }}
 		/>
 	);
@@ -477,10 +569,12 @@ interface ScrollProps {
 	/** Remembers how far it was scrolled, by this name. */
 	readonly keep?: string;
 	readonly gap?: number;
+	/** Lines go all the way to the edges. */
+	readonly flush?: boolean;
 }
 
 /** Everything a page shows, scrolling when it does not fit. */
-export function Scroll({ children, keep, gap }: ScrollProps) {
+export function Scroll({ children, keep, gap, flush = false }: ScrollProps) {
 	const sizes = useSizes();
 	const surface = useSurface();
 	const kept = React.useContext(DeskContext)?.kept;
@@ -495,6 +589,14 @@ export function Scroll({ children, keep, gap }: ScrollProps) {
 		});
 		return () => task.cancel(thread);
 	}, [name]);
+	// A list that takes the place of another one can be seen but not pressed until it has been moved once.
+	React.useEffect(() => {
+		const frame = ref.current;
+		if (frame === undefined) return;
+		frame.Position = UDim2.fromOffset(0, 1);
+		const thread = task.delay(0, () => (frame.Position = UDim2.fromOffset(0, 0)));
+		return () => task.cancel(thread);
+	}, []);
 	return (
 		<scrollingframe
 			ref={ref}
@@ -512,21 +614,18 @@ export function Scroll({ children, keep, gap }: ScrollProps) {
 				},
 			}}
 		>
-			<uipadding
-				PaddingLeft={new UDim(0, 2)}
-				PaddingRight={new UDim(0, 9)}
-				PaddingTop={new UDim(0, 2)}
-				PaddingBottom={new UDim(0, 8)}
-			/>
+			{!flush && (
+				<uipadding
+					PaddingLeft={new UDim(0, 2)}
+					PaddingRight={new UDim(0, 9)}
+					PaddingTop={new UDim(0, 2)}
+					PaddingBottom={new UDim(0, 8)}
+				/>
+			)}
 			<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, gap ?? sizes.gap)} />
 			{inOrder(children)}
 		</scrollingframe>
 	);
-}
-
-/** Puts everything inside on another surface, such as paper. */
-export function On({ surface, children }: { readonly surface: Surface; readonly children?: React.ReactNode }) {
-	return <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>;
 }
 
 interface DialogProps {
@@ -538,20 +637,24 @@ interface DialogProps {
 }
 
 const FOOTER_GAP = 10;
-/** Outlines are drawn just outside a card, where scrolling would cut them off. */
 const MARGIN = 2;
 
-/** A panel over everything else. Tapping outside does nothing, so it cannot be closed by accident. */
+/** A sheet of paper put down on top of everything. Tapping outside does nothing, so it cannot be closed by accident. */
 export function Dialog({ children, width = 460, warning = false, footer }: DialogProps) {
 	const sizes = useSizes();
+	const sheet = React.useRef<Frame>();
 	const [contentHeight, setContentHeight] = React.useState(0);
 	const [footerHeight, setFooterHeight] = React.useState(0);
 	const { screen, zoom } = sizes;
+	const inset = sizes.pad + (sizes.compact ? 2 : 8);
 	const wide = math.min(sizes.compact ? width : width * 1.3, screen.X - 24);
-	const wanted = contentHeight + MARGIN * 2 + footerHeight + sizes.pad * 2 + FOOTER_GAP;
+	const wanted = contentHeight + MARGIN * 2 + footerHeight + inset * 2 + FOOTER_GAP;
 	const tall = math.min(wanted, screen.Y - TOPBAR - 8);
+	React.useEffect(() => {
+		if (sheet.current !== undefined) lay(sheet.current, new Vector2(0, 26), -1.5);
+	}, []);
 	return (
-		<On surface={ROOM}>
+		<On surface={PAPER}>
 			<textbutton
 				Size={UDim2.fromScale(1, 1)}
 				BackgroundTransparency={1}
@@ -564,62 +667,81 @@ export function Dialog({ children, width = 460, warning = false, footer }: Dialo
 					key="Dark"
 					Position={UDim2.fromScale(-0.5, -0.5)}
 					Size={UDim2.fromScale(2, 2)}
-					BackgroundColor3={Color3.fromRGB(6, 10, 10)}
+					BackgroundColor3={INK}
 					BackgroundTransparency={0.35}
 					BorderSizePixel={0}
 				/>
 				<frame
-					key="Panel"
+					key="Place"
 					AnchorPoint={new Vector2(0.5, 0)}
 					Position={new UDim2(0.5, 0, 0, math.max(TOPBAR, math.floor((screen.Y - tall) / 2)))}
 					Size={UDim2.fromOffset(wide, tall)}
-					BackgroundColor3={PINE}
-					BorderSizePixel={0}
+					BackgroundTransparency={1}
 					ZIndex={2}
 				>
-					<Round />
-					<Sheen rotation={60} />
-					<Outline color={warning ? CORAL : BRASS} thickness={2} />
-					<Pad x={sizes.pad} y={sizes.pad} />
-					<scrollingframe
-						key="Content"
-						Size={new UDim2(1, 0, 1, -footerHeight - FOOTER_GAP)}
-						BackgroundTransparency={1}
-						BorderSizePixel={0}
-						ScrollBarThickness={4}
-						ScrollBarImageColor3={FADED}
-						ScrollingDirection={Enum.ScrollingDirection.Y}
-						CanvasSize={UDim2.fromOffset(0, contentHeight + MARGIN * 2)}
-					>
-						<uipadding
-							PaddingLeft={new UDim(0, MARGIN)}
-							PaddingRight={new UDim(0, 8)}
-							PaddingTop={new UDim(0, MARGIN)}
-							PaddingBottom={new UDim(0, MARGIN)}
-						/>
-						<uilistlayout
-							SortOrder={Enum.SortOrder.LayoutOrder}
-							Padding={new UDim(0, sizes.gap)}
-							Change={{
-								AbsoluteContentSize: (layout) =>
-									setContentHeight(math.ceil(layout.AbsoluteContentSize.Y / zoom)),
-							}}
-						/>
-						{inOrder(children)}
-					</scrollingframe>
 					<frame
-						key="Footer"
-						AnchorPoint={new Vector2(0, 1)}
-						Position={UDim2.fromScale(0, 1)}
-						Size={UDim2.fromScale(1, 0)}
-						AutomaticSize={Enum.AutomaticSize.Y}
-						BackgroundTransparency={1}
-						Change={{
-							AbsoluteSize: (frame) => setFooterHeight(math.ceil(frame.AbsoluteSize.Y / zoom)),
-						}}
+						key="Panel"
+						ref={sheet}
+						Size={UDim2.fromScale(1, 1)}
+						BackgroundColor3={MANILA}
+						BorderSizePixel={0}
 					>
-						<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, sizes.gap)} />
-						{inOrder(footer)}
+						<Shadow />
+						{warning && (
+							<frame
+								key="Warning"
+								Size={new UDim2(1, 0, 0, 6)}
+								BackgroundColor3={RED}
+								BorderSizePixel={0}
+							/>
+						)}
+						<frame
+							key="Written"
+							Position={UDim2.fromOffset(inset, inset)}
+							Size={new UDim2(1, -inset * 2, 1, -inset * 2)}
+							BackgroundTransparency={1}
+						>
+							<scrollingframe
+								key="Content"
+								Size={new UDim2(1, 0, 1, -footerHeight - FOOTER_GAP)}
+								BackgroundTransparency={1}
+								BorderSizePixel={0}
+								ScrollBarThickness={4}
+								ScrollBarImageColor3={PAPER.faded}
+								ScrollingDirection={Enum.ScrollingDirection.Y}
+								CanvasSize={UDim2.fromOffset(0, contentHeight + MARGIN * 2)}
+							>
+								<uipadding
+									PaddingLeft={new UDim(0, MARGIN)}
+									PaddingRight={new UDim(0, 8)}
+									PaddingTop={new UDim(0, MARGIN)}
+									PaddingBottom={new UDim(0, MARGIN)}
+								/>
+								<uilistlayout
+									SortOrder={Enum.SortOrder.LayoutOrder}
+									Padding={new UDim(0, sizes.gap)}
+									Change={{
+										AbsoluteContentSize: (layout) =>
+											setContentHeight(math.ceil(layout.AbsoluteContentSize.Y / zoom)),
+									}}
+								/>
+								{inOrder(children)}
+							</scrollingframe>
+							<frame
+								key="Footer"
+								AnchorPoint={new Vector2(0, 1)}
+								Position={UDim2.fromScale(0, 1)}
+								Size={UDim2.fromScale(1, 0)}
+								AutomaticSize={Enum.AutomaticSize.Y}
+								BackgroundTransparency={1}
+								Change={{
+									AbsoluteSize: (frame) => setFooterHeight(math.ceil(frame.AbsoluteSize.Y / zoom)),
+								}}
+							>
+								<uilistlayout SortOrder={Enum.SortOrder.LayoutOrder} Padding={new UDim(0, sizes.gap)} />
+								{inOrder(footer)}
+							</frame>
+						</frame>
 					</frame>
 				</frame>
 			</textbutton>

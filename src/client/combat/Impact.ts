@@ -8,7 +8,7 @@ import { loadSounds, NoiseName, playAt, playEverywhere } from "client/combat/sou
 import { FighterView } from "client/world";
 import { FightEvent } from "shared/combat/events";
 import { handOf } from "shared/combat/poses";
-import { isGun, MeleeId, Strike } from "shared/combat/weapons";
+import { GunId, isBareHanded, isGun, isShotgun, MeleeId, Strike } from "shared/combat/weapons";
 import { EffectName, RemoteName, waitForRemote } from "shared/remotes";
 
 const Debris = game.GetService("Debris");
@@ -156,9 +156,9 @@ export class Impact {
 				this.swing(who, event.weapon, event.strike, event.seconds, event.step);
 				if (event.at !== undefined && this.isMe(event.at)) this.warn(who, event);
 			} else if (event.kind === "reload") {
-				playAt(event.gun === "pistol" ? "reload pistol" : "reload shotgun", at);
+				playAt(isShotgun(event.gun) ? "reload shotgun" : "reload pistol", at);
 				task.delay(event.seconds * 0.7, () => playAt("reload pistol", at, 1, 1.25));
-				this.showRound(who, event.gun === "shotgun", event.seconds);
+				this.showRound(who, isShotgun(event.gun), event.seconds);
 			} else if (event.kind === "step") {
 				playAt("step", at);
 				puff(at.sub(new Vector3(0, 2.6, 0)), event.way.mul(-1), dust(5, 0.7));
@@ -199,7 +199,8 @@ export class Impact {
 	public swing(who: FighterView, weapon: MeleeId, strike: Strike, seconds: number, step: number): void {
 		const root = who.root;
 		if (root === undefined || who.model === undefined) return;
-		const noise: NoiseName = strike === "heavy" ? "swing heavy" : weapon === "fists" ? "swing light" : "swing long";
+		const noise: NoiseName =
+			strike === "heavy" ? "swing heavy" : isBareHanded(weapon) ? "swing light" : "swing long";
 		task.delay(math.max(0, seconds - 0.1), () => {
 			if (who.model === undefined || root.Parent === undefined) return;
 			playAt(noise, root.Position);
@@ -209,12 +210,12 @@ export class Impact {
 
 	private streak(model: Model, weapon: MeleeId, strike: Strike, step: number): void {
 		const pieces = model.FindFirstChild("Weapon")?.GetChildren() as Array<BasePart> | undefined;
-		const holder = weapon === "fists" ? model.FindFirstChild(handOf(weapon, strike, step)) : pieces?.[0];
+		const holder = isBareHanded(weapon) ? model.FindFirstChild(handOf(weapon, strike, step)) : pieces?.[0];
 		if (holder === undefined || !holder.IsA("BasePart")) return;
-		const half = weapon === "fists" ? 0.35 : holder.Size.Y / 2;
+		const half = isBareHanded(weapon) ? 0.35 : holder.Size.Y / 2;
 		const low = new Instance("Attachment");
 		const high = new Instance("Attachment");
-		low.Position = new Vector3(0, weapon === "fists" ? -half : half * 0.1, 0);
+		low.Position = new Vector3(0, isBareHanded(weapon) ? -half : half * 0.1, 0);
 		high.Position = new Vector3(0, half, 0);
 		const trail = new Instance("Trail");
 		trail.Attachment0 = low;
@@ -236,7 +237,7 @@ export class Impact {
 		const at = this.meetingPoint(event);
 		const mine = this.isMe(id);
 		const byMe = this.isMe(by);
-		const metal = weapon === "crowbar";
+		const metal = weapon === "crowbar" || weapon === "knuckles";
 		if (contact === "blocked") {
 			playAt(metal ? "block metal" : weapon === "bat" ? "block wood" : "block hands", at);
 			puff(at, push.mul(-1), metal ? sparks(9) : sparks(5, CHALK));
@@ -297,7 +298,7 @@ export class Impact {
 		const [left, right] = [attacker.FindFirstChild("LeftHand"), attacker.FindFirstChild("RightHand")];
 		if (left?.IsA("BasePart") !== true || right?.IsA("BasePart") !== true) return at;
 		const nearer = left.Position.sub(at).Magnitude < right.Position.sub(at).Magnitude ? left : right;
-		const tool = weapon === "fists" ? nearer : (held(attacker) ?? nearer);
+		const tool = isBareHanded(weapon) ? nearer : (held(attacker) ?? nearer);
 		if (body === undefined || !body.IsA("BasePart") || tool === undefined) return at;
 		const near = tool.GetClosestPointOnSurface(body.GetClosestPointOnSurface(tool.Position));
 		const meets = body.GetClosestPointOnSurface(near);
@@ -332,20 +333,36 @@ export class Impact {
 	}
 
 	private hitSound({ weapon, heavy }: Contact, at: Vector3): void {
-		if (weapon === "fists") playAt(heavy ? "punch heavy" : "punch", at);
-		else {
+		if (isBareHanded(weapon)) {
+			playAt(heavy ? "punch heavy" : "punch", at);
+			if (weapon === "knuckles") playAt("block metal", at, 0.35, 1.3);
+		} else {
 			playAt("thump", at, heavy ? 1.25 : 1, heavy ? 0.85 : 1);
 			if (weapon === "bat") playAt("wood crack", at, heavy ? 1 : 0.6);
 			else if (weapon === "crowbar") playAt("block metal", at, 0.45, 0.8);
 		}
 	}
 
-	private shot({ id, gun, from, ends, solid }: Extract<FightEvent, { kind: "shot" }>): void {
-		const big = gun === "shotgun";
-		playAt(big ? "shotgun" : "pistol", from);
+	/** The player's own shot, the moment the trigger is pulled. Where it went comes from the server. */
+	public shotNow(gun: GunId, from: Vector3, to: Vector3): void {
+		const way = to.sub(from);
+		this.bang(gun, from, way);
+		const big = isShotgun(gun);
+		const size = gun === "sawnoff" ? 1.25 : 1;
+		this.shake(
+			way.Magnitude > 0.1 ? way.Unit.mul(-1) : Vector3.zero,
+			(big ? 8 : 4.5) * size,
+			(big ? 26 : 12) * size,
+		);
+		this.buzz(big);
+	}
+
+	private bang(gun: GunId, from: Vector3, way: Vector3): void {
+		const big = isShotgun(gun);
+		// A short barrel barks higher, and a revolver lower than a pistol.
+		const pitch = gun === "sawnoff" ? 1.14 : gun === "revolver" ? 0.84 : 1;
+		playAt(big ? "shotgun" : "pistol", from, 1, pitch);
 		task.delay(0.35, () => playAt("shells", from.sub(new Vector3(0, 3, 0))));
-		const first = ends[0] ?? from;
-		const way = first.sub(from);
 		if (!isCalm()) {
 			const size = big ? 0.75 : 0.45;
 			const flash = visual("Flash", new Vector3(size, size, size * 1.6), WARM, 0.05);
@@ -357,6 +374,12 @@ export class Impact {
 			light.Parent = flash;
 		}
 		puff(from, way, { ...dust(big ? 8 : 4, 0.4), speed: 9 });
+	}
+
+	private shot({ id, gun, from, ends, solid }: Extract<FightEvent, { kind: "shot" }>): void {
+		const way = (ends[0] ?? from).sub(from);
+		// The player's own has been heard already.
+		if (!this.isMe(id)) this.bang(gun, from, way);
 		ends.forEach((to, index) => {
 			const along = to.sub(from);
 			if (along.Magnitude > 1) {
@@ -370,9 +393,6 @@ export class Impact {
 			this.mark(to, along);
 			if (index === 0) playAt("bullet wall", to);
 		});
-		if (!this.isMe(id)) return;
-		this.shake(way.Magnitude > 0.1 ? way.Unit.mul(-1) : Vector3.zero, big ? 8 : 4.5, big ? 26 : 12);
-		this.buzz(big);
 	}
 
 	/** A dark spot where it struck. Five of them show how wide a shotgun really is. */

@@ -1,8 +1,7 @@
 /** The district from above, with the entrance at the bottom and everything the plan puts on it. */
 
 import React from "@rbxts/react";
-import { Round } from "client/ui/family/kit";
-import { BRASS, CREAM, FADED, INK, PINE, STRONG, useSizes } from "client/ui/family/theme";
+import { BRASS, CREAM, FADED, GREEN, INK, STRONG, useSizes } from "client/ui/family/theme";
 import {
 	boxOnMap,
 	GuardIndex,
@@ -132,7 +131,7 @@ function Dot({ at, size, layer }: { readonly at: Spot; readonly size: number; re
 			BorderSizePixel={0}
 			ZIndex={layer}
 		>
-			<Round radius={size} />
+			<uicorner CornerRadius={new UDim(0, size)} />
 		</frame>
 	);
 }
@@ -198,7 +197,7 @@ function Bell({ at }: { readonly at: Spot }) {
 			TextSize={small}
 			ZIndex={LAYERS.piece}
 		>
-			<Round radius={4} />
+			<uicorner CornerRadius={new UDim(0, 4)} />
 		</textlabel>
 	);
 }
@@ -246,7 +245,7 @@ function Guard({ plan, index, state }: GuardProps) {
 				TextSize={small}
 				ZIndex={2}
 			>
-				<Round radius={small} />
+				<uicorner CornerRadius={new UDim(0, small)} />
 				<uistroke Color={INK} Thickness={1} ApplyStrokeMode={Enum.ApplyStrokeMode.Border} />
 			</textlabel>
 		</frame>
@@ -288,7 +287,7 @@ function Site({ site, up, disabled, onTap }: SiteProps) {
 				BackgroundColor3={up ? BRASS : INK}
 				BorderSizePixel={0}
 			>
-				<Round radius={3} />
+				<uicorner CornerRadius={new UDim(0, 3)} />
 				<uistroke Color={disabled ? FADED : BRASS} Thickness={2} Transparency={disabled ? 0.5 : 0} />
 			</frame>
 		</textbutton>
@@ -310,7 +309,7 @@ export function AreaMap({ plan, state, width, height, onBarrier }: AreaMapProps)
 	return (
 		<frame
 			Size={UDim2.fromOffset(width, height)}
-			BackgroundColor3={PINE}
+			BackgroundColor3={GREEN}
 			BorderSizePixel={0}
 			ClipsDescendants={true}
 		>

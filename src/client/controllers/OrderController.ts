@@ -4,7 +4,7 @@ import { bind } from "client/input";
 import { CombatController } from "client/controllers/CombatController";
 import { CommandWheel } from "client/ui/CommandWheel";
 import { Decision } from "client/ui/Decision";
-import { BRASS, CREAM, HEADING } from "client/ui/family/theme";
+import { BRASS, CREAM, HEADING, INK } from "client/ui/family/theme";
 import { Hud } from "client/ui/Hud";
 import { capitals } from "client/ui/letters";
 import { alliesOf, commandSlots, FighterView, flat, isGuarding, lookAlong, myRaid, raidLoot } from "client/world";
@@ -78,7 +78,7 @@ function createTag(marker: Part): TextLabel {
 	label.AnchorPoint = new Vector2(0.5, 0);
 	label.Position = UDim2.fromScale(0.5, 0);
 	label.Size = new UDim2(0, 0, 1, 0);
-	label.BackgroundColor3 = Color3.fromRGB(16, 25, 25);
+	label.BackgroundColor3 = INK;
 	label.BackgroundTransparency = 0.14;
 	label.BorderSizePixel = 0;
 	label.TextColor3 = BRASS;

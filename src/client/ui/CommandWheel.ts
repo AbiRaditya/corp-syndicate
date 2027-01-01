@@ -5,8 +5,7 @@
  */
 
 import { isScreenOpen, openScreen } from "client/ui/curtain";
-import { capitals } from "client/ui/letters";
-import { BODY, BRASS, CREAM, EDGE, FADED, FIGURES, HEADING, INK, isCompact, PINE } from "client/ui/family/theme";
+import { BODY, BRASS, CREAM, EDGE, FADED, GREEN, HEADING, INK, isCompact, STRONG } from "client/ui/family/theme";
 import { outline, pad, panel, Plate, plate, round, words } from "client/ui/plates";
 import { Command, COMMAND_NAMES, sectorAt, WHEEL } from "shared/crew/commands";
 
@@ -100,7 +99,7 @@ export class CommandWheel {
 	>();
 	private readonly name: TextLabel;
 	private readonly info = panel(this.gui, "Info");
-	private readonly title = words(this.info, "Title", 14, FIGURES, BRASS);
+	private readonly title = words(this.info, "Title", 17, STRONG, BRASS);
 	private readonly line = words(this.info, "Line", 17, BODY);
 	private readonly modes = panel(this.gui, "Modes", false);
 	private readonly now: Plate;
@@ -126,7 +125,7 @@ export class CommandWheel {
 		face.Text = "";
 		face.AutoButtonColor = false;
 		face.AnchorPoint = new Vector2(0.5, 0.5);
-		face.BackgroundColor3 = PINE;
+		face.BackgroundColor3 = GREEN;
 		face.BackgroundTransparency = 0.12;
 		face.BorderSizePixel = 0;
 		round(face, new UDim(0.5, 0));
@@ -188,15 +187,15 @@ export class CommandWheel {
 			spot.Parent = face;
 			const drawing = icon(spot, command);
 			const label = words(spot, "Name", 18, HEADING);
-			label.Text = capitals(COMMAND_NAMES[command]);
+			label.Text = COMMAND_NAMES[command];
 			label.TextXAlignment = Enum.TextXAlignment.Center;
 			label.Size = new UDim2(1, 0, 0, 20);
 			label.Position = new UDim2(0, 0, 0.5, 3);
-			const note = words(spot, "Note", 12, FIGURES, FADED);
+			const note = words(spot, "Note", 14, BODY, FADED);
 			note.TextXAlignment = Enum.TextXAlignment.Center;
 			note.Size = new UDim2(1, 0, 0, 13);
 			note.Position = new UDim2(0, 0, 0.5, 22);
-			note.Text = command === "regroup" ? "ALL" : "";
+			note.Text = command === "regroup" ? "everybody" : "";
 			for (const part of spot.GetDescendants()) if (part.IsA("GuiObject")) part.ZIndex = 4;
 			this.parts.set(command, { icon: drawing, label, note });
 		});
@@ -217,17 +216,17 @@ export class CommandWheel {
 		this.name.Size = new UDim2(1, 0, 0, 24);
 		this.name.Position = new UDim2(0, 0, 0.5, -20);
 		this.name.ZIndex = 6;
-		const cancel = words(hub, "Cancel", 13, FIGURES, FADED);
+		const cancel = words(hub, "Cancel", 15, BODY, FADED);
 		cancel.TextXAlignment = Enum.TextXAlignment.Center;
-		cancel.Text = "CANCEL";
+		cancel.Text = "never mind";
 		cancel.Size = new UDim2(1, 0, 0, 14);
 		cancel.Position = new UDim2(0, 0, 0.5, 5);
 		cancel.ZIndex = 6;
 
 		this.title.Position = UDim2.fromOffset(14, 7);
-		this.title.Size = new UDim2(1, -22, 0, 14);
+		this.title.Size = new UDim2(1, -22, 0, 18);
 		this.title.TextTruncate = Enum.TextTruncate.AtEnd;
-		this.line.Position = UDim2.fromOffset(14, 24);
+		this.line.Position = UDim2.fromOffset(14, 27);
 		this.line.Size = new UDim2(1, -22, 0, 0);
 		this.line.AutomaticSize = Enum.AutomaticSize.Y;
 		this.line.TextWrapped = true;
@@ -236,8 +235,8 @@ export class CommandWheel {
 		pad(this.line, 0, 0).PaddingBottom = new UDim(0, 8);
 
 		pad(this.modes, 4, 4);
-		this.now = plate(this.modes, "Now", "NOW", 18);
-		this.later = plate(this.modes, "OnSignal", "ON SIGNAL", 18);
+		this.now = plate(this.modes, "Now", "Now", 18);
+		this.later = plate(this.modes, "OnSignal", "On my signal", 18);
 		for (const { button } of [this.now, this.later]) round(button, 3);
 		this.later.button.Position = UDim2.fromScale(0.5, 0);
 		for (const { button } of [this.now, this.later]) button.Size = UDim2.fromScale(0.5, 1);
@@ -310,8 +309,8 @@ export class CommandWheel {
 
 	public show(view: WheelView): void {
 		const { lit } = this;
-		this.name.Text = capitals(view.name);
-		this.title.Text = capitals(view.title);
+		this.name.Text = view.name;
+		this.title.Text = view.title;
 		this.line.Text = view.line;
 		for (const [command, { icon: drawing, label, note }] of this.parts) {
 			const off = view.problems[command] !== undefined;

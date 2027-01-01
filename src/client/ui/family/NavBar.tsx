@@ -1,170 +1,150 @@
-/** The brass-lined bar over every room, on anything larger than a phone. */
+/** The painted band over every room: the six rooms by name, what is in the till, and the way out. */
 
-import { capitals } from "client/ui/letters";
 import React from "@rbxts/react";
 import { TabId, useDesk } from "client/ui/family/desk";
 import { inOrder } from "client/ui/family/kit";
-import { CloseButton } from "client/ui/family/Page";
-import { BRASS, CREAM, FADED, FIGURES, HEADING, INK, NAV, SPOKEN, useSizes } from "client/ui/family/theme";
+import { Tab } from "client/ui/family/Page";
+import { HEADING, BODY, ROOM, useSizes } from "client/ui/family/theme";
 import { crateCount, money } from "client/world";
-import { AREAS, areasHeld } from "shared/family/familyRules";
 
 const ROOMS: ReadonlyArray<{ readonly id: TabId; readonly title: string; readonly inside: ReadonlyArray<TabId> }> = [
 	{ id: "home", title: "Home", inside: ["settings"] },
 	{ id: "family", title: "Family", inside: ["hire", "business", "clinic", "history", "memorial", "person"] },
-	{ id: "jobs", title: "Jobs", inside: ["crew"] },
+	{ id: "jobs", title: "Jobs", inside: [] },
 	{ id: "district", title: "District", inside: ["plan", "defense", "gear"] },
 	{ id: "raid", title: "Raids", inside: [] },
 	{ id: "strip", title: "The Strip", inside: ["style", "house", "club", "offers"] },
 ];
 
-function Stat({ title, value, order }: { readonly title: string; readonly value: string; readonly order?: number }) {
-	return (
-		<frame
-			LayoutOrder={order}
-			Size={UDim2.fromOffset(0, NAV)}
-			AutomaticSize={Enum.AutomaticSize.X}
+/** What is in the till. On a phone the crates stand under the cash. */
+function Till({ width }: { readonly width: number }) {
+	const { view } = useDesk();
+	const { compact, band, body, small } = useSizes();
+	const { cash, crates } = view.spendable;
+	const line = (name: string, text: string, font: Font, size: number, color: Color3, at: UDim2, across: UDim2) => (
+		<textlabel
+			key={name}
+			Position={at}
+			Size={across}
 			BackgroundTransparency={1}
-		>
-			<textlabel
-				key="Title"
-				Position={UDim2.fromOffset(0, 11)}
-				Size={UDim2.fromOffset(0, 14)}
-				AutomaticSize={Enum.AutomaticSize.X}
-				BackgroundTransparency={1}
-				FontFace={FIGURES}
-				Text={title}
-				TextColor3={FADED}
-				TextSize={14}
-			/>
-			<textlabel
-				key="Value"
-				Position={UDim2.fromOffset(0, 26)}
-				Size={UDim2.fromOffset(0, 25)}
-				AutomaticSize={Enum.AutomaticSize.X}
-				BackgroundTransparency={1}
-				FontFace={HEADING}
-				Text={value}
-				TextColor3={CREAM}
-				TextSize={25}
-			/>
+			FontFace={font}
+			Text={text}
+			TextColor3={color}
+			TextSize={size}
+			TextXAlignment={Enum.TextXAlignment.Right}
+		/>
+	);
+	const half = UDim2.fromScale(1, 0.5);
+	return (
+		<frame Size={UDim2.fromOffset(width, band)} BackgroundTransparency={1}>
+			{compact
+				? [
+						line("Cash", money(cash), HEADING, body + 1, ROOM.accent, UDim2.fromOffset(0, 5), half),
+						line("Parts", crateCount(crates), BODY, small - 1, ROOM.faded, UDim2.fromScale(0, 0.46), half),
+					]
+				: [
+						line(
+							"Cash",
+							money(cash),
+							HEADING,
+							body + 5,
+							ROOM.accent,
+							UDim2.fromOffset(0, 4),
+							UDim2.fromScale(1, 1),
+						),
+						line(
+							"Parts",
+							crateCount(crates),
+							BODY,
+							small,
+							ROOM.faded,
+							UDim2.fromScale(-0.55, 0),
+							UDim2.fromScale(1, 1),
+						),
+					]}
 		</frame>
 	);
 }
 
-/** The game's name, as it would be painted over a door. */
-function Signboard({ left }: { readonly left: number }) {
+/** Straight back to the street, from anywhere. */
+function Leave() {
+	const { close } = useDesk();
+	const { tap, band } = useSizes();
+	const stroke = (turned: number) => (
+		<frame
+			key={`Stroke${turned}`}
+			AnchorPoint={new Vector2(0.5, 0.5)}
+			Position={UDim2.fromScale(0.5, 0.5)}
+			Size={UDim2.fromOffset(22, 3)}
+			Rotation={turned}
+			BackgroundColor3={ROOM.text}
+			BorderSizePixel={0}
+		/>
+	);
 	return (
-		<frame Position={UDim2.fromOffset(left, 0)} Size={UDim2.fromOffset(84, NAV)} BackgroundTransparency={1}>
-			<textlabel
-				key="Mafia"
-				Position={UDim2.fromOffset(4, 6)}
-				Size={new UDim2(1, 0, 0, 26)}
-				Rotation={-4}
-				BackgroundTransparency={1}
-				FontFace={SPOKEN}
-				Text="Mafia"
-				TextColor3={BRASS}
-				TextSize={26}
-			/>
-			<textlabel
-				key="Districts"
-				Position={UDim2.fromOffset(0, 30)}
-				Size={new UDim2(1, 0, 0, 22)}
-				Rotation={-4}
-				BackgroundTransparency={1}
-				FontFace={HEADING}
-				Text="DISTRICTS"
-				TextColor3={CREAM}
-				TextSize={22}
-			/>
-		</frame>
+		<textbutton
+			AnchorPoint={new Vector2(1, 0.5)}
+			Position={UDim2.fromScale(1, 0.5)}
+			Size={UDim2.fromOffset(tap, math.min(tap, band))}
+			BackgroundTransparency={1}
+			Text=""
+			Event={{ Activated: close }}
+		>
+			{stroke(45)}
+			{stroke(-45)}
+		</textbutton>
 	);
 }
 
 export function NavBar() {
-	const { view, place, start, close } = useDesk();
-	const { margin, menu, screen } = useSizes();
-	const { state, spendable } = view;
-	const left = math.max(margin, menu + 10);
-	const wide = screen.X >= 1180;
-	const rooms = left + (wide ? 104 : 0);
+	const { place, start } = useDesk();
+	const { margin, menu, band, compact, body, tap } = useSizes();
+	const left = math.max(margin - (compact ? 10 : 13), menu + 2);
+	const till = compact ? 78 : 200;
+	const beside = tap + till + (compact ? 4 : 14);
 	return (
-		<frame Size={new UDim2(1, 0, 0, NAV)} BackgroundColor3={INK} BackgroundTransparency={0.12} BorderSizePixel={0}>
-			<frame
-				key="Rail"
-				AnchorPoint={new Vector2(0.5, 1)}
-				Position={UDim2.fromScale(0.5, 1)}
-				Size={new UDim2(2, 0, 0, 1)}
-				BackgroundColor3={BRASS}
-				BackgroundTransparency={0.5}
-				BorderSizePixel={0}
-			/>
-			{wide && <Signboard key="Sign" left={left} />}
-			<frame
+		<frame
+			Position={UDim2.fromOffset(left, 0)}
+			Size={new UDim2(1, -left - margin + 10, 0, band)}
+			BackgroundTransparency={1}
+		>
+			<scrollingframe
 				key="Rooms"
-				Position={UDim2.fromOffset(rooms, 0)}
-				Size={UDim2.fromScale(0, 1)}
-				AutomaticSize={Enum.AutomaticSize.X}
+				Size={new UDim2(1, -beside - 8, 1, 0)}
 				BackgroundTransparency={1}
-			>
-				<uilistlayout FillDirection={Enum.FillDirection.Horizontal} SortOrder={Enum.SortOrder.LayoutOrder} />
-				{inOrder(
-					ROOMS.map(({ id, title, inside }) => {
-						const here = place.tab === id || inside.includes(place.tab);
-						return (
-							<textbutton
-								key={title}
-								Size={UDim2.fromOffset(0, NAV)}
-								AutomaticSize={Enum.AutomaticSize.X}
-								BackgroundTransparency={1}
-								FontFace={HEADING}
-								Text={capitals(title)}
-								TextColor3={here ? BRASS : CREAM}
-								TextSize={25}
-								Event={{ Activated: () => start(id) }}
-							>
-								<uipadding PaddingLeft={new UDim(0, 13)} PaddingRight={new UDim(0, 13)} />
-								{here && (
-									<frame
-										key="Here"
-										AnchorPoint={new Vector2(0, 1)}
-										Position={UDim2.fromScale(0, 1)}
-										Size={new UDim2(1, 0, 0, 3)}
-										BackgroundColor3={BRASS}
-										BorderSizePixel={0}
-									/>
-								)}
-							</textbutton>
-						);
-					}),
-				)}
-			</frame>
-			<frame
-				key="Stats"
-				AnchorPoint={new Vector2(1, 0)}
-				Position={new UDim2(1, -margin - 62, 0, 0)}
-				Size={UDim2.fromScale(0, 1)}
-				AutomaticSize={Enum.AutomaticSize.X}
-				BackgroundTransparency={1}
+				BorderSizePixel={0}
+				ScrollBarThickness={0}
+				ScrollingDirection={Enum.ScrollingDirection.X}
+				AutomaticCanvasSize={Enum.AutomaticSize.X}
+				CanvasSize={UDim2.fromOffset(0, 0)}
 			>
 				<uilistlayout
 					FillDirection={Enum.FillDirection.Horizontal}
 					SortOrder={Enum.SortOrder.LayoutOrder}
-					Padding={new UDim(0, 22)}
+					VerticalAlignment={Enum.VerticalAlignment.Center}
 				/>
-				<Stat key="Cash" order={1} title="Family cash" value={money(spendable.cash)} />
-				<Stat key="Parts" order={2} title="Parts" value={crateCount(spendable.crates)} />
-				<Stat key="District" order={3} title="District" value={`${areasHeld(state)} / ${AREAS.size()}`} />
-			</frame>
+				{inOrder(
+					ROOMS.map(({ id, title, inside }) => (
+						<Tab
+							key={title}
+							view={{ id, title }}
+							size={compact ? body + 2 : body + 5}
+							on={place.tab === id || inside.includes(place.tab)}
+							onPress={() => start(id)}
+						/>
+					)),
+				)}
+			</scrollingframe>
 			<frame
-				key="Leave"
-				Position={new UDim2(1, -margin - 60, 0, 8)}
-				Size={UDim2.fromOffset(60, 46)}
+				key="Till"
+				AnchorPoint={new Vector2(1, 0)}
+				Position={new UDim2(1, -tap - (compact ? 2 : 14), 0, 0)}
+				Size={UDim2.fromOffset(till, band)}
 				BackgroundTransparency={1}
 			>
-				<CloseButton onPress={close} />
+				<Till width={till} />
 			</frame>
+			<Leave key="Leave" />
 		</frame>
 	);
 }

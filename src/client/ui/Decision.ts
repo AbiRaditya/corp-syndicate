@@ -1,9 +1,8 @@
 /** One question with two answers, over the street. Only for what cannot be taken back. */
 
 import { isScreenOpen, openScreen } from "client/ui/curtain";
-import { capitals } from "client/ui/letters";
 import { BODY, HEADING } from "client/ui/family/theme";
-import { outline, panel, plate, round, words } from "client/ui/plates";
+import { panel, plate, round, words } from "client/ui/plates";
 
 const Players = game.GetService("Players");
 const UserInputService = game.GetService("UserInputService");
@@ -28,7 +27,6 @@ export class Decision {
 		box.AnchorPoint = new Vector2(1, 0.5);
 		box.Size = UDim2.fromOffset(WIDE, 148);
 		box.Position = new UDim2(1, -20, 0.5, 0);
-		outline(box);
 		question.Position = UDim2.fromOffset(18, 10);
 		question.Size = new UDim2(1, -30, 0, 26);
 		detail.Position = UDim2.fromOffset(18, 38);
@@ -56,10 +54,10 @@ export class Decision {
 		{ question, detail, yes, no }: Record<"question" | "detail" | "yes" | "no", string>,
 		answer: (yes: boolean) => void,
 	): void {
-		this.question.Text = capitals(question);
+		this.question.Text = question;
 		this.detail.Text = detail;
-		this.yes.button.Text = capitals(yes);
-		this.no.button.Text = capitals(no);
+		this.yes.button.Text = yes;
+		this.no.button.Text = no;
 		const touch = UserInputService.PreferredInput === Enum.PreferredInput.Touch;
 		this.box.Position = touch ? new UDim2(1, -20, 0.5, 0) : new UDim2(1, -80, 0.5, 0);
 		this.answer = answer;

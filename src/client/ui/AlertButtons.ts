@@ -1,7 +1,7 @@
 /** Short notices, what people say, and the few buttons that only matter in the seconds before a raid. */
 
-import { BODY, FADED, INK, isCompact, STRONG } from "client/ui/family/theme";
-import { outline, pad, panel, plate, round, words } from "client/ui/plates";
+import { BODY, FADED, isCompact, MANILA, PAPER, STRONG } from "client/ui/family/theme";
+import { edged, pad, panel, plate, round, words } from "client/ui/plates";
 
 const Players = game.GetService("Players");
 const UserInputService = game.GetService("UserInputService");
@@ -57,7 +57,7 @@ export class AlertButtons {
 		warning.TextWrapped = true;
 		warning.Text =
 			"Fight beside your guards and any you can't carry out in 30 seconds may die. Stay away and they only get hurt.";
-		const join = plate(this.alarm, "Join", "DEFEND IT MYSELF", 17);
+		const join = plate(this.alarm, "Join", "Defend it myself", 17);
 		join.setMain(true);
 		join.button.Position = UDim2.fromOffset(16, 72);
 		join.button.Size = UDim2.fromOffset(170, 44);
@@ -66,7 +66,7 @@ export class AlertButtons {
 			this.answered = true;
 			this.onDefend();
 		});
-		const { button: stay } = plate(this.alarm, "Stay", "LEAVE IT TO THEM", 17);
+		const { button: stay } = plate(this.alarm, "Stay", "Leave it to them", 17);
 		stay.Position = UDim2.fromOffset(196, 72);
 		stay.Size = UDim2.fromOffset(170, 44);
 		round(stay, 4);
@@ -74,22 +74,25 @@ export class AlertButtons {
 
 		this.notice = words(this.gui, "Notice", 17, STRONG);
 		this.notice.AnchorPoint = new Vector2(0.5, 0);
-		this.notice.Position = new UDim2(0.5, 0, 0, 214);
-		this.notice.Size = UDim2.fromOffset(400, 0);
+		this.notice.Size = UDim2.fromOffset(520, 0);
 		this.notice.AutomaticSize = Enum.AutomaticSize.Y;
 		this.notice.TextWrapped = true;
 		this.notice.TextXAlignment = Enum.TextXAlignment.Center;
-		this.notice.BackgroundColor3 = INK;
-		this.notice.BackgroundTransparency = 0.05;
+		this.notice.BackgroundColor3 = MANILA;
+		this.notice.BackgroundTransparency = 0;
+		this.notice.TextColor3 = PAPER.text;
 		this.notice.Visible = false;
-		outline(this.notice);
-		pad(this.notice, 14, 11);
-		round(this.notice, 4);
+		const under = new Instance("UIShadow");
+		under.BlurRadius = new UDim(0, 14);
+		under.Offset = UDim2.fromOffset(0, 6);
+		under.Transparency = 0.5;
+		under.Parent = this.notice;
+		pad(this.notice, 18, 12);
 
 		this.speech.Name = "Speech";
 		this.speech.ResetOnSpawn = false;
 		this.speech.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets;
-		this.caption = words(this.speech, "Caption", 16);
+		this.caption = words(this.speech, "Caption", 16, STRONG);
 		this.caption.TextWrapped = true;
 		this.caption.TextXAlignment = Enum.TextXAlignment.Center;
 		// Low, like subtitles: the top is where signs and landmarks are.
@@ -99,11 +102,8 @@ export class AlertButtons {
 		UserInputService.GetPropertyChangedSignal("PreferredInput").Connect(() => this.placeCaption());
 		this.caption.AutomaticSize = Enum.AutomaticSize.Y;
 		this.caption.RichText = true;
-		this.caption.BackgroundColor3 = INK;
-		this.caption.BackgroundTransparency = 0.12;
 		this.caption.Visible = false;
-		round(this.caption, 4);
-		pad(this.caption, 13, 8);
+		edged(this.caption, 1.2);
 		const screens = Players.LocalPlayer.WaitForChild("PlayerGui");
 		this.gui.Parent = screens;
 		this.speech.Parent = screens;
@@ -111,7 +111,7 @@ export class AlertButtons {
 
 	public setEntry(entry: "street" | "lane" | undefined): void {
 		this.entry.Visible = entry !== undefined;
-		this.entry.Text = entry === "lane" ? "BY THE SERVICE LANE · SWITCH" : "BY THE MAIN ROAD · SWITCH";
+		this.entry.Text = entry === "lane" ? "By the service lane. Switch" : "By the main road. Switch";
 	}
 
 	/** Seconds left to join the defense, or undefined when there is nothing to answer. */
@@ -125,12 +125,14 @@ export class AlertButtons {
 		const small = isCompact(this.gui.AbsoluteSize);
 		const touch = UserInputService.PreferredInput === Enum.PreferredInput.Touch;
 		this.caption.TextSize = small ? 15 : 19;
+		this.notice.TextSize = small ? 15 : 18;
+		this.notice.Position = new UDim2(0.5, 0, 0, small ? 52 : 68);
 		if (small) {
 			this.caption.Position = new UDim2(0.445, 0, 1, -76);
 			this.caption.Size = UDim2.fromOffset(266, 0);
 		} else {
 			// Thumbs on a tablet need more room on the right.
-			this.caption.Position = new UDim2(touch ? 0.42 : 0.5, 0, 1, touch ? -176 : -134);
+			this.caption.Position = new UDim2(touch ? 0.42 : 0.5, 0, 1, touch ? -176 : -152);
 			this.caption.Size = UDim2.fromOffset(touch ? 400 : 500, 0);
 		}
 	}
@@ -147,7 +149,7 @@ export class AlertButtons {
 
 	/** Someone speaks. Lines wait their turn. */
 	public showCaption(who: string, line: string): void {
-		this.lines.push(`<font color="#ffbe5a">${who}</font>  ${line}`);
+		this.lines.push(`<font color="#f3c774">${who}</font>  ${line}`);
 		if (this.speaking) return;
 		this.speaking = true;
 		task.spawn(() => {

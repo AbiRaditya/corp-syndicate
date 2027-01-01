@@ -1,20 +1,24 @@
-/** The dressing room: one person in front of the mirror. Nothing is final until it is saved. */
+/**
+ * The tailor's visit: one person in front of the mirror, the order slip with everything they have on, and the samples
+ * for whatever line of it is being changed. Nothing is final until it is kept.
+ */
 
-import { capitals } from "client/ui/letters";
 import React, { useState } from "@rbxts/react";
-import { Choice } from "client/ui/family/Choice";
 import { useDesk } from "client/ui/family/desk";
-import { Button, Card, Columns, Heading, Kicker, Note, Outline, Placed, Round, Stack } from "client/ui/family/kit";
-import { Page, View } from "client/ui/family/Page";
-import { Backlight, Likeness } from "client/ui/family/portrait";
-import { Side, Split } from "client/ui/family/Split";
-import { BRASS, CREAM, EDGE, FIGURES, INK, useSizes } from "client/ui/family/theme";
+import { FilePage, FileProps } from "client/ui/family/File";
+import { Button, Columns, Heading, Kicker, Note, Pencil, Placed, Scroll, Stack, Text } from "client/ui/family/kit";
+import { Tab } from "client/ui/family/Page";
+import { Sheet } from "client/ui/family/paper";
+import { Photo } from "client/ui/family/portrait";
+import { BODY, CREAM, HAND, PAPER, RED, STRONG, useSizes, useSurface } from "client/ui/family/theme";
+import { rankOf } from "shared/family/familyRules";
 import { firstName } from "shared/family/familyText";
 import { Recruit } from "shared/family/familyTypes";
 import { Swatch } from "shared/family/wardrobe/items";
 import {
 	CHOICES,
 	clothFor,
+	levelFor,
 	Outfit,
 	OutfitPart,
 	sameOutfit,
@@ -24,286 +28,489 @@ import {
 } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
 
-type Drawer = "head" | "clothes" | "extras" | "looks";
-const DRAWERS: ReadonlyArray<{ readonly id: Drawer; readonly title: string }> = [
-	{ id: "head", title: "Hair" },
-	{ id: "clothes", title: "Clothes" },
-	{ id: "extras", title: "Extras" },
-	{ id: "looks", title: "Looks" },
-];
-
-interface Kind {
+/** One line on the order slip, and what can be changed about it. The first part is the one the slip names. */
+interface Line {
 	readonly title: string;
-	readonly part?: OutfitPart;
-	readonly color?: OutfitPart;
+	readonly parts: ReadonlyArray<OutfitPart>;
+}
+const LINES: ReadonlyArray<Line> = [
+	{ title: "Hair", parts: ["hair", "hairColor"] },
+	{ title: "Beard", parts: ["beard"] },
+	{ title: "Jacket", parts: ["jacket", "jacketColor", "pattern"] },
+	{ title: "Shirt", parts: ["shirtColor"] },
+	{ title: "Trousers", parts: ["legs", "trousersColor"] },
+	{ title: "Shoes", parts: ["shoes", "shoesColor"] },
+	{ title: "Hat", parts: ["hat", "hatColor", "bandColor"] },
+	{ title: "Neck", parts: ["neck", "neckColor"] },
+	{ title: "Glasses", parts: ["glasses"] },
+	{ title: "Trimmings", parts: ["lapel", "hands", "ears", "wrist"] },
+];
+/** Small print over the second and later groups of samples. */
+const NAMES: Partial<Record<OutfitPart, string>> = {
+	hairColor: "Color",
+	jacketColor: "Cloth",
+	pattern: "Pattern",
+	shirtColor: "Cloth",
+	trousersColor: "Cloth",
+	shoesColor: "Leather",
+	hatColor: "Felt",
+	bandColor: "Band",
+	neckColor: "Silk",
+	lapel: "Lapel",
+	hands: "Hands",
+	ears: "Ears",
+	wrist: "Wrist",
+};
+const COPY = "copy";
+/** How much of the card the slip takes, on a phone and on anything larger. The rest is the sample book. */
+const SLIPS = [0.44, 0.4] as const;
+const WHERE: Record<Slot, string> = { home: "At home", field: "At work", strip: "Going out" };
+
+function isColor(part: OutfitPart): boolean {
+	return (CHOICES[part][0] as Partial<Swatch>).color !== undefined;
 }
 
-/** Each kind of thing, with the color that goes with it. */
-const SHELVES: Record<Exclude<Drawer, "looks">, ReadonlyArray<Kind>> = {
-	head: [
-		{ title: "Hair", part: "hair", color: "hairColor" },
-		{ title: "Beard", part: "beard" },
-	],
-	clothes: [
-		{ title: "Jacket", part: "jacket", color: "jacketColor" },
-		{ title: "Shirt", color: "shirtColor" },
-		{ title: "Trousers", color: "trousersColor" },
-		{ title: "Shoes", part: "shoes", color: "shoesColor" },
-	],
-	extras: [
-		{ title: "Hat", part: "hat", color: "hatColor" },
-		{ title: "Glasses", part: "glasses" },
-		{ title: "Neck", part: "neck", color: "neckColor" },
-		{ title: "Wrist", part: "wrist" },
-	],
-};
+function colorOf(part: OutfitPart, id: string): Color3 {
+	const found = CHOICES[part].find((each) => each.id === id) as Swatch;
+	return Color3.fromRGB(...found.color);
+}
 
-/** A patch of cloth to tap. */
-export function Cloth(props: { readonly color: Color3; readonly picked: boolean; readonly onPress: () => void }) {
-	const { compact, tap } = useSizes();
+function titleOf(part: OutfitPart, id: string): string {
+	return CHOICES[part].find((each) => each.id === id)?.title ?? id;
+}
+
+/** A piece of cloth cut from the roll. */
+export function Cloth({
+	color,
+	picked,
+	onPress,
+	order,
+}: { readonly color: Color3; readonly picked: boolean; readonly onPress: () => void } & Placed) {
+	const { tap } = useSizes();
+	const light = color.R + color.G + color.B > 1.9;
 	return (
 		<textbutton
-			Size={new UDim2(1, 0, 0, compact ? tap : tap)}
-			BackgroundColor3={props.color}
+			LayoutOrder={order}
+			Size={new UDim2(1, 0, 0, tap)}
+			BackgroundColor3={color}
 			BorderSizePixel={0}
 			Text=""
-			Event={{ Activated: props.onPress }}
+			Event={{ Activated: onPress }}
 		>
-			<Round />
-			<Outline color={props.picked ? BRASS : EDGE} thickness={props.picked ? 4 : 1} />
+			{picked && (
+				<frame
+					key="Tick"
+					AnchorPoint={new Vector2(0.5, 0.5)}
+					Position={UDim2.fromScale(0.5, 0.5)}
+					Size={UDim2.fromOffset(22, 18)}
+					BackgroundTransparency={1}
+				>
+					<Pencil mark="tick" color={light ? RED : CREAM} thick={3} />
+				</frame>
+			)}
 		</textbutton>
 	);
 }
 
-interface ShelfProps extends Placed, Kind {
-	readonly outfit: Outfit;
-	readonly locked: ReadonlySet<OutfitPart>;
-	readonly onChange: (outfit: Outfit) => void;
-	readonly onLock: (parts: ReadonlyArray<OutfitPart>) => void;
+interface SampleProps extends Placed {
+	readonly text: string;
+	readonly picked: boolean;
+	/** The rank it takes, while they do not have it. */
+	readonly lock?: string;
+	readonly onPress: () => void;
 }
 
-function Shelf({ title, part, color, outfit, locked, onChange, onLock, order }: ShelfProps) {
-	const { compact } = useSizes();
-	const parts = new Array<OutfitPart>();
-	if (part !== undefined) parts.push(part);
-	if (color !== undefined) parts.push(color);
-	const kept = parts.every((each) => locked.has(each));
-	const put = (which: OutfitPart, id: string) => onChange({ ...outfit, [which]: id });
+/** One cut in the sample book, by name. */
+function Sample({ text, picked, lock, onPress, order }: SampleProps) {
+	const { compact, tap, body, small } = useSizes();
+	const surface = useSurface();
+	const margin = compact ? 20 : 22;
 	return (
-		<Card order={order} gap={6}>
-			<Columns count={2} shares={[0.7, 0.3]}>
-				<Heading text={title} />
-				<Button text={kept ? "Kept" : "Keep"} kind={kept ? "picked" : "plain"} onPress={() => onLock(parts)} />
-			</Columns>
-			{part !== undefined && (
-				<Choice
-					count={3}
-					options={CHOICES[part].map(({ id, title: name }) => ({ id, title: name }))}
-					picked={[outfit[part]]}
-					onPick={(id) => put(part, id)}
+		<textbutton
+			LayoutOrder={order}
+			Size={new UDim2(1, 0, 0, tap)}
+			BackgroundTransparency={1}
+			FontFace={picked ? STRONG : BODY}
+			Text={lock !== undefined ? `${text} (${lock})` : text}
+			TextColor3={surface.text}
+			TextTransparency={lock !== undefined ? 0.5 : 0}
+			TextSize={compact ? body - 1 : small}
+			TextWrapped={true}
+			TextXAlignment={Enum.TextXAlignment.Left}
+			Active={lock === undefined}
+			Event={{
+				Activated: () => {
+					if (lock === undefined) onPress();
+				},
+			}}
+		>
+			<uipadding PaddingLeft={new UDim(0, margin)} />
+			{picked && (
+				<frame
+					key="Tick"
+					AnchorPoint={new Vector2(0, 0.5)}
+					Position={new UDim2(0, -margin - 2, 0.5, -2)}
+					Size={UDim2.fromOffset(margin - 3, margin - 7)}
+					BackgroundTransparency={1}
+				>
+					<Pencil mark="tick" />
+				</frame>
+			)}
+		</textbutton>
+	);
+}
+
+interface OrderProps {
+	readonly outfit: Outfit;
+	readonly open: string;
+	readonly onOpen: (title: string) => void;
+	readonly kept: ReadonlySet<OutfitPart>;
+}
+
+/** Everything they have on, one line each, filled in by typewriter. */
+function OrderSlip({ outfit, open, onOpen, kept }: OrderProps) {
+	const { compact, tap, small, pad } = useSizes();
+	const label = compact ? 62 : 92;
+	const line = (title: string, filled: string, color: Color3 | undefined, held: boolean, order: number) => {
+		const on = title === open;
+		return (
+			<textbutton
+				key={title}
+				LayoutOrder={order}
+				Size={new UDim2(1, 0, 0, tap)}
+				BackgroundColor3={Color3.fromRGB(216, 196, 152)}
+				BackgroundTransparency={on ? 0 : 1}
+				BorderSizePixel={0}
+				Text=""
+				Event={{ Activated: () => onOpen(title) }}
+			>
+				<frame key="Mark" Size={new UDim2(0, on ? 5 : 0, 1, 0)} BackgroundColor3={RED} BorderSizePixel={0} />
+				<frame
+					key="Line"
+					AnchorPoint={new Vector2(0, 1)}
+					Position={new UDim2(0, pad, 1, 0)}
+					Size={new UDim2(1, -pad * 2, 0, 1)}
+					BackgroundColor3={PAPER.line}
+					BorderSizePixel={0}
 				/>
-			)}
-			{color !== undefined && (
-				<Columns count={compact ? 6 : 8} gap={7}>
-					{(CHOICES[color] as ReadonlyArray<Swatch>).map((each) => (
-						<Cloth
-							key={each.id}
-							color={Color3.fromRGB(...each.color)}
-							picked={outfit[color] === each.id}
-							onPress={() => put(color, each.id)}
-						/>
-					))}
-				</Columns>
-			)}
-		</Card>
+				<frame
+					key="Title"
+					Position={new UDim2(0, pad, 0.5, -math.floor(small * 0.6))}
+					Size={UDim2.fromOffset(label, small + 4)}
+					BackgroundTransparency={1}
+				>
+					<Text text={title} size="small" tone="faded" cut={true} />
+				</frame>
+				<frame
+					key="Filled"
+					Position={new UDim2(0, pad + label, 0.5, -math.floor(small * 0.66))}
+					Size={new UDim2(1, -pad * 2 - label - (color !== undefined ? 26 : 0), 0, small + 8)}
+					BackgroundTransparency={1}
+				>
+					<Text text={filled} face="typed" size={compact ? small : small + 1} tone="written" cut={true} />
+				</frame>
+				{color !== undefined && (
+					<frame
+						key="Color"
+						AnchorPoint={new Vector2(1, 0.5)}
+						Position={new UDim2(1, -pad, 0.5, 0)}
+						Size={UDim2.fromOffset(20, 20)}
+						BackgroundColor3={color}
+						BorderSizePixel={0}
+					/>
+				)}
+				{held && (
+					<textlabel
+						key="Held"
+						AnchorPoint={new Vector2(1, 0.5)}
+						Position={new UDim2(1, -pad - 26, 0.5, 2)}
+						Size={UDim2.fromOffset(36, small)}
+						BackgroundTransparency={1}
+						FontFace={HAND}
+						Text="keep"
+						TextColor3={RED}
+						TextSize={small}
+					/>
+				)}
+			</textbutton>
+		);
+	};
+	return (
+		<Scroll keep="order slip" gap={0} flush={true}>
+			{LINES.map(({ title, parts }, index) => {
+				const colored = parts.find((part) => isColor(part));
+				const named = isColor(parts[0]) ? parts[0] : parts[0];
+				const nothing = parts[0] === "lapel";
+				const worn = parts.filter((part) => outfit[part] !== "none" && !isColor(part));
+				const filled = nothing
+					? worn.size() > 0
+						? worn.map((part) => titleOf(part, outfit[part])).join(", ")
+						: "None"
+					: titleOf(named, outfit[named]);
+				const color =
+					colored !== undefined && outfit[parts[0]] !== "none"
+						? colorOf(colored, outfit[colored])
+						: undefined;
+				return line(
+					title,
+					filled,
+					color,
+					parts.every((part) => kept.has(part)),
+					index,
+				);
+			})}
+			{line("Start from", "another look", undefined, false, LINES.size())}
+		</Scroll>
+	);
+}
+
+interface SamplesProps {
+	readonly line: Line;
+	readonly recruit: Recruit;
+	readonly outfit: Outfit;
+	/** What was saved stays theirs, whatever their rank. */
+	readonly saved: Outfit;
+	readonly kept: boolean;
+	readonly onChange: (outfit: Outfit) => void;
+	readonly onKeep: () => void;
+}
+
+/** The sample book, open at whatever is being changed. */
+function Samples({ line, recruit, outfit, saved, kept, onChange, onKeep }: SamplesProps) {
+	const { compact, title: large } = useSizes();
+	return (
+		<Scroll keep={`samples ${line.title}`} gap={compact ? 4 : 8}>
+			{/* On a phone the slip beside it says so already. */}
+			{!compact && <Heading text={line.title} size={large - 4} />}
+			{line.parts.map((part, index) => {
+				const put = (id: string) => onChange({ ...outfit, [part]: id });
+				const name = NAMES[part];
+				if (isColor(part)) {
+					return (
+						<Stack key={part} gap={compact ? 5 : 8}>
+							<Kicker text={`${name}: ${titleOf(part, outfit[part]).lower()}`} />
+							<Columns count={compact ? 5 : 6} gap={compact ? 7 : 9}>
+								{CHOICES[part].map(({ id }) => (
+									<Cloth
+										key={id}
+										color={colorOf(part, id)}
+										picked={outfit[part] === id}
+										onPress={() => put(id)}
+									/>
+								))}
+							</Columns>
+						</Stack>
+					);
+				}
+				return (
+					<Stack key={part} gap={0}>
+						{(index > 0 || name !== undefined) && <Kicker text={name ?? ""} />}
+						<Columns count={compact ? 2 : 3} gap={0}>
+							{CHOICES[part].map(({ id, title }) => {
+								const level = levelFor(part, id);
+								const locked = level > recruit.level && saved[part] !== id;
+								return (
+									<Sample
+										key={id}
+										text={title}
+										lock={locked ? rankOf(level) : undefined}
+										picked={outfit[part] === id}
+										onPress={() => put(id)}
+									/>
+								);
+							})}
+						</Columns>
+					</Stack>
+				);
+			})}
+			<Sample
+				text={kept ? "Stays when you shuffle" : "Keep this when you shuffle"}
+				picked={kept}
+				onPress={onKeep}
+			/>
+		</Scroll>
 	);
 }
 
 interface MirrorProps {
 	readonly recruit: Recruit;
-	readonly page: {
-		readonly kicker: string;
-		readonly title: string;
-		readonly views: ReadonlyArray<View>;
-		readonly view: string;
-		readonly onView: (id: string) => void;
-	};
+	readonly file: FileProps;
 }
 
-export function Mirror({ recruit, page }: MirrorProps) {
+export function Mirror({ recruit, file }: MirrorProps) {
 	const { view, send } = useDesk();
-	const { compact, figure } = useSizes();
+	const { compact, body, tap } = useSizes();
+	const slip = SLIPS[compact ? 0 : 1];
 	const [slot, setSlot] = useState<Slot>("home");
 	const [draft, setDraft] = useState<Outfit>(recruit.wardrobe.home);
 	const [before, setBefore] = useState(false);
-	const [drawer, setDrawer] = useState<Drawer>("head");
-	const [locked, setLocked] = useState<ReadonlySet<OutfitPart>>(new Set<OutfitPart>());
+	const [open, setOpen] = useState("Jacket");
+	const [kept, setKept] = useState<ReadonlySet<OutfitPart>>(new Set<OutfitPart>());
 	const [turn, setTurn] = useState(-18);
-	const [near, setNear] = useState(true);
+	const [near, setNear] = useState(false);
 	const saved = recruit.wardrobe[slot];
 	const changed = !sameOutfit(draft, saved);
-	const name = firstName(recruit.name);
 	const { house } = view.state;
-	const open = (to: Slot) => {
+	const line = LINES.find((each) => each.title === open);
+	const dress = (to: Slot) => {
 		setSlot(to);
 		setDraft(recruit.wardrobe[to]);
 	};
-	const lock = (parts: ReadonlyArray<OutfitPart>) => {
-		const kept = new Set<OutfitPart>([...locked]);
-		const all = parts.every((each) => kept.has(each));
-		for (const part of parts) {
-			if (all) kept.delete(part);
-			else kept.add(part);
-		}
-		setLocked(kept);
+	const tryOn = (outfit: Outfit) => {
+		setDraft(outfit);
+		setBefore(false);
 	};
-	const slotInfo = SLOTS_OF_LOOKS.find((each) => each.id === slot)!;
+	const keep = (parts: ReadonlyArray<OutfitPart>) => {
+		const now = new Set<OutfitPart>([...kept]);
+		const all = parts.every((each) => now.has(each));
+		for (const part of parts) {
+			if (all) now.delete(part);
+			else now.add(part);
+		}
+		setKept(now);
+	};
+	const shuffle = () =>
+		tryOn(
+			shuffleOutfit(
+				draft,
+				kept,
+				new Rng(os.clock() * 1e5),
+				{ specialty: recruit.specialty, face: recruit.face },
+				recruit.age,
+			),
+		);
+	const mirror = (
+		<Photo
+			look={recruit.look}
+			person={{
+				complexion: recruit.complexion,
+				face: recruit.face,
+				outfit: before ? saved : draft,
+				story: recruit.story,
+			}}
+			whole={true}
+			turn={turn}
+			zoom={near ? 2.1 : 1.06}
+		/>
+	);
 	return (
-		<Page
-			{...page}
-			note={`Looks only. ${name} keeps the same gear, scores and post. Vests stay visible over any jacket.`}
-			left={
+		<FilePage
+			{...file}
+			beside={mirror}
+			left={[
+				<Button key="Turn" text="Turn" width="text" onPress={() => setTurn((turn + 45) % 360)} />,
+				<Button key="Near" text={near ? "Step back" : "Closer"} width="text" onPress={() => setNear(!near)} />,
+				<Button key="Shuffle" text="Shuffle" width="text" onPress={shuffle} />,
+			]}
+			right={
 				changed && [
-					<Button key="Cancel" text="Cancel" width="text" onPress={() => setDraft(saved)} />,
 					<Button
 						key="Before"
-						text={before ? "New look" : "Compare"}
+						text={before ? "The new look" : "Before"}
+						kind={before ? "picked" : "plain"}
 						width="text"
 						onPress={() => setBefore(!before)}
 					/>,
+					<Button key="Cancel" text="Put it back" width="text" onPress={() => tryOn(saved)} />,
+					<Button
+						key="Save"
+						kind="main"
+						sends={true}
+						width="text"
+						text="Keep this look"
+						onPress={() => {
+							send({ kind: "look", id: recruit.id, slot, outfit: draft });
+							setBefore(false);
+						}}
+					/>,
 				]
 			}
-			right={[
-				!compact && (
-					<Button
-						key="Shuffle"
-						text="Shuffle"
-						width="text"
-						onPress={() => setDraft(shuffleOutfit(draft, locked, new Rng(os.clock() * 1e5)))}
-					/>
-				),
-				<Button
-					key="Save"
-					kind="main"
-					sends={true}
-					width="text"
-					text={changed ? "Save this look" : "Nothing changed yet"}
-					disabled={!changed}
-					onPress={() => {
-						send({ kind: "look", id: recruit.id, slot, outfit: draft });
-						setBefore(false);
-					}}
-				/>,
-			]}
 		>
-			<Split shares={compact ? [0.36, 0.64] : [0.42, 0.58]}>
-				<frame Size={UDim2.fromScale(1, 1)} BackgroundTransparency={1} ClipsDescendants={true}>
-					<Round />
-					<Outline color={before || changed ? BRASS : EDGE} thickness={2} />
-					<Backlight look={recruit.look} />
-					<Likeness
-						person={{
-							complexion: recruit.complexion,
-							outfit: before ? saved : draft,
-							story: recruit.story,
-						}}
-						whole={true}
-						turn={turn}
-						zoom={near ? 2.1 : 1}
-					/>
-					<textlabel
-						key="Which"
-						Position={UDim2.fromOffset(8, 8)}
-						Size={UDim2.fromOffset(0, figure + 8)}
-						AutomaticSize={Enum.AutomaticSize.X}
-						BackgroundColor3={INK}
-						BorderSizePixel={0}
-						FontFace={FIGURES}
-						Text={capitals(before ? "As they are now" : changed ? "Trying it on" : slotInfo.title)}
-						TextColor3={before || changed ? BRASS : CREAM}
-						TextSize={figure}
-						ZIndex={3}
-					>
-						<uipadding PaddingLeft={new UDim(0, 7)} PaddingRight={new UDim(0, 7)} />
-					</textlabel>
-					<frame
-						key="Turns"
-						AnchorPoint={new Vector2(0, 1)}
-						Position={new UDim2(0, 8, 1, -8)}
-						Size={new UDim2(1, -16, 0, 0)}
-						AutomaticSize={Enum.AutomaticSize.Y}
-						BackgroundTransparency={1}
-						ZIndex={3}
-					>
-						<Columns count={2} gap={6}>
-							<Button text="Turn" onPress={() => setTurn((turn + 45) % 360)} />
-							<Button text={near ? "Step back" : "Closer"} onPress={() => setNear(!near)} />
-						</Columns>
-					</frame>
+			<Sheet>
+				<frame key="Slip" Size={new UDim2(slip, 0, 1, 0)} BackgroundTransparency={1}>
+					<OrderSlip outfit={before ? saved : draft} open={open} onOpen={setOpen} kept={kept} />
 				</frame>
-				<Side keep={`drawer ${drawer}`}>
-					<Choice count={4} options={DRAWERS} picked={[drawer]} onPick={setDrawer} />
-					{drawer === "looks" ? (
-						<Card gap={8}>
-							<Kicker text={`Now dressing for / ${slotInfo.title}`} />
-							<Note text={slotInfo.text} />
-							<Choice
-								count={3}
-								options={SLOTS_OF_LOOKS.map(({ id, title }) => ({ id, title }))}
-								picked={[slot]}
-								onPick={open}
+				<frame
+					key="Fold"
+					Position={UDim2.fromScale(slip, 0)}
+					Size={new UDim2(0, 1, 1, 0)}
+					BackgroundColor3={PAPER.line}
+					BorderSizePixel={0}
+				/>
+				<frame
+					key="Book"
+					Position={new UDim2(slip, compact ? 4 : 12, 0, compact ? 2 : 8)}
+					Size={new UDim2(1 - slip, compact ? -8 : -24, 1, compact ? -6 : -16)}
+					BackgroundTransparency={1}
+				>
+					<frame key="Where" Size={new UDim2(1, 0, 0, tap)} BackgroundTransparency={1}>
+						<uilistlayout
+							FillDirection={Enum.FillDirection.Horizontal}
+							SortOrder={Enum.SortOrder.LayoutOrder}
+						/>
+						{SLOTS_OF_LOOKS.map(({ id }, index) => (
+							<Tab
+								key={id}
+								order={index}
+								view={{ id, title: WHERE[id] }}
+								size={compact ? body : body + 2}
+								on={id === slot}
+								onPress={() => dress(id)}
 							/>
-							<Kicker text="Start from" />
-							<Columns count={2} gap={6}>
-								{SLOTS_OF_LOOKS.filter((each) => each.id !== slot).map(({ id, title }) => (
-									<Button
-										key={`Copy${id}`}
-										text={`Copy ${title.lower()}`}
-										onPress={() => setDraft(recruit.wardrobe[id])}
+						))}
+					</frame>
+					<frame
+						key="Samples"
+						Position={UDim2.fromOffset(compact ? 8 : 12, tap + 4)}
+						Size={new UDim2(1, compact ? -8 : -12, 1, -tap - 4)}
+						BackgroundTransparency={1}
+					>
+						{line !== undefined ? (
+							<Samples
+								key={line.title}
+								line={line}
+								recruit={recruit}
+								outfit={draft}
+								saved={saved}
+								kept={line.parts.every((part) => kept.has(part))}
+								onChange={tryOn}
+								onKeep={() => keep(line.parts)}
+							/>
+						) : (
+							<Scroll key={COPY} gap={compact ? 4 : 6}>
+								<Heading text="Start from" size={compact ? 22 : 34} />
+								{SLOTS_OF_LOOKS.filter((each) => each.id !== slot).map(({ id }) => (
+									<Sample
+										key={id}
+										text={`What ${firstName(recruit.name)} wears ${WHERE[id].lower()}`}
+										picked={false}
+										onPress={() => tryOn(recruit.wardrobe[id])}
 									/>
 								))}
-								<Button
-									key="Original"
-									text="First look"
-									onPress={() => setDraft(recruit.wardrobe.original)}
+								<Sample
+									text="The clothes they came in"
+									picked={false}
+									onPress={() => tryOn(recruit.wardrobe.original)}
 								/>
 								{house !== undefined && (
-									<Button
-										key="Colors"
-										text="Family colors"
+									<Sample
+										text="This, in the family's colors"
+										picked={false}
 										onPress={() =>
-											setDraft({
+											tryOn({
 												...draft,
-												jacketColor: clothFor(house.main),
-												neckColor: clothFor(house.accent),
-												hatColor: clothFor(house.accent),
+												neckColor: clothFor(house.main),
+												bandColor: clothFor(house.accent),
 											})
 										}
 									/>
 								)}
-							</Columns>
-						</Card>
-					) : (
-						<Stack>
-							{SHELVES[drawer].map(({ title, part, color }) => (
-								<Shelf
-									key={`${drawer}${title}`}
-									title={title}
-									part={part}
-									color={color}
-									outfit={draft}
-									locked={locked}
-									onChange={(outfit) => {
-										setDraft(outfit);
-										setBefore(false);
-									}}
-									onLock={lock}
-								/>
-							))}
-						</Stack>
-					)}
-				</Side>
-			</Split>
-		</Page>
+								<Note text="Clothes change nothing but the looks. A vest stays visible over any jacket." />
+							</Scroll>
+						)}
+					</frame>
+				</frame>
+			</Sheet>
+		</FilePage>
 	);
 }

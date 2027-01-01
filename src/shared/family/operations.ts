@@ -23,7 +23,7 @@ import {
 import { Rescue, settleLesson, settleLives } from "shared/family/home/settle";
 import { ATTRIBUTE_INFO, TALENT } from "shared/family/people/attributes";
 import { applicants, firstWanted, laterWanted } from "shared/family/people/generate";
-import { GunId } from "shared/combat/weapons";
+import { GunId, GUNS, roundName } from "shared/combat/weapons";
 import { roundPrice, spendRounds } from "shared/family/gear";
 import { Heavy, learn, Proof, wound } from "shared/family/people/history";
 import { rankAt, RANKS, Skill, SKILL_TITLES } from "shared/family/people/practice";
@@ -148,7 +148,7 @@ function promoted(recruit: Recruit, lines: Array<ReportLine>, before: number): v
 
 /** "Fired 3 rounds, $150 to replace" */
 export function firedText(gun: GunId, rounds: number): string {
-	const what = plural(rounds, gun === "pistol" ? "round" : "shell");
+	const what = plural(rounds, roundName(GUNS[gun].takes));
 	return `Fired ${what}, $${rounds * roundPrice(gun)} to replace`;
 }
 

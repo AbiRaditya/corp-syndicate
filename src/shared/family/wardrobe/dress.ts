@@ -6,9 +6,10 @@
 
 import { Rgb } from "shared/family/style";
 import { CLOTH, COMPLEXION_COLORS, HAIR_COLORS, HairId, HatId } from "shared/family/wardrobe/items";
+import { hasWardrobe, Person, wearing } from "shared/family/wardrobe/finished";
+import { hang, LAYER } from "shared/family/wardrobe/garments";
 import { Outfit, swatch } from "shared/family/wardrobe/outfit";
 
-const LAYER = "Outfit";
 export type V3 = readonly [number, number, number];
 
 interface Shape {
@@ -20,21 +21,15 @@ interface Shape {
 }
 
 const HAIR_SHAPES: Partial<Record<HairId, Shape>> = {
-	fringe: { mesh: 6938183147, made: [0.523, 0.676, 0.684], size: [1.24, 1.42, 1.42], at: [0, 0.06, 0.02] },
-	sleek: { mesh: 6938205353, made: [0.598, 0.741, 0.708], size: [1.34, 1.5, 1.46], at: [0, 0.04, 0.02] },
+	quiff: { mesh: 6938183147, made: [0.523, 0.676, 0.684], size: [1.24, 1.42, 1.42], at: [0, 0.06, 0.02] },
+	slick: { mesh: 6938205353, made: [0.598, 0.741, 0.708], size: [1.34, 1.5, 1.46], at: [0, 0.04, 0.02] },
 	"side part": { mesh: 6938280167, made: [0.538, 0.715, 0.665], size: [1.26, 1.5, 1.4], at: [0, 0.04, 0.03] },
-	fade: { mesh: 6938246999, made: [0.537, 0.605, 0.676], size: [1.26, 1.3, 1.42], at: [0, 0.16, 0.03] },
-	"short curls": { mesh: 7142599429, made: [0.498, 0.59, 0.636], size: [1.26, 1.3, 1.4], at: [0, 0.14, 0.03] },
-	afro: { mesh: 6937130923, made: [0.795, 0.825, 0.796], size: [1.84, 1.76, 1.72], at: [0, 0.14, 0.06] },
-	"middle part": { mesh: 6933936443, made: [0.759, 0.809, 0.755], size: [1.6, 1.62, 1.52], at: [0, 0.02, 0.05] },
-	waves: { mesh: 6937034645, made: [0.797, 0.932, 0.748], size: [1.64, 1.86, 1.5], at: [0, -0.1, 0.05] },
+	"crew cut": { mesh: 6938246999, made: [0.537, 0.605, 0.676], size: [1.26, 1.3, 1.42], at: [0, 0.16, 0.03] },
+	curls: { mesh: 7142599429, made: [0.498, 0.59, 0.636], size: [1.26, 1.3, 1.4], at: [0, 0.14, 0.03] },
 	bangs: { mesh: 6937111331, made: [0.645, 0.981, 0.703], size: [1.42, 1.96, 1.44], at: [0, -0.16, 0.04] },
-	ponytail: { mesh: 6934021070, made: [0.66, 1.29, 0.967], size: [1.4, 2.5, 1.94], at: [0, -0.42, 0.28] },
-	"top knot": { mesh: 7193639623, made: [0.444, 0.372, 0.751], size: [1.3, 0.96, 1.6], at: [0, 0.5, 0.08] },
-	surfer: { mesh: 6938294794, made: [0.844, 0.81, 0.696], size: [1.72, 1.64, 1.44], at: [0, 0.0, 0.04] },
-	dreads: { mesh: 7214350568, made: [0.561, 0.597, 0.684], size: [1.3, 1.3, 1.44], at: [0, 0.14, 0.03] },
-	braids: { mesh: 7167534509, made: [0.684, 0.907, 0.703], size: [1.46, 1.84, 1.44], at: [0, -0.1, 0.04] },
-	updo: { mesh: 81642452, made: [1.576, 1.737, 1.922], size: [1.756, 2.048, 2.048], at: [0, 0.393, 0] },
+	waves: { mesh: 6934021070, made: [0.66, 1.29, 0.967], size: [1.4, 2.5, 1.94], at: [0, -0.42, 0.28] },
+	"pin curls": { mesh: 7167534509, made: [0.684, 0.907, 0.703], size: [1.46, 1.84, 1.44], at: [0, -0.1, 0.04] },
+	bun: { mesh: 81642452, made: [1.576, 1.737, 1.922], size: [1.756, 2.048, 2.048], at: [0, 0.393, 0] },
 };
 
 const HAT_SHAPES: Partial<Record<HatId, Shape>> = {
@@ -43,15 +38,7 @@ const HAT_SHAPES: Partial<Record<HatId, Shape>> = {
 };
 
 /** Hair that would stick out through a hat is swapped for something close to the head. */
-const UNDER_HAT: Partial<Record<HairId, HairId>> = {
-	afro: "fade",
-	updo: "sleek",
-	"top knot": "sleek",
-	dreads: "fade",
-	"short curls": "fade",
-	surfer: "waves",
-	"middle part": "waves",
-};
+const UNDER_HAT: Partial<Record<HairId, HairId>> = { bun: "slick", curls: "crew cut" };
 
 function toColor([r, g, b]: Rgb): Color3 {
 	return Color3.fromRGB(r, g, b);
@@ -63,7 +50,7 @@ const METAL = Color3.fromRGB(214, 184, 108);
 const DARK = Color3.fromRGB(24, 22, 26);
 
 export class Dresser {
-	private readonly layer = new Instance("Folder");
+	public readonly layer = new Instance("Folder");
 
 	constructor(
 		private readonly model: Instance,
@@ -164,11 +151,10 @@ function dressHead(d: Dresser, outfit: Outfit): void {
 		const jaw = d.block("Head", [0.86, 0.3, 0.1], [0, -0.4, front + 0.06], hair);
 		if (jaw !== undefined) jaw.Transparency = 0.72;
 	}
-	if (outfit.beard === "mustache" || outfit.beard === "beard") {
+	if (outfit.beard === "pencil" || outfit.beard === "mustache" || outfit.beard === "beard") {
 		d.block("Head", [0.42, 0.1, 0.08], [0, -0.13, front], hair);
 	}
-	if (outfit.beard === "goatee" || outfit.beard === "beard")
-		d.block("Head", [0.3, 0.24, 0.1], [0, -0.45, front], hair);
+	if (outfit.beard === "beard") d.block("Head", [0.3, 0.24, 0.1], [0, -0.45, front], hair);
 	if (outfit.beard === "beard") {
 		for (const side of [-1, 1]) {
 			d.block("Head", [0.22, 0.42, 0.14], [side * 0.34, -0.36, front + 0.08], hair, [0, side * -24, 0]);
@@ -218,7 +204,7 @@ function dressBodyParts(d: Dresser, outfit: Outfit, skin: Color3, jacket: Color3
 		for (const side of ["Left", "Right"]) d.block(`${side}LowerLeg`, [1.03, 0.62, 1.01], [0, -0.36, 0], shoes);
 	}
 	for (const side of ["Left", "Right"]) {
-		const sole = outfit.shoes === "trainers" ? Color3.fromRGB(238, 236, 230) : shade(shoes, 0.5);
+		const sole = shade(shoes, 0.5);
 		d.block(`${side}Foot`, [1.03, 0.1, 1.14], [0, -0.11, -0.05], sole);
 	}
 
@@ -228,20 +214,20 @@ function dressBodyParts(d: Dresser, outfit: Outfit, skin: Color3, jacket: Color3
 		for (const side of ["Left", "Right"])
 			d.block(`${side}UpperArm`, [1.04, 0.18, 1.04], [0, -0.5, 0], shade(shirt, 0.12));
 		d.block("UpperTorso", [0.1, 1.5, 0.04], [0, 0, -0.505], shade(shirt, 0.1));
-	} else if (kind === "bowling") {
+	} else if (kind === "bowling" || kind === "polo") {
 		d.color(["UpperTorso"], jacket);
 		d.color(both("UpperArm"), jacket);
 		d.color(both("LowerArm"), skin);
 		for (const side of [-1, 1]) d.block("UpperTorso", [0.36, 1.69, 0.04], [side * 0.62, 0, -0.505], shirt);
 		for (const side of ["Left", "Right"]) d.block(`${side}UpperArm`, [1.04, 0.16, 1.04], [0, -0.48, 0], shirt);
-	} else if (kind === "waistcoat") {
+	} else if (kind === "waistcoat" || kind === "vest") {
 		d.color(["UpperTorso"], jacket);
 		d.color([...both("UpperArm"), ...both("LowerArm")], shirt);
 		shirtFront(d, shirt, jacket, false);
 		for (let i = 0; i < 3; i++) d.block("UpperTorso", [0.08, 0.08, 0.04], [0, -0.2 - i * 0.24, -0.52], METAL);
 	} else {
 		d.color(["UpperTorso", ...both("UpperArm"), ...both("LowerArm")], jacket);
-		if (kind === "suit") {
+		if (kind === "suit" || kind === "double" || kind === "three piece") {
 			shirtFront(d, shirt, jacket, true);
 			d.block("UpperTorso", [0.08, 0.08, 0.04], [0.06, -0.34, -0.52], shade(jacket, 0.4));
 			d.block("UpperTorso", [0.3, 0.08, 0.04], [0.58, 0.34, -0.51], shirt);
@@ -249,16 +235,11 @@ function dressBodyParts(d: Dresser, outfit: Outfit, skin: Color3, jacket: Color3
 		} else {
 			const trim = shade(jacket, 0.26);
 			d.block("UpperTorso", [0.34, 0.5, 0.04], [0, 0.6, -0.505], shirt);
-			d.block("UpperTorso", [0.07, 1.3, 0.05], [0, -0.18, -0.51], kind === "denim" ? METAL : trim);
+			d.block("UpperTorso", [0.07, 1.3, 0.05], [0, -0.18, -0.51], trim);
 			for (const side of [-1, 1]) {
 				// A collar that stands up a little, and a pocket on each side.
 				d.block("UpperTorso", [0.42, 0.24, 0.1], [side * 0.32, 0.8, -0.5], trim, [18, 0, side * 24]);
-				d.block(
-					"UpperTorso",
-					[0.46, kind === "denim" ? 0.34 : 0.1, 0.05],
-					[side * 0.52, kind === "denim" ? 0.18 : -0.42, -0.51],
-					trim,
-				);
+				d.block("UpperTorso", [0.46, 0.1, 0.05], [side * 0.52, -0.42, -0.51], trim);
 			}
 			d.block("UpperTorso", [1.97, 0.16, 1.03], [0, -0.78, 0], trim);
 		}
@@ -274,13 +255,9 @@ function dressNeck(d: Dresser, outfit: Outfit): void {
 		for (const side of [-1, 1])
 			d.block("UpperTorso", [0.24, 0.2, 0.08], [side * 0.15, 0.72, -0.54], color, [0, 0, side * 12]);
 		d.block("UpperTorso", [0.1, 0.12, 0.1], [0, 0.72, -0.55], shade(color, 0.2));
-	} else if (outfit.neck === "scarf") {
+	} else if (outfit.neck === "scarf" || outfit.neck === "neckerchief") {
 		d.block("UpperTorso", [1.24, 0.26, 1.14], [0, 0.84, 0], color, [0, 0, 0], false);
 		d.block("UpperTorso", [0.32, 0.9, 0.1], [0.28, 0.4, -0.55], shade(color, 0.1), [0, 0, 5], false);
-	} else if (outfit.neck === "chain") {
-		for (const side of [-1, 1])
-			d.block("UpperTorso", [0.06, 0.52, 0.05], [side * 0.18, 0.64, -0.53], METAL, [0, 0, side * -34]);
-		d.block("UpperTorso", [0.12, 0.14, 0.06], [0, 0.42, -0.535], METAL);
 	}
 	if (outfit.wrist === "watch") {
 		d.block("LeftLowerArm", [1.05, 0.12, 1.05], [0, -0.44, 0], DARK);
@@ -312,17 +289,23 @@ function dressScars(d: Dresser, skin: Color3, marks: number): void {
 
 /**
  * Take off whatever they had on and put this on. Safe to call as often as you
- * like. `marks` is how many healed scars show.
+ * like. With a jacket color, that is what they wear, whoever they are.
  */
-export function dressBody(model: Instance, outfit: Outfit, complexion: number, jacket?: Color3, marks = 0): void {
+export function dressBody(model: Instance, person: Person, jacket?: Color3): void {
+	const { outfit, complexion, marks = 0 } = person;
 	model.FindFirstChild(LAYER)?.Destroy();
 	// Roblox would paint the whole arm one color again.
 	model.FindFirstChildOfClass("BodyColors")?.Destroy();
 	const d = new Dresser(model, LAYER);
 	const skin = toColor(COMPLEXION_COLORS[complexion % COMPLEXION_COLORS.size()]);
-	dressBodyParts(d, outfit, skin, jacket ?? cloth(outfit.jacketColor));
-	dressHead(d, outfit);
-	dressNeck(d, outfit);
+	if (hasWardrobe()) {
+		const wears = wearing(person);
+		hang(model, d.layer, jacket === undefined ? wears : { ...wears, colors: { ...wears.colors, cloth: jacket } });
+	} else {
+		dressBodyParts(d, outfit, skin, jacket ?? cloth(outfit.jacketColor));
+		dressHead(d, outfit);
+		dressNeck(d, outfit);
+	}
 	dressScars(d, skin, marks);
 	d.done();
 }
@@ -361,23 +344,23 @@ export function showArmor(model: Instance, look: ArmorLook | undefined): void {
 const FIGURE: ReadonlyArray<readonly [string, V3, V3]> = [
 	["Head", [1.16, 1.18, 1.16], [0, 4.62, 0]],
 	["UpperTorso", [1.94, 1.7, 1], [0, 3.2, 0]],
-	["LowerTorso", [1.99, 0.4, 1], [0, 2.16, 0]],
-	["LeftUpperArm", [1, 1.24, 1], [-1.48, 3.42, 0]],
-	["RightUpperArm", [1, 1.24, 1], [1.48, 3.42, 0]],
-	["LeftLowerArm", [1, 1.12, 1], [-1.48, 2.66, 0]],
-	["RightLowerArm", [1, 1.12, 1], [1.48, 2.66, 0]],
-	["LeftHand", [0.98, 0.32, 1.03], [-1.48, 1.98, 0]],
-	["RightHand", [0.98, 0.32, 1.03], [1.48, 1.98, 0]],
-	["LeftUpperLeg", [0.99, 1.36, 0.97], [-0.5, 1.6, 0]],
-	["RightUpperLeg", [0.99, 1.36, 0.97], [0.5, 1.6, 0]],
-	["LeftLowerLeg", [0.99, 1.3, 0.97], [-0.5, 0.86, 0]],
-	["RightLowerLeg", [0.99, 1.3, 0.97], [0.5, 0.86, 0]],
-	["LeftFoot", [1, 0.31, 1], [-0.5, 0.16, 0]],
-	["RightFoot", [1, 0.31, 1], [0.5, 0.16, 0]],
+	["LowerTorso", [1.99, 0.4, 1], [0, 2.151, 0]],
+	["LeftUpperArm", [1, 1.24, 1], [-1.472, 3.379, 0]],
+	["RightUpperArm", [1, 1.24, 1], [1.472, 3.379, 0]],
+	["LeftLowerArm", [1, 1.12, 1], [-1.472, 2.749, 0]],
+	["RightLowerArm", [1, 1.12, 1], [1.472, 2.749, 0]],
+	["LeftHand", [0.98, 0.32, 1.03], [-1.472, 2.085, 0]],
+	["RightHand", [0.98, 0.32, 1.03], [1.472, 2.085, 0]],
+	["LeftUpperLeg", [0.99, 1.36, 0.97], [-0.498, 1.479, 0]],
+	["RightUpperLeg", [0.99, 1.36, 0.97], [0.498, 1.479, 0]],
+	["LeftLowerLeg", [0.99, 1.3, 0.97], [-0.498, 0.617, 0]],
+	["RightLowerLeg", [0.99, 1.3, 0.97], [0.498, 0.617, 0]],
+	["LeftFoot", [1, 0.31, 1], [-0.498, -0.086, 0]],
+	["RightFoot", [1, 0.31, 1], [0.498, -0.086, 0]],
 ];
 
-/** Somebody to look at, facing -Z with their feet at zero. Only head and shoulders for a portrait. */
-export function buildFigure(outfit: Outfit, complexion: number, whole: boolean, marks = 0): Model {
+/** Somebody to look at, facing -Z with their feet near zero. Joints are where they are on a real body, or sleeves would not meet. Only head and shoulders for a portrait. */
+export function buildFigure(person: Person, whole: boolean): Model {
 	const model = new Instance("Model");
 	for (const [name, size, at] of FIGURE) {
 		if (!whole && at[1] < 3) continue;
@@ -398,6 +381,6 @@ export function buildFigure(outfit: Outfit, complexion: number, whole: boolean, 
 		face.Face = Enum.NormalId.Front;
 		face.Parent = part;
 	}
-	dressBody(model, outfit, complexion, undefined, marks);
+	dressBody(model, person);
 	return model;
 }

@@ -5,7 +5,7 @@ import { useDesk } from "client/ui/family/desk";
 import { Button, Heading, Kicker, Note, Rule, Stack, Text, Warning } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { Row } from "client/ui/family/paper";
-import { picture, Polaroid } from "client/ui/family/portrait";
+import { Photo, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { localDeadline, useNow } from "client/ui/family/time";
@@ -51,9 +51,7 @@ export function Vigil({ recruit }: { readonly recruit: Recruit }) {
 			]}
 		>
 			<Split shares={compact ? [0.3, 0.7] : [0.38, 0.62]}>
-				<Side>
-					<Polaroid look={recruit.look} person={picture(recruit)} grey={true} height={compact ? 210 : 420} />
-				</Side>
+				<Photo look={recruit.look} person={picture(recruit)} grey={true} />
 				<Side on="panel" gap={compact ? 5 : 10}>
 					<Kicker text={`Time left / ${REVIVE_SECONDS / 3600} hour window`} />
 					<Heading text={over ? "Time has run out" : countdown(left)} size={compact ? "title" : "page"} />

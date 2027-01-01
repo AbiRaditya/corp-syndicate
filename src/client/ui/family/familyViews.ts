@@ -8,8 +8,8 @@ import { FamilyState } from "shared/family/familyTypes";
 export function familyViews(state: FamilyState): ReadonlyArray<View> {
 	const hurt = state.recruits.some((each) => each.fellAt === undefined && each.injury > 0);
 	const views: Array<View & { readonly id: TabId }> = [
-		{ id: "family", title: "Roster", mark: waitingPromotions(state).size() > 0 },
-		{ id: "hire", title: "Recruit", mark: state.freeHires > 0 && state.candidates.size() > 0 },
+		{ id: "family", title: "Wall", mark: waitingPromotions(state).size() > 0 },
+		{ id: "hire", title: "New people", mark: state.freeHires > 0 && state.candidates.size() > 0 },
 		{ id: "business", title: "Businesses" },
 	];
 	if (state.built.clinic === true || hurt) views.push({ id: "clinic", title: "Clinic", mark: hurt });

@@ -22,7 +22,7 @@ import {
 	startStrike,
 	stun,
 } from "shared/combat/melee";
-import { isGun, MELEE, MeleeId, Strike } from "shared/combat/weapons";
+import { GunId, GUNS, isGun, MELEE, MeleeId, Strike } from "shared/combat/weapons";
 import { RemoteName, waitForRemote } from "shared/remotes";
 import { FIGHT_CONTEXT, startSidestep, STEP_ACTION } from "shared/sim/sidestep";
 import { startSwings } from "shared/sim/swing";
@@ -58,6 +58,16 @@ const PRESSED_WITHIN = 20;
 /** Close enough for a lesson to be about you. */
 const LESSON_REACH = 14;
 
+interface Aimed {
+	readonly point: Vector3;
+	/** Id of the fighter there, if it is one. */
+	readonly at?: string;
+}
+/** Shots leave from here, as on the server. */
+const CHEST = new Vector3(0, 1.2, 0);
+/** The server answers within this, or not at all. */
+const ECHO_SECONDS = 1;
+
 export class CombatController {
 	private aiming = false;
 	private guarding = false;
@@ -74,6 +84,12 @@ export class CombatController {
 	/** What was in their hands a moment ago, and whether they were giving an order. */
 	private hands = "";
 	private parriedAt = -math.huge;
+	private nextShotAt = 0;
+	/** Rounds in the gun as last heard, and shots since. */
+	private ammoSeen = 0;
+	private firedSince = 0;
+	/** When each shot was drawn that the server has not answered yet. */
+	private readonly unconfirmed = new Array<number>();
 	private aside = Vector3.zero;
 	/** While a recruit is selected the attack button confirms the order instead. */
 	public onConfirm: (() => void) | undefined;
@@ -126,6 +142,7 @@ export class CombatController {
 		waitForRemote(RemoteName.Fight).OnClientEvent.Connect((event) => {
 			this.feel(event as FightEvent);
 			this.teach(event as FightEvent);
+			this.confirmShot(event as FightEvent);
 			poser.tell(event as FightEvent);
 			impact.tell(event as FightEvent);
 		});
@@ -178,6 +195,11 @@ export class CombatController {
 		);
 	}
 
+	/** What the dot is on, while the player aims. */
+	public aimsAt(): Vector3 | undefined {
+		return this.aiming ? this.aimPoint() : undefined;
+	}
+
 	/** Where a click or the centre dot is pointing. */
 	public pointer(): Vector2 {
 		if (this.aiming || this.hud.isTouch()) return Workspace.CurrentCamera!.ViewportSize.div(2);
@@ -209,11 +231,42 @@ export class CombatController {
 		const me = this.me();
 		if (!this.ableTo(me)) return;
 		if (isGun(me.weapon)) {
-			this.shots.FireServer(this.aimPoint());
+			this.shoot(me, me.weapon);
 			return;
 		}
 		this.pressedAt = os.clock();
 		this.poser.charge(me.id, true);
+	}
+
+	/** Heard and felt at once. The server still decides whether and what it hits. */
+	private shoot(me: FighterView, gun: GunId): void {
+		const { point, at } = this.aimed();
+		this.shots.FireServer(point, at);
+		const now = os.clock();
+		// Changes on its way back from the server would make an empty gun go off.
+		if (me.ammo !== this.ammoSeen) {
+			this.ammoSeen = me.ammo;
+			this.firedSince = 0;
+		}
+		if (me.reloading || me.ammo - this.firedSince <= 0 || now < this.nextShotAt || me.root === undefined) return;
+		this.firedSince += 1;
+		this.nextShotAt = now + GUNS[gun].interval;
+		const chest = me.root.Position.add(CHEST);
+		const way = point.sub(chest);
+		if (way.Magnitude < 0.5) return;
+		this.unconfirmed.push(now);
+		this.poser.shotNow(me.id, gun);
+		this.impact.shotNow(gun, chest.add(way.Unit.mul(2.4)), point);
+	}
+
+	/** A shot of ours that this screen had not expected is still heard and felt, a moment late. */
+	private confirmShot(event: FightEvent): void {
+		if (event.kind !== "shot" || event.id !== this.me()?.id) return;
+		const now = os.clock();
+		while (this.unconfirmed.size() > 0 && now - this.unconfirmed[0] > ECHO_SECONDS) this.unconfirmed.shift();
+		if (this.unconfirmed.shift() !== undefined) return;
+		this.poser.shotNow(event.id, event.gun);
+		this.impact.shotNow(event.gun, event.from, event.ends[0] ?? event.from);
 	}
 
 	/** Whatever was being held or waited for no longer counts. It takes a fresh press. */
@@ -373,16 +426,24 @@ export class CombatController {
 	}
 
 	private aimPoint(): Vector3 {
-		const point = lookAlong(this.pointer(), this.ownModels()).position;
-		return this.hud.isTouch() ? this.assist(point) : point;
+		return this.aimed().point;
 	}
 
-	private assist(point: Vector3): Vector3 {
+	/** Where the shot should go, and who is there. */
+	private aimed(): Aimed {
+		const { position, part } = lookAlong(this.pointer(), this.ownModels());
+		const there = part && this.fighters.find((each) => each.model !== undefined && part.IsDescendantOf(each.model));
+		const aimed: Aimed = { point: position, at: there?.id };
+		return this.hud.isTouch() ? this.assist(aimed) : aimed;
+	}
+
+	private assist(aimed: Aimed): Aimed {
+		const { point } = aimed;
 		const me = this.me();
-		if (me?.root === undefined) return point;
+		if (me?.root === undefined) return aimed;
 		const from = me.root.Position;
 		const wanted = point.sub(from).Unit;
-		let best = point;
+		let best = aimed;
 		let bestDot = math.cos(math.rad(this.aiming ? TOUCH_ASSIST_DEGREES : TOUCH_HIP_DEGREES));
 		for (const each of this.fighters) {
 			if (each.mine || each.down || each.root === undefined || each.encounter !== me.encounter) continue;
@@ -390,7 +451,7 @@ export class CombatController {
 			if (gap.Magnitude > TOUCH_ASSIST_RANGE) continue;
 			const dot = gap.Unit.Dot(wanted);
 			if (dot > bestDot) {
-				best = each.root.Position;
+				best = { point: each.root.Position, at: each.id };
 				bestDot = dot;
 			}
 		}
@@ -400,7 +461,7 @@ export class CombatController {
 	/** The camera can see past a corner that the gun cannot. */
 	private isBlocked(me: FighterView): boolean {
 		if (me.root === undefined) return false;
-		const chest = me.root.Position.add(new Vector3(0, 1.2, 0));
+		const chest = me.root.Position.add(CHEST);
 		const target = this.aimPoint();
 		const params = new RaycastParams();
 		params.FilterType = Enum.RaycastFilterType.Exclude;

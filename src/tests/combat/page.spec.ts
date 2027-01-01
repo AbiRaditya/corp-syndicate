@@ -40,9 +40,9 @@ describe("The combat page's examples", () => {
 		expect(target.downSince).toBe(5);
 	});
 
-	it("does 90 with a whole shell up close, 40 further off and nothing beyond", () => {
+	it("does 100 with a whole shell up close, 40 further off and nothing beyond", () => {
 		const total = (range: number) => pelletPaths(shotgun).size() * pelletDamageAt(shotgun, range);
-		expect([total(12), total(12.1), total(25), total(25.1)]).toEqual([90, 40, 40, 0]);
+		expect([total(12), total(12.1), total(25), total(25.1)]).toEqual([100, 40, 40, 0]);
 	});
 
 	it("loses reach at 45 and 75 studs with the pistol", () => {

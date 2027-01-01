@@ -41,6 +41,7 @@ export interface FamilyCard {
 		readonly name: string;
 		readonly look: number;
 		readonly complexion: number;
+		readonly face?: string;
 		readonly outfit: Outfit;
 		readonly specialty: Specialty;
 		readonly level: number;
@@ -81,6 +82,7 @@ export function familyCard(id: number, name: string, state: FamilyState): Family
 			name: friend.name,
 			look: friend.look,
 			complexion: friend.complexion,
+			face: friend.face,
 			outfit: friend.wardrobe.strip,
 			specialty: friend.specialty,
 			level: friend.level,

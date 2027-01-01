@@ -5,6 +5,8 @@
  */
 
 import { ChallengeService } from "server/services/ChallengeService";
+import { dressBoss } from "server/world/BossBody";
+import { dressOf } from "shared/family/people/looks";
 import { Family, FamilyService } from "server/services/FamilyService";
 import { paintCar } from "server/world/Dressing";
 import { parkCar, standBeside, toColor } from "server/world/StripDisplay";
@@ -12,6 +14,7 @@ import { VisitService } from "server/services/VisitService";
 import { recordLine, rivalryWith } from "shared/family/community/ties";
 import { familyCard } from "shared/family/card";
 import { CardView } from "shared/family/messages";
+import { hasWardrobe } from "shared/family/wardrobe/finished";
 import { PARTS } from "shared/family/wardrobe/outfit";
 import { featured, PRIMER, STANDING, worn } from "shared/family/style";
 import { RemoteName } from "shared/remotes";
@@ -33,7 +36,7 @@ interface Display {
 	/** The recruit standing there, or on the way, and how. Empty for nobody. */
 	friendKey: string;
 	friend: Model | undefined;
-	suit: string | undefined;
+	look: string;
 	readonly dressing: RBXScriptConnection;
 }
 
@@ -60,8 +63,9 @@ export class StripService {
 		const paint = toColor(worn(state, "paint")?.color ?? PRIMER);
 		const display = this.displays.get(family.id) ?? this.open(family, paint);
 		paintCar(display.car, paint);
-		if (display.suit !== state.style.suit) {
-			display.suit = state.style.suit;
+		const look = `${state.style.suit}:${PARTS.map((part) => state.bossLook[part]).join(",")}`;
+		if (display.look !== look) {
+			display.look = look;
 			this.dressBoss(family);
 		}
 		this.showFriend(family, display);
@@ -113,7 +117,7 @@ export class StripService {
 			car,
 			friendKey: "",
 			friend: undefined,
-			suit: undefined,
+			look: "",
 			// Every new body starts in the player's own colours.
 			dressing: family.player.CharacterAppearanceLoaded.Connect(() => this.dressBoss(family)),
 		};
@@ -133,7 +137,7 @@ export class StripService {
 		display.friend?.Destroy();
 		display.friend = undefined;
 		if (recruit === undefined) return;
-		const dress = { outfit: recruit.wardrobe.strip, complexion: recruit.complexion, story: recruit.story };
+		const dress = dressOf(recruit, "strip");
 		task.spawn(() => {
 			const [ok, result] = pcall(() =>
 				standBeside(family.home, recruit.name.split(" ")[0], dress, pose?.pose ?? STANDING),
@@ -155,10 +159,11 @@ export class StripService {
 		});
 	}
 
-	/** Colour the torso and arms. Whatever the player wears over them stays as it is. */
-	private dressBoss(family: Family): void {
+	/** With the finished wardrobe, all of it. Without, colour the torso and arms. */
+	public dressBoss(family: Family): void {
 		const color = worn(family.state, "suit")?.color;
 		const character = family.player.Character;
+		if (character !== undefined && hasWardrobe()) return dressBoss(character, family.state.bossLook, color);
 		if (color === undefined || character === undefined) return;
 		const covered = character
 			.GetChildren()

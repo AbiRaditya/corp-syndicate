@@ -21,27 +21,29 @@ const OXBLOOD = rgb(110, 38, 36);
 const BOTTLE = rgb(52, 82, 66);
 
 /** Large enough to tell apart from where a player stands. */
-const SEEN = 1.35;
+const SEEN = 1.1;
+/** In front of the thickest coat. */
+const CHEST = -0.7;
 const grown = ([x, y, z]: V3, flat = 1): V3 => [x * SEEN, y * SEEN, z * flat];
 
 /** Sticking out of the breast pocket, `up` and `along` from its middle. */
 function pocket(d: Dresser, size: V3, color: Color3, up = 0, along = 0, turn: V3 = [0, 0, 0]): void {
-	d.block("UpperTorso", grown(size), [0.5 + along * SEEN, 0.3 + up * SEEN, -0.56], color, turn);
+	d.block("UpperTorso", grown(size), [0.5 + along * SEEN, 0.3 + up * SEEN, CHEST], color, turn);
 }
 
 /** Hanging from the front of the belt, on the right, where no arm hides it. `size` is seen from the side. */
 function belt(d: Dresser, [thick, tall, wide]: V3, color: Color3, down = 0, along = 0, turn: V3 = [0, 0, 0]): void {
-	const at: V3 = [0.62 + along * SEEN, -0.1 - down * SEEN, -0.56 - thick * 0.3];
+	const at: V3 = [0.62 + along * SEEN, -0.1 - down * SEEN, CHEST + 0.04 - thick * 0.3];
 	d.block("LowerTorso", [wide * SEEN, tall * SEEN, thick], at, color, [turn[2], turn[1], turn[0]]);
 }
 
 /** On a cord round the neck. */
 function cord(d: Dresser, color: Color3): void {
 	for (const side of [-1, 1])
-		d.block("UpperTorso", [0.06, 0.86, 0.05], [side * 0.22, 0.46, -0.55], color, [0, 0, side * -28]);
+		d.block("UpperTorso", [0.06, 0.86, 0.05], [side * 0.22, 0.46, CHEST + 0.02], color, [0, 0, side * -28]);
 }
 function pendant(d: Dresser, size: V3, color: Color3, down = 0, along = 0): void {
-	d.block("UpperTorso", grown(size, 1.1), [along * SEEN, 0.02 - down * SEEN, -0.6], color);
+	d.block("UpperTorso", grown(size, 1.1), [along * SEEN, 0.02 - down * SEEN, CHEST - 0.04], color);
 }
 
 function pencil(d: Dresser, side: 1 | -1): void {
@@ -93,8 +95,8 @@ const DRAWN: Record<KeepsakeId, (d: Dresser) => void> = {
 	},
 	thimble: (d) => {
 		d.block("LeftHand", [0.3, 0.24, 0.3], [-0.1, -0.2, -0.3], STEEL);
-		d.block("UpperTorso", [0.05, 1.1, 0.05], [-0.34, 0.24, -0.55], rgb(196, 176, 96));
-		d.block("UpperTorso", [0.05, 1.1, 0.05], [0.34, 0.24, -0.55], rgb(196, 176, 96));
+		d.block("UpperTorso", [0.05, 1.1, 0.05], [-0.34, 0.24, CHEST], rgb(196, 176, 96));
+		d.block("UpperTorso", [0.05, 1.1, 0.05], [0.34, 0.24, CHEST], rgb(196, 176, 96));
 	},
 	radio: (d) => {
 		belt(d, [0.22, 0.6, 0.42], rgb(70, 62, 54), 0.12);
@@ -102,8 +104,8 @@ const DRAWN: Record<KeepsakeId, (d: Dresser) => void> = {
 		belt(d, [0.05, 0.72, 0.05], STEEL, -0.36, 0.14);
 	},
 	"bottle cap": (d) => {
-		d.block("UpperTorso", [0.38, 0.38, 0.07], [-0.5, 0.42, -0.56], STEEL);
-		d.block("UpperTorso", [0.24, 0.24, 0.09], [-0.5, 0.42, -0.57], BOTTLE);
+		d.block("UpperTorso", [0.38, 0.38, 0.07], [-0.5, 0.42, CHEST], STEEL);
+		d.block("UpperTorso", [0.24, 0.24, 0.09], [-0.5, 0.42, CHEST - 0.01], BOTTLE);
 	},
 	whistle: (d) => {
 		cord(d, OXBLOOD);
@@ -113,12 +115,12 @@ const DRAWN: Record<KeepsakeId, (d: Dresser) => void> = {
 	"order book": (d) => {
 		belt(d, [0.14, 0.6, 0.48], OXBLOOD, 0.22);
 		belt(d, [0.1, 0.54, 0.5], PAPER, 0.22, 0.02);
-		d.block("UpperTorso", [0.5, 0.3, 0.03], [-0.4, -0.4, -0.52], rgb(218, 212, 198), [0, 0, 14], false);
+		d.block("UpperTorso", [0.5, 0.3, 0.03], [-0.4, -0.4, CHEST + 0.02], rgb(218, 212, 198), [0, 0, 14], false);
 	},
 	strap: (d) => {
-		d.block("UpperTorso", [0.24, 2.3, 0.05], [0, 0, -0.55], CANVAS, [0, 0, 42], false);
+		d.block("UpperTorso", [0.24, 2.3, 0.05], [0, 0, CHEST], CANVAS, [0, 0, 42], false);
 		d.block("UpperTorso", [0.24, 2.3, 0.05], [0, 0, 0.55], CANVAS, [0, 0, -42], false);
-		d.block("UpperTorso", [0.3, 0.2, 0.08], [0.32, 0.36, -0.57], BRASS, [0, 0, 42]);
+		d.block("UpperTorso", [0.3, 0.2, 0.08], [0.32, 0.36, CHEST - 0.01], BRASS, [0, 0, 42]);
 	},
 	keys: (d) => {
 		belt(d, [0.06, 0.46, 0.46], BRASS, 0.18);
@@ -177,9 +179,9 @@ const DRAWN: Record<KeepsakeId, (d: Dresser) => void> = {
 		pendant(d, [0.24, 0.12, 0.09], BRASS, 0.68, 0.06);
 	},
 	"laundry tag": (d) => {
-		d.block("UpperTorso", [0.46, 0.46, 0.06], [-0.5, 0.4, -0.56], BRASS, [0, 0, 45]);
-		d.block("UpperTorso", [0.2, 0.05, 0.07], [-0.52, 0.49, -0.55], INK);
-		d.block("UpperTorso", [0.2, 0.05, 0.07], [-0.52, 0.4, -0.55], INK);
+		d.block("UpperTorso", [0.46, 0.46, 0.06], [-0.5, 0.4, CHEST], BRASS, [0, 0, 45]);
+		d.block("UpperTorso", [0.2, 0.05, 0.07], [-0.52, 0.49, CHEST], INK);
+		d.block("UpperTorso", [0.2, 0.05, 0.07], [-0.52, 0.4, CHEST], INK);
 	},
 	"black knight": (d) => {
 		pocket(d, [0.24, 0.1, 0.16], INK, 0.04);

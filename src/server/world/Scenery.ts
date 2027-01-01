@@ -4,6 +4,7 @@ import { drawCar } from "server/world/Dressing";
 import { isReplaced, lampOf, middleOf, modelFor, partsOf } from "server/world/Kit";
 import { buildBlock, buildSign } from "server/world/WorldBuilder";
 import { Board, isYardPaint, YardPaint } from "shared/jobs/yardPaints";
+import { DECOR, isInTheWay } from "shared/sim/sight";
 import { Lamp, Piece, Shape, Side } from "shared/world/dressingLayout";
 import { Block } from "shared/world/districtLayout";
 import { Placement } from "shared/world/worldMap";
@@ -74,6 +75,10 @@ const FACES: Record<Side, Enum.NormalId> = {
 	W: Enum.NormalId.Left,
 };
 
+function boundsOf({ x0, x1, y0, y1, z0, z1 }: Piece): Vector3 {
+	return new Vector3(x1 - x0, y1 - y0, z1 - z0);
+}
+
 function sizeOf({ shape, x0, x1, y0, y1, z0, z1 }: Piece): Vector3 {
 	const [x, y, z] = [x1 - x0, y1 - y0, z1 - z0];
 	if (shape === "tubeY") return new Vector3(y, x, z);
@@ -113,6 +118,7 @@ export function drawPieces(pieces: ReadonlyArray<Piece>, origin: CFrame): Array<
 			const lamp = lampOf(made);
 			if (piece.light !== undefined && lamp !== undefined) addLamp(lamp, piece.light);
 			for (const part of all) parts.push(part);
+			if (isInTheWay(piece.y1, boundsOf(piece))) for (const part of all) part.AddTag(DECOR);
 			continue;
 		}
 		const part = piece.shape.sub(1, 5) === "wedge" ? new Instance("WedgePart") : new Instance("Part");
@@ -135,6 +141,7 @@ export function drawPieces(pieces: ReadonlyArray<Piece>, origin: CFrame): Array<
 		part.Size = sizeOf(piece);
 		part.CFrame = origin.mul(frameOf(piece));
 		if (piece.light !== undefined) addLamp(part, piece.light);
+		if (isInTheWay(piece.y1, boundsOf(piece))) part.AddTag(DECOR);
 		parts.push(part);
 	}
 	return parts;

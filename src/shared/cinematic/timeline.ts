@@ -9,6 +9,7 @@ import {
 	Cue,
 	Ease,
 	EventCue,
+	FaceCue,
 	Framing,
 	GestureCue,
 	LineCue,
@@ -163,6 +164,21 @@ export function gesturesAt(
 		if (cue.seconds !== undefined && elapsed >= cue.at + cue.seconds) out.delete(cue.who);
 		else out.set(cue.who, { cue, index });
 	});
+	return out;
+}
+
+/** What everybody's face was last told, by role. A later cue leaves alone what it does not name. */
+export function facesAt(
+	{ cues }: Pick<Cinematic, "cues">,
+	elapsed: number,
+): Map<string, Pick<FaceCue, "feels" | "looks">> {
+	const out = new Map<string, Pick<FaceCue, "feels" | "looks">>();
+	for (const cue of cues) {
+		if (cue.kind !== "face" || elapsed < cue.at) continue;
+		if (cue.seconds !== undefined && elapsed >= cue.at + cue.seconds) continue;
+		const before = out.get(cue.who);
+		out.set(cue.who, { feels: cue.feels ?? before?.feels, looks: cue.looks ?? before?.looks });
+	}
 	return out;
 }
 

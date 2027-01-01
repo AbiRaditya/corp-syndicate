@@ -3,7 +3,8 @@
  * are full. Labels stick to the edge of the screen when the place is out of view.
  */
 
-import { BRASS, INK, STRONG } from "client/ui/family/theme";
+import { BRASS, HEADING } from "client/ui/family/theme";
+import { edged } from "client/ui/plates";
 import { FighterView, flat, isGuarding, myRaid, raidLoot } from "client/world";
 import { distance, LootKind, Point } from "shared/carry/carryRules";
 
@@ -13,7 +14,7 @@ const Workspace = game.GetService("Workspace");
 /** Close up, the thing itself is easier to see than its label. */
 const HIDE_WITHIN = 14;
 /** Share of the screen kept free on each side: left, right, top, bottom. The HUD lives there. */
-const EDGE = { left: 0.2, right: 0.2, top: 0.24, bottom: 0.36 };
+const EDGE = { left: 0.2, right: 0.2, top: 0.24, bottom: 0.42 };
 
 const LABELS: Record<LootKind, string> = { cash: "Cash", crate: "Crate", jewel: "Jewelry" };
 
@@ -105,15 +106,11 @@ export class WaypointController {
 		label.Name = "Waypoint";
 		label.AnchorPoint = new Vector2(0.5, 0.5);
 		label.Size = UDim2.fromOffset(104, 22);
-		label.BackgroundColor3 = INK;
-		label.BackgroundTransparency = 0.2;
-		label.BorderSizePixel = 0;
-		label.FontFace = STRONG;
-		label.TextSize = 14;
+		label.BackgroundTransparency = 1;
+		label.FontFace = HEADING;
+		label.TextSize = 17;
 		label.TextColor3 = BRASS;
-		const corner = new Instance("UICorner");
-		corner.CornerRadius = new UDim(0, 3);
-		corner.Parent = label;
+		edged(label);
 		label.Parent = this.gui;
 		const waypoint: Waypoint = { label, target: Vector3.zero };
 		this.waypoints.set(id, waypoint);

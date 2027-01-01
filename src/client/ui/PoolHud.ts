@@ -1,7 +1,7 @@
 /** What is on screen at the pool table: who has what, where the cue meets the white ball, how hard, and a way out. */
 
 import { openScreen } from "client/ui/curtain";
-import { BODY, BRASS, CORAL, CREAM, EDGE, FADED, HEADING, INK, STRONG } from "client/ui/family/theme";
+import { BAD, BODY, BRASS, CREAM, EDGE, FADED, HEADING, INK, STRONG } from "client/ui/family/theme";
 import { outline, pad, panel, plate, round, words } from "client/ui/plates";
 import { EIGHT } from "shared/family/pool/physics";
 import { groupOf, ownBalls, Turn } from "shared/family/pool/rules";
@@ -63,8 +63,8 @@ export class PoolHud {
 	private readonly padDot = this.dotOn(this.pad);
 	/** Wake them up, or play again. */
 	public readonly other = this.otherPlate.button;
-	public readonly leave = plate(this.gui, "Leave", "LEAVE", 15).button;
-	public readonly turnCamera = plate(this.gui, "View", "VIEW", 15).button;
+	public readonly leave = plate(this.gui, "Leave", "Leave", 15).button;
+	public readonly turnCamera = plate(this.gui, "View", "View", 15).button;
 
 	constructor() {
 		this.gui.Name = "Pool";
@@ -89,8 +89,8 @@ export class PoolHud {
 		butt.Position = UDim2.fromScale(0, 0.6);
 		butt.ZIndex = 2;
 		round(butt, 3);
-		this.pull.Text = "PULL";
-		this.spin.Text = "SPIN";
+		this.pull.Text = "Pull";
+		this.spin.Text = "Spin";
 		this.spin.TextXAlignment = Enum.TextXAlignment.Center;
 		this.pull.TextXAlignment = Enum.TextXAlignment.Center;
 		this.pull.Size = new UDim2(1, 0, 0, 30);
@@ -239,15 +239,15 @@ export class PoolHud {
 	/** `hint` is what the player can do now, when nothing has just happened. */
 	public show({ asleep, frame, name, note, phase, plays }: PoolView, hint: string): void {
 		openScreen(this.gui, true);
-		this.count(this.mine, "YOU", 0, frame, phase === "yours");
-		this.count(this.theirs, name.upper(), 1, frame, phase === "theirs");
+		this.count(this.mine, "You", 0, frame, phase === "yours");
+		this.count(this.theirs, name, 1, frame, phase === "theirs");
 		this.note.Text = phase === "yours" && note === "" ? hint : note;
 		this.plays.Text = phase === "yours" && note !== "" ? hint : `${name}: ${plays}`;
 		const mine = phase === "yours";
 		for (const each of [this.track, this.tip, this.spin]) each.Visible = mine;
 		if (!mine) this.pad.Visible = false;
 		this.other.Visible = asleep || phase === "over";
-		this.other.Text = asleep ? "WAKE THEM UP" : "PLAY AGAIN";
+		this.other.Text = asleep ? "Wake them up" : "Play again";
 	}
 
 	private count(
@@ -282,12 +282,12 @@ export class PoolHud {
 
 	public setPower(share: number): void {
 		this.fill.Size = UDim2.fromScale(1, share);
-		this.fill.BackgroundColor3 = BRASS.Lerp(CORAL, share);
+		this.fill.BackgroundColor3 = BRASS.Lerp(BAD, share);
 		this.fill.BackgroundTransparency = 0.35;
 		this.stick.Size = new UDim2(0, 9, 0.86, 0);
 		this.stick.Position = UDim2.fromScale(0.5, 0.04 + share * 0.9);
 		const pulls = share > 0.02;
-		this.pull.Text = pulls ? `${math.round(share * 100)}` : "PULL";
+		this.pull.Text = pulls ? `${math.round(share * 100)}` : "Pull";
 		this.pull.TextSize = pulls ? 24 : 14;
 	}
 

@@ -63,6 +63,8 @@ import { toWorld } from "shared/world/worldMap";
 const Debris = game.GetService("Debris");
 const Players = game.GetService("Players");
 const Workspace = game.GetService("Workspace");
+/** From the middle of somebody to the tips of their fingers, with a little to spare for walking. */
+const ARMS_LENGTH = 3.6;
 const CHEST = new Vector3(0, 1.2, 0);
 /** Studs a second. */
 const RUNS_FROM = 8;
@@ -330,8 +332,11 @@ export class CombatService {
 		this.fighters.refresh(id);
 	}
 
-	/** `cone` is half the angle a recruit's aim is off by. Players aim for themselves. */
-	public shoot(id: string, aim: Vector3, cone = 0): AttackVerdict {
+	/**
+	 * `cone` is half the angle a recruit's aim is off by. Players aim for
+	 * themselves, and `at` is who their crosshair was on.
+	 */
+	public shoot(id: string, aim: Vector3, cone = 0, at?: string): AttackVerdict {
 		const body = this.fighters.get(id);
 		if (body === undefined) return "down";
 		if (body.fighter.encounter === 0) return "peace";
@@ -340,7 +345,7 @@ export class CombatService {
 		if (verdict !== "ok" || !isGun(body.fighter.weapon)) return verdict;
 		body.fired += 1;
 		this.noteFire(body);
-		this.fire(body, GUNS[body.fighter.weapon], aim, cone);
+		this.fire(body, GUNS[body.fighter.weapon], this.onTarget(body, aim, at), cone);
 		if (body.fighter.ammo === 0) this.reload(id);
 		// Nothing left to load: back to what never runs out.
 		if (body.fighter.ammo === 0 && body.fighter.reserve === 0) {
@@ -376,6 +381,25 @@ export class CombatService {
 	public takeAim(body: Body, at: Vector3, seconds: number): void {
 		this.face(body, at.sub(body.root.Position));
 		this.show({ kind: "aim", id: body.setup.id, seconds });
+	}
+
+	/**
+	 * Arms swing differently on every screen. Whoever had the crosshair on a
+	 * hand that is somewhere else here still aimed at that person, so the shot
+	 * goes for their chest. Only when the point really was within arm's length.
+	 */
+	private onTarget(body: Body, aim: Vector3, at: string | undefined): Vector3 {
+		const target = at !== undefined ? this.fighters.get(at) : undefined;
+		if (target === undefined || !canHurt(body.fighter, target.fighter)) return aim;
+		const middle = target.root.Position;
+		if (aim.sub(middle).Magnitude > ARMS_LENGTH) return aim;
+		const chest = body.root.Position.add(CHEST);
+		const params = this.targetsOf(body);
+		const meets = (point: Vector3) => {
+			const hit = Workspace.Raycast(chest, point.sub(chest).Unit.mul(GUNS.pistol.maxRange), params);
+			return hit !== undefined && this.fighters.fromPart(hit.Instance) === target;
+		};
+		return !meets(aim) && meets(middle) ? middle : aim;
 	}
 
 	private fire(body: Body, gun: GunWeapon, aim: Vector3, cone: number): void {

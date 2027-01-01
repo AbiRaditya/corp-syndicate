@@ -71,12 +71,12 @@ export function FirstFour({ order }: Placed) {
 		<Card order={order} shade={portrait.gold ? "picked" : "panel"} gap={8}>
 			<Heading text="First Four" />
 			<Columns count={4} gap={8}>
-				{portrait.people.map(({ id, name, look, specialty, complexion, outfit }) => (
+				{portrait.people.map(({ id, name, look, specialty, complexion, face, outfit }) => (
 					<Stack key={`Founder${id}`} gap={4}>
 						<Face
 							name={name}
 							look={look}
-							person={{ complexion, outfit }}
+							person={{ complexion, face, outfit }}
 							size={compact ? 64 : 110}
 							wide={true}
 						/>

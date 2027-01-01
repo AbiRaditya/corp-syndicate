@@ -65,7 +65,7 @@ export function HireTab() {
 	return (
 		<Page
 			kicker={`${free ? "Founding the family" : "Looking for work"} / ${recruits.size()} of ${capacity(state)} seats`}
-			title={free ? `Choose ${freeHires === 1 ? "one more" : "two founders"}` : "Recruit"}
+			title={free ? `Choose ${freeHires === 1 ? "one more" : "two founders"}` : "New people"}
 			views={familyViews(state)}
 			view="hire"
 			onView={(id) => start(id as TabId)}

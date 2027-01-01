@@ -2,25 +2,12 @@
 
 import React, { useState } from "@rbxts/react";
 import { useDesk } from "client/ui/family/desk";
-import {
-	Beside,
-	Button,
-	Columns,
-	Heading,
-	Kicker,
-	Note,
-	Outline,
-	Pad,
-	Placed,
-	Round,
-	Rule,
-	Text,
-} from "client/ui/family/kit";
+import { Beside, Button, Columns, Heading, Kicker, Note, Pad, Placed, Rule, Text } from "client/ui/family/kit";
 import { Bar } from "client/ui/family/paper";
 import { Pick } from "client/ui/family/Pick";
 import { Face, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
-import { BODY, BRASS, CREAM, EDGE, GLOW, PANEL, STRONG, useSizes, useSurface } from "client/ui/family/theme";
+import { BODY, CREAM, STRONG, useSizes, useSurface } from "client/ui/family/theme";
 import { perkChoice } from "shared/family/crewTraits";
 import { gearOf } from "shared/family/familyRules";
 import { firstName, plural } from "shared/family/familyText";
@@ -86,27 +73,26 @@ interface ScoreProps extends Placed {
 
 function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps) {
 	const { compact, narrow, small, body, tap } = useSizes();
+	const surface = useSurface();
 	const size = compact ? small : body;
-	const lit = picked || added > 0;
 	return (
 		<textbutton
 			LayoutOrder={order}
 			Size={new UDim2(1, 0, 0, compact ? tap : 62)}
-			BackgroundColor3={picked ? GLOW : PANEL}
+			BackgroundColor3={CREAM}
+			BackgroundTransparency={picked ? 0.84 : 1}
 			BorderSizePixel={0}
 			Text=""
 			Event={{ Activated: onPress }}
 		>
-			<Round radius={4} />
-			<Outline color={picked ? BRASS : EDGE.Lerp(PANEL, 0.3)} />
-			<Pad x={compact ? 9 : 14} y={compact ? 6 : 10} />
+			<Pad x={compact ? 9 : 12} y={compact ? 6 : 10} />
 			<textlabel
 				key="Name"
 				Size={new UDim2(1, -52, 0, size)}
 				BackgroundTransparency={1}
 				FontFace={STRONG}
 				Text={`${ATTRIBUTE_INFO[id].title}${talent && !narrow ? " · talent" : ""}`}
-				TextColor3={CREAM}
+				TextColor3={surface.text}
 				TextSize={size}
 				TextTruncate={Enum.TextTruncate.AtEnd}
 				TextXAlignment={Enum.TextXAlignment.Left}
@@ -119,7 +105,7 @@ function Score({ id, score, added, talent, picked, onPress, order }: ScoreProps)
 				BackgroundTransparency={1}
 				FontFace={STRONG}
 				Text={added > 0 ? `${score} + ${added}` : `${score}`}
-				TextColor3={lit ? BRASS : CREAM}
+				TextColor3={added > 0 ? surface.accent : surface.text}
 				TextSize={size}
 				TextXAlignment={Enum.TextXAlignment.Right}
 			/>

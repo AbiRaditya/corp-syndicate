@@ -39,6 +39,11 @@
 			},
 			"TS": {
 				"$path": "out/shared"
+			},
+			"Wardrobe": {
+				"$path": {
+					"optional": "assets/wardrobe.rbxm"
+				}
 			}
 		},
 		"StarterPlayer": {

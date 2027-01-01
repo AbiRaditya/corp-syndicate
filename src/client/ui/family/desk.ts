@@ -25,9 +25,8 @@ export type TabId =
 	| "memorial"
 	/** One person: `about` is their id. */
 	| "person"
+	/** The pad beside the phone: `about` is which job. */
 	| "jobs"
-	/** Before leaving on a job: `about` is which one. */
-	| "crew"
 	| "district"
 	/** Before the fight for an area: `about` is which one. */
 	| "plan"

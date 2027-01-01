@@ -1,6 +1,6 @@
 /** A family as it is saved. Plain data only: no maps, classes or functions. */
 
-import { GunId, MeleeId } from "shared/combat/weapons";
+import { Caliber, MeleeId } from "shared/combat/weapons";
 import { Arms, Kit } from "shared/family/gear";
 import { DefensePlan } from "shared/defense/plan";
 import { RaidRecord } from "shared/raid/raidRules";
@@ -87,6 +87,8 @@ export interface Candidate {
 	readonly age: number;
 	/** Which of the skin tones they have. */
 	readonly complexion: number;
+	/** The face they were born with, by id. See wardrobe/items.ts. */
+	face?: string;
 	/** Which jacket colour they came in. */
 	readonly look: number;
 	readonly specialty: Specialty;
@@ -152,6 +154,7 @@ export interface Founder {
 	readonly specialty: Specialty;
 	readonly look: number;
 	readonly complexion: number;
+	readonly face?: string;
 	/** That day's clothes, whatever they wear now. */
 	readonly outfit: Outfit;
 }
@@ -177,6 +180,7 @@ export interface Memorial {
 	readonly level: number;
 	readonly look: number;
 	readonly complexion: number;
+	readonly face?: string;
 	/** The last thing they were pictured in. */
 	readonly outfit: Outfit;
 	readonly story: string;
@@ -258,13 +262,15 @@ export interface FamilyState {
 	nextId: number;
 	/** What the first two remember about each other. */
 	sharedMemory: string;
+	/** What the Boss wears, under their own head. */
+	bossLook: Outfit;
 	/** What the Boss carries. */
 	bossWeapon: MeleeId;
 	bossKit: Kit;
 	/** Nell's door is open for good. */
 	metNell?: boolean;
 	/** Rounds the family owns that are not set aside for the guards. */
-	ammo: Record<GunId, number>;
+	ammo: Record<Caliber, number>;
 	/** Who carries the one gun on jobs and raids, and who carries it at home. */
 	fieldArms?: Arms;
 	homeArms?: Arms;

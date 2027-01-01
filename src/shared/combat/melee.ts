@@ -4,7 +4,7 @@
  * argument, so every timing can be tested.
  */
 
-import { MeleeId, MELEE, Strike, WeaponId } from "shared/combat/weapons";
+import { isBareHanded, isGun, MeleeId, MELEE, Strike, WeaponId } from "shared/combat/weapons";
 
 /** Holding the button this long turns a tap into a heavy strike. */
 export const HEAVY_HOLD_SECONDS = 0.4;
@@ -285,15 +285,16 @@ export function knockOpen(stance: Stance, now: number): void {
  * moment, and nobody can be held up for ever.
  */
 export function stun(stance: Stance, by: WeaponId, strike: Strike, now: number, sturdy = false): boolean {
-	const gun = by === "pistol" || by === "shotgun";
+	const gun = isGun(by);
+	const fists = isBareHanded(by);
 	const light = strike === "light" && !gun;
 	const { phase } = stance;
 	if (isExposed(stance) || (light && (sturdy || now < stance.firmUntil))) return false;
-	const committed = by === "fists" ? FISTS_COMMITTED_SECONDS : COMMITTED_SECONDS;
+	const committed = fists ? FISTS_COMMITTED_SECONDS : COMMITTED_SECONDS;
 	if (light && phase === "heavy" && stance.until - now <= committed + 1e-6) return false;
 	stance.stuns = now - stance.stunnedAt <= STUNS_APART ? stance.stuns + 1 : 1;
 	stance.stunnedAt = now;
-	const seconds = light ? (by === "fists" ? FISTS_STUN : STUN.light) : STUN.heavy;
+	const seconds = light ? (fists ? FISTS_STUN : STUN.light) : STUN.heavy;
 	if (stance.stuns >= MOST_STUNS) {
 		stance.stuns = 0;
 		stance.firmUntil = now + seconds + FIRM_SECONDS;

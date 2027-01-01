@@ -3,6 +3,7 @@
 import { dealScores, drawTalents, handOf } from "shared/family/people/attributes";
 import { SHARED_MEMORIES, STORIES, Story } from "shared/family/people/stories";
 import { Candidate, FamilyState, Specialty, TraitId } from "shared/family/familyTypes";
+import { faceFor } from "shared/family/people/looks";
 import { drawOutfit, newWardrobe } from "shared/family/wardrobe/outfit";
 import { Rng } from "shared/rng";
 
@@ -119,6 +120,7 @@ interface Known {
 	readonly name: string;
 	readonly story?: string;
 	readonly scores?: Candidate["scores"];
+	readonly face?: string;
 }
 
 function everyone(state: FamilyState, alsoHere: ReadonlyArray<Known>): Array<Known> {
@@ -146,8 +148,12 @@ export function newPerson(known: ReadonlyArray<Known>, specialty: Specialty, rng
 	const unrelated = LAST_NAMES.filter((name) => !families.has(name));
 	const scores = dealScores(rng, hands);
 	const age = rng.nextInteger(YOUNGEST, OLDEST);
+	const name = `${pick(free.size() > 0 ? free : FIRST_NAMES, rng)} ${pick(unrelated.size() > 0 ? unrelated : LAST_NAMES, rng)}`;
+	const taken = known.mapFiltered((each) => each.face);
+	const face = faceFor(name, age, taken, rng);
 	return {
-		name: `${pick(free.size() > 0 ? free : FIRST_NAMES, rng)} ${pick(unrelated.size() > 0 ? unrelated : LAST_NAMES, rng)}`,
+		name,
+		face,
 		age,
 		complexion: rng.nextInteger(0, COMPLEXIONS - 1),
 		look: rng.nextInteger(0, LOOKS - 1),
@@ -156,7 +162,7 @@ export function newPerson(known: ReadonlyArray<Known>, specialty: Specialty, rng
 		story: freshStory(known, rng).id,
 		scores,
 		talents: drawTalents(scores, rng),
-		wardrobe: newWardrobe(drawOutfit(age, rng)),
+		wardrobe: newWardrobe(drawOutfit(age, rng, { specialty, face })),
 	};
 }
 

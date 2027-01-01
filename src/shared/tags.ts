@@ -57,6 +57,10 @@ export const FIGHTERS_FOLDER = "Fighters";
 /** ObjectValue inside each record that points at the character. */
 export const FIGHTER_BODY = "Body";
 
+/** The part of a face that moves: brows, eyes and mouth, on bones of their own. */
+export const FACE_TAG = "Face";
+/** Every body the server makes, whoever they are. */
+export const PERSON_TAG = "Person";
 /** Somebody at home with nothing to do. They have a mood too, but no fight. */
 export const RESIDENT_TAG = "Resident";
 

@@ -6,6 +6,7 @@
  */
 
 import { createCrewModel } from "server/world/CrewModels";
+import { dressOf } from "shared/family/people/looks";
 import { giveProp } from "server/world/HandProps";
 import { speak } from "server/world/Speech";
 import { findWay } from "server/world/Walkways";
@@ -14,7 +15,6 @@ import { Pastime } from "shared/family/home/freeTime";
 import { GestureId, writeGesture } from "shared/family/home/gestures";
 import { mannerOf, signatureOf, WALKS } from "shared/family/home/signature";
 import { Act } from "shared/family/home/solo";
-import { visibleScars } from "shared/family/people/history";
 import { dressBody } from "shared/family/wardrobe/dress";
 import { FighterAttribute, RESIDENT_TAG } from "shared/tags";
 import { Spot } from "shared/world/districtLayout";
@@ -84,8 +84,7 @@ export class Resident {
 	/** Yields while the body loads. */
 	private load(): void {
 		const { recruit } = this;
-		const { complexion, story, wardrobe } = recruit;
-		const dress = { outfit: wardrobe.home, complexion, story };
+		const dress = dressOf(recruit, "home");
 		const [ok, result] = pcall(() => createCrewModel(recruit.name.split(" ")[0], undefined, dress));
 		if (!ok) {
 			warn(`[Home] could not bring in ${recruit.name}: ${result}`);
@@ -99,7 +98,7 @@ export class Resident {
 			model.Destroy();
 			return;
 		}
-		dressBody(model, wardrobe.home, complexion, undefined, visibleScars(recruit));
+		dressBody(model, dress);
 		for (const part of model.GetDescendants()) {
 			if (!part.IsA("BasePart")) continue;
 			part.CanCollide = false;

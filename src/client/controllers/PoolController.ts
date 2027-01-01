@@ -5,7 +5,7 @@
  * sent while it rolls.
  */
 
-import { ClearView } from "client/clearView";
+import { showClearly } from "client/camera/view";
 import { Cueing } from "client/combat/Cueing";
 import { CueStick } from "client/cueStick";
 import { pauseInput } from "client/input";
@@ -112,7 +112,6 @@ function turned({ x, z }: Flat, angle: number): Flat {
 export class PoolController {
 	private readonly remote = waitForRemote(RemoteName.Pool);
 	private readonly screen = new PoolHud();
-	private readonly sight = new ClearView();
 	private readonly drawn = new Instance("Folder");
 	private readonly line = this.stick(0.03, LINE, 0.2);
 	private readonly after = this.stick(0.03, LINE, 0.35);
@@ -300,7 +299,6 @@ export class PoolController {
 		showRobloxScreens(true);
 		this.drawn.Parent = undefined;
 		this.cue.hide();
-		this.sight.reset();
 		const camera = Workspace.CurrentCamera;
 		if (camera === undefined) return;
 		camera.CameraType = Enum.CameraType.Custom;
@@ -383,7 +381,12 @@ export class PoolController {
 		const seen = along
 			? { x: this.white.x + this.way.x * ALONG, z: this.white.z + this.way.z * ALONG }
 			: { x: SIDE * aisle, z: 0 };
-		this.sight.look(camera.CFrame.Position, at(seen, 0), IN_THE_WAY, along ? "hidden" : "aside");
+		showClearly({
+			eye: camera.CFrame.Position,
+			ends: [at(seen, 0)],
+			keep: [],
+			over: { room: IN_THE_WAY, boss: along ? "hidden" : "aside" },
+		});
 	}
 
 	/** The two tables stand side by side, and the camera hangs between them. */

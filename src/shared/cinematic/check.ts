@@ -2,6 +2,7 @@
 
 import { Cinematic, Cue, Framing, Offset, Shot } from "shared/cinematic/cinematic";
 import { lengthOf, secondsOfLine, secondsToRead } from "shared/cinematic/timeline";
+import { isExpression } from "shared/face/expressions";
 import { isGesture } from "shared/family/home/gestures";
 
 /** Nobody came here to watch a film. */
@@ -78,6 +79,7 @@ export function problemsIn(plot: Cinematic): ReadonlyArray<string> {
 			checkText(where, cue.text, MOST_LETTERS);
 			if (seconds < secondsToRead(cue.text) - ROUNDING) out.push(`${where}: that is too short to read it`);
 			if (cue.who !== undefined) checkText(where, cue.who, MOST_TITLE_LETTERS);
+			if (cue.by !== undefined && !roles.includes(cue.by)) out.push(`${where}: nobody is called "${cue.by}"`);
 		} else if (cue.kind === "title") {
 			seconds = cue.seconds;
 			checkText(where, cue.text, MOST_TITLE_LETTERS);
@@ -87,6 +89,14 @@ export function problemsIn(plot: Cinematic): ReadonlyArray<string> {
 			seconds = cue.seconds ?? 0;
 			if (!roles.includes(cue.who)) out.push(`${where}: nobody is called "${cue.who}"`);
 			if (!isGesture(cue.gesture)) out.push(`${where}: nobody knows how to "${cue.gesture}"`);
+		} else if (cue.kind === "face") {
+			seconds = cue.seconds ?? 0;
+			if (!roles.includes(cue.who)) out.push(`${where}: nobody is called "${cue.who}"`);
+			if (cue.feels === undefined && cue.looks === undefined) out.push(`${where}: it changes nothing`);
+			if (cue.feels !== undefined && !isExpression(cue.feels)) out.push(`${where}: nobody looks "${cue.feels}"`);
+			if (cue.looks !== undefined && !names.includes(cue.looks))
+				out.push(`${where}: nobody and nowhere is called "${cue.looks}"`);
+			if (cue.looks === cue.who) out.push(`${where}: nobody can look at themselves`);
 		} else if (cue.kind === "sound") {
 			if (cue.id !== "" && cue.id.match("^rbxassetid://%d+$")[0] === undefined)
 				out.push(`${where}: "${cue.id}" is not a sound`);

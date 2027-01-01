@@ -7,7 +7,39 @@
 import { blankFamily, freshStart, SAVE_VERSION } from "shared/family/familyRules";
 import { FamilyState } from "shared/family/familyTypes";
 import { tokenNeeds } from "shared/family/gear";
+import { faceFor } from "shared/family/people/looks";
+import { modernize } from "shared/family/wardrobe/outfit";
+import { Rng } from "shared/rng";
 import { newWorks } from "shared/family/projects";
+
+/** Anybody in a save, whatever became of them. */
+interface Dated {
+	readonly name: string;
+	readonly age?: number;
+	face?: string;
+	outfit?: object;
+	wardrobe?: Record<string, object>;
+}
+const MIDDLE_AGE = 40;
+/** The same name always gives the same face. */
+function seedOf(name: string): number {
+	let seed = 7;
+	for (const [code] of utf8.codes(name)) seed = (seed * 31 + code) % 1_000_003;
+	return seed * 7919;
+}
+
+/** From the clothes of 1998 to those of 1950. */
+function dressAnew(person: Dated, recruits: ReadonlyArray<Dated>, faces: Array<string>): void {
+	const { name, age = MIDDLE_AGE, outfit, wardrobe } = person;
+	if (outfit !== undefined) person.outfit = modernize(outfit);
+	if (wardrobe !== undefined)
+		for (const look of ["original", "home", "field", "strip"]) wardrobe[look] = modernize(wardrobe[look]);
+	// A founder in an old photograph is the same person as the member they became.
+	const same = recruits.find((each) => each.name === name)?.face;
+	const face = person.face ?? same ?? faceFor(name, age, faces, new Rng(seedOf(name)));
+	person.face = face;
+	faces.push(face);
+}
 
 /** The first step takes a save from version 1 to 2, the next from 2 to 3, and so on. Never change one that has shipped. */
 const STEPS: ReadonlyArray<(state: FamilyState) => void> = [
@@ -19,6 +51,21 @@ const STEPS: ReadonlyArray<(state: FamilyState) => void> = [
 	},
 	// Version 3 is the first in which every field is certain to be there. See fillIn.
 	() => {},
+	// Ironvale moved to 1950. Everybody keeps the nearest thing to what they wore, and gets a face for good.
+	(state) => {
+		const faces = new Array<string>();
+		// Lists that came later than the save are still missing here.
+		const {
+			recruits = [],
+			candidates = [],
+			founders = [],
+			graves = [],
+			alumni = [],
+		} = state as Partial<FamilyState>;
+		for (const list of [recruits, candidates, founders, graves, alumni] as ReadonlyArray<ReadonlyArray<Dated>>)
+			for (const person of list)
+				dressAnew(person, recruits as ReadonlyArray<unknown> as ReadonlyArray<Dated>, faces);
+	},
 ];
 
 type Fields = Record<string, unknown>;

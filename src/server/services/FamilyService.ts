@@ -8,14 +8,17 @@ import { DistrictService } from "server/services/DistrictService";
 import { Body, FighterService, Loadout } from "server/services/FighterService";
 import { OpenSave, savesAreReal } from "server/services/SaveService";
 import { nextMelee } from "shared/combat/weapons";
-import { equipHabit, hideScars, isHabit, Proof, visibleScars } from "shared/family/people/history";
+import { equipHabit, hideScars, isHabit, Proof } from "shared/family/people/history";
 import { planProblem } from "shared/defense/layout";
 import { DefensePlan, parsePlan } from "shared/defense/plan";
 import { usablePlan } from "shared/defense/sheet";
 import { bossStats, statsOf } from "shared/family/crewTraits";
 import {
 	Arms,
+	ACCESSORIES,
 	BOSS,
+	CALIBERS,
+	GARMENTS,
 	buyGear,
 	buyRounds,
 	GEAR,
@@ -51,7 +54,15 @@ import {
 import { ATTRIBUTES, AttributeId } from "shared/family/people/attributes";
 import { storyOf } from "shared/family/people/stories";
 import { dressBody, showArmor } from "shared/family/wardrobe/dress";
-import { clothFor, saveLook, Slot, SLOTS_OF_LOOKS, wearFamilyColors, suitUp } from "shared/family/wardrobe/outfit";
+import {
+	clothFor,
+	saveBossLook,
+	saveLook,
+	Slot,
+	SLOTS_OF_LOOKS,
+	wearFamilyColors,
+	suitUp,
+} from "shared/family/wardrobe/outfit";
 import { CommunityView } from "shared/family/community/view";
 import { hasPass } from "shared/shop/offers";
 import { garageNameOf, wallOf } from "shared/family/home/goals";
@@ -69,6 +80,7 @@ import { newRecord, RaidRecord, Treasury } from "shared/raid/raidRules";
 import { DistrictSetup } from "server/world/WorldBuilder";
 import { isUntouchable, settleRaid } from "shared/raid/settlement";
 import { RemoteName } from "shared/remotes";
+import { dressOf } from "shared/family/people/looks";
 import { Rng } from "shared/rng";
 import { PlayerAttribute } from "shared/tags";
 import { DOOR_POST, HOME, Post, Spot, TILL_SPOTS } from "shared/world/districtLayout";
@@ -425,7 +437,7 @@ export class FamilyService {
 			slot,
 			weapon: recruit.weapon,
 			jacket: Color3.fromRGB(r, g, b),
-			dress: { outfit: recruit.wardrobe.home, complexion: recruit.complexion, story: recruit.story },
+			dress: dressOf(recruit, "home"),
 			manner: mannerOf(recruit),
 			stats: statsOf(recruit, gearOf(family.state, recruit)),
 			at,
@@ -439,8 +451,7 @@ export class FamilyService {
 		const body = this.fighters.get(fighterId);
 		const family = body !== undefined ? this.families.get(body.setup.owner) : undefined;
 		const recruit = family !== undefined ? this.recruitOf(family, fighterId) : undefined;
-		if (body !== undefined && recruit !== undefined)
-			dressBody(body.model, recruit.wardrobe[slot], recruit.complexion, undefined, visibleScars(recruit));
+		if (body !== undefined && recruit !== undefined) dressBody(body.model, dressOf(recruit, slot));
 	}
 
 	/** Where someone in this slot spends their time while the Boss is at home. */
@@ -526,7 +537,8 @@ export class FamilyService {
 		} else if (kind === "train" && isWhole(id) && typeIs(ask.spend, "table")) {
 			refusal = this.trainThem(family, id, ask.spend as Record<string, unknown>);
 		} else if (kind === "look" && isWhole(id) && SLOTS_OF_LOOKS.some((each) => each.id === ask.slot)) {
-			refusal = saveLook(state, id, ask.slot as Slot, ask.outfit);
+			// The Boss has one look, for wherever they go.
+			refusal = id === BOSS ? saveBossLook(state, ask.outfit) : saveLook(state, id, ask.slot as Slot, ask.outfit);
 			this.dressAtHome(family);
 		} else if (kind === "family colors" && SLOTS_OF_LOOKS.some((each) => each.id === ask.slot)) {
 			const { house } = state;
@@ -577,7 +589,7 @@ export class FamilyService {
 			if (state.founders.size() > founders && state.founders.size() === FOUNDERS) {
 				this.remotes
 					.get(RemoteName.Notice)!
-					.FireClient(family.player, "The four founders had their picture taken. See it in History");
+					.FireClient(family.player, "The four founders had their picture taken. See it in the Album");
 			}
 		} else if (kind === "first look" && typeIs(ask.picks, "table") && isWhole(ask.friend)) {
 			const { paint, suit, pose } = ask.picks as Record<string, unknown>;
@@ -598,9 +610,9 @@ export class FamilyService {
 			refusal = buyGear(state, ask.who, ask.item as GearId, pay);
 		} else if (kind === "wear gear" && isWhole(ask.who) && GEAR[ask.item as GearId] !== undefined) {
 			const { item } = ask;
-			if (item === "pistol" || item === "shotgun") return undefined;
+			if (!GARMENTS.includes(item as "vest") && !ACCESSORIES.includes(item as "wraps")) return undefined;
 			refusal = wearGear(state, ask.who, item as "vest");
-		} else if (kind === "buy rounds" && GUN_LIST.includes(ask.gun as "pistol")) {
+		} else if (kind === "buy rounds" && CALIBERS.includes(ask.gun as "pistol")) {
 			refusal = buyRounds(state, ask.gun as "pistol", pay);
 		} else if (kind === "arm" && (ask.side === "field" || ask.side === "home")) {
 			const wanted = this.readArms(ask.arms);
@@ -686,7 +698,7 @@ export class FamilyService {
 		if (recruit === undefined || recruit.fellAt !== undefined) return;
 		// Fights in progress keep the weapons they started with.
 		if (family.activity !== undefined) return;
-		recruit.weapon = nextMelee(recruit.weapon);
+		recruit.weapon = nextMelee(recruit.weapon, recruit.kit.owned.includes("knuckles"));
 		for (const [slot, id] of family.seats) {
 			if (id === recruitId) this.fighters.setWeapon(crewId(family.id, slot), recruit.weapon);
 		}
@@ -697,10 +709,11 @@ export class FamilyService {
 		const recruitId = family.seats.get(slot);
 		const recruit = recruitId !== undefined ? findRecruit(family.state, recruitId) : undefined;
 		if (slot === 0) {
-			family.state.bossWeapon = nextMelee(family.state.bossWeapon);
+			const { bossWeapon, bossKit } = family.state;
+			family.state.bossWeapon = nextMelee(bossWeapon, bossKit.owned.includes("knuckles"));
 			this.fighters.setWeapon(bossId(family.id), family.state.bossWeapon);
 		} else if (recruit !== undefined) {
-			recruit.weapon = nextMelee(recruit.weapon);
+			recruit.weapon = nextMelee(recruit.weapon, recruit.kit.owned.includes("knuckles"));
 			this.fighters.setWeapon(crewId(family.id, slot), recruit.weapon);
 			this.publish(family);
 		}

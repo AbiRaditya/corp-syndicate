@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "@rbxts/react";
 import { BusinessTab } from "client/ui/family/BusinessTab";
 import { ClinicTab } from "client/ui/family/ClinicTab";
 import { ClubTab } from "client/ui/family/ClubTab";
-import { CrewTab } from "client/ui/family/CrewTab";
 import { DefenseTab } from "client/ui/family/DefenseTab";
 import { Desk, DeskContext, Place, Question, TabId } from "client/ui/family/desk";
 import { DistrictTab } from "client/ui/family/DistrictTab";
@@ -90,7 +89,6 @@ const PAGES: Record<TabId, () => React.Element> = {
 	memorial: MemorialTab,
 	person: PersonTab,
 	jobs: JobsTab,
-	crew: CrewTab,
 	district: DistrictTab,
 	plan: PlanTab,
 	defense: DefenseTab,
@@ -111,14 +109,15 @@ function trailTo(place: Place): ReadonlyArray<Place> {
 
 interface HallProps {
 	readonly sizes: Sizes;
-	/** The bright half of the room shows. */
-	readonly lit?: boolean;
 	readonly children?: React.ReactNode;
 }
 
-/** The walls go all the way to the edges, also behind a notch. Everything on them stays clear of it. */
-function Hall({ sizes, lit, children }: HallProps) {
-	const { screen, zoom } = sizes;
+/** How far the wall goes on behind a notch, in pixels. */
+const BEYOND = 60;
+
+/** The wall goes all the way to the edges, also behind a notch. Everything on it stays clear of that. */
+function Hall({ sizes, children }: HallProps) {
+	const { screen, zoom, band, foot } = sizes;
 	return (
 		<React.Fragment>
 			<textbutton
@@ -134,12 +133,12 @@ function Hall({ sizes, lit, children }: HallProps) {
 			/>
 			<frame
 				key="Walls"
-				Position={UDim2.fromScale(-0.12, -0.04)}
-				Size={UDim2.fromScale(1.24, 1.08)}
+				Position={new UDim2(-0.12, 0, 0, -BEYOND)}
+				Size={new UDim2(1.24, 0, 1, BEYOND * 2)}
 				BackgroundTransparency={1}
 				ZIndex={1}
 			>
-				<Room lit={lit} />
+				<Room band={math.floor(band * zoom) + BEYOND} foot={math.floor(foot * zoom) + BEYOND} />
 			</frame>
 			<frame key="Page" Size={UDim2.fromOffset(screen.X, screen.Y)} BackgroundTransparency={1} ZIndex={2}>
 				<uiscale Scale={zoom} />
@@ -150,7 +149,7 @@ function Hall({ sizes, lit, children }: HallProps) {
 }
 
 /** Dialogs over a fight or the street, without the room behind them. */
-function Over({ sizes, children }: Omit<HallProps, "lit">) {
+function Over({ sizes, children }: HallProps) {
 	return (
 		<frame Size={UDim2.fromOffset(sizes.screen.X, sizes.screen.Y)} BackgroundTransparency={1} ZIndex={10}>
 			<uiscale Scale={sizes.zoom} />
@@ -204,13 +203,13 @@ export function App(props: AppProps) {
 		};
 	const Current = PAGES[place.tab];
 	const quiet = rescue === undefined;
-	const bar = sizes.compact ? undefined : <NavBar key="Bar" />;
+	const bar = <NavBar key="Bar" />;
 
 	return (
 		<SizesContext.Provider value={sizes}>
 			{open && desk !== undefined && (
 				<DeskContext.Provider key="Back room" value={desk}>
-					<Hall sizes={sizes} lit={place.tab === "home"}>
+					<Hall sizes={sizes}>
 						<Current key={`${place.tab}${place.about ?? ""}${trail.size()}`} />
 						{bar}
 						{question !== undefined && (

@@ -3,6 +3,7 @@ import {
 	Anchor,
 	cameraAt,
 	eased,
+	facesAt,
 	filled,
 	gesturesAt,
 	happened,
@@ -192,6 +193,21 @@ describe("what a cinematic shows", () => {
 		expect(gesturesAt(plot, 4).get("someone")?.cue.gesture).toBe("wave");
 		expect(gesturesAt(plot, 6).get("someone")?.cue.gesture).toBe("clap");
 		expect(gesturesAt(plot, 8).size()).toBe(0);
+	});
+
+	it("changes only what a cue for a face names, and lets go of it in time", () => {
+		const told = plotOf(
+			[{ on: "here", eye: [0, 0, 5], seconds: 9 }],
+			[
+				{ kind: "face", at: 1, who: "someone", feels: "angry" },
+				{ kind: "face", at: 2, who: "someone", looks: "there" },
+				{ kind: "face", at: 3, who: "someone", feels: "laugh", seconds: 2 },
+			],
+		);
+		expect(facesAt(told, 0.5).size()).toBe(0);
+		expect(facesAt(told, 2).get("someone")).toEqual({ feels: "angry", looks: "there" });
+		expect(facesAt(told, 4).get("someone")).toEqual({ feels: "laugh", looks: "there" });
+		expect(facesAt(told, 5).get("someone")).toEqual({ feels: "angry", looks: "there" });
 	});
 
 	it("lets every sound and event happen once, whatever the frames are", () => {

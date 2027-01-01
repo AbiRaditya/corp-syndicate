@@ -5,7 +5,7 @@
  * eases from one to the next.
  */
 
-import { MeleeId, Strike } from "shared/combat/weapons";
+import { isBareHanded, MeleeId, Strike } from "shared/combat/weapons";
 
 export type Joint = "Waist" | "Neck" | "RightShoulder" | "RightElbow" | "RightWrist" | "LeftShoulder" | "LeftElbow";
 export const JOINTS: ReadonlyArray<Joint> = [
@@ -21,7 +21,7 @@ type Turn = readonly [number, number, number];
 export type FightPose = Partial<Record<Joint, Turn>>;
 
 /** Ready for a fight, not yet doing anything. */
-export const STANCES: Record<MeleeId, FightPose> = {
+const STANCES_OF: Record<Exclude<MeleeId, "knuckles">, FightPose> = {
 	fists: {
 		Waist: [4, -18, 0],
 		RightShoulder: [48, 0, -10],
@@ -44,8 +44,10 @@ export const STANCES: Record<MeleeId, FightPose> = {
 		LeftElbow: [70, 0, 0],
 	},
 };
+/** Brass knuckles are held, and used, like fists. */
+export const STANCES: Record<MeleeId, FightPose> = { ...STANCES_OF, knuckles: STANCES_OF.fists };
 
-export const GUARDS: Record<MeleeId, FightPose> = {
+const GUARDS_OF: Record<Exclude<MeleeId, "knuckles">, FightPose> = {
 	fists: {
 		Waist: [12, 0, 0],
 		Neck: [12, 0, 0],
@@ -71,6 +73,8 @@ export const GUARDS: Record<MeleeId, FightPose> = {
 		LeftElbow: [100, 0, 0],
 	},
 };
+/** Brass knuckles are held, and used, like fists. */
+export const GUARDS: Record<MeleeId, FightPose> = { ...GUARDS_OF, knuckles: GUARDS_OF.fists };
 
 /** The guard has been knocked aside. */
 export const BROKEN: FightPose = {
@@ -338,6 +342,7 @@ const BIG_SWING: Swing = {
 
 const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
 	fists: [LEFT_HOOK, HOOK, LEFT_HOOK],
+	knuckles: [LEFT_HOOK, HOOK, LEFT_HOOK],
 	bat: [FOREHAND, BACKHAND, CHOP],
 	crowbar: [RAKE, RIP, CHOP],
 };
@@ -345,10 +350,16 @@ const LIGHTS: Record<MeleeId, ReadonlyArray<Swing>> = {
 export type Side = "left" | "right" | "above";
 const SIDES: Record<MeleeId, ReadonlyArray<Side>> = {
 	fists: ["left", "right", "left"],
+	knuckles: ["left", "right", "left"],
 	bat: ["right", "left", "above"],
 	crowbar: ["right", "left", "above"],
 };
-const HEAVIES: Record<MeleeId, Swing> = { fists: HAYMAKER, bat: BIG_SWING, crowbar: CHOP };
+const HEAVIES: Record<MeleeId, Swing> = {
+	fists: HAYMAKER,
+	knuckles: HAYMAKER,
+	bat: BIG_SWING,
+	crowbar: CHOP,
+};
 
 export function swingOf(weapon: MeleeId, strike: Strike, step: number): Swing {
 	return strike === "heavy" ? HEAVIES[weapon] : LIGHTS[weapon][step % LIGHTS[weapon].size()];
@@ -365,7 +376,7 @@ export function answerTo(theirs: Side, weapon: MeleeId): number {
 
 /** Which hand does the work. Weapons are always held in the right one. */
 export function handOf(weapon: MeleeId, strike: Strike, step: number): "LeftHand" | "RightHand" {
-	return weapon === "fists" && strike === "light" && step % 2 === 0 ? "LeftHand" : "RightHand";
+	return isBareHanded(weapon) && strike === "light" && step % 2 === 0 ? "LeftHand" : "RightHand";
 }
 
 export const PISTOL_LOW: FightPose = {

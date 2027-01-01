@@ -1,67 +1,95 @@
-/** The one look of every screen: a back room in Ironvale, 1998. Pine and ink for the room, cream for anything on paper, brass for the decision. */
+/**
+ * The one look of every screen: the back wall of the pool hall, around 1950. What is printed on a form is always the
+ * same, what is typed was filled in by somebody, and whatever the Boss decides is in red pencil.
+ */
 
 import React from "@rbxts/react";
 
-export const INK = Color3.fromRGB(16, 25, 25);
-export const PINE = Color3.fromRGB(33, 57, 54);
-/** Panels and rows, between the two. */
-export const PANEL = Color3.fromRGB(24, 40, 38);
-export const CREAM = Color3.fromRGB(247, 236, 211);
-export const BRASS = Color3.fromRGB(255, 190, 90);
-export const MINT = Color3.fromRGB(153, 228, 196);
-export const CORAL = Color3.fromRGB(255, 153, 129);
-export const FADED = Color3.fromRGB(184, 194, 180);
-/** Thin outlines on the dark side. */
-export const EDGE = Color3.fromRGB(86, 107, 99);
-export const TRACK = Color3.fromRGB(58, 74, 70);
-/** Behind a warning, always with words in it. */
-export const RUST = Color3.fromRGB(88, 48, 40);
-/** What is picked glows a little, like brass under a lamp. */
-export const GLOW = Color3.fromRGB(74, 56, 34);
-export const LIP = Color3.fromRGB(166, 94, 44);
-export const STONE = Color3.fromRGB(96, 100, 100);
+/** Warm black, and the white of old photographs and painted letters. */
+export const INK = Color3.fromRGB(27, 20, 15);
+export const CREAM = Color3.fromRGB(245, 235, 212);
+/** Paper, and the yellow pad beside the phone. */
+export const MANILA = Color3.fromRGB(235, 222, 192);
+export const CANARY = Color3.fromRGB(238, 216, 146);
+/** The plaster under the lamps, the boards below it, and the picture frames. */
+export const PLASTER = Color3.fromRGB(112, 82, 52);
+export const OAK = Color3.fromRGB(50, 30, 19);
+export const FRAME = Color3.fromRGB(33, 20, 13);
+/** The paint outside: bottle green, and the gold for lettering and whatever wants a look. */
+export const GREEN = Color3.fromRGB(32, 49, 38);
+export const BRASS = Color3.fromRGB(243, 199, 116);
+/** The Boss's pencil, and the one button that decides. */
+export const RED = Color3.fromRGB(180, 54, 41);
+export const BRICK = Color3.fromRGB(104, 30, 23);
+export const GOOD = Color3.fromRGB(188, 214, 150);
+export const BAD = Color3.fromRGB(252, 172, 144);
+export const FADED = Color3.fromRGB(219, 201, 166);
+/** Thin lines on anything dark, and the empty part of a bar. */
+export const EDGE = Color3.fromRGB(146, 114, 76);
+export const TRACK = Color3.fromRGB(56, 38, 26);
+export const STONE = Color3.fromRGB(96, 94, 90);
 
 const FAMILIES = "rbxasset://fonts/families/";
-/** The nearest that ship with Roblox to Barlow Condensed, Inter, DM Mono and Fraunces. */
-export const HEADING = new Font(`${FAMILIES}Oswald.json`, Enum.FontWeight.Bold);
-export const BODY = new Font(`${FAMILIES}BuilderSans.json`, Enum.FontWeight.Medium);
-export const STRONG = new Font(`${FAMILIES}BuilderSans.json`, Enum.FontWeight.Bold);
-export const FIGURES = new Font(`${FAMILIES}BuilderMono.json`, Enum.FontWeight.Regular);
-export const SPOKEN = new Font(`${FAMILIES}Merriweather.json`, Enum.FontWeight.Regular, Enum.FontStyle.Italic);
+/** Signs and names: the geometric letters on shop fronts of the time. */
+export const HEADING = new Font(`${FAMILIES}JosefinSans.json`, Enum.FontWeight.Bold);
+/** Print: a plain newspaper gothic. */
+export const BODY = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Regular);
+export const STRONG = new Font(`${FAMILIES}SourceSansPro.json`, Enum.FontWeight.Bold);
+/** The typewriter on the desk. */
+export const TYPED = new Font(`${FAMILIES}SpecialElite.json`);
+/** Somebody's own hand. */
+export const HAND = new Font(`${FAMILIES}Kalam.json`, Enum.FontWeight.Regular);
 
 /** Words change color with what they are written on. */
 export interface Surface {
+	readonly dark: boolean;
 	readonly text: Color3;
 	readonly faded: Color3;
-	/** Small headings and figures. */
+	/** Figures, and what matters most. */
 	readonly accent: Color3;
 	readonly good: Color3;
 	readonly bad: Color3;
+	/** Typewriter ribbon and fountain pens. */
+	readonly written: Color3;
+	/** The Boss's pencil. */
+	readonly pencil: Color3;
 	readonly line: Color3;
 	readonly track: Color3;
+	/** Something to press that is not the decision. */
+	readonly plain: Color3;
 }
 
+/** Painted on the wall. */
 export const ROOM: Surface = {
+	dark: true,
 	text: CREAM,
 	faded: FADED,
 	accent: BRASS,
-	good: MINT,
-	bad: CORAL,
+	good: GOOD,
+	bad: BAD,
+	written: CREAM,
+	pencil: Color3.fromRGB(226, 92, 70),
 	line: EDGE,
 	track: TRACK,
+	plain: Color3.fromRGB(82, 54, 36),
 };
+/** Written on paper. */
 export const PAPER: Surface = {
-	text: Color3.fromRGB(38, 34, 28),
-	faded: Color3.fromRGB(98, 86, 68),
-	accent: Color3.fromRGB(143, 47, 35),
-	good: Color3.fromRGB(16, 92, 66),
-	bad: Color3.fromRGB(152, 36, 30),
-	line: Color3.fromRGB(196, 178, 140),
-	track: Color3.fromRGB(206, 192, 160),
+	dark: false,
+	text: Color3.fromRGB(39, 31, 24),
+	faded: Color3.fromRGB(102, 82, 56),
+	accent: Color3.fromRGB(150, 42, 31),
+	good: Color3.fromRGB(34, 84, 50),
+	bad: Color3.fromRGB(150, 42, 31),
+	written: Color3.fromRGB(38, 48, 84),
+	pencil: RED,
+	line: Color3.fromRGB(190, 168, 124),
+	track: Color3.fromRGB(207, 189, 150),
+	plain: Color3.fromRGB(217, 200, 162),
 };
 export const SurfaceContext = React.createContext<Surface>(ROOM);
 
-export type Tone = Exclude<keyof Surface, "line" | "track">;
+export type Tone = Exclude<keyof Surface, "line" | "track" | "dark" | "pencil" | "plain">;
 
 /** Phones get smaller sizes, but never text under 12 or anything to tap under 44. */
 export interface Sizes {
@@ -77,14 +105,16 @@ export interface Sizes {
 	readonly heading: number;
 	readonly title: number;
 	readonly page: number;
+	/** Typed, and small headings. */
 	readonly figure: number;
 	readonly gap: number;
 	readonly pad: number;
 	readonly tap: number;
 	/** Between the page and the edge of the screen. */
 	readonly margin: number;
-	/** From the top of the screen to where a page's contents begin, and the same from the bottom. */
-	readonly top: number;
+	/** The painted band at the top with the six rooms, the title under it if there is one, and the boards at the bottom. */
+	readonly band: number;
+	readonly header: number;
 	readonly foot: number;
 	/** Where Roblox's own buttons end, from the left. */
 	readonly menu: number;
@@ -92,35 +122,37 @@ export interface Sizes {
 
 /** Roblox's own buttons sit above this line, in the top left corner. */
 export const TOPBAR = 58;
-/** The bar with the six rooms, on anything larger than a phone. */
-export const NAV = 62;
+/** The gold and the red line under the band, as on the front of the building. */
+export const COURSES = 7;
 
 const PHONE = {
 	compact: true,
 	small: 14,
 	body: 16,
 	heading: 20,
-	title: 28,
-	page: 34,
-	figure: 13,
-	gap: 8,
-	pad: 10,
-	margin: 10,
-	top: 58,
-	foot: 56,
+	title: 27,
+	page: 27,
+	figure: 14,
+	gap: 10,
+	pad: 12,
+	margin: 12,
+	band: 46,
+	header: 34,
+	foot: 54,
 };
 const LARGE = {
 	compact: false,
 	small: 17,
 	body: 19,
-	heading: 28,
-	title: 40,
-	page: 62,
-	figure: 16,
-	gap: 14,
-	pad: 18,
+	heading: 25,
+	title: 38,
+	page: 44,
+	figure: 18,
+	gap: 16,
+	pad: 20,
 	margin: 60,
-	top: NAV + 112,
+	band: 56,
+	header: 66,
 	foot: 84,
 };
 const TAP = 44;
@@ -159,16 +191,16 @@ export function useSurface(): Surface {
 	return React.useContext(SurfaceContext);
 }
 
-/** Behind a portrait, by the color somebody came in, so a face is easy to find again. */
+/** The painted cloth a photographer hangs behind somebody. */
 const BACKDROPS: ReadonlyArray<readonly [number, number, number]> = [
-	[166, 92, 40],
-	[40, 96, 86],
-	[96, 48, 88],
-	[52, 70, 116],
-	[142, 40, 44],
-	[34, 104, 104],
-	[150, 104, 40],
-	[78, 84, 104],
+	[150, 112, 72],
+	[98, 112, 92],
+	[134, 92, 78],
+	[92, 104, 122],
+	[146, 122, 84],
+	[108, 98, 110],
+	[120, 104, 84],
+	[84, 108, 108],
 ];
 
 export function backdropOf(look: number): Color3 {

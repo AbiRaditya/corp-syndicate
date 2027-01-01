@@ -6,15 +6,28 @@
 
 import { CinematicScreen } from "client/cinematic/CinematicScreen";
 import { takeCamera, takeControls, takeNameplates } from "client/cinematic/handover";
+import { showClearly } from "client/camera/view";
 import { BodyPoser } from "client/combat/BodyPoser";
 import { isCalm } from "client/combat/comfort";
 import { bind } from "client/input";
 import { drawCurtain, raiseCurtain } from "client/ui/curtain";
 import { allFighters, myRaid } from "client/world";
+import { FacePlayer } from "client/face/FacePlayer";
+import { Speech, speechFor } from "shared/face/talk";
 import { Cinematic, SoundCue } from "shared/cinematic/cinematic";
 import { CINEMATICS } from "shared/cinematic/library";
 import { Answer, Show } from "shared/cinematic/showing";
-import { Anchor, cameraAt, gesturesAt, happened, lengthOf, onScreenAt } from "shared/cinematic/timeline";
+import {
+	Anchor,
+	cameraAt,
+	facesAt,
+	filled,
+	gesturesAt,
+	happened,
+	lengthOf,
+	onScreenAt,
+	secondsOfLine,
+} from "shared/cinematic/timeline";
 import { writeGesture } from "shared/family/home/gestures";
 
 const Players = game.GetService("Players");
@@ -33,6 +46,8 @@ const STALE_SECONDS = 0.5;
 /** Without a moving camera, a picture of somebody who walks is only taken again this often. */
 const HOLD_SECONDS = 3;
 const LOOKS_EVERY = 0.1;
+/** Somebody is done talking a little before their words are gone. */
+const SPOKEN = 0.9;
 const LEVEL = new Vector3(1, 0, 1);
 const NORTH = new Vector3(0, 0, -1);
 
@@ -55,6 +70,8 @@ interface Playing {
 	/** Where everybody was when this screen last saw them. */
 	readonly seen: Map<string, CFrame>;
 	readonly start: Situation;
+	/** What mouths do for each line, once it has come up. */
+	readonly speeches: Map<string, Speech>;
 	hasCamera: boolean;
 	/** Sounds and events are done up to here. */
 	doneUntil: number;
@@ -89,7 +106,10 @@ export class CinematicPlayer {
 	private readonly events = new Map<string, () => void>();
 	private playing: Playing | undefined;
 
-	constructor(private readonly poser: BodyPoser) {
+	constructor(
+		private readonly poser: BodyPoser,
+		private readonly faces: FacePlayer,
+	) {
 		this.context.Name = "CinematicInput";
 		this.context.Enabled = false;
 		this.context.Parent = Players.LocalPlayer;
@@ -116,6 +136,7 @@ export class CinematicPlayer {
 			held: new Map(),
 			seen: new Map(),
 			start: situation(),
+			speeches: new Map(),
 			hasCamera: false,
 			doneUntil: -1,
 			lookedAt: os.clock(),
@@ -162,7 +183,11 @@ export class CinematicPlayer {
 		this.playing = undefined;
 		RunService.UnbindFromRenderStep(STEP);
 		this.context.Enabled = false;
-		for (const { who } of this.castOf(playing)) if (who !== undefined) this.poser.staged.delete(who);
+		for (const { who } of this.castOf(playing)) {
+			if (who === undefined) continue;
+			this.poser.staged.delete(who);
+			this.faces.staged.delete(who);
+		}
 		for (const back of playing.giveBack) {
 			const [ok, problem] = pcall(back);
 			if (!ok) warn(`[Cinematic] ${problem}`);
@@ -241,6 +266,10 @@ export class CinematicPlayer {
 		camera.FieldOfView = view;
 		if (aim.sub(eye).Magnitude > 0.05) camera.CFrame = CFrame.lookAt(eye, aim);
 		camera.Focus = new CFrame(aim);
+		// Nobody who has a part in it makes way, only whoever walks into the picture.
+		const keep = new Array<Instance>();
+		for (const { who } of this.castOf(playing)) if (who !== undefined) keep.push(who);
+		showClearly({ eye, ends: [aim], keep, first: true });
 	}
 
 	/** The camera goes along with somebody, but keeps to the side it began on. */
@@ -267,6 +296,44 @@ export class CinematicPlayer {
 			if (now === undefined) this.poser.staged.delete(who);
 			else this.poser.staged.set(who, writeGesture(now.cue.gesture, now.index));
 		}
+		this.directFaces(playing, elapsed);
+	}
+
+	/** Everybody looks at whoever speaks, unless they were told to look somewhere else. */
+	private directFaces(playing: Playing, elapsed: number): void {
+		const { plot, show } = playing;
+		const told = facesAt(plot, elapsed);
+		const { line } = onScreenAt(plot, elapsed);
+		for (const { role, who } of this.castOf(playing)) {
+			if (who === undefined) continue;
+			const { feels, looks } = told.get(role) ?? {};
+			const speaks = line !== undefined && line.by === role;
+			const at = looks ?? (speaks ? undefined : line?.by);
+			this.faces.staged.set(who, {
+				feels,
+				looksAt: at !== undefined ? this.faceOf(playing, at) : undefined,
+				speech: speaks ? this.speechOf(playing, filled(line.text, show.words), secondsOfLine(line)) : undefined,
+				elapsed: speaks ? elapsed - line.at : undefined,
+			});
+		}
+	}
+
+	private speechOf({ speeches }: Playing, text: string, seconds: number): Speech {
+		const known = speeches.get(text);
+		if (known !== undefined) return known;
+		const speech = speechFor(text, seconds * SPOKEN);
+		speeches.set(text, speech);
+		return speech;
+	}
+
+	/** Where somebody's eyes are, or about that high in a place. */
+	private faceOf({ show }: Playing, subject: string): Vector3 | undefined {
+		const place = show.places[subject] as CFrame | undefined;
+		if (place !== undefined) return place.Position.add(new Vector3(0, 4.5, 0));
+		const { who } = show.cast[subject];
+		const head = who?.FindFirstChild("Head");
+		if (head !== undefined && head.IsA("BasePart")) return head.Position;
+		return frameOf(who)?.Position;
 	}
 
 	private sound({ giveBack }: Playing, { id, volume = 0.5 }: SoundCue): void {

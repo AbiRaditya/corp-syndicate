@@ -1,134 +1,110 @@
-/** The back room behind every page: dark walls, blinds, and a few lamps. Drawn once and never again. */
+/** The back wall of the pool hall: the painted band, warm plaster under the lamps, and the boards at the bottom. Drawn once and never again. */
 
 import React from "@rbxts/react";
-import { BRASS, INK, PINE } from "client/ui/family/theme";
+import { BRASS, COURSES, GREEN, INK, OAK, PLASTER, RED } from "client/ui/family/theme";
 
-const WOOD = Color3.fromRGB(58, 32, 24);
-const FELT = Color3.fromRGB(38, 92, 68);
-const DUSK = Color3.fromRGB(196, 122, 70);
+const RAIL = Color3.fromRGB(116, 72, 41);
+const GAP = Color3.fromRGB(33, 19, 12);
+const BOARDS = 16;
 
-interface BoxProps {
-	readonly x: number;
-	readonly y: number;
-	readonly width: number;
-	readonly height: number;
-	readonly color: Color3;
-	readonly fade?: number;
-	readonly radius?: number;
-	readonly layer?: number;
-	readonly children?: React.ReactNode;
+interface ShadeProps {
+	readonly turned: number;
+	readonly fades: ReadonlyArray<readonly [number, number]>;
 }
 
-/** Placed by shares of the picture, so it fits any screen. */
-export function Box({ x, y, width, height, color, fade = 0, radius, layer, children }: BoxProps) {
+/** Where the lamps do not reach. */
+function Dark({ turned, fades }: ShadeProps) {
 	return (
-		<frame
-			Position={UDim2.fromScale(x, y)}
-			Size={UDim2.fromScale(width, height)}
-			BackgroundColor3={color}
-			BackgroundTransparency={fade}
-			BorderSizePixel={0}
-			ZIndex={layer}
-		>
-			{radius !== undefined && <uicorner CornerRadius={new UDim(radius, 0)} />}
-			{children}
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BorderSizePixel={0}>
+			<uigradient
+				Rotation={turned}
+				Transparency={new NumberSequence(fades.map(([at, fade]) => new NumberSequenceKeypoint(at, fade)))}
+			/>
 		</frame>
 	);
 }
 
-/** Late light through half-closed blinds. */
-export function Blinds({ x, y, width, height }: Pick<BoxProps, "x" | "y" | "width" | "height">) {
-	const slats = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+interface RoomProps {
+	/** Pixels, as they are on this screen. */
+	readonly band: number;
+	readonly foot: number;
+}
+
+export const Room = React.memo(({ band, foot }: RoomProps) => {
+	const boards = new Array<number>();
+	for (let board = 1; board < BOARDS; board++) boards.push(board);
 	return (
-		<Box x={x} y={y} width={width} height={height} color={DUSK}>
-			<uigradient
-				Rotation={90}
-				Color={new ColorSequence(Color3.fromRGB(150, 120, 140), Color3.fromRGB(255, 190, 120))}
+		<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={PLASTER} BorderSizePixel={0} ClipsDescendants={true}>
+			<Dark
+				key="Sides"
+				turned={0}
+				fades={[
+					[0, 0.25],
+					[0.3, 0.85],
+					[0.5, 0.95],
+					[0.7, 0.85],
+					[1, 0.25],
+				]}
 			/>
-			{slats.map((slat) => (
-				<Box
-					key={`Slat${slat}`}
-					x={0}
-					y={slat / 9}
-					width={1}
-					height={0.066}
-					color={Color3.fromRGB(104, 62, 34)}
+			<Dark
+				key="Height"
+				turned={90}
+				fades={[
+					[0, 0.3],
+					[0.3, 0.9],
+					[0.55, 0.85],
+					[1, 0.35],
+				]}
+			/>
+			<frame key="Band" Size={new UDim2(1, 0, 0, band)} BackgroundColor3={GREEN} BorderSizePixel={0} ZIndex={2}>
+				<uishadow
+					Color={new Color3(0, 0, 0)}
+					Transparency={0.5}
+					BlurRadius={new UDim(0, 16)}
+					Offset={UDim2.fromOffset(0, 8)}
 				/>
-			))}
-			<uistroke Color={WOOD} Thickness={4} />
-		</Box>
-	);
-}
-
-/** A green shade on a brass chain. */
-export function Lamp({ x, y, size }: { readonly x: number; readonly y: number; readonly size: number }) {
-	return (
-		<frame
-			AnchorPoint={new Vector2(0.5, 0)}
-			Position={UDim2.fromScale(x, 0)}
-			Size={UDim2.fromScale(size, 1)}
-			BackgroundTransparency={1}
-		>
-			<Box x={0.49} y={0} width={0.02} height={y} color={Color3.fromRGB(150, 108, 52)} />
-			<Box x={0.36} y={y} width={0.28} height={0.03} color={BRASS} radius={0.5} />
-			<Box x={0} y={y + 0.018} width={1} height={0.055} color={FELT} radius={0.5}>
-				<uigradient
-					Rotation={90}
-					Color={new ColorSequence(Color3.fromRGB(150, 210, 180), Color3.fromRGB(120, 160, 140))}
+				<frame
+					key="Gold"
+					Position={new UDim2(0, 0, 1, 0)}
+					Size={new UDim2(1, 0, 0, 2)}
+					BackgroundColor3={BRASS}
+					BorderSizePixel={0}
 				/>
-			</Box>
-			<Box x={0.08} y={y + 0.056} width={0.84} height={0.02} color={Color3.fromRGB(255, 232, 170)} radius={0.5} />
+				<frame
+					key="Red"
+					Position={new UDim2(0, 0, 1, 2)}
+					Size={new UDim2(1, 0, 0, COURSES - 2)}
+					BackgroundColor3={RED}
+					BorderSizePixel={0}
+				/>
+			</frame>
+			<frame
+				key="Boards"
+				AnchorPoint={new Vector2(0, 1)}
+				Position={UDim2.fromScale(0, 1)}
+				Size={new UDim2(1, 0, 0, foot)}
+				BackgroundColor3={OAK}
+				BorderSizePixel={0}
+				ZIndex={2}
+			>
+				{boards.map((board) => (
+					<frame
+						key={`Gap${board}`}
+						Position={UDim2.fromScale(board / BOARDS, 0)}
+						Size={new UDim2(0, 2, 1, 0)}
+						BackgroundColor3={GAP}
+						BorderSizePixel={0}
+					/>
+				))}
+				<frame
+					key="Rail"
+					AnchorPoint={new Vector2(0, 1)}
+					Size={new UDim2(1, 0, 0, 6)}
+					BackgroundColor3={RAIL}
+					BorderSizePixel={0}
+					ZIndex={2}
+				/>
+			</frame>
 		</frame>
 	);
-}
-
-/** The wall, the wainscot and the shadows, quiet enough to read on. `lit` leaves the right side bright. */
-export const Room = React.memo(({ lit = false }: { readonly lit?: boolean }) => (
-	<frame Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BorderSizePixel={0} ClipsDescendants={true} ZIndex={0}>
-		<Box x={0} y={0} width={1} height={1} color={Color3.fromRGB(70, 40, 32)}>
-			<uigradient Rotation={90} Color={new ColorSequence(Color3.fromRGB(150, 150, 150), new Color3(1, 1, 1))} />
-		</Box>
-		{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((panel) => (
-			<Box
-				key={`Panel${panel}`}
-				x={panel / 12}
-				y={0}
-				width={0.003}
-				height={1}
-				color={Color3.fromRGB(34, 20, 18)}
-			/>
-		))}
-		<Blinds key="Left" x={0.36} y={0.06} width={0.13} height={0.34} />
-		<Blinds key="Right" x={0.86} y={0.06} width={0.13} height={0.34} />
-		<Box key="Rail" x={0} y={0.56} width={1} height={0.012} color={Color3.fromRGB(120, 78, 40)} />
-		<Box key="Wainscot" x={0} y={0.572} width={1} height={0.43} color={WOOD} />
-		<frame key="Shadow" Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BorderSizePixel={0} ZIndex={3}>
-			<uigradient
-				Transparency={
-					lit
-						? new NumberSequence([
-								new NumberSequenceKeypoint(0, 0),
-								new NumberSequenceKeypoint(0.36, 0.06),
-								new NumberSequenceKeypoint(0.56, 0.75),
-								new NumberSequenceKeypoint(1, 0.8),
-							])
-						: new NumberSequence(0.07, 0.13)
-				}
-			/>
-		</frame>
-		<frame key="Floor" Size={UDim2.fromScale(1, 1)} BackgroundColor3={INK} BorderSizePixel={0} ZIndex={4}>
-			<uigradient
-				Rotation={90}
-				Transparency={
-					new NumberSequence([
-						new NumberSequenceKeypoint(0, 0.35),
-						new NumberSequenceKeypoint(0.22, 0.9),
-						new NumberSequenceKeypoint(0.75, 0.9),
-						new NumberSequenceKeypoint(1, 0.1),
-					])
-				}
-			/>
-		</frame>
-		<Box key="Tint" x={0} y={0} width={1} height={1} color={PINE} fade={0.72} layer={2} />
-	</frame>
-));
+});

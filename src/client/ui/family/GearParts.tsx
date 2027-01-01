@@ -3,15 +3,15 @@
 import React from "@rbxts/react";
 import { Choice } from "client/ui/family/Choice";
 import { useDesk, useKept } from "client/ui/family/desk";
+import { FilePage, FileProps } from "client/ui/family/File";
 import { Button, Card, Heading, Kicker, Note, Placed, Rule, Stack, Text } from "client/ui/family/kit";
-import { Page, View } from "client/ui/family/Page";
 import { Row } from "client/ui/family/paper";
 import { Pick } from "client/ui/family/Pick";
-import { picture, Polaroid } from "client/ui/family/portrait";
+import { Photo, picture } from "client/ui/family/portrait";
 import { Side, Split } from "client/ui/family/Split";
 import { useSizes } from "client/ui/family/theme";
 import { money } from "client/world";
-import { GunId, GUNS } from "shared/combat/weapons";
+import { GunId, GUNS, roundName } from "shared/combat/weapons";
 import { bossStats, statsOf } from "shared/family/crewTraits";
 import { assignedTo, findRecruit } from "shared/family/familyRules";
 import { firstName, plural } from "shared/family/familyText";
@@ -22,6 +22,7 @@ import {
 	Arms,
 	atRisk,
 	BOSS,
+	BOUGHT_MELEE,
 	GARMENTS,
 	GarmentId,
 	GEAR,
@@ -93,7 +94,7 @@ export function GearQuote({ who, item }: QuoteProps) {
 			{kind === "gun" && (
 				<Row
 					label="Rounds in stock"
-					value={plural(state.ammo[item as GunId], item === "pistol" ? "round" : "shell")}
+					value={plural(state.ammo[GUNS[item as GunId].takes], roundName(GUNS[item as GunId].takes))}
 				/>
 			)}
 			{!owned && <Row label="Price" value={money(cost)} />}
@@ -124,6 +125,7 @@ export function gearAction(
 	const kit = kitOf(state, who)!;
 	const { cost, kind } = GEAR[item];
 	if (kit.owned.includes(item)) {
+		if (kind === "melee") return { text: "In their locker", why: "Pick it with the weapon button" };
 		if (kind === "gun") return { text: "In their locker", why: "Choose who is armed at Nell's counter" };
 		return { text: isOn(kit, item) ? "Take it off" : "Put it on" };
 	}
@@ -171,19 +173,13 @@ export function GearPicks(props: {
 
 interface KitViewProps {
 	readonly who: number;
-	readonly page: {
-		readonly kicker: string;
-		readonly title: string;
-		readonly views: ReadonlyArray<View>;
-		readonly view: string;
-		readonly onView: (id: string) => void;
-	};
+	readonly file: FileProps;
 }
 
-const LOCKER: ReadonlyArray<GearId> = [...GARMENTS, ...ACCESSORIES, ...GUN_LIST];
+const LOCKER: ReadonlyArray<GearId> = [...GARMENTS, ...ACCESSORIES, ...BOUGHT_MELEE, ...GUN_LIST];
 
 /** Somebody's locker, in their file. */
-export function KitView({ who, page }: KitViewProps) {
+export function KitView({ who, file }: KitViewProps) {
 	const { view, send, goTo } = useDesk();
 	const { compact } = useSizes();
 	const { state, spendable } = view;
@@ -192,8 +188,8 @@ export function KitView({ who, page }: KitViewProps) {
 	const { text, why } = gearAction(state, spendable.cash, who, item);
 	const owned = recruit.kit.owned.includes(item);
 	return (
-		<Page
-			{...page}
+		<FilePage
+			{...file}
 			why={why}
 			left={compact ? false : <Button text="Nell's counter" width="text" onPress={() => goTo("gear")} />}
 			right={
@@ -216,7 +212,9 @@ export function KitView({ who, page }: KitViewProps) {
 			<Split shares={compact ? [0.5, 0.5] : [0.26, 0.38, 0.36]}>
 				{!compact && (
 					<Side>
-						<Polaroid look={recruit.look} person={picture(recruit)} height={300} />
+						<frame Size={new UDim2(1, 0, 0, 300)} BackgroundTransparency={1}>
+							<Photo look={recruit.look} person={picture(recruit)} />
+						</frame>
 						<Note text={riskText(state, who) ?? "Nothing of value goes with them yet."} />
 					</Side>
 				)}
@@ -226,7 +224,7 @@ export function KitView({ who, page }: KitViewProps) {
 				</Side>
 				<GearQuote who={who} item={item} />
 			</Split>
-		</Page>
+		</FilePage>
 	);
 }
 
@@ -259,7 +257,7 @@ export function ArmsCard({ side, order }: { readonly side: ArmsSide } & Placed) 
 		const step = GUNS[arms.gun].magazine;
 		for (let rounds = 0; rounds <= GUNS[arms.gun].carried; rounds += step) steps.push(rounds);
 	}
-	const spare = arms !== undefined ? state.ammo[arms.gun] + (side === "home" ? arms.rounds : 0) : 0;
+	const spare = arms !== undefined ? state.ammo[GUNS[arms.gun].takes] + (side === "home" ? arms.rounds : 0) : 0;
 	return (
 		<Card order={order} shade="panel" gap={6}>
 			<Heading text={title} />
@@ -273,7 +271,7 @@ export function ArmsCard({ side, order }: { readonly side: ArmsSide } & Placed) 
 						{ id: "nobody", title: "Nobody" },
 						...pairsOf.map(({ who, gun }) => ({
 							id: idOf(who, gun),
-							title: `${nameOf(state, who)} · ${gun}`,
+							title: `${nameOf(state, who)} · ${GEAR[gun].title.lower()}`,
 						})),
 					]}
 					picked={[arms !== undefined ? idOf(arms.who, arms.gun) : "nobody"]}
@@ -297,7 +295,7 @@ export function ArmsCard({ side, order }: { readonly side: ArmsSide } & Placed) 
 						count={3}
 						options={steps.map((rounds) => ({
 							id: tostring(rounds),
-							title: rounds === 0 ? "None" : plural(rounds, arms.gun === "pistol" ? "round" : "shell"),
+							title: rounds === 0 ? "None" : plural(rounds, roundName(GUNS[arms.gun].takes)),
 						}))}
 						picked={[tostring(arms.rounds)]}
 						onPick={(id) => set({ ...arms, rounds: tonumber(id) ?? 0 })}

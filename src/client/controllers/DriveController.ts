@@ -2,6 +2,7 @@
 
 import { TOWED_BY, TOWED_TAG } from "shared/jobs/towing";
 import { follow, hookOf } from "shared/jobs/towRules";
+import { showClearly } from "client/camera/view";
 import { isCalm } from "client/combat/comfort";
 import { playAt } from "client/combat/sounds";
 import { DriveHud } from "client/ui/DriveHud";
@@ -23,7 +24,6 @@ import {
 	PARKED,
 	startDriving,
 } from "shared/sim/driving";
-import { crossesBox, DECOR } from "shared/sim/sight";
 import { Spot } from "shared/world/districtLayout";
 
 const CollectionService = game.GetService("CollectionService");
@@ -42,9 +42,6 @@ const LOOKS_ALONG = 0.7;
 /** Degrees wider at full speed, and a little more in a slide. */
 const WIDER = 9;
 const WIDER_SLIDING = 7;
-/** How much of whatever is in the way is taken away, and how quickly. */
-const SEE_THROUGH = 0.85;
-const FADES = 9;
 /** After looking round by hand it stays there for a while. */
 const HANDS_OFF = 1.6;
 
@@ -170,60 +167,6 @@ function drawTowed(): void {
 	}
 }
 
-/** Whatever stands between the camera and the car, and how much of it has been taken away. */
-const faded = new Map<BasePart, number>();
-
-/** Lamps, hoods and signs, which Roblox leaves out when it looks for something in the way. */
-let hiding: ReadonlyArray<BasePart> = [];
-let lookedFor = 0;
-const LOOKS_EVERY = 0.1;
-const NEARBY = 60;
-
-function decorBetween(eye: Vector3, ends: ReadonlyArray<Vector3>): ReadonlyArray<BasePart> {
-	if (os.clock() - lookedFor < LOOKS_EVERY) return hiding;
-	lookedFor = os.clock();
-	hiding = CollectionService.GetTagged(DECOR).filter((part): part is BasePart => {
-		if (!part.IsA("BasePart") || part.Position.sub(eye).Magnitude > NEARBY) return false;
-		const half = part.Size.div(2).add(Vector3.one.mul(0.6));
-		const from = part.CFrame.PointToObjectSpace(eye);
-		return ends.some((spot) => crossesBox(half, from, part.CFrame.PointToObjectSpace(spot)));
-	});
-	return hiding;
-}
-
-/** Posts, gates and crew in the way turn see-through, and come back when they are not. */
-function clearView(camera: Camera, eye: Vector3, root: BasePart | undefined, dt: number): void {
-	const wanted = new Set<BasePart>();
-	if (root !== undefined) {
-		const { Position, CFrame: at } = root;
-		const ends = [
-			Position,
-			at.mul(new Vector3(2.4, 1, 5)),
-			at.mul(new Vector3(-2.4, 1, 5)),
-			at.mul(new Vector3(0, 2, -4)),
-		];
-		const ignore = root.Parent !== undefined ? [root.Parent] : [];
-		const near = Workspace.GetPartBoundsInRadius(eye, 2.5);
-		for (const part of [...camera.GetPartsObscuringTarget(ends, ignore), ...near, ...decorBetween(eye, ends)]) {
-			// Never the ground it stands on.
-			if (!part.IsA("BasePart") || part.Transparency >= 0.9) continue;
-			if (root.Parent !== undefined && part.IsDescendantOf(root.Parent)) continue;
-			if (part.Position.Y + part.Size.Y / 2 > Position.Y - 2) wanted.add(part);
-		}
-	}
-	for (const part of wanted) if (!faded.has(part)) faded.set(part, 0);
-	for (const [part, share] of faded) {
-		const shown = math.clamp(share + (wanted.has(part) ? dt : -dt) * FADES, 0, SEE_THROUGH);
-		if (part.Parent === undefined || (shown <= 0 && !wanted.has(part))) {
-			part.LocalTransparencyModifier = 0;
-			faded.delete(part);
-			continue;
-		}
-		part.LocalTransparencyModifier = shown;
-		faded.set(part, shown);
-	}
-}
-
 const dust = new Instance("Attachment");
 
 /** Dust from under the wheels, and a thump that can be heard. */
@@ -271,13 +214,12 @@ class ChaseView {
 	/** Kept here, because the fighting view puts its own back every frame. */
 	private wide: number | undefined;
 
-	public stop(camera: Camera | undefined, dt: number): void {
+	public stop(camera: Camera | undefined): void {
 		if (camera !== undefined && this.field !== undefined) camera.FieldOfView = this.field;
 		this.field = undefined;
 		this.wide = undefined;
 		this.height = undefined;
 		this.back = BACK;
-		if (camera !== undefined && faded.size() > 0) clearView(camera, camera.CFrame.Position, undefined, dt);
 	}
 
 	public step(camera: Camera, root: BasePart, dt: number): void {
@@ -306,7 +248,18 @@ class ChaseView {
 		const clear = new Vector3(eye.X, math.max(eye.Y, root.Position.Y - 1), eye.Z);
 		camera.CFrame = CFrame.lookAt(clear, focus);
 		camera.Focus = new CFrame(focus);
-		clearView(camera, clear, root, dt);
+		const { CFrame: at, Parent: body, Position } = root;
+		showClearly({
+			eye: clear,
+			ends: [
+				Position,
+				at.mul(new Vector3(2.4, 1, 5)),
+				at.mul(new Vector3(-2.4, 1, 5)),
+				at.mul(new Vector3(0, 2, -4)),
+			],
+			keep: body !== undefined ? [body] : [],
+			walls: true,
+		});
 	}
 }
 
@@ -379,7 +332,7 @@ export function startDriveCamera(): void {
 	});
 	RunService.BindToRenderStep("DriveView", Enum.RenderPriority.Camera.Value + 1, (dt) => {
 		const [root, camera] = [seat(), Workspace.CurrentCamera];
-		if (root === undefined || camera === undefined) view.stop(camera, dt);
+		if (root === undefined || camera === undefined) view.stop(camera);
 		else view.step(camera, root, dt);
 	});
 }

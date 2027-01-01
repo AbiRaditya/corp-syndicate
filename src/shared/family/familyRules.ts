@@ -3,6 +3,7 @@
  * that can refuse return the reason in words, or undefined when it worked.
  */
 
+import { BOSS_SUIT } from "shared/family/wardrobe/outfit";
 import { MeleeId } from "shared/combat/weapons";
 import { STARTING_CASH, STARTING_CRATES } from "shared/config/balance";
 import { ORIGINAL_PLAN } from "shared/defense/plan";
@@ -35,7 +36,7 @@ import { newRecord } from "shared/raid/raidRules";
 import { Rng } from "shared/rng";
 import { Business } from "shared/world/districtLayout";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const MAX_LEVEL = 7;
 export const VETERAN_LEVEL = 4;
 export const HIRE_COST = 300;
@@ -156,8 +157,8 @@ function enlist(state: FamilyState, face: Candidate, now: number): Recruit {
 	state.nextId += 1;
 	state.recruits.push(recruit);
 	if (state.founders.size() < FOUNDERS) {
-		const { id, name, specialty, look, complexion, wardrobe } = recruit;
-		state.founders.push({ id, name, specialty, look, complexion, outfit: wardrobe.strip });
+		const { id, name, specialty, look, complexion, face, wardrobe } = recruit;
+		state.founders.push({ id, name, specialty, look, complexion, face, outfit: wardrobe.strip });
 		// The picture is only taken once everyone is there, so they all wear what they have on that day.
 		if (state.founders.size() === FOUNDERS) {
 			state.founders = state.founders.map((each) => {
@@ -182,6 +183,7 @@ export function blankFamily(name: string): FamilyState {
 		stopped: [],
 		nextId: 1,
 		sharedMemory: "",
+		bossLook: BOSS_SUIT,
 		bossWeapon: "bat",
 		bossKit: { owned: [] },
 		ammo: { pistol: 0, shotgun: 0 },
@@ -464,6 +466,7 @@ function memorial(recruit: Recruit, now: number): Memorial {
 		level: recruit.level,
 		look: recruit.look,
 		complexion: recruit.complexion,
+		face: recruit.face,
 		outfit: recruit.wardrobe.strip,
 		story: recruit.story,
 		hiredAt: recruit.hiredAt,

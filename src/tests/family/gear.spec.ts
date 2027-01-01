@@ -148,6 +148,18 @@ describe("Ammunition", () => {
 		expect(AMMO.pistol.cost + 3000).toBe(300 * 11);
 	});
 
+	it("shares rounds between guns of the same kind", () => {
+		buyGear(state, lou.id, "revolver", pay);
+		expect(setArms(state, "field", { who: lou.id, gun: "revolver", rounds: 6, policy: "will" })).toBeUndefined();
+		spendRounds(state, "field", "revolver", 4);
+		expect([state.ammo.pistol, state.ammo.shotgun]).toEqual([8, 4]);
+		buyGear(state, BOSS, "sawnoff", pay);
+		setArms(state, "home", { who: BOSS, gun: "sawnoff", rounds: 2, policy: "will" });
+		expect([state.ammo.pistol, state.ammo.shotgun]).toEqual([8, 2]);
+		setArms(state, "home", undefined);
+		expect([state.ammo.pistol, state.ammo.shotgun]).toEqual([8, 4]);
+	});
+
 	it("arms one person at a time, who has to own the gun", () => {
 		expect(setArms(state, "field", { who: frankie.id, gun: "pistol", rounds: 6, policy: "will" })).toBeDefined();
 		expect(setArms(state, "field", { who: lou.id, gun: "pistol", rounds: 99, policy: "will" })).toBeUndefined();

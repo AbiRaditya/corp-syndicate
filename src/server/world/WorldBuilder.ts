@@ -5,6 +5,7 @@ import { POOL_TABLES } from "shared/world/dressingLayout";
 import { CLOTH_HEIGHT, placeTable } from "server/world/PoolSet";
 import { dressCity, dressDistrict } from "server/world/Dressing";
 import { hasModel } from "server/world/Kit";
+import { DECOR, isPost } from "shared/sim/sight";
 import { planBlocks, ROOF_PERCH } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
 import {
@@ -52,6 +53,7 @@ export function buildBlock(block: Block, placement: Placement | undefined, paren
 	part.Material = look.material;
 	part.Size = new Vector3(block.x1 - block.x0, block.y1 - block.y0, block.z1 - block.z0);
 	part.Position = new Vector3(at.x, (block.y0 + block.y1) / 2, at.z);
+	if (isPost(part.Size)) part.AddTag(DECOR);
 	part.Parent = parent;
 	if (block.look === "van") letCameraThrough(part, parent);
 	return part;
@@ -99,6 +101,7 @@ export function buildSign(
 	label.Text = text;
 	label.Parent = gui;
 	gui.Parent = board;
+	board.AddTag(DECOR);
 	board.Parent = parent;
 	return label;
 }

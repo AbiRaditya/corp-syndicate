@@ -6,7 +6,7 @@ import { CommunityRequest, CommunityView } from "shared/family/community/view";
 import { FamilyCard } from "shared/family/card";
 import { DefensePlan } from "shared/defense/plan";
 import { Agreement, Assignment, FamilyState, ProjectId, Queue } from "shared/family/familyTypes";
-import { GunId } from "shared/combat/weapons";
+import { Caliber } from "shared/combat/weapons";
 import { AccessoryId, Arms, GarmentId, GearId, Side } from "shared/family/gear";
 import { Outfit, Slot } from "shared/family/wardrobe/outfit";
 import { Conversation } from "shared/family/home/talk";
@@ -78,7 +78,7 @@ export type ManageRequest =
 	| { readonly kind: "buy gear"; readonly who: number; readonly item: GearId }
 	/** Put it on, or take it off when it is on. */
 	| { readonly kind: "wear gear"; readonly who: number; readonly item: GarmentId | AccessoryId }
-	| { readonly kind: "buy rounds"; readonly gun: GunId }
+	| { readonly kind: "buy rounds"; readonly gun: Caliber }
 	/** Who carries the one gun on this side. Nobody when missing. */
 	| { readonly kind: "arm"; readonly side: Side; readonly arms?: Arms }
 	/** Spend promotion points: how many on which attribute. */
@@ -140,6 +140,7 @@ export interface LeftBehind {
 	readonly name: string;
 	readonly look: number;
 	readonly complexion: number;
+	readonly face?: string;
 	readonly outfit: Outfit;
 	readonly level: number;
 	/** Cash per two minutes they bring in as a manager. */

@@ -16,7 +16,7 @@ export const enum RemoteName {
 	Strike = "Strike",
 	/** Client → server: boolean, whether the guard is held up. */
 	Guard = "Guard",
-	/** Client → server: the Vector3 being aimed at. The server traces the shot itself. */
+	/** Client → server: the Vector3 being aimed at, and the id of whoever is there. The server traces the shot itself. */
 	Shoot = "Shoot",
 	/** Client → server, no payload: take the gun out, or put it away. */
 	Draw = "Draw",

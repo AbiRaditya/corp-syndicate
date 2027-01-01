@@ -368,12 +368,13 @@ export class JobService {
 		for (const id of left) {
 			const recruit = findRecruit(family.state, id);
 			if (recruit === undefined) continue;
-			const { name, look, level, complexion, wardrobe } = recruit;
+			const { name, look, level, complexion, face, wardrobe } = recruit;
 			people.push({
 				id,
 				name,
 				look,
 				complexion,
+				face,
 				outfit: wardrobe.field,
 				level,
 				rate: rateOf(recruit),

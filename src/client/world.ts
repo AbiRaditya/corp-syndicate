@@ -2,7 +2,7 @@
 
 import { LootKind, LootState, Point } from "shared/carry/carryRules";
 import { SeenPhase } from "shared/combat/events";
-import { GunId, WeaponId } from "shared/combat/weapons";
+import { GunId, GUNS, WeaponId } from "shared/combat/weapons";
 import { MAX_HEALTH } from "shared/config/balance";
 import { PlanState } from "shared/crew/commands";
 import { AllyOption, LootOption } from "shared/crew/orders";
@@ -83,7 +83,7 @@ function pointFrom(x: unknown, z: unknown): Point | undefined {
 }
 
 function gunFrom(value: unknown): GunId | undefined {
-	return value === "pistol" || value === "shotgun" ? value : undefined;
+	return typeIs(value, "string") && value in GUNS ? (value as GunId) : undefined;
 }
 
 function secondsUntil(time: unknown): number | undefined {
@@ -340,7 +340,7 @@ export function lookAlong(screen: Vector2, ignored: Array<Instance>): { position
 }
 
 const FRIEND = Color3.fromRGB(255, 240, 214);
-const RIVAL = Color3.fromRGB(255, 120, 110);
+const RIVAL = Color3.fromRGB(252, 150, 125);
 
 /** Name tags are shared by everyone, so each screen decides for itself who is a rival. */
 export function colorPlates(fighters: ReadonlyArray<FighterView>): void {

@@ -6,7 +6,7 @@ import { useDesk } from "client/ui/family/desk";
 import { Button, Card, Heading, Kicker, Note, Scroll, Stack, Text } from "client/ui/family/kit";
 import { Page } from "client/ui/family/Page";
 import { Pick } from "client/ui/family/Pick";
-import { PoolTable, Wall } from "client/ui/family/Hall";
+import { Wall } from "client/ui/family/Hall";
 import { useSizes } from "client/ui/family/theme";
 import { useNow } from "client/ui/family/time";
 import { isPath } from "shared/campaign/next";
@@ -103,13 +103,11 @@ export function HomeTab() {
 			left={[
 				!compact && <Button key="Street" text="Back to the street" width="text" onPress={close} />,
 				<Button key="Settings" text="Settings" width="text" onPress={() => goTo("settings")} />,
-				compact && <Button key="Raids" text="Raids" width="text" onPress={() => start("raid")} />,
-				compact && <Button key="Strip" text="The Strip" width="text" onPress={() => start("strip")} />,
 			]}
 			right={[
 				<Button
 					key="Roster"
-					text={compact ? "Family" : "Open roster"}
+					text={compact ? "Family" : "Family wall"}
 					width="text"
 					onPress={() => start("family")}
 				/>,
@@ -174,7 +172,6 @@ export function HomeTab() {
 				BackgroundTransparency={1}
 			>
 				<Wall />
-				<PoolTable />
 			</frame>
 		</Page>
 	);

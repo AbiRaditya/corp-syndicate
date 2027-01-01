@@ -5,6 +5,7 @@
  * practice on one's own plan use the same fight with nothing at stake.
  */
 
+import { GUNS } from "shared/combat/weapons";
 import { CarryService } from "server/services/CarryService";
 import { CombatService } from "server/services/CombatService";
 import { bossId, crewId, CrewService } from "server/services/CrewService";
@@ -444,6 +445,7 @@ export class RaidService {
 				owner: 0,
 				slot: GUARD_SLOTS[0],
 				weapon: "pistol",
+				arms: { gun: "pistol", rounds: GUNS.pistol.carried, policy: "will" },
 				jacket: NPC_JACKET,
 				at: post,
 				post,

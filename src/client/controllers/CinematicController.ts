@@ -2,11 +2,12 @@
 
 import { CinematicPlayer } from "client/cinematic/CinematicPlayer";
 import { BodyPoser } from "client/combat/BodyPoser";
+import { FacePlayer } from "client/face/FacePlayer";
 import { Show } from "shared/cinematic/showing";
 import { RemoteName, waitForRemote } from "shared/remotes";
 
-export function startCinematics(poser: BodyPoser): CinematicPlayer {
-	const player = new CinematicPlayer(poser);
+export function startCinematics(poser: BodyPoser, faces: FacePlayer): CinematicPlayer {
+	const player = new CinematicPlayer(poser, faces);
 	const remote = waitForRemote(RemoteName.Cinematic);
 	remote.OnClientEvent.Connect((message) => {
 		// Only a number is the one that has to stop.

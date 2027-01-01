@@ -68,11 +68,29 @@ export const STEP_SECONDS = 0.18;
 /** A guard raised this late on a slow connection still counts, because that is what the player saw. */
 export const MOST_LAG_SECONDS = 0.2;
 /** How fast each weapon sends someone it knocks down, in studs a second. */
-export const FALL_SPEEDS: Record<WeaponId, number> = { fists: 10, bat: 18, crowbar: 16, pistol: 12, shotgun: 24 };
+export const FALL_SPEEDS: Record<WeaponId, number> = {
+	fists: 10,
+	knuckles: 12,
+	bat: 18,
+	crowbar: 16,
+	revolver: 14,
+	pistol: 12,
+	sawnoff: 28,
+	shotgun: 24,
+};
 /** A heavy strike sends them this much faster. */
 export const HEAVY_FALL = 1.35;
 /** How far that carries them at most, in studs, so whoever comes to help never has to search. */
-export const FALL_REACH: Record<WeaponId, number> = { fists: 3, bat: 5.5, crowbar: 5, pistol: 3.5, shotgun: 7 };
+export const FALL_REACH: Record<WeaponId, number> = {
+	fists: 3,
+	knuckles: 3.5,
+	bat: 5.5,
+	crowbar: 5,
+	revolver: 4,
+	pistol: 3.5,
+	sawnoff: 8,
+	shotgun: 7,
+};
 export const MOST_FALL_REACH = 8;
 /** The real joints of an R15 body, or the older adapted library to compare it with. */
 export const NATIVE_FALLS: boolean = true;

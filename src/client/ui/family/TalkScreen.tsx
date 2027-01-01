@@ -1,9 +1,9 @@
 /** Somebody has asked the Boss something. A small card, never the whole screen. */
 
 import React from "@rbxts/react";
-import { Beside, Button, Columns, Dialog, Kicker, On, Outline, Pad, Quote, Round, Stack } from "client/ui/family/kit";
+import { Beside, Button, Columns, Dialog, Kicker, On, Pad, Quote, Shadow, Stack } from "client/ui/family/kit";
 import { Face } from "client/ui/family/portrait";
-import { BRASS, PINE, ROOM, useSizes } from "client/ui/family/theme";
+import { MANILA, PAPER, useSizes } from "client/ui/family/theme";
 import { Candidate } from "shared/family/familyTypes";
 import { Conversation, isGame } from "shared/family/home/talk";
 
@@ -18,19 +18,17 @@ interface TalkProps {
 function AskStrip({ talk, onAnswer }: Omit<TalkProps, "person">) {
 	const { compact, pad, screen } = useSizes();
 	return (
-		<On surface={ROOM}>
+		<On surface={PAPER}>
 			<frame
 				AnchorPoint={new Vector2(0.5, 1)}
 				Position={new UDim2(0.5, 0, 1, compact ? -8 : -26)}
 				Size={UDim2.fromOffset(math.min(compact ? 600 : 780, screen.X - 24), 0)}
 				AutomaticSize={Enum.AutomaticSize.Y}
-				BackgroundColor3={PINE}
-				BackgroundTransparency={0.08}
+				BackgroundColor3={MANILA}
 				BorderSizePixel={0}
 				Active={true}
 			>
-				<Round />
-				<Outline color={BRASS} thickness={2} />
+				<Shadow />
 				<Pad x={pad} y={compact ? 8 : 12} />
 				<Stack gap={7}>
 					<Kicker text={talk.name} />
@@ -82,6 +80,7 @@ export function TalkScreen({ talk, person, onAnswer }: TalkProps) {
 						person={
 							person && {
 								complexion: person.complexion,
+								face: person.face,
 								outfit: person.wardrobe.home,
 								story: person.story,
 							}

@@ -138,7 +138,7 @@ function buildPiece(piece: Piece, { originX, originZ }: Placement, parent: Insta
 		const parts = partsOf(made);
 		const lamp = lampOf(made);
 		if (light !== undefined && lamp !== undefined) addLamp(lamp, light, piece.paint);
-		for (const each of parts) if (math.max(each.Size.X, each.Size.Y, each.Size.Z) > HIDES) each.AddTag(DECOR);
+		if (parts.some(({ Size }) => math.max(Size.X, Size.Y, Size.Z) > HIDES)) made.AddTag(DECOR);
 		made.Parent = parent;
 		return;
 	}

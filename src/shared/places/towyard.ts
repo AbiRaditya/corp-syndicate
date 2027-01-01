@@ -9,7 +9,7 @@
 import { StreetMap } from "shared/chase/streets";
 import { Place, Plan, Solid } from "shared/places/place";
 import { Rect, Spot } from "shared/world/districtLayout";
-import { Paint, Sketch, Span } from "shared/world/dressingLayout";
+import { Span } from "shared/world/dressingLayout";
 
 export const CHASE_BOUNDS: Rect = { x0: -152, x1: 152, z0: -292, z1: -8 };
 const HIGH: Span = [0, 26];
@@ -91,6 +91,7 @@ for (const { x0, x1, z0, z1 } of STACKS) p.box("Wrecks", "metal", [x0, x1], [z0,
 p.box("CraneBase", "metal", [-94, -84], [-112, -102], [0, 8]);
 p.box("Crusher", "metal", [-30, -14], [-96, -72], [0, 9]);
 p.box("Pump", "metal", [-24, -20], [-46, -42], [0, 6]);
+p.box("YardTruck", "metal", [-47.5, -40.5], [-91, -77], [0, 8], { unseen: true });
 p.box("Kennel", "garage", [-103, -98], [-42, -37], [0, 4.4]);
 
 export const TOWYARD: Place = { name: "Hale and Sons", bounds: CHASE_BOUNDS, solids: p.solids, slopes: p.slopes };
@@ -143,6 +144,14 @@ export const KEYS: Spot = { x: -80, z: -40 };
 export const LEVERS: Spot = { x: -81, z: -107 };
 export const WINCH: Spot = { x: -17, z: -109 };
 export const FUEL: Spot = { x: -22, z: -49 };
+/** The magnet crane stands on its base and reaches the whole yard. */
+export const CRANE: Spot = { x: -89, z: -107 };
+export const CRANE_TOP = 30;
+/** Two levers side by side: one that puts a wreck down gently, and one that lets go of it over the other truck. */
+export const LEVER_SOFT: Spot = { x: -81, z: -110.5 };
+export const LEVER_DROP: Spot = { x: -81, z: -103.5 };
+export const SOFTLY: Spot = { x: -22, z: -62 };
+export const YARD_TRUCK: Spot = { x: -44, z: -84 };
 /** Everywhere somebody has to get to, for the test that they can. */
 export const PLACES_TO_BE: Record<string, Spot> = {
 	street: ARRIVE,
@@ -233,27 +242,3 @@ export const HUNTERS: ReadonlyArray<{ readonly at: Spot; readonly way: Spot }> =
 export const HOME: Spot = { x: 112, z: -20 };
 /** The milk round: always on the right-hand side. */
 export const MILK_ROUND: ReadonlyArray<string> = ["S", "SW", "NW", "N"];
-
-const s = new Sketch();
-const dash = (x: Span, z: Span) => s.put("RoadDash", "canvas", x, z, [0, 0.12]);
-for (let x = -126; x <= 126; x += 18) for (const z of [-20, -280]) dash([x, x + 8], [z - 0.3, z + 0.3]);
-for (let z = -262; z <= -40; z += 18) for (const x of [-140, 0, 140]) dash([x - 0.3, x + 0.3], [z, z + 8]);
-s.put("LotSign", "hazard", [61, 62.4], [-30.2, -29.6], [8, 14]);
-s.put("LotSign", "hazard", [77.6, 79], [-30.2, -29.6], [8, 14]);
-for (const x of [-130.3, -9.9]) s.put("DepotSign", "signBlue", [x, x + 0.3], [-222, -208], [14, 18]);
-for (const [x, z] of [
-	[-128, -28],
-	[12, -28],
-	[128, -28],
-	[-128, -272],
-	[12, -272],
-	[128, -272],
-	[-128, -158],
-	[-12, -142],
-] as ReadonlyArray<Span>) {
-	s.post("LampPost", "iron", x, z, 0.6, [0, 15]);
-	s.put("LampHead", "litWarm", [x - 1.4, x + 1.4], [z - 0.7, z + 0.7], [14.6, 15.2], {
-		light: { range: 46, brightness: 1.6, toward: "down" },
-	});
-}
-export const CHASE_TRIM = s.pieces;

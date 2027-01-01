@@ -177,6 +177,10 @@ const SOUVENIRS: Partial<Record<JobId, Readonly<Record<string, Framed>>>> = {
 		shared: { text: "A soup ladle with forty names scratched in", name: "from the night shift" },
 		kept: { text: "One overhead hook, slightly used", name: "return to Foreman Crane" },
 	},
+	"tow yard": {
+		hired: { text: "A broom with a bow on it", name: "Teddy's notice to Mr. Hale" },
+		left: { text: "Half a gate, signed by nobody", name: "property of Hale & Sons" },
+	},
 };
 
 /** Everything that hangs in the hall, newest last. The receipt keeps the best spot. */

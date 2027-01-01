@@ -1,7 +1,6 @@
 /** Keeps the camera behind the car, and whatever hangs on its hook behind that. Shows the pedals, and lets everybody hear the engine. */
 
-import { TOWED_BY, TOWED_TAG } from "shared/jobs/towing";
-import { follow, hookOf } from "shared/jobs/towRules";
+import { follow, hookOf, TOWED_BY, TOWED_TAG } from "shared/jobs/towing";
 import { showClearly } from "client/camera/view";
 import { isCalm } from "client/combat/comfort";
 import { playAt } from "client/combat/sounds";

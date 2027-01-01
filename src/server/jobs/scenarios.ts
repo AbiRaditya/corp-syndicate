@@ -23,9 +23,7 @@ import { Scenario, Scene } from "server/jobs/scene";
 import { TableJob } from "server/jobs/seat/table";
 import { ToastJob } from "server/jobs/seat/toast";
 import { TwoJob } from "server/jobs/seat/two";
-import { DecoyJob } from "server/jobs/tow/decoy";
-import { HookJob } from "server/jobs/tow/hook";
-import { SideJob } from "server/jobs/tow/side";
+import { TowJob } from "server/jobs/tow/job";
 import { CounterJob } from "server/jobs/tuesday/counter";
 import { RegularsJob } from "server/jobs/tuesday/regulars";
 import { StingJob } from "server/jobs/tuesday/sting";
@@ -47,9 +45,7 @@ const MAKERS: Partial<Record<JobId, Record<string, Maker>>> = {
 		line: (scene) => new SteelJob(scene),
 	},
 	"tow yard": {
-		side: (scene) => new SideJob(scene),
-		hook: (scene) => new HookJob(scene),
-		decoy: (scene) => new DecoyJob(scene),
+		yard: (scene) => new TowJob(scene),
 	},
 	"double cross": {
 		places: (scene) => new PlacesJob(scene),

@@ -60,7 +60,7 @@ describe("Job catalog", () => {
 		expect(board()).toEqual(["payroll", "tow yard", "double cross"]);
 		let versions = 0;
 		for (const id of board()) versions += releasedVersions(id).size();
-		expect(versions).toBe(5);
+		expect(versions).toBe(4);
 		const state = settled();
 		expect(jobLocks(state, "tuesday")).toEqual(["Opens in a later round"]);
 		state.everything = true;

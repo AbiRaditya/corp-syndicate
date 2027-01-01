@@ -1,0 +1,97 @@
+/** The two ways out of the yard for a car: a gate that breaks, and a shutter somebody has to wind up. */
+
+import { DriveCar } from "server/jobs/drive/car";
+import { Scene } from "server/jobs/scene";
+import { box } from "server/world/JobProps";
+import { Glide } from "shared/glide";
+import { BREAKS_GATE } from "shared/jobs/tow";
+import { GATE, SHUTTER, SHUTTER_TOP, WINCH } from "shared/places/towyard";
+import { RemoteName } from "shared/remotes";
+
+const M = Enum.Material;
+const PLANK = Color3.fromRGB(122, 88, 56);
+const STEEL = Color3.fromRGB(150, 156, 164);
+const HAZARD = Color3.fromRGB(224, 166, 44);
+const GATE_HIGH = 12;
+const RISES = 9;
+/** It gives before the bumper is there, so that nobody bounces off. */
+const GIVES = 9;
+const PLANKS = 5;
+
+export class WaysOut {
+	public broken = false;
+	public wound = false;
+	private readonly leaves = new Array<Part>();
+	private readonly shutter: Part;
+	private height = 0;
+
+	constructor(
+		private readonly scene: Scene,
+		level: Instance,
+		private readonly car: DriveCar,
+		private readonly crashed: () => void,
+	) {
+		const wide = (GATE.x1 - GATE.x0) / (PLANKS * 2);
+		for (let i = 0; i < PLANKS * 2; i++) {
+			const at = scene.place({ x: GATE.x0 + (i + 0.5) * wide, z: (GATE.z0 + GATE.z1) / 2 }, GATE_HIGH / 2);
+			const size = new Vector3(wide - 0.15, GATE_HIGH, 0.7);
+			this.leaves.push(box("YardGate", size, at, { color: PLANK, material: M.WoodPlanks, solid: true }, level));
+		}
+		this.shutter = box(
+			"YardShutter",
+			new Vector3(0.8, SHUTTER_TOP, SHUTTER.z1 - SHUTTER.z0),
+			scene.place({ x: (SHUTTER.x0 + SHUTTER.x1) / 2, z: (SHUTTER.z0 + SHUTTER.z1) / 2 }, SHUTTER_TOP / 2),
+			{ color: STEEL, material: M.CorrodedMetal, solid: true },
+			level,
+		);
+		box(
+			"Winch",
+			new Vector3(1.6, 3.4, 2.4),
+			scene.place({ x: WINCH.x + 3, z: WINCH.z }, 1.7),
+			{ color: HAZARD },
+			level,
+		);
+	}
+
+	public wind(): void {
+		this.wound = true;
+	}
+
+	public frame(seconds: number): void {
+		if (this.wound && this.height < SHUTTER_TOP) {
+			this.height = math.min(SHUTTER_TOP, this.height + RISES * seconds);
+			const middle = { x: (SHUTTER.x0 + SHUTTER.x1) / 2, z: (SHUTTER.z0 + SHUTTER.z1) / 2 };
+			this.shutter.Position = this.scene.place(middle, this.height + SHUTTER_TOP / 2);
+			this.shutter.CanCollide = this.height < 7;
+		}
+		const { car } = this;
+		if (this.broken || !car.isDriven() || math.abs(car.speed()) < BREAKS_GATE) return;
+		const { x, z } = car.where();
+		if (x > GATE.x0 && x < GATE.x1 && z < GATE.z1 && z > GATE.z0 - GIVES) this.smash();
+	}
+
+	/** Every plank flies its own way. Worked out once, and drawn by the driver's own screen. */
+	private smash(): void {
+		this.broken = true;
+		const { scene } = this;
+		const glides = this.leaves.map((thing, index): Glide => {
+			const from = thing.CFrame;
+			const out = ((index * 7) % 10) - 4.5;
+			const rest = scene.place(
+				{ x: GATE.x0 + index * 2.4 + out * 0.6, z: GATE.z1 + 4 + ((index * 3) % 7) * 1.6 },
+				0.4,
+			);
+			const to = new CFrame(rest).mul(CFrame.Angles(math.pi / 2, 0, index * 1.1));
+			const middle = from
+				.Lerp(to, 0.45)
+				.add(new Vector3(0, 5 + (index % 3) * 2, 0))
+				.mul(CFrame.Angles(1.2, index, 0.7));
+			thing.CanCollide = false;
+			thing.CanQuery = false;
+			thing.CFrame = to;
+			return { thing, after: 0, seconds: 0.7 + (index % 4) * 0.12, way: [from, middle, to], slows: false };
+		});
+		scene.on.remotes.get(RemoteName.Glide)!.FireClient(scene.family.player, glides);
+		this.crashed();
+	}
+}

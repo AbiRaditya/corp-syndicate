@@ -308,6 +308,7 @@ export class SteelJob extends StagedJob<Stage> {
 		const due = this.galleryAt !== undefined ? this.galleryAt + BELL_AFTER : this.openedAt + BELL_LATEST;
 		if (now < due) return;
 		this.rang = true;
+		this.level?.SetAttribute("Bell", now);
 		if (this.surprise === "foreman") {
 			this.scene.say(FOREMAN.name, "That's the bell. Not on the line, not tonight. Tonight I carry it myself.");
 			this.giveCase();
@@ -481,6 +482,7 @@ export class SteelJob extends StagedJob<Stage> {
 
 	private choose(landing: Landing): void {
 		this.chosen = true;
+		this.level?.SetAttribute("Lever", this.scene.now());
 		this.landing = landing;
 		for (const [each, model] of this.levers) lightSwitch(model, each === landing);
 		if (landing === "canteen")

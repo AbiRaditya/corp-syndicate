@@ -3,6 +3,7 @@
 import { OcclusionFade } from "client/camera/OcclusionFade";
 import { startCrowds } from "client/places/CrowdPlayer";
 import { startHazards } from "client/places/HazardView";
+import { startSoundscapes } from "client/places/Soundscape";
 import { startWallGap } from "client/camera/wallGap";
 import { BalanceRings } from "client/combat/BalanceRings";
 import { BodyPoser } from "client/combat/BodyPoser";
@@ -50,6 +51,7 @@ startCinematics(poser, faces);
 startWallGap();
 startCrowds();
 startHazards();
+startSoundscapes();
 const fade = new OcclusionFade();
 
 let elapsed = REFRESH_SECONDS;

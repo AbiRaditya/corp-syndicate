@@ -1,5 +1,7 @@
 /** Steam and the swinging hook, as every player sees them. The server only says when. */
 
+import { playAt } from "client/combat/sounds";
+
 const CollectionService = game.GetService("CollectionService");
 const RunService = game.GetService("RunService");
 const Workspace = game.GetService("Workspace");
@@ -51,6 +53,7 @@ function addVent(vent: Instance): void {
 		task.delay(math.max(0, blowsAt - Workspace.GetServerTimeNow()), () => {
 			hiss.Enabled = false;
 			blast.Enabled = true;
+			playAt("steam", vent.Position);
 			task.delay(BLOWS - 0.4, () => (blast.Enabled = false));
 		});
 	});
@@ -98,6 +101,7 @@ export function startHazards(): void {
 	const hooks = new Map<Instance, Hanging>();
 	const addHook = (anchor: Instance) => {
 		if (!anchor.IsA("BasePart")) return;
+		anchor.GetAttributeChangedSignal("LeavesAt").Connect(() => playAt("chain", anchor.Position));
 		hooks.set(anchor, {
 			anchor,
 			chain: iron(new Vector3(0.5, RAIL - 3, 0.5), anchor),

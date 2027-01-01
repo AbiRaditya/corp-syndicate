@@ -5,7 +5,7 @@
  * whatever is left of Hale's tow trucks behind you.
  */
 
-import { DriveCar, saloon } from "server/jobs/drive/car";
+import { CAR_REACH, DriveCar, saloon } from "server/jobs/drive/car";
 import { hasTalent, JobErrands } from "server/jobs/errands";
 import { Comeback, Scene } from "server/jobs/scene";
 import { Beat, StagedJob } from "server/jobs/staged";
@@ -213,6 +213,7 @@ export class TowJob extends StagedJob<Stage> {
 		},
 		boxed: {
 			task: "Boxed in! Settle it, then drive on",
+			goal: () => (this.missing().size() > 0 ? { at: this.car.where(), label: "Rosa's car" } : undefined),
 			step: () => {
 				if (this.boxed?.isSettled(this.near) !== true) return;
 				this.scene.say(ON_THE_RADIO, "I can hear them lying down from here. Back in the car!");
@@ -562,6 +563,17 @@ export class TowJob extends StagedJob<Stage> {
 			const body = fighters.get(id);
 			if (body !== undefined) body.rescueAt = at;
 		}
+	}
+
+	/** With somebody in their arms either side of the car will do: where the Boss stands is where they are put in. */
+	public whileHolding(boss: Body): Chore | undefined {
+		const { scene, car } = this;
+		const { carry, fighters } = scene.on;
+		if ((this.beat !== "leave" && this.beat !== "boxed") || car.isDriven()) return undefined;
+		if (carry.board.carriedBy(boss.setup.id)?.fighterId === undefined) return undefined;
+		if (!scene.near(scene.spotOf(boss), car.where(), CAR_REACH)) return undefined;
+		carry.moveVan(scene.site, fighters.pointOf(boss));
+		return carry.loadChore(boss);
 	}
 
 	private take(boss: Body): void {

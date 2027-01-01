@@ -25,6 +25,7 @@ import { Aftermath } from "shared/jobs/deeds";
 import { High } from "shared/places/place";
 import { Post, Rect, Spot } from "shared/world/districtLayout";
 import { SITES } from "shared/world/sites";
+import { ModelId } from "shared/world/models";
 import { Placement, toWorld } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
@@ -196,9 +197,9 @@ export class Scene {
 	}
 
 	/** Something for this Boss's crew to carry to the exit. */
-	public putCase(at: Spot, exit: Spot, title = "the case"): number {
+	public putCase(at: Spot, exit: Spot, title = "the case", look?: ModelId): number {
 		const pile = { place: "safe", kind: "cash", amount: 1 } as const;
-		const id = this.on.carry.put(this.site, pile, this.world(at), this.world(exit), title);
+		const id = this.on.carry.put(this.site, pile, this.world(at), this.world(exit), title, look);
 		this.on.carry.allow(this.site, this.family.team);
 		return id;
 	}

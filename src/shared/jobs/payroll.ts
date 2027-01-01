@@ -34,6 +34,7 @@ export const GATEKEEPER: GuardPlan = {
 	weapon: "fists",
 	round: [{ x: -11, z: -49, looksAt: { x: -23, z: -32 } }],
 	knowsAll: true,
+	harmless: true,
 };
 export const INSIDE: ReadonlyArray<GuardPlan> = [
 	{
@@ -85,6 +86,9 @@ export const DOCK: ReadonlyArray<GuardPlan> = [
 	{ name: "Driver", weapon: "fists", round: [{ x: 100, z: -76 }] },
 ];
 
+/** Who has the night off when somebody does their very first job here. */
+export const NOT_THE_FIRST_TIME: ReadonlyArray<string> = ["Yard watch", "Driver"];
+
 /** Where it is hard to see anybody. */
 export const DARK: ReadonlyArray<DarkCorner> = [
 	{ x: -104, z: -90, reach: 24 },
@@ -98,7 +102,7 @@ export const HIDING: ReadonlyArray<HidingPlace> = [
 	{ x: -104, z: -128, where: "in a coal cart" },
 ];
 export const ALARMS: ReadonlyArray<AlarmPoint> = [
-	{ x: -38, z: -84, kind: "siren" },
+	{ x: -5, z: -84, kind: "siren" },
 	{ x: 46, y: 16, z: -92, kind: "phone" },
 	{ x: 58, z: -130, kind: "bell" },
 ];
@@ -160,7 +164,7 @@ export const DRIVES_IN: ReadonlyArray<Spot> = [
 export const SECOND_BOOT: Spot = { x: 82, z: -47 };
 export const DOCK_GATE: Spot = { x: 82, z: -42 };
 /** Turns the line on again after somebody has pulled the stop. */
-export const BREAKER: Spot = { x: -38, z: -175 };
+export const BREAKER: Spot = { x: -37, z: -84 };
 /** What each of them answers when they are sent to the right spot. */
 export const ANSWERS = {
 	driver: "I'll bring her round to the dock.",

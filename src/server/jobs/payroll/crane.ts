@@ -1,5 +1,6 @@
 /** Foreman Crane on the night he trusts nobody: down the stairs with the case in his hand, stopping to count it, and off to his car. */
 
+import { buildCase } from "server/jobs/payroll/fittings";
 import { Goal, Scene } from "server/jobs/scene";
 import { Body } from "server/services/FighterService";
 import { Guard } from "server/watch/Guard";
@@ -17,10 +18,11 @@ const FORGETS = 9;
 /** Longer than he waits anywhere. */
 const STANDS_BY = 30;
 const ARRIVED = 4;
-const IN_HIS_HAND = new CFrame(0, -1.4, 0);
+/** The handle, and the long side along his leg. */
+const IN_HIS_HAND = new CFrame(0, -0.2, 0).mul(CFrame.Angles(0, math.pi / 2, 0));
 
 export class CraneWalk {
-	private held: BasePart | undefined;
+	private held: Model | undefined;
 	private leg = 0;
 	private sentAt = 0;
 	private legUntil: number | undefined;
@@ -47,17 +49,20 @@ export class CraneWalk {
 		return { at: this.scene.spotOf(body), label: FOREMAN.name, height };
 	}
 
-	public begin(makeCase: (at: CFrame) => BasePart): void {
+	public begin(level: Instance): void {
 		const hand = this.body()?.model.FindFirstChild("RightHand");
 		if (hand !== undefined && hand.IsA("BasePart")) {
-			const part = makeCase(hand.CFrame.mul(IN_HIS_HAND));
-			part.Anchored = false;
-			part.Massless = true;
-			const weld = new Instance("WeldConstraint");
-			weld.Part0 = hand;
-			weld.Part1 = part;
-			weld.Parent = part;
-			this.held = part;
+			const held = buildCase(hand.CFrame.mul(IN_HIS_HAND), false, level);
+			for (const part of held.GetChildren()) {
+				if (!part.IsA("BasePart")) continue;
+				const weld = new Instance("WeldConstraint");
+				weld.Part0 = hand;
+				weld.Part1 = part;
+				weld.Parent = part;
+				part.Massless = true;
+				part.Anchored = false;
+			}
+			this.held = held;
 		}
 		this.send();
 	}

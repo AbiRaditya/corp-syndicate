@@ -2,7 +2,7 @@
 
 import { Body, FighterService } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
-import { partsOf, wear } from "server/world/Kit";
+import { partsOf, drawnSize, wear } from "server/world/Kit";
 import { ActionResult, distance, LootBoard, LootItem, LootKind, Point } from "shared/carry/carryRules";
 import { PICKUP_REACH } from "shared/config/balance";
 import { Shutter } from "shared/crew/tasks";
@@ -111,10 +111,17 @@ export class CarryService {
 	}
 
 	/** Leave one thing to be picked up. Nobody can touch it until allow() is called. */
-	public put(site: number, pile: LootPile, home: Point, van: Point, title = titleOf(pile)): number {
+	public put(
+		site: number,
+		pile: LootPile,
+		home: Point,
+		van: Point,
+		title = titleOf(pile),
+		look = LOOKS[pile.kind],
+	): number {
 		const item = this.board.add({ id: ++this.lastId, district: site, kind: pile.kind, home, van, team: LOCKED });
 		this.piles.set(item.id, pile);
-		this.parts.set(item.id, this.buildPart(item, pile, title));
+		this.parts.set(item.id, this.buildPart(item, pile, title, look));
 		this.show(item);
 		return item.id;
 	}
@@ -347,7 +354,7 @@ export class CarryService {
 		if (carrier !== undefined) this.describeHands(carrier);
 	}
 
-	private buildPart(item: LootItem, pile: LootPile, title: string): Part {
+	private buildPart(item: LootItem, pile: LootPile, title: string, look: ModelId | undefined): Part {
 		this.titles.set(item.id, title);
 		const part = new Instance("Part");
 		part.Name = pile.kind;
@@ -361,8 +368,9 @@ export class CarryService {
 		part.SetAttribute(LootAttribute.Kind, pile.kind);
 		part.SetAttribute(LootAttribute.Amount, pile.amount);
 		part.SetAttribute(LootAttribute.Title, title);
-		const id = LOOKS[pile.kind];
-		const made = id !== undefined ? wear(id, part.Size, part) : undefined;
+		// Something of its own comes as large as it was drawn.
+		const size = look === LOOKS[pile.kind] ? part.Size : drawnSize(look);
+		const made = look !== undefined && size !== undefined ? wear(look, size, part) : undefined;
 		if (made !== undefined) made.Parent = part;
 		part.Parent = this.folder;
 		CollectionService.AddTag(part, LOOT_TAG);

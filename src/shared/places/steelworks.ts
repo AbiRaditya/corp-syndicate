@@ -78,6 +78,7 @@ for (const [x, z] of [
 	for (const side of [-2.5, 2.5])
 		p.box("TableBench", "garage", [x - 4.5, x + 4.5], [z + side - 0.5, z + side + 0.5], [0, 1.5]);
 }
+p.box("Lockers", "garage", [-58.7, -50], [-78, -75.8], [0, 7.6]);
 p.box("CanteenCounter", "garage", [-86, -78], [-74, -52], [0, 4]);
 
 // ── Yard ───────────────────────────────────────────────────────────────────
@@ -95,8 +96,9 @@ p.wall("HallWest", "z", -72, [-198, -78], HALL - GALLERY + 1, [{ from: -156, to:
 p.wall("HallEast", "z", 50, [-198, -78], HALL, [{ from: -128, to: -112, height: 14 }]);
 p.box("HallRoof", "roof", [-72, 52], [-198, -78], [HALL, HALL + 1]);
 p.box("Furnace", "brick", [-28, 18], [-196, -172], [0, 14]);
-p.box("Furnace", "brick", [-18, 8], [-194, -175], [14, 32]);
-p.box("Furnace", "brick", [-12, 2], [-191, -177], [32, HALL]);
+p.box("Furnace", "brick", [-15, 5], [-191, -177], [14, 24]);
+p.box("Furnace", "brick", [-12.5, 2.5], [-190, -178], [24, 33]);
+p.box("Furnace", "brick", [-10, 0], [-189, -179], [33, HALL]);
 p.box("MouldsNorth", "metal", [-46, -24], [-156, -148], [0, 5]);
 p.box("MouldsSouth", "metal", [-46, -24], [-126, -118], [0, 5]);
 // Machines are open at the sides, so what stops people is not what one sees.
@@ -170,6 +172,8 @@ export type Landing = "dock" | "coal" | "canteen";
 const LINE = 30;
 export const LINE_START = new Vector3(38, LINE, -103);
 export const LINE_FORK = new Vector3(-12, LINE, -110);
+/** The hook comes down this far, and the case below it touches the floor. */
+const LANDS = 7.8;
 /** Where the case hangs at the end of each branch, and how it gets there. */
 export const BRANCHES: Record<Landing, ReadonlyArray<Vector3>> = {
 	dock: [
@@ -177,16 +181,16 @@ export const BRANCHES: Record<Landing, ReadonlyArray<Vector3>> = {
 		new Vector3(-16, LINE, -116),
 		new Vector3(-10, LINE, -120),
 		new Vector3(70, LINE, -120),
-		new Vector3(84, 2.4, -120),
+		new Vector3(84, LANDS, -120),
 	],
-	coal: [LINE_FORK, new Vector3(-90, LINE, -110), new Vector3(-104, 2.4, -110)],
+	coal: [LINE_FORK, new Vector3(-90, LINE, -110), new Vector3(-104, LANDS, -110)],
 	canteen: [
 		LINE_FORK,
 		new Vector3(-20, LINE, -104),
 		new Vector3(-20, LINE, -66),
 		new Vector3(-26, LINE, -61),
 		new Vector3(-62, LINE, -61),
-		new Vector3(-62, 2.4, -61),
+		new Vector3(-62, LANDS, -61),
 	],
 };
 export const MAIN_LINE: ReadonlyArray<Vector3> = [
@@ -196,11 +200,11 @@ export const MAIN_LINE: ReadonlyArray<Vector3> = [
 	LINE_FORK,
 ];
 
-/** The three levers in the cabin. */
+/** Where to stand for the three levers in the cabin: a cart, a bowl and a truck, from left to right. */
 export const LEVERS: Record<Landing, High> = {
-	dock: { x: -49, y: GALLERY, z: -142 },
-	canteen: { x: -49, y: GALLERY, z: -138 },
-	coal: { x: -49, y: GALLERY, z: -134 },
+	coal: { x: -50, y: GALLERY, z: -141 },
+	canteen: { x: -50, y: GALLERY, z: -138 },
+	dock: { x: -50, y: GALLERY, z: -135 },
 };
 export const OFFICE: High = { x: 32, y: GALLERY, z: -92 };
 
@@ -223,6 +227,23 @@ export const PLACES_TO_BE: Record<string, High> = {
 	dock: { x: 84, z: -120 },
 	"dock gate": { x: 82, z: -42 },
 };
+
+/** Solid, but seen through once the finished models stand: a dark body would show between their parts. */
+export const SEEN_THROUGH: ReadonlySet<string> = new Set([
+	"HallRoof",
+	"Ingots",
+	"LadleCar",
+	"CoalCarts",
+	"DockCoils",
+	"Table",
+	"TableBench",
+	"MillBed",
+	"PressBack",
+	"PressBed",
+	"PressPump",
+	"VaultHouse",
+	"SlagHeap",
+]);
 
 // ── Who works here ─────────────────────────────────────────────────────────
 /** From the bus to a place in the works, and home again. */

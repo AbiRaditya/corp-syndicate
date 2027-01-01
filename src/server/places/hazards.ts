@@ -4,6 +4,7 @@
  */
 
 import { Scene } from "server/jobs/scene";
+import { asDrawn } from "server/world/Kit";
 import { Body } from "server/services/FighterService";
 import { isUp } from "shared/combat/combatRules";
 import { High } from "shared/places/place";
@@ -104,6 +105,11 @@ export class Steam {
 	}
 }
 
+const LOOKS = [
+	["Trolley", "steel/crane trolley", [0.65, -0.015, 0]],
+	["Load", "steel/crane hook", [0, -5.15, 0]],
+] as const;
+
 const HOOK_WARNS = 0.7;
 const HOOK_SPEED = 52;
 const HOOK_HURTS = 40;
@@ -134,9 +140,21 @@ export class Hook {
 		part.CFrame = new CFrame(scene.place(from, 0));
 		part.SetAttribute("To", scene.place(to, 0));
 		part.SetAttribute("Speed", HOOK_SPEED);
+		this.dress(part);
 		part.AddTag(SWING_TAG);
 		part.Parent = level;
 		this.part = part;
+	}
+
+	/** Every screen moves these two itself. */
+	private dress(anchor: Part): void {
+		for (const [name, id, middle] of LOOKS) {
+			const model = new Instance("Model");
+			model.Name = name;
+			for (const part of asDrawn(id, anchor.CFrame, middle)) part.Parent = model;
+			model.WorldPivot = anchor.CFrame;
+			if (!model.GetChildren().isEmpty()) model.Parent = anchor;
+		}
 	}
 
 	public isReady(): boolean {

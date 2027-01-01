@@ -84,6 +84,7 @@ export function raise(
 		if (covered) {
 			part.Color = UNDER;
 			part.Material = Enum.Material.SmoothPlastic;
+			if (finished.seenThrough.has(solid.name)) part.Transparency = 1;
 		}
 		if (solid.step === true) part.CanCollide = false;
 		if (solid.clear === true) {

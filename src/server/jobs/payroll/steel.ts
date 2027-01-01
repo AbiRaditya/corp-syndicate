@@ -6,6 +6,7 @@
  */
 
 import { CraneWalk } from "server/jobs/payroll/crane";
+import { buildCase, Lever } from "server/jobs/payroll/fittings";
 import { Getaway } from "server/jobs/payroll/getaway";
 import { isAt, Talents } from "server/jobs/payroll/talents";
 import { Comeback, Scene } from "server/jobs/scene";
@@ -16,7 +17,6 @@ import { raise } from "server/places/raise";
 import { Body } from "server/services/FighterService";
 import { Chore } from "server/services/HandsService";
 import { Watch } from "server/watch/Watch";
-import { buildLowLever, lightSwitch } from "server/world/JobProps";
 import { distance } from "shared/carry/carryRules";
 import { isUp } from "shared/combat/combatRules";
 import { Aftermath, mannerOf, QUIET, Tally } from "shared/jobs/deeds";
@@ -37,6 +37,7 @@ import {
 	INSIDE,
 	LEAK,
 	LINE_SPEED,
+	NOT_THE_FIRST_TIME,
 	OVERALLS,
 	Share,
 	shareOf,
@@ -55,6 +56,7 @@ import {
 	Landing,
 	LEVERS,
 	MAIN_LINE,
+	SEEN_THROUGH,
 	START,
 	STEEL_CROWD,
 	STEELWORKS,
@@ -69,7 +71,6 @@ const Workspace = game.GetService("Workspace");
 type Stage = "in" | "up" | "lever" | "crane" | "follow" | "stuck" | "grab" | "out";
 
 const LANDINGS: ReadonlyArray<Landing> = ["dock", "canteen", "coal"];
-const SIGNS: Record<Landing, string> = { dock: "DOCK", canteen: "CANTEEN", coal: "COAL" };
 const THROW: Record<Landing, string> = {
 	dock: "Send it to the dock",
 	canteen: "Send it to the canteen",
@@ -107,11 +108,11 @@ export class SteelJob extends StagedJob<Stage> {
 	public readonly leave = "Drive off";
 	public readonly crewFetches = true;
 	private readonly surprise: Surprise;
-	private readonly levers = new Map<Landing, Model>();
+	private readonly levers = new Map<Landing, Lever>();
 	private readonly steam = new Array<Steam>();
 	private hook: Hook | undefined;
 	private dee: Actor | undefined;
-	private case: BasePart | undefined;
+	private case: Model | undefined;
 	private landing: Landing = "dock";
 	private chosen = false;
 	private rang = false;
@@ -157,7 +158,7 @@ export class SteelJob extends StagedJob<Stage> {
 			chores: (boss) => this.leverFor(boss),
 		},
 		crane: {
-			task: "Crane has the case himself. Stop him before his car",
+			task: "Stop Crane before he gets to his car",
 			goal: () => this.crane?.goal(),
 			step: () => this.crane?.step(),
 		},
@@ -189,15 +190,13 @@ export class SteelJob extends StagedJob<Stage> {
 		const level = raise(STEELWORKS, STEEL_PIECES, scene.placement, {
 			models: STEEL_MODELS,
 			lamps: STEEL_LAMPS,
+			seenThrough: SEEN_THROUGH,
 		});
 		level.SetAttribute(CROWD_ATTRIBUTE, "steelworks");
 		level.SetAttribute(FRIENDS_ATTRIBUTE, scene.family.state.deeds.payroll === "shared");
 		level.SetAttribute("Origin", scene.place({ x: 0, z: 0 }));
 		level.AddTag(CROWD_TAG);
-		for (const landing of LANDINGS) {
-			const { x, y = 0, z } = LEVERS[landing];
-			this.levers.set(landing, buildLowLever(SIGNS[landing], scene.place({ x, z }, y), level));
-		}
+		for (const landing of LANDINGS) this.levers.set(landing, new Lever(scene, landing, level));
 		VENTS.forEach((vent, index) => this.steam.push(new Steam(scene, vent, level, 5.5, 4 + index * 2.2)));
 		this.car = new Getaway(scene, level);
 		this.leak = new Steam(scene, LEAK, level, LEAK_EVERY, 0);
@@ -222,7 +221,9 @@ export class SteelJob extends StagedJob<Stage> {
 		const { scene } = this;
 		// Everybody does their work, until somebody gives them a reason not to.
 		const watch = scene.watchOver({
-			guards: [GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK],
+			guards: [GATEKEEPER, ...INSIDE, FOREMAN, ...DOCK].filter(
+				({ name }) => !scene.tutorial || !NOT_THE_FIRST_TIME.includes(name),
+			),
 			dark: DARK,
 			hiding: HIDING,
 			alarms: ALARMS,
@@ -298,7 +299,7 @@ export class SteelJob extends StagedJob<Stage> {
 		if (this.surprise === "foreman") {
 			this.scene.say(FOREMAN.name, "That's the bell. Not on the line, not tonight. Tonight I carry it myself.");
 			this.go("crane");
-			this.crane?.begin((at) => this.makeCase(at));
+			this.crane?.begin(this.level!);
 			return;
 		}
 		this.scene.say(FOREMAN.name, "That's the bell. Up she goes, and nobody look up.");
@@ -306,7 +307,7 @@ export class SteelJob extends StagedJob<Stage> {
 	}
 
 	private putCase(at: Spot): void {
-		this.caseId = this.scene.putCase(at, this.car.boot, "the payroll");
+		this.caseId = this.scene.putCase(at, this.car.boot, "the payroll", "steel/pay case");
 	}
 
 	// ── The workers' share ─────────────────────────────────────────────────
@@ -351,26 +352,12 @@ export class SteelJob extends StagedJob<Stage> {
 
 	// ── The case on the line ───────────────────────────────────────────────
 
-	private makeCase(at: CFrame): BasePart {
-		const part = new Instance("Part");
-		part.Name = "PayCase";
-		part.Anchored = true;
-		part.CanCollide = false;
-		part.CanQuery = false;
-		part.Size = new Vector3(3.2, 2.2, 1.4);
-		part.Color = Color3.fromRGB(104, 60, 38);
-		part.CFrame = at;
-		part.Parent = this.level;
-		return part;
-	}
-
 	private sendCase(): void {
 		const { scene } = this;
 		const { X, Y, Z } = MAIN_LINE[0];
-		const part = this.makeCase(new CFrame(scene.place({ x: X, z: Z }, Y)));
-		part.SetAttribute("Hanging", true);
-		this.case = part;
-		scene.send(part, MAIN_LINE, LINE_SPEED, { arrived: () => this.takeBranch() });
+		const hanging = buildCase(new CFrame(scene.place({ x: X, z: Z }, Y)), true, this.level!);
+		this.case = hanging;
+		scene.send(hanging, MAIN_LINE, LINE_SPEED, { arrived: () => this.takeBranch() });
 	}
 
 	private leverFor(boss: Body): Chore | undefined {
@@ -388,7 +375,7 @@ export class SteelJob extends StagedJob<Stage> {
 		this.chosen = true;
 		this.level?.SetAttribute("Lever", this.scene.now());
 		this.landing = landing;
-		for (const [each, model] of this.levers) lightSwitch(model, each === landing);
+		for (const [each, lever] of this.levers) lever.throw(each === landing);
 		if (landing === "canteen")
 			this.scene.say(DEE, "The canteen? Half the men in there are owed that money. Boss... that's something.");
 		else if (landing === "dock") this.scene.say(DEE, "The dock's quickest. Crane's people think so too.");

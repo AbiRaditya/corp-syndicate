@@ -14,6 +14,9 @@ const IRON = Color3.fromRGB(44, 42, 46);
 /** How high the rail is, and how far the hook hangs back when it is fast. */
 const RAIL = 18;
 const SWAY = 16;
+/** The model of the hook hangs this far below its trolley, low enough to meet somebody. */
+const LOWERED = 4.6;
+const ALONG = CFrame.Angles(0, -math.pi / 2, 0);
 
 function emitter(parent: Attachment, rate: number, speed: number, size: number, seconds: number): ParticleEmitter {
 	const made = new Instance("ParticleEmitter");
@@ -63,6 +66,9 @@ interface Hanging {
 	readonly anchor: BasePart;
 	readonly chain: Part;
 	readonly hook: Part;
+	/** Finished models, when there are any. */
+	readonly trolley?: Model;
+	readonly load?: Model;
 	lean: number;
 }
 
@@ -78,7 +84,7 @@ function iron(size: Vector3, parent: Instance): Part {
 	return part;
 }
 
-function place({ anchor, chain, hook }: Hanging, lean: number): void {
+function place({ anchor, chain, hook, trolley, load }: Hanging, lean: number): void {
 	const [from, to] = [anchor.Position, anchor.GetAttribute("To") as Vector3];
 	const way = to.sub(from);
 	const back = anchor.GetAttribute("Back") === true;
@@ -92,6 +98,12 @@ function place({ anchor, chain, hook }: Hanging, lean: number): void {
 	const along = leaves === undefined ? 0 : back ? 1 - share : share;
 	const top = from.add(way.mul(along)).add(new Vector3(0, RAIL, 0));
 	const frame = CFrame.lookAt(top, top.add(way.Unit)).mul(CFrame.Angles(math.rad(lean * (back ? 1 : -1)), 0, 0));
+	if (trolley !== undefined && load !== undefined) {
+		trolley.PivotTo(CFrame.lookAt(top, top.add(way.Unit)).mul(ALONG));
+		load.PivotTo(frame.mul(new CFrame(0, -LOWERED, 0)).mul(ALONG));
+		chain.CFrame = frame.mul(new CFrame(0, -LOWERED / 2, 0));
+		return;
+	}
 	const long = RAIL - 3;
 	chain.CFrame = frame.mul(new CFrame(0, -long / 2, 0));
 	hook.CFrame = frame.mul(new CFrame(0, -long - 1, 0));
@@ -102,12 +114,13 @@ export function startHazards(): void {
 	const addHook = (anchor: Instance) => {
 		if (!anchor.IsA("BasePart")) return;
 		anchor.GetAttributeChangedSignal("LeavesAt").Connect(() => playAt("chain", anchor.Position));
-		hooks.set(anchor, {
-			anchor,
-			chain: iron(new Vector3(0.5, RAIL - 3, 0.5), anchor),
-			hook: iron(new Vector3(2.4, 3.4, 1.6), anchor),
-			lean: 0,
-		});
+		const trolley = anchor.FindFirstChild("Trolley") as Model | undefined;
+		const load = anchor.FindFirstChild("Load") as Model | undefined;
+		const dressed = trolley !== undefined && load !== undefined;
+		const hook = iron(new Vector3(2.4, 3.4, 1.6), anchor);
+		hook.Transparency = dressed ? 1 : 0;
+		const chain = iron(new Vector3(0.5, dressed ? LOWERED : RAIL - 3, 0.5), anchor);
+		hooks.set(anchor, { anchor, chain, hook, trolley, load, lean: 0 });
 	};
 	CollectionService.GetInstanceAddedSignal(STEAM).Connect(addVent);
 	CollectionService.GetInstanceAddedSignal(HOOK).Connect(addHook);

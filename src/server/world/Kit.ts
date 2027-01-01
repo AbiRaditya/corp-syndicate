@@ -35,6 +35,12 @@ export function hasModel(id: ModelId): boolean {
 	return kept(id) !== undefined;
 }
 
+/** As large as it was drawn, or undefined without one. */
+export function drawnSize(id: ModelId | undefined): Vector3 | undefined {
+	const known = id !== undefined ? kept(id) : undefined;
+	return known !== undefined ? sizeOf(known) : undefined;
+}
+
 /** Our own painted sky, when there is one. */
 export function skyFromKit(): Sky | undefined {
 	return kit?.FindFirstChildOfClass("Sky")?.Clone();

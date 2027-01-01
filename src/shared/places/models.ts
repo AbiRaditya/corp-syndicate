@@ -12,6 +12,8 @@ export interface Standing<Id extends string = string> {
 export interface Finish<Id extends string = string> {
 	readonly models: ReadonlyArray<Standing<Id>>;
 	readonly lamps: ReadonlyArray<PlaceLamp>;
+	/** Solid parts that are not drawn any more, by name. */
+	readonly seenThrough: ReadonlySet<string>;
 }
 
 export interface PlaceLamp {

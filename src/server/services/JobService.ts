@@ -16,6 +16,7 @@ import { Entrance, Stage } from "server/services/StageService";
 import { Point } from "shared/carry/carryRules";
 import { Heavy } from "shared/family/people/history";
 import { isUp } from "shared/combat/combatRules";
+import { BOSS_ALONE_SECONDS, HELPED_HEALTH } from "shared/config/balance";
 import { fall, findRecruit, rateOf, REVIVE_COST } from "shared/family/familyRules";
 import { LeftBehind, RescueAnswer, RescuePrompt } from "shared/family/messages";
 import { Rescue } from "shared/family/home/settle";
@@ -80,6 +81,8 @@ interface Job extends Work {
 	asking: boolean;
 	/** Until when an absent Boss may come back. */
 	holdUntil: number | undefined;
+	/** Since when the Boss lies there while somebody could still come. By os.clock(). */
+	waitsSince?: number;
 	/** Something is being shown, and everybody stands still. */
 	showing: boolean;
 	/** They have been picked up once already. */
@@ -392,6 +395,7 @@ export class JobService {
 				.some((id) => isUp(fighters.get(id)?.fighter ?? boss.fighter));
 			job.knocked =
 				job.knocked || !isUp(boss.fighter) || this.leftInside(job).size() > 0 || job.scene.saved.size() > 0;
+			this.comeRound(job, boss, standing);
 			const lost = job.scenario.lost?.();
 			if (!isUp(boss.fighter) && !standing) {
 				if (!this.pickUp(job)) this.finish(job, "beaten");
@@ -400,6 +404,20 @@ export class JobService {
 				this.finish(job, "lost");
 			} else this.describe(job);
 		}
+	}
+
+	/** Whoever was to help them up may be stuck behind a door or on another floor. Nobody lies there for ever. */
+	private comeRound(job: Job, boss: Body, standing: boolean): void {
+		if (isUp(boss.fighter) || !standing) {
+			job.waitsSince = undefined;
+			return;
+		}
+		const now = os.clock();
+		job.waitsSince ??= now;
+		if (now - job.waitsSince < BOSS_ALONE_SECONDS) return;
+		job.waitsSince = undefined;
+		this.on.fighters.recover(boss.setup.id, HELPED_HEALTH);
+		job.scene.tell("Nobody could get to you. You're back on your feet");
 	}
 
 	/** Once in every job, everybody going down is only the end of a stage. Returns whether they are on their feet again. */

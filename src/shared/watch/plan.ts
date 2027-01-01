@@ -26,6 +26,8 @@ export interface GuardPlan {
 	readonly round: ReadonlyArray<Stop>;
 	/** Studs a second on their round. */
 	readonly pace?: number;
+	/** Less than usual for somebody who is not at their best. */
+	readonly health?: number;
 	/** They know everybody who works here, so clothes only help at a distance. */
 	readonly knowsAll?: boolean;
 	/** A clerk, say. They run for help and then hide. */

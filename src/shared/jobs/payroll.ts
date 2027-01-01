@@ -28,6 +28,9 @@ export const BELL_AFTER = 3;
 /** And this long altogether, for whoever takes a look around first. */
 export const BELL_LATEST = 75;
 
+/** At the end of a long shift. */
+const TIRED = 70;
+
 /** The one who knows every face that goes through the gate. */
 export const GATEKEEPER: GuardPlan = {
 	name: "Gatekeeper",
@@ -38,8 +41,9 @@ export const GATEKEEPER: GuardPlan = {
 };
 export const INSIDE: ReadonlyArray<GuardPlan> = [
 	{
-		name: "Yard watch",
-		weapon: "bat",
+		// Too old to fight, and not too old to shout.
+		name: "Old Pete",
+		harmless: true,
 		round: [
 			{ x: 10, z: -46, stays: 3 },
 			{ x: 40, z: -56, stays: 4, looksAt: { x: 60, z: -40 } },
@@ -49,6 +53,7 @@ export const INSIDE: ReadonlyArray<GuardPlan> = [
 	{
 		name: "Floor watch",
 		weapon: "fists",
+		health: TIRED,
 		round: [
 			{ x: -50, z: -102, stays: 2 },
 			{ x: -50, z: -162, stays: 4, looksAt: { x: -10, z: -180 } },
@@ -59,6 +64,7 @@ export const INSIDE: ReadonlyArray<GuardPlan> = [
 	{
 		name: "Gallery watch",
 		weapon: "bat",
+		health: TIRED,
 		round: [
 			{ x: -65, y: 16, z: -172, stays: 5, looksAt: { x: -40, z: -172 } },
 			{ x: -65, y: 16, z: -90, stays: 2 },
@@ -83,11 +89,11 @@ export const DOCK: ReadonlyArray<GuardPlan> = [
 			{ x: 98, z: -130, stays: 5 },
 		],
 	},
-	{ name: "Driver", weapon: "fists", round: [{ x: 100, z: -76 }] },
+	{ name: "Driver", weapon: "fists", health: TIRED, round: [{ x: 100, z: -76 }] },
 ];
 
 /** Who has the night off when somebody does their very first job here. */
-export const NOT_THE_FIRST_TIME: ReadonlyArray<string> = ["Yard watch", "Driver"];
+export const NOT_THE_FIRST_TIME: ReadonlyArray<string> = ["Driver"];
 
 /** Where it is hard to see anybody. */
 export const DARK: ReadonlyArray<DarkCorner> = [
@@ -109,7 +115,7 @@ export const ALARMS: ReadonlyArray<AlarmPoint> = [
 /** What Dee has in a bag for whoever asks. */
 export const OVERALLS: WorkClothes = {
 	title: "the overalls",
-	at: { x: -60, z: -17 },
+	at: { x: -50, z: -19 },
 	outfit: {
 		jacket: "work shirt",
 		jacketColor: "ash",

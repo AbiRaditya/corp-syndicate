@@ -172,7 +172,7 @@ export class SteelJob extends StagedJob<Stage> {
 			goal: { at: BREAKER, label: "Breaker" },
 			chores: (_, here) =>
 				this.scene.near(here, BREAKER, BREAKER_REACH)
-					? { key: "breaker", label: "Throw the breaker", seconds: 1.1, done: () => this.restart() }
+					? { key: "breaker", label: "Throw the breaker", seconds: 0.6, done: () => this.restart() }
 					: undefined,
 		},
 		grab: {

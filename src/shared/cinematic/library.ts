@@ -11,7 +11,7 @@ export const CINEMATICS = {
 		words: [],
 		shots: [
 			{ on: "gate", eye: [27, 6, 19], aim: [-7, 13, -12], to: { eye: [20, 7.5, 17] }, seconds: 2.8, view: 62 },
-			{ on: "dee", eye: [2.2, 1.6, 5.4], view: 42, seconds: 3.2 },
+			{ on: "dee", eye: [1.2, 1.5, 3.9], view: 46, seconds: 3.2 },
 			{ on: "cabin", eye: [1, 7, 1], aim: [3, -4, 40], to: { eye: [4, 7, 4] }, seconds: 2.6, view: 66 },
 		],
 		cues: [

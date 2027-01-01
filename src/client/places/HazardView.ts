@@ -21,16 +21,16 @@ const ALONG = CFrame.Angles(0, -math.pi / 2, 0);
 function emitter(parent: Attachment, rate: number, speed: number, size: number, seconds: number): ParticleEmitter {
 	const made = new Instance("ParticleEmitter");
 	made.Texture = SPRITE;
-	made.Color = new ColorSequence(Color3.fromRGB(226, 222, 214));
-	made.LightEmission = 0.1;
-	made.LightInfluence = 0.8;
+	made.Color = new ColorSequence(Color3.fromRGB(176, 172, 168));
+	made.LightEmission = 0;
+	made.LightInfluence = 0.35;
 	made.Rate = rate;
 	made.Speed = new NumberRange(speed * 0.8, speed);
 	made.Lifetime = new NumberRange(seconds * 0.7, seconds);
 	made.Size = new NumberSequence([new NumberSequenceKeypoint(0, size * 0.25), new NumberSequenceKeypoint(1, size)]);
 	made.Transparency = new NumberSequence([
-		new NumberSequenceKeypoint(0, 0.35),
-		new NumberSequenceKeypoint(0.6, 0.6),
+		new NumberSequenceKeypoint(0, 0.55),
+		new NumberSequenceKeypoint(0.6, 0.78),
 		new NumberSequenceKeypoint(1, 1),
 	]);
 	made.SpreadAngle = new Vector2(7, 7);

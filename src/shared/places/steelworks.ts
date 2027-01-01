@@ -162,7 +162,7 @@ export const STEELWORKS: Place = {
 
 // ── What happens where ─────────────────────────────────────────────────────
 /** By the bus stop, where the shift gets off. */
-export const START: Spot = { x: -66, z: -15 };
+export const START: Spot = { x: -56, z: -15 };
 export const TOWARDS: Spot = { x: 0.8, z: -0.6 };
 /** Behind the car. */
 export const CAR_BOOT: Spot = { x: 92, z: -16 };

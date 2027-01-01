@@ -219,12 +219,13 @@ export class Watch {
 			looksAt: stop.looksAt !== undefined ? scene.world(stop.looksAt) : undefined,
 		}));
 		const [first, second] = [plan.round[0], plan.round[1] ?? plan.round[0]];
-		const { harmless, jacket, name, weapon } = plan;
+		const { harmless, health, jacket, name, weapon } = plan;
 		const id = scene.hire([
 			{
 				name,
 				weapon: weapon ?? (harmless === true ? "fists" : "bat"),
 				jacket,
+				health,
 				at: { ...first, y: first.y ?? 0 },
 				walksTo: second,
 				ready: (hired) => this.alarm.disarm(hired),

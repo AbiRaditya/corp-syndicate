@@ -102,10 +102,18 @@ export function surfaceOf(name: string, garment: Garment, face: string | undefin
 	return surface ?? garment.surfaces?.[tint] ?? MADE_OF[tint];
 }
 
+/**
+ * Whether what is put on a body part is held in place by itself. Only on a figure to look at.
+ * Somebody who lies still is held in place as well, but only until they get up, and nobody lets go of their clothes then.
+ */
+export function isHeldStill(holder: BasePart): boolean {
+	return holder.Anchored && holder.Parent?.FindFirstChildOfClass("Humanoid") === undefined;
+}
+
 function hangPiece(piece: BasePart, holder: BasePart, parent: Instance): BasePart {
 	const { on } = readName(piece.Name);
 	const made = piece.Clone();
-	made.Anchored = holder.Anchored;
+	made.Anchored = isHeldStill(holder);
 	made.CanCollide = false;
 	made.CanQuery = false;
 	made.CanTouch = false;

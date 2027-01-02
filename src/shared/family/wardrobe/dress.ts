@@ -7,7 +7,7 @@
 import { Rgb } from "shared/family/style";
 import { CLOTH, COMPLEXION_COLORS, HAIR_COLORS, HairId, HatId } from "shared/family/wardrobe/items";
 import { hasWardrobe, Person, wearing } from "shared/family/wardrobe/finished";
-import { hang, hasGarment, LAYER } from "shared/family/wardrobe/garments";
+import { hang, hasGarment, isHeldStill, LAYER } from "shared/family/wardrobe/garments";
 import { Outfit, swatch } from "shared/family/wardrobe/outfit";
 
 export type V3 = readonly [number, number, number];
@@ -78,7 +78,7 @@ export class Dresser {
 		part.CastShadow = false;
 		const spin = CFrame.Angles(math.rad(turn[0]), math.rad(turn[1]), math.rad(turn[2]));
 		part.CFrame = holder.CFrame.mul(new CFrame(...at)).mul(spin);
-		part.Anchored = holder.Anchored;
+		part.Anchored = isHeldStill(holder);
 		const weld = new Instance("WeldConstraint");
 		weld.Part0 = holder;
 		weld.Part1 = part;

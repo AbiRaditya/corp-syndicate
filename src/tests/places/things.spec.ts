@@ -62,12 +62,6 @@ describe("Things at Hale and Sons", () => {
 		for (const [name, spot] of pairs(TOW_SPOTS)) if (!walk.canReach(spot)) throw `nobody gets to the ${name}`;
 	});
 
-	it("leave no gap behind the crates at the workshop", () => {
-		const crates = footprint(TOW_THINGS.find(({ id }) => id === "stack")!);
-		const wall = TOWYARD.solids.find(({ name }) => name === "ShopSouth")!;
-		expect(crates.z0 - wall.z1 < 0.2).toBe(true);
-	});
-
 	it("stand clear of every way a car has to take", () => {
 		for (const { at, toGate, toShutter } of STANDS) {
 			for (const way of [toGate, toShutter]) {
@@ -182,3 +176,37 @@ describe("Things in a raid", () => {
 function solidOnly() {
 	return STREET_THINGS.filter(({ id }) => !isHeld(id) && BIG[id].solid);
 }
+
+describe("Crates to push over", () => {
+	it("never fall through a wall, whichever side somebody pushes from", () => {
+		const wrong = new Array<string>();
+		for (const [{ name, solids }, things] of [
+			[STEELWORKS, STEEL_THINGS],
+			[TOWYARD, TOW_THINGS],
+			[GARAGE, GARAGE_THINGS],
+		] as const) {
+			for (const crates of things.filter(({ id }) => id === "stack")) {
+				const { x0, x1, y0, z0, z1 } = footprint(crates);
+				// As far as they are high. On anything lower they burst on top, where everybody sees it.
+				const far = BIG.stack.size[1];
+				for (const [x, z] of [
+					[1, 0],
+					[-1, 0],
+					[0, 1],
+					[0, -1],
+				]) {
+					const fall = {
+						x0: x0 + math.min(0, x * far),
+						x1: x1 + math.max(0, x * far),
+						z0: z0 + math.min(0, z * far),
+						z1: z1 + math.max(0, z * far),
+					};
+					const wall = solids.find((each) => overlaps(each, fall) && each.y0 < y0 + 3 && each.y1 >= y0 + far);
+					if (wall !== undefined)
+						wrong.push(`${name}: crates at ${crates.x}, ${crates.z} into ${wall.name} (${x}, ${z})`);
+				}
+			}
+		}
+		if (wrong.size() > 0) throw wrong.join("\n");
+	});
+});

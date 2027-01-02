@@ -36,7 +36,7 @@ export const GARAGE_THINGS: ReadonlyArray<Placed> = [
 	{ id: "wrench", x: -24, y: DECK, z: -80, turn: 10 },
 	{ id: "barrel", x: -36, y: DECK, z: -106 },
 	{ id: "crate", x: -24, y: DECK, z: -118, turn: 40 },
-	{ id: "stack", x: 20, y: DECK, z: -122, turn: 6 },
+	{ id: "stack", x: 20.5, y: DECK, z: -122, turn: 6 },
 	{ id: "barrel", x: 50, y: DECK, z: -120 },
 	{ id: "bucket", x: -44, y: DECK, z: -124 },
 	{ id: "wrench", x: 56, y: DECK, z: -72, turn: 80 },

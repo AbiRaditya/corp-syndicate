@@ -52,6 +52,7 @@ export const INSIDE: ReadonlyArray<GuardPlan> = [
 	},
 	{
 		name: "Floor watch",
+		nature: { trait: "steady", specialty: "lookout" },
 		weapon: "fists",
 		health: TIRED,
 		round: [
@@ -63,6 +64,7 @@ export const INSIDE: ReadonlyArray<GuardPlan> = [
 	},
 	{
 		name: "Gallery watch",
+		nature: { trait: "cautious", specialty: "lookout" },
 		weapon: "bat",
 		health: TIRED,
 		round: [
@@ -75,6 +77,7 @@ export const INSIDE: ReadonlyArray<GuardPlan> = [
 ];
 export const FOREMAN: GuardPlan = {
 	name: "Foreman Crane",
+	nature: { trait: "hothead", specialty: "enforcer" },
 	chief: true,
 	weapon: "crowbar",
 	round: [{ x: 32, y: 16, z: -94, looksAt: { x: 38, z: -130 } }],
@@ -84,13 +87,20 @@ export const FOREMAN: GuardPlan = {
 export const DOCK: ReadonlyArray<GuardPlan> = [
 	{
 		name: "Loader",
+		nature: { trait: "loyal", specialty: "enforcer" },
 		weapon: "crowbar",
 		round: [
 			{ x: 84, z: -132, stays: 5 },
 			{ x: 98, z: -130, stays: 5 },
 		],
 	},
-	{ name: "Driver", weapon: "fists", health: TIRED, round: [{ x: 100, z: -76 }] },
+	{
+		name: "Driver",
+		nature: { trait: "quick", specialty: "driver" },
+		weapon: "fists",
+		health: TIRED,
+		round: [{ x: 100, z: -76 }],
+	},
 ];
 
 /** Only the coal: the whole night shift has to get through the gate. */

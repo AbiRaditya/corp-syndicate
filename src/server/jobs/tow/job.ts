@@ -73,6 +73,7 @@ import { TOW_FAR, TOW_LAMPS, TOW_MODELS, TOW_MOVERS } from "shared/places/towyar
 import { TOW_PIECES } from "shared/places/towyardPieces";
 import { TOW_CLEAR, TOW_THINGS } from "shared/places/towyardThings";
 import { Spot } from "shared/world/districtLayout";
+import { Person, steeled } from "shared/watch/nerve";
 
 const RunService = game.GetService("RunService");
 
@@ -107,8 +108,8 @@ const WHERE: Record<Where, Landing> = {
 	truck: { ...YARD_TRUCK, y: ROOF, softly: false },
 };
 const DRIVERS = [
-	{ name: "Lefty Hale", jacket: Color3.fromRGB(70, 74, 84) },
-	{ name: "Cousin Hale", jacket: Color3.fromRGB(96, 70, 58) },
+	{ name: "Lefty Hale", jacket: Color3.fromRGB(70, 74, 84), nature: { trait: "steady", specialty: "driver" } },
+	{ name: "Cousin Hale", jacket: Color3.fromRGB(96, 70, 58), nature: { trait: "cautious", specialty: "enforcer" } },
 ] as const;
 
 /** By the one that is shut tonight. */
@@ -628,7 +629,12 @@ export class TowJob extends StagedJob<Stage> {
 		const clean = !this.tallied.loud && !this.ways.isBroken();
 		for (const id of scene.rivals) tuck(scene, id);
 		this.yardTruck?.Destroy();
-		this.drivers = scene.hire(DRIVERS.map((each) => ({ ...each, weapon: "fists" as const, at: { ...PEN, y: 0 } })));
+		this.drivers = scene.hire(
+			DRIVERS.map(({ jacket, name, nature }) => {
+				const { health, skills } = steeled<Person>({ nature }, scene.nerve);
+				return { name, jacket, health, skills, weapon: "fists" as const, at: { ...PEN, y: 0 } };
+			}),
+		);
 		this.boxed = new Boxed(scene, this.car, this.drivers);
 		for (const id of this.drivers) this.after(1.5, () => this.near.size() === 0 && tuck(scene, id));
 		this.go("chase");

@@ -34,6 +34,7 @@ export function openAfter(brought: Brought): number {
 // ── Who is there ───────────────────────────────────────────────────────────
 export const NICO: GuardPlan = {
 	name: "Nico",
+	nature: { trait: "showoff", specialty: "enforcer" },
 	chief: true,
 	weapon: "fists",
 	round: [{ x: -12, y: DECK, z: -52, looksAt: { x: 6, z: -52 } }],
@@ -41,6 +42,7 @@ export const NICO: GuardPlan = {
 };
 export const VINCE: GuardPlan = {
 	name: "Vince",
+	nature: { trait: "loyal", specialty: "enforcer" },
 	weapon: "bat",
 	round: [
 		{ x: NICO_CAR.x + 9, y: DECK, z: -78, stays: 6, looksAt: { x: 20, z: -60 } },
@@ -61,6 +63,7 @@ export const BELOW: ReadonlyArray<GuardPlan> = [
 	},
 	{
 		name: "Nico's nephew",
+		nature: { trait: "sleepyhead", specialty: "driver" },
 		weapon: "fists",
 		health: 70,
 		round: [
@@ -76,9 +79,9 @@ export const NOT_ALONE: ReadonlyArray<string> = ["Nico's nephew"];
 
 /** The broker's own people, one for each phone. They come up the ramp. */
 export const BROKERS_MEN = [
-	{ name: "Mr. Left", weapon: "bat" },
-	{ name: "Mr. Right", weapon: "crowbar" },
-	{ name: "The one who drives", weapon: "fists" },
+	{ name: "Mr. Left", weapon: "bat", nature: { trait: "steady", specialty: "enforcer" } },
+	{ name: "Mr. Right", weapon: "crowbar", nature: { trait: "hothead", specialty: "enforcer" } },
+	{ name: "The one who drives", weapon: "fists", nature: { trait: "quick", specialty: "driver" } },
 ] as const;
 export const THEY_COME: ReadonlyArray<High> = [
 	{ x: -56, y: DECK, z: -138 },

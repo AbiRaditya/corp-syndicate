@@ -37,6 +37,8 @@ export interface Part {
 	readonly pickedUp: boolean;
 	/** What it says on the way in. Missing for whoever has never been there: they get to see all of it. */
 	readonly card?: ArrivalCard;
+	/** Somebody in the crew says it on the way in. */
+	readonly word?: string;
 	/** Nobody gets there before this, by os.clock(). */
 	readonly arrivesAt: number;
 	readonly arrived: () => void;

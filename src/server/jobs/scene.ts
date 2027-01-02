@@ -27,6 +27,7 @@ import { onTrack, Track } from "shared/jobs/track";
 import { RemoteName } from "shared/remotes";
 import { DangerId } from "shared/night/stops";
 import { withArmedChief, withMoreGuards } from "shared/watch/more";
+import { withNerve } from "shared/watch/nerve";
 import { At } from "shared/watch/senses";
 import { WatchPlan } from "shared/watch/plan";
 import { Rng } from "shared/rng";
@@ -195,6 +196,8 @@ export class Scene {
 		public readonly twist = 0,
 		/** What makes it harder tonight. Extra guards and rain are seen to here and on watch, the rest is the job's own. */
 		public readonly dangers: ReadonlyArray<DangerId> = [],
+		/** How good whoever fights here is tonight. Whoever the job hires later goes through steeled() as well. */
+		public readonly nerve = 0,
 		/** What the id of everybody hired here begins with. */
 		private readonly hires = `job:${family.id}`,
 	) {
@@ -292,7 +295,8 @@ export class Scene {
 	public watchOver(plan: WatchPlan): Watch {
 		const { dangers, stage } = this;
 		const more = dangers.includes("guards") ? withMoreGuards(plan) : plan;
-		const watch = this.on.watches.open(this, dangers.includes("foreman") ? withArmedChief(more) : more);
+		const good = withNerve(more, this.nerve);
+		const watch = this.on.watches.open(this, dangers.includes("foreman") ? withArmedChief(good) : good);
 		this.watch = watch;
 		const level = stage.place;
 		if (level === undefined) return watch;

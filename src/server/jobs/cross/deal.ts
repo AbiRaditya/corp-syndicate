@@ -69,6 +69,7 @@ import { GARAGE_CARS, GARAGE_PIECES } from "shared/places/garagePieces";
 import { GARAGE_CLEAR, GARAGE_THINGS } from "shared/places/garageThings";
 import { High } from "shared/places/place";
 import { Spot } from "shared/world/districtLayout";
+import { Person, steeled } from "shared/watch/nerve";
 
 const RunService = game.GetService("RunService");
 
@@ -433,13 +434,10 @@ export class CrossJob extends StagedJob<Stage> {
 		scene.say(BROKER, "Change of plans! Nobody's buying. Boys, bring me the ledger and both their hats.");
 		const men = scene.easy ? BROKERS_MEN.filter((_, index) => index > 0) : BROKERS_MEN;
 		scene.hire(
-			men.map((man, index) => ({
-				name: man.name,
-				weapon: man.weapon,
-				jacket: JACKETS[index],
-				health: 80,
-				at: { ...THEY_COME[index], y: DECK },
-			})),
+			men.map(({ name, nature, weapon }, index) => {
+				const { health, skills } = steeled<Person>({ health: 80, nature }, scene.nerve);
+				return { name, weapon, health, skills, jacket: JACKETS[index], at: { ...THEY_COME[index], y: DECK } };
+			}),
 		);
 		this.watch?.raise("the broker sent his own people");
 		// He has been cheated as well. For tonight that makes two of you.

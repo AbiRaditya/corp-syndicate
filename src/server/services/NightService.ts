@@ -50,6 +50,7 @@ import { RemoteName } from "shared/remotes";
 import { Rng } from "shared/rng";
 import { roadSite, SITES } from "shared/world/sites";
 import { toWorld } from "shared/world/worldMap";
+import { nerveOf, wordOf } from "shared/watch/nerve";
 
 const HttpService = game.GetService("HttpService");
 const Workspace = game.GetService("Workspace");
@@ -171,11 +172,21 @@ export class NightService {
 	private visit(trip: Trip, { dangers, seed, stop, twist }: Offer): void {
 		const [version] = releasedVersions(stop, true);
 		const isNew = noteVisit(hostOf(trip).state, stop, version.id);
+		const host = hostOf(trip);
+		const { done, lineup } = nightOf(host);
+		const nerve = nerveOf({
+			base: STOPS[stop].nerve,
+			done: done.size(),
+			dangers: dangers.size(),
+			first: this.isFirst(host),
+			alone: trip.families.size() === 1 && lineup.crew.size() === 0,
+		});
 		const tonight = dangers.map((id) => DANGERS[id].title).join("  ·  ");
 		this.play(trip, {
 			title: STOPS[stop].title,
 			card: isNew ? undefined : { place: STOPS[stop].title, tonight: tonight !== "" ? tonight : "All quiet" },
-			setup: { version: version.id, seed, twist, dangers },
+			setup: { version: version.id, seed, twist, dangers, nerve },
+			word: wordOf(nerve, done.size()),
 			make: (scene) => makeScenario(stop, version.id, scene)!,
 			over: (how, ends) => this.stopOver(trip, how, ends),
 		});
@@ -195,7 +206,7 @@ export class NightService {
 	}
 
 	/** Yields while they are still on their way to the car. */
-	private play(trip: Trip, part: Pick<Part, "title" | "card" | "setup" | "make" | "over">): void {
+	private play(trip: Trip, part: Pick<Part, "title" | "card" | "setup" | "word" | "make" | "over">): void {
 		const arrivesAt = os.clock() + DRIVE_SECONDS;
 		while (trip.moving) task.wait();
 		if (!this.isOut(trip)) return;

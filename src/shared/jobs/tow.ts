@@ -87,6 +87,7 @@ export function planTow(rng: Rng, stands: number): TowPlan {
 // ── Who is on tonight ──────────────────────────────────────────────────────
 export const HALE: GuardPlan = {
 	name: "Old Hale",
+	nature: { trait: "greedy", specialty: "enforcer" },
 	chief: true,
 	weapon: "crowbar",
 	health: 80,
@@ -99,6 +100,7 @@ export const HALE: GuardPlan = {
 export const TOW_MEN: ReadonlyArray<GuardPlan> = [
 	{
 		name: "Knuckles",
+		nature: { trait: "hothead", specialty: "enforcer" },
 		weapon: "fists",
 		round: [
 			{ x: -36, z: -60, stays: 4, looksAt: { x: -60, z: -58 } },
@@ -109,6 +111,7 @@ export const TOW_MEN: ReadonlyArray<GuardPlan> = [
 	},
 	{
 		name: "Stretch",
+		nature: { trait: "chatterbox", specialty: "lookout" },
 		weapon: "crowbar",
 		health: 80,
 		round: [

@@ -14,6 +14,8 @@ export interface StopInfo {
 	readonly text: string;
 	/** What it pays without any danger, as the first stop of a night. */
 	readonly take: Goods;
+	/** How good the people there are before anybody has heard of you. See shared/watch/nerve.ts. */
+	readonly nerve: number;
 }
 
 export const STOPS: Record<StopId, StopInfo> = {
@@ -22,18 +24,21 @@ export const STOPS: Record<StopId, StopInfo> = {
 		place: "steelworks",
 		text: "Send the foreman's case down the line and grab it",
 		take: { cash: 300, crates: 1 },
+		nerve: 0,
 	},
 	"tow yard": {
 		title: "The green sedan",
 		place: "tow yard",
 		text: "Get a car out from under a wreck, past Duchess",
 		take: { cash: 350, crates: 2 },
+		nerve: 1,
 	},
 	"double cross": {
 		title: "Two cases",
 		place: "crown garage",
 		text: "Swap cases with Nico and get down in one piece",
 		take: { cash: 450, crates: 1 },
+		nerve: 1,
 	},
 };
 

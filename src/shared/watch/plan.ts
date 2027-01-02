@@ -40,6 +40,8 @@ export interface GuardPlan {
 	readonly expects?: () => boolean;
 	/** They belong to a family, and are as good as anybody in yours. Missing for the people who only work somewhere. */
 	readonly skills?: Skills;
+	/** What they are like in a fight, on a night when they have to be good at it. */
+	readonly nature?: Pick<Skills, "trait" | "specialty">;
 	/** What they mutter on their round. Whoever listens learns something. */
 	readonly mutters?: ReadonlyArray<string>;
 }

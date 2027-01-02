@@ -191,8 +191,8 @@ export class JobService {
 		const lineup = lineupOf(family.state, "field");
 		const first = part?.first ?? !family.state.opened;
 		const alone = lineup.crew.every((id) => family.along?.includes(id) === false);
-		const { dangers, seed, twist } = setup;
-		const scene = new Scene(this.on, family, site, seed, alone || first, first, twist, dangers, part?.id);
+		const { dangers, seed, twist, nerve } = setup;
+		const scene = new Scene(this.on, family, site, seed, alone || first, first, twist, dangers, nerve, part?.id);
 		const scenario = work.make(scene);
 		made.scenario = scenario;
 		const start = scene.world(scenario.start);
@@ -264,7 +264,7 @@ export class JobService {
 			job.showing = false;
 			if (job.holdUntil === undefined) stages.setLive(job.stage, true);
 			scenario.onStage?.();
-			for (const hint of scene.hints) task.delay(HINT_SECONDS, () => scene.say("From out here", hint));
+			this.sayOnTheWayIn(job);
 			this.publish(job);
 		};
 		if (card === undefined) {
@@ -304,6 +304,18 @@ export class JobService {
 
 	private keyOf(family: Family, body: string): string {
 		return tostring(this.on.families.recruitOf(family, body)?.id);
+	}
+
+	/** What the crew has heard, and what one can see from outside. One after the other, or nobody could read it. */
+	private sayOnTheWayIn({ part, scene, stage }: Job): void {
+		const lines = scene.hints.map((hint): readonly [string, string] => ["From out here", hint]);
+		const word = part?.word;
+		if (word !== undefined) lines.unshift([scene.crew()[0]?.setup.name ?? "You", word]);
+		lines.forEach(([who, line], index) =>
+			task.delay(HINT_SECONDS * (index + 1), () => {
+				if (!stage.closed) scene.say(who, line);
+			}),
+		);
 	}
 
 	// ── What a Boss and their crew can do ──────────────────────────────────

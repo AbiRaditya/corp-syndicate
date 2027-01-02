@@ -27,6 +27,8 @@ export interface Setup {
 	readonly twist?: number;
 	/** What makes it harder, on a night. */
 	readonly dangers?: ReadonlyArray<DangerId>;
+	/** How good whoever fights there is tonight. */
+	readonly nerve?: number;
 }
 
 /** Every job has this many things that can go wrong. */

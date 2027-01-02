@@ -111,7 +111,7 @@ describe("Cover and regroup", () => {
 	});
 });
 
-describe("Guarding", () => {
+describe("Guarding a teammate", () => {
 	const order = { kind: "hold" as const, point: POST };
 	it("steps in front of a teammate with full hands, unless their own are full", () => {
 		const shield = { x: 44, z: 6 };

@@ -12,6 +12,7 @@ import {
 	WELL,
 	WELL_LANDS,
 } from "shared/places/garage";
+import { CROWN_MODELS } from "shared/places/garageModels";
 import { Rect, Spot } from "shared/world/districtLayout";
 
 const { bounds, solids } = GARAGE;
@@ -41,6 +42,15 @@ describe("The Crown Garage", () => {
 			}
 		}
 		expect(WELL_LANDS.x > WELL.x0 && WELL_LANDS.x < WELL.x1).toBe(true);
+	});
+
+	it("leaves no gap behind the cart, and its model stands where it is solid", () => {
+		const cart = solids.find(({ name }) => name === "Cart")!;
+		const front = solids.find(({ name }) => name === "Front")!;
+		expect(cart.z1).toBe(front.z0);
+		const [x, , z] = CROWN_MODELS.find(({ id }) => id === "crown/cart")!.at![0];
+		expect(x).toBeCloseTo((cart.x0 + cart.x1) / 2);
+		expect(z).toBeCloseTo((cart.z0 + cart.z1) / 2);
 	});
 
 	it("parks no car inside another one", () => {

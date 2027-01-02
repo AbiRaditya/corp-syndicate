@@ -40,6 +40,8 @@ function registry(): SuiteRegistry {
 let currentSuite: SuiteContext | undefined;
 
 export function describe(name: string, body: () => void): void {
+	// Under the same name the later suite would replace the earlier one, and its tests would never run.
+	if (registry().has(name)) error(`there already is a suite called "${name}"`, 2);
 	const suite: SuiteContext = { name, beforeEach: [], tests: [] };
 	registry().set(name, suite);
 	const previous = currentSuite;

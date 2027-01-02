@@ -131,7 +131,7 @@ describe("Which hand", () => {
 	});
 });
 
-describe("A throw", () => {
+describe("A careful throw", () => {
 	it("works out more often the more careful it is, and never on nonsense", () => {
 		const rng = new Rng(3);
 		const share = (way: number) => {

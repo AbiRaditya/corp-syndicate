@@ -173,13 +173,14 @@ export class NightService {
 		const [version] = releasedVersions(stop, true);
 		const isNew = noteVisit(hostOf(trip).state, stop, version.id);
 		const host = hostOf(trip);
-		const { done, lineup } = nightOf(host);
+		const night = nightOf(host);
+		const { done } = night;
 		const nerve = nerveOf({
 			base: STOPS[stop].nerve,
 			done: done.size(),
 			dangers: dangers.size(),
 			first: this.isFirst(host),
-			alone: trip.families.size() === 1 && lineup.crew.size() === 0,
+			alone: trip.families.size() === 1 && ableCrew(night).size() === 0,
 		});
 		const tonight = dangers.map((id) => DANGERS[id].title).join("  ·  ");
 		this.play(trip, {

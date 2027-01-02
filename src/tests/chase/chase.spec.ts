@@ -1,5 +1,5 @@
 import { describe, expect, it } from "../framework";
-import { carBox, crosses, isOpen, overlap, rectBox, seenFrom } from "shared/chase/boxes";
+import { asideOf, carBox, crosses, isOpen, overlap, rectBox, seenFrom } from "shared/chase/boxes";
 import { Ground, Hunt, MANNERS, NERVE, You } from "shared/chase/hunt";
 import { takeWheel } from "shared/chase/wheelman";
 import { cornerAhead, lengthOf, nearestStreet, wayTo } from "shared/chase/streets";
@@ -36,6 +36,24 @@ describe("Cars from above", () => {
 		// Across the other one's nose they meet sooner than side by side.
 		expect(overlap(one, carBox({ x: 0, z: -8 }, math.pi / 2)) !== undefined).toBe(true);
 		expect(overlap(one, carBox({ x: 0, z: -8.4 }, math.pi / 2))).toBe(undefined);
+	});
+
+	it("sends whoever one comes down on to its nearest side, and never leaves them under it", () => {
+		const under = { x0: -66.6, x1: -59.2, z0: -108.9, z1: -93.2 };
+		const ways = asideOf(under, { x: -65, z: -105 }, 1.6);
+		expect(ways[0].x).toBeCloseTo(-68.2);
+		expect(ways[0].z).toBe(-105);
+		expect(asideOf(under, { x: -62, z: -94 }, 1.6)[0].z).toBeCloseTo(-91.6);
+		for (let x = under.x0; x <= under.x1; x += 0.7)
+			for (let z = under.z0; z <= under.z1; z += 0.7)
+				for (const { x: toX, z: toZ } of asideOf(under, { x, z }, 1.6)) {
+					const clear =
+						toX <= under.x0 - 1.5 ||
+						toX >= under.x1 + 1.5 ||
+						toZ <= under.z0 - 1.5 ||
+						toZ >= under.z1 + 1.5;
+					if (!clear) throw `still under it at ${toX}, ${toZ}`;
+				}
 	});
 
 	it("tells ahead from behind and left from right", () => {

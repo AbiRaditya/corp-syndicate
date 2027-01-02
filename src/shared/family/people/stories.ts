@@ -46,7 +46,7 @@ export const STORIES: ReadonlyArray<Story> = [
 		bond: "You gave the club a place to train after closing. They want a say in who gets sent into danger.",
 		object: "a stack of old scorecards",
 		habit: "scores every argument in the room, out of ten",
-		voice: "Chin down. I don't care that it's only a card game.",
+		voice: "Chin down. I don't care that it's only a game of pool.",
 		mark: "a signed scorecard on the gym wall",
 	},
 	{

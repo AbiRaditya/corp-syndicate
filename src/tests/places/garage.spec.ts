@@ -53,6 +53,12 @@ describe("The Crown Garage", () => {
 		expect(z).toBeCloseTo((cart.z0 + cart.z1) / 2);
 	});
 
+	it("leaves no gap between the foot of the sign and the parapet", () => {
+		const foot = solids.find(({ name }) => name === "SignFoot")!;
+		const edge = solids.find(({ name, y0, z1 }) => name === "Parapet" && y0 === DECK && z1 === -30)!;
+		expect(foot.z1).toBe(edge.z0);
+	});
+
 	it("parks no car inside another one", () => {
 		PARKED.forEach((a, i) =>
 			PARKED.forEach((b, j) => {

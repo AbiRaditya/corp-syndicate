@@ -88,6 +88,8 @@ export const STACKS: ReadonlyArray<Rect> = [
 	{ x0: -80, x1: -62, z0: -140, z1: -128 },
 ];
 for (const { x0, x1, z0, z1 } of STACKS) p.box("Wrecks", "metal", [x0, x1], [z0, z1], [0, 11], { unseen: true });
+// Behind the first pile is room for a cat. The engine sends people through there, and they get stuck.
+p.box("Wrecks", "metal", [-128, STACKS[0].x0], [STACKS[0].z0, STACKS[0].z1], [0, 11], { unseen: true });
 p.box("CraneBase", "metal", [-94, -84], [-112, -102], [0, 8]);
 p.box("Crusher", "metal", [-30, -14], [-96, -72], [0, 9]);
 p.box("Pump", "metal", [-24, -20], [-46, -42], [0, 6]);

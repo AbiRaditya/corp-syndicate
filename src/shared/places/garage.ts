@@ -126,7 +126,8 @@ for (const { at, turn } of PARKED) {
 }
 p.box("Booth", "garage", [-14, -6], [-44, -36], [0, 10]);
 p.box("WorkBench", "garage", [-4, 14], [-148, -144], [0, 3.6]);
-p.box("SignFoot", "metal", [-14, 14], [-36, -33], [DECK, DECK + 7]);
+// Up to the parapet, for the same reason as the cart below.
+p.box("SignFoot", "metal", [-14, 14], [-36, -32], [DECK, DECK + 7]);
 for (const x of [-50, 30]) p.box("LampPost", "metal", [x - 0.7, x + 0.7], [-20.7, -19.3], [0, 15]);
 for (const x of [-30, 34]) p.box("DeckLamp", "metal", [x - 1, x + 1], [-34, -32], [DECK, DECK + 16]);
 p.box("BarrierPost", "metal", [-17.9, -16.4], [-32.2, -30.6], [0, 4.4]);

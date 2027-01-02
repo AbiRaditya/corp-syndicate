@@ -19,7 +19,7 @@ export const TOW_THINGS: ReadonlyArray<Placed> = [
 	{ id: "wrench", x: -33, z: -66, turn: 40 },
 	{ id: "toolbox", x: -46, z: -71, turn: 110 },
 	{ id: "crate", x: -43, z: -88, turn: 30 },
-	{ id: "stack", x: -33, z: -100.5, turn: 4 },
+	{ id: "stack", x: -33, z: -102.25, turn: 4 },
 	{ id: "bucket", x: -47, z: -101 },
 	// Between the wrecks.
 	{ id: "lid", x: -72, z: -68.5, turn: 60 },

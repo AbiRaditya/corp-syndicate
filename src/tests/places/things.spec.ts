@@ -62,6 +62,12 @@ describe("Things at Hale and Sons", () => {
 		for (const [name, spot] of pairs(TOW_SPOTS)) if (!walk.canReach(spot)) throw `nobody gets to the ${name}`;
 	});
 
+	it("leave no gap behind the crates at the workshop", () => {
+		const crates = footprint(TOW_THINGS.find(({ id }) => id === "stack")!);
+		const wall = TOWYARD.solids.find(({ name }) => name === "ShopSouth")!;
+		expect(crates.z0 - wall.z1 < 0.2).toBe(true);
+	});
+
 	it("stand clear of every way a car has to take", () => {
 		for (const { at, toGate, toShutter } of STANDS) {
 			for (const way of [toGate, toShutter]) {

@@ -131,7 +131,8 @@ for (const x of [-50, 30]) p.box("LampPost", "metal", [x - 0.7, x + 0.7], [-20.7
 for (const x of [-30, 34]) p.box("DeckLamp", "metal", [x - 1, x + 1], [-34, -32], [DECK, DECK + 16]);
 p.box("BarrierPost", "metal", [-17.9, -16.4], [-32.2, -30.6], [0, 4.4]);
 p.box("TyreStack", "metal", [70.6, 76.8], [-147.4, -144.4], [0, 4.2]);
-p.box("Cart", "metal", [62.2, 66.8], [-34.2, -31.2], [0, 3.9]);
+// Right against the wall. With a gap behind it, the engine sends people through where nobody fits.
+p.box("Cart", "metal", [62.2, 66.8], [-33, -30], [0, 3.9]);
 p.box("LiftHouse", "garage", [-10, 10], [-126, -119], [DECK, DECK + 9]);
 p.box("OwnCar", "car", [56, 74], [-17, -10], [0, 5], { unseen: true });
 

@@ -41,7 +41,7 @@ export const CROWN_MODELS: ReadonlyArray<Standing<CrownId | "steel/stack" | "roo
 	{ id: "crown/backs", mid: [0.0, 25.5, -102.95] },
 	{ id: "crown/bench", mid: [-24.3, 6.645, -144.84] },
 	{ id: "crown/booth", mid: [-11.465, 5.25, -37.81] },
-	{ id: "crown/cart", mid: [0.04, 1.93, 0.0], at: [[64.5, 0, -32.7, 0]] },
+	{ id: "crown/cart", mid: [0.04, 1.93, 0.0], at: [[64.5, 0, -31.5, 0]] },
 	{ id: "crown/ceiling", mid: [0.0, 16.385, -90.0] },
 	{ id: "crown/columns", mid: [0.0, 8.49, -92.0] },
 	{

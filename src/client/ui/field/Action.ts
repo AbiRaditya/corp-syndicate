@@ -12,6 +12,8 @@ const TALL = 42;
 /** Whoever is being faced stays in sight: nothing comes closer to the middle than this. */
 const CLEAR = { x: 96, top: 0.34, bottom: 0.68 };
 const SIDE = 0.14;
+/** Regroup and what is in the car hang on the left. */
+const LEFT = 0.2;
 /** Without anything to point at, it stands beside the Boss. */
 const BESIDE = new Vector2(0.5, 0.64);
 const FOLLOWS = 16;
@@ -29,6 +31,8 @@ export class Action {
 	private at: Vector3 | undefined;
 	private spot: Vector2 | undefined;
 	private said = "";
+	/** How far the crew's cards reach into the picture, from the top left corner. */
+	private crew = Vector2.zero;
 
 	constructor(private readonly stage: Stage) {
 		this.plate = plate(stage.frame, "Context", "", 16);
@@ -74,6 +78,11 @@ export class Action {
 	/** What it is about, if anybody knows. */
 	public setPlace(at: Vector3 | undefined): void {
 		this.at = at;
+	}
+
+	/** The crew's cards end here. It stays under them, where it can be read. */
+	public keepUnder(crew: Vector2): void {
+		this.crew = crew;
 	}
 
 	/** How far along it is, 0 to 1, or undefined when nothing is being done. */
@@ -137,10 +146,9 @@ export class Action {
 			const covers = x < middle + CLEAR.x && x + half * 2 > middle - CLEAR.x;
 			if (covers) x = on.X < middle ? middle - CLEAR.x - half * 2 : middle + CLEAR.x;
 		}
-		const to = new Vector2(
-			math.clamp(x, wide * SIDE, wide * (1 - SIDE) - half * 2),
-			math.clamp(y, tall * CLEAR.top, tall * CLEAR.bottom),
-		);
+		x = math.clamp(x, wide * LEFT, wide * (1 - SIDE) - half * 2);
+		const under = x < this.crew.X ? this.crew.Y + TALL / 2 + 8 : 0;
+		const to = new Vector2(x, math.clamp(y, math.max(tall * CLEAR.top, under), tall * CLEAR.bottom));
 		const share = this.spot === undefined || isCalm() ? 1 : 1 - math.exp(-FOLLOWS * dt);
 		this.spot = this.spot === undefined ? to : this.spot.Lerp(to, share);
 		button.Position = UDim2.fromOffset(this.spot.X, this.spot.Y);

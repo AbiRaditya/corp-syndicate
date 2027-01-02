@@ -5,6 +5,7 @@ import { Stage } from "client/ui/field/Stage";
 import { capitals } from "client/ui/letters";
 import { strike, unfold } from "client/ui/motion";
 import { capsule, fins, icon, measured, rim, round, showIcon, words } from "client/ui/plates";
+import { onlyCounts } from "shared/ui/headline";
 
 /** Longer than this is a sentence, and is set like one. */
 const SHORT = 28;
@@ -60,7 +61,7 @@ export class Objective {
 		const short = title.size() <= SHORT;
 		const said = short ? capitals(title) : title;
 		if (said === this.title.Text && under === this.under.Text) return;
-		const fresh = said !== this.title.Text;
+		const fresh = !onlyCounts(this.title.Text, said);
 		this.title.Text = said;
 		this.under.Text = under;
 		this.layout(this.wide);

@@ -15,8 +15,8 @@ export const TOW_THINGS: ReadonlyArray<Placed> = [
 	{ id: "chair", x: -68, z: -35.5, turn: 190 },
 	{ id: "lunch tin", x: -73.5, y: 3.4, z: -38, turn: 70 },
 	{ id: "newspaper", x: -73.5, y: 3.4, z: -43, turn: 100 },
-	// The open yard, where most of it happens. The crates have room to fall on every side, and a car to swing round them.
-	{ id: "stack", x: -33, z: -48, turn: 4 },
+	// The open yard, where most of it happens. The crates have room to fall on every side, and no car turns here.
+	{ id: "stack", x: -25, z: -61, turn: 4 },
 	{ id: "wrench", x: -33, z: -66, turn: 40 },
 	{ id: "toolbox", x: -46, z: -71, turn: 110 },
 	{ id: "crate", x: -43, z: -88, turn: 30 },

@@ -56,8 +56,8 @@ describe("Things at Ironvale Steel", () => {
 	});
 });
 
-/** Half of the longest car anybody drives there. */
-const NOSE = 5.7;
+/** Half of the longest car anybody drives there, and how far too wide people take a corner. */
+const NOSE = 5.7 + 3;
 
 describe("Things at Hale and Sons", () => {
 	it("stand where there is room for them, and leave every way open", () => {

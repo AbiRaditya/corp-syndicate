@@ -594,6 +594,8 @@ export class CrossJob extends StagedJob<Stage> {
 	/** He sits there with his hat in his hand, or stands there without a fight left in him. */
 	private shakeFor(boss: Body): Chore | undefined {
 		if (this.feeling === "friend" || this.ledger === undefined) return undefined;
+		// At the car with something in it, driving off comes before good manners.
+		if (this.units() > 0 && this.scene.near(this.scene.spotOf(boss), TRUNK, boss.stats.vanReach)) return undefined;
 		const guard = this.nico();
 		const body = guard?.body();
 		if (guard === undefined || body === undefined) return undefined;

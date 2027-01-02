@@ -1747,12 +1747,12 @@ export class CrewService {
 		member.movedAt = now;
 	}
 
-	/** Wide enough for shoulders, at knee height so low cover counts. */
+	/** Wide enough for shoulders, at knee height so low cover counts. The middle too: a barrel fits between shoulders. */
 	private laneClear(from: Vector3, to: Vector3): boolean {
 		const along = to.sub(from);
 		const side = along.Unit.Cross(Vector3.yAxis).mul(1.6);
 		const params = this.combat.sceneryOnly();
-		for (const offset of [side, side.mul(-1)]) {
+		for (const offset of [Vector3.zero, side, side.mul(-1)]) {
 			if (Workspace.Raycast(from.add(KNEES).add(offset), along, params) !== undefined) return false;
 		}
 		return true;

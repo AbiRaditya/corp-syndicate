@@ -1227,7 +1227,8 @@ export class CrewService {
 		const allyBody = order.allyId !== undefined ? this.fighters.get(order.allyId) : undefined;
 		const person = order.allyId !== undefined ? this.carry.personItem(order.allyId) : undefined;
 		const ally = allyBody && {
-			name: allyBody.setup.name,
+			// An account name has no business on their card.
+			name: allyBody.setup.isPlayer ? "the Boss" : allyBody.setup.name,
 			position: this.fighters.pointOf(allyBody),
 			down: allyBody.fighter.downSince !== undefined,
 			sittingOut: allyBody.fighter.sittingOut,

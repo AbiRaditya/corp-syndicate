@@ -46,7 +46,7 @@ export const TRICKS: Record<TrickId, TrickInfo> = {
 	sausages: { title: "Canteen sausages", text: "No dog in town says no", from: ["payroll", "double cross"] },
 	doctor: {
 		title: "Doctor in the car",
-		text: "One of you gets back up, good as new",
+		text: "In the raid, he gets one of you back up",
 		from: ["double cross", "tow yard"],
 	},
 };

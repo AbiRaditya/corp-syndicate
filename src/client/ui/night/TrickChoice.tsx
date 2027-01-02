@@ -23,7 +23,7 @@ function TrickCard({ trick, night, onTake }: TrickProps) {
 	const { title, text } = TRICKS[trick];
 	const { title: rival, soft } = RIVALS[night.rival];
 	const letters = compact ? heading + 1 : heading + 7;
-	const art = compact ? 92 : 168;
+	const art = compact ? 92 : 136;
 	const top = plaqueHeight(letters) + (compact ? 10 : 30);
 	const edge = pad + (compact ? 2 : 12);
 	const tall = compact ? tap + 4 : 76;
@@ -48,8 +48,8 @@ function TrickCard({ trick, night, onTake }: TrickProps) {
 			</frame>
 			<frame
 				key="Words"
-				Position={UDim2.fromOffset(edge, top + art + (compact ? 6 : 34))}
-				Size={new UDim2(1, -edge * 2, 1, -top - art - tall - edge - (compact ? 10 : 50))}
+				Position={UDim2.fromOffset(edge, top + art + (compact ? 6 : 22))}
+				Size={new UDim2(1, -edge * 2, 1, -top - art - tall - edge - (compact ? 10 : 38))}
 				BackgroundTransparency={1}
 			>
 				<Scroll gap={compact ? 4 : 10}>

@@ -56,8 +56,10 @@ describe("Things at Ironvale Steel", () => {
 	});
 });
 
-/** Half of the longest car anybody drives there, and how far too wide people take a corner. */
-const NOSE = 5.7 + 3;
+/** Half of the longest car anybody drives there. */
+const NOSE = 5.7;
+/** How far from a corner the car's own corners get when somebody takes it fast. Measured: its middle is up to 5 off. */
+const SWING = 5 + 6.3;
 
 describe("Things at Hale and Sons", () => {
 	it("stand where there is room for them, and leave every way open", () => {
@@ -84,6 +86,26 @@ describe("Things at Hale and Sons", () => {
 							throw `${thing.id} at ${thing.x}, ${thing.z} is in the way from ${from.x}, ${from.z}`;
 					}
 					from = corner;
+				}
+			}
+		}
+	});
+
+	it("stand clear of where somebody turns a car too fast", () => {
+		for (const { at, toGate, toShutter } of STANDS) {
+			for (const way of [toGate, toShutter]) {
+				let from = at;
+				for (let i = 0; i < way.size() - 1; i++) {
+					const [corner, after] = [way[i], way[i + 1]];
+					const turns =
+						(corner.x - from.x) * (after.z - corner.z) !== (corner.z - from.z) * (after.x - corner.x);
+					from = corner;
+					if (!turns) continue;
+					for (const { name, x0, x1, z0, z1 } of solidThings(TOW_THINGS)) {
+						const near = { x: math.clamp(corner.x, x0, x1), z: math.clamp(corner.z, z0, z1) };
+						if (distance(near, corner) < SWING)
+							throw `${name} at ${near.x}, ${near.z} is ${distance(near, corner)} from ${corner.x}, ${corner.z}`;
+					}
 				}
 			}
 		}

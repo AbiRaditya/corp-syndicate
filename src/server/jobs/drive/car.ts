@@ -4,6 +4,7 @@
  * remembers where it had room, so it can be put back there when it is stuck.
  */
 
+import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { Body } from "server/services/FighterService";
 import { drawCar } from "server/world/Dressing";
@@ -352,6 +353,13 @@ export class DriveCar {
 		this.solid = box("CarSolid", size, facing.mul(new CFrame(0, 2, 0)), { color: new Color3() }, this.level);
 		this.solid.Transparency = 1;
 		this.solid.CanCollide = true;
+	}
+
+	/** Whoever got out stands beside it. Not for the one at the wheel. */
+	public clearOut(): void {
+		const { model, solid } = this;
+		if (solid !== undefined && model !== undefined)
+			makeRoom(this.scene.on.fighters, solid.CFrame, solid.Size, [solid, model]);
 	}
 
 	public enter(boss: Body, parked = false): void {

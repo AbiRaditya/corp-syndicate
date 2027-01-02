@@ -1,5 +1,6 @@
 /** The car lift. Whoever stands on it goes along, and so does a case. The server holds people to it, so nobody falls through. */
 
+import { isCarried, makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { Body } from "server/services/FighterService";
 import { box } from "server/world/JobProps";
@@ -16,6 +17,8 @@ const THICK = 0.6;
 const REACH = 6;
 const WIDE = LIFT.x1 - LIFT.x0 - 0.6;
 const LONG = LIFT.z1 - LIFT.z0 - 0.6;
+/** Coming down, this is as low as it gets over somebody's head. */
+const HEADS = 6.6;
 /** From the floor to the middle of a body. */
 const MIDDLE = 3.2;
 
@@ -24,6 +27,8 @@ export class CarLift {
 	private height = DECK;
 	private goal = DECK;
 	private riders = new Map<string, { readonly body: Body; readonly offset: Vector3 }>();
+	/** Whoever lies on it. They are put down where it stops. */
+	private lying = new Set<Body>();
 	private arrived: (() => void) | undefined;
 
 	constructor(
@@ -97,10 +102,14 @@ export class CarLift {
 		const middle = this.plate.Position;
 		for (const id of scene.stage.people) {
 			const body = scene.on.fighters.get(id);
-			if (body === undefined || !isUp(body.fighter)) continue;
+			if (body === undefined || isCarried(body)) continue;
 			const offset = body.root.Position.sub(middle);
 			const over = offset.Y > 0 && offset.Y < MIDDLE + 3;
 			if (!over || math.abs(offset.X) > WIDE / 2 || math.abs(offset.Z) > LONG / 2) continue;
+			if (!isUp(body.fighter)) {
+				this.lying.add(body);
+				continue;
+			}
 			this.riders.set(id, { body, offset });
 			body.root.Anchored = true;
 		}
@@ -110,8 +119,10 @@ export class CarLift {
 	public frame(seconds: number): void {
 		if (!this.isMoving()) return;
 		const way = math.sign(this.goal - this.height);
+		const before = this.height;
 		this.height += way * LIFT_SPEED * seconds;
 		if ((this.goal - this.height) * way <= 0) this.height = this.goal;
+		if (before > HEADS && this.height <= HEADS) this.clearBelow();
 		this.plate.CFrame = new CFrame(
 			this.scene.place(LIFT_MIDDLE, this.height - THICK / 2 + (this.height === 0 ? 0.3 : 0)),
 		);
@@ -127,7 +138,20 @@ export class CarLift {
 		arrived?.();
 	}
 
+	/** Nobody stays where it is about to come down. */
+	private clearBelow(): void {
+		const size = new Vector3(WIDE, HEADS, LONG);
+		const at = new CFrame(this.scene.place(LIFT_MIDDLE, HEADS / 2));
+		const rides = (body: Body) => this.riders.has(body.setup.id) || this.lying.has(body);
+		makeRoom(this.scene.on.fighters, at, size, [this.plate], rides);
+	}
+
 	public letGo(): void {
+		const { fighters } = this.scene.on;
+		for (const body of this.lying)
+			if (!isUp(body.fighter) && !isCarried(body))
+				fighters.place(body.setup.id, fighters.pointOf(body), this.height);
+		this.lying.clear();
 		for (const [, { body }] of this.riders) body.root.Anchored = false;
 		this.riders.clear();
 	}

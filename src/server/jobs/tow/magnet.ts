@@ -1,17 +1,14 @@
 /** The magnet crane. It lifts a wreck from wherever that lies, and somebody has to decide where it goes. */
 
+import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { mover } from "server/places/movers";
 import { drawCar } from "server/world/Dressing";
 import { box } from "server/world/JobProps";
-import { asideOf } from "shared/chase/boxes";
 import { High } from "shared/places/place";
 import { CRANE, CRANE_TOP } from "shared/places/towyard";
 import { TOW_MOVERS } from "shared/places/towyardModels";
-import { FighterAttribute } from "shared/tags";
 import { Spot } from "shared/world/districtLayout";
-
-const Workspace = game.GetService("Workspace");
 
 const M = Enum.Material;
 const IRON = Color3.fromRGB(58, 60, 66);
@@ -30,10 +27,6 @@ const LETS_GO_ABOVE = 9;
 const ARM = 46;
 /** As drawn: this long, and with its tip this much higher than its foot. */
 const DRAWN = 20;
-/** Half a person, and a little air. */
-const SHOULDERS = 1.6;
-/** From their middle to the floor. */
-const STANDS = 3.2;
 /** The cab stands this far up its legs. */
 const CAB = CRANE_TOP - 30;
 
@@ -158,38 +151,9 @@ export class Magnet {
 
 	private rest(landed: () => void): void {
 		this.busy = false;
-		this.makeRoom();
+		const [frame, size] = this.wreck.GetBoundingBox();
+		makeRoom(this.scene.on.fighters, frame, size, [this.wreck]);
 		for (const part of this.wreck.GetDescendants()) if (part.IsA("BasePart")) part.CanCollide = true;
 		landed();
-	}
-
-	/** Whoever stands or lies where it comes down is beside it, before it is solid. */
-	private makeRoom(): void {
-		const { fighters } = this.scene.on;
-		const [middle, size] = this.wreck.GetBoundingBox();
-		const { X, Y, Z } = middle.Position;
-		const [halfX, halfY, halfZ] = [size.X / 2, size.Y / 2, size.Z / 2];
-		const under = { x0: X - halfX, x1: X + halfX, z0: Z - halfZ, z1: Z + halfZ };
-		const params = new OverlapParams();
-		params.FilterType = Enum.RaycastFilterType.Exclude;
-		params.FilterDescendantsInstances = [this.wreck, ...fighters.models()];
-		const isFree = ({ x, z }: Spot) =>
-			Workspace.GetPartBoundsInBox(new CFrame(x, STANDS, z), new Vector3(2, 4.4, 2), params).every(
-				(part) => !part.CanCollide,
-			);
-		for (const body of fighters.all()) {
-			const at = body.root.Position;
-			if (math.abs(at.X - X) > halfX + 1 || math.abs(at.Z - Z) > halfZ + 1) continue;
-			// Somebody who is on top of it already may stay there.
-			if (
-				math.abs(at.Y - Y) > halfY + STANDS - 0.5 ||
-				body.record.GetAttribute(FighterAttribute.Carried) === true
-			)
-				continue;
-			const beside = asideOf(under, fighters.pointOf(body), SHOULDERS).find(isFree);
-			// With no room anywhere they end up on its roof, and not in its seats.
-			if (beside !== undefined) fighters.place(body.setup.id, beside);
-			else fighters.place(body.setup.id, fighters.pointOf(body), Y + halfY);
-		}
 	}
 }

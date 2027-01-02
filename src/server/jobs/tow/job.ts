@@ -613,6 +613,7 @@ export class TowJob extends StagedJob<Stage> {
 			fighters.root(body.setup.id, false);
 			fighters.setEncounter(body.setup.id, scene.stage.encounter);
 		}
+		if (!car.isDriven()) car.clearOut();
 		this.loadHere();
 	}
 

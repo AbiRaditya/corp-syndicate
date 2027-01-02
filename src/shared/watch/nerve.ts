@@ -3,7 +3,9 @@
  * Nobody hears or sees more because of it: it only counts once it comes to blows.
  */
 
+import { WeaponId } from "shared/combat/weapons";
 import { Skills } from "shared/family/crewTraits";
+import { GarmentId } from "shared/family/gear";
 import { GuardPlan, WatchPlan } from "shared/watch/plan";
 
 export interface Evening {
@@ -32,8 +34,12 @@ export function nerveOf({ alone, base, dangers, done, first }: Evening): number 
 
 /** How good they are by then. Without any nerve they are whoever the place has written down. */
 const LEVELS: ReadonlyArray<number> = [0, 2, 3, 4];
-/** From here on nobody is tired any more, and they have been told to dress for it. */
+/** What they put on for it. This is what one feels in a fight, far more than their level. */
+const WEARS: ReadonlyArray<GarmentId | undefined> = [undefined, "padded", "vest", "vest"];
+/** From here on nobody is tired any more. */
 const READY_FROM = 2;
+/** And from here on nobody comes with empty hands. A gun is never handed out for this. */
+const ARMED_FROM = 3;
 
 /** What somebody is like when it comes to blows. */
 export type Nature = Pick<Skills, "trait" | "specialty">;
@@ -45,15 +51,17 @@ export interface Person {
 	readonly health?: number;
 	readonly nature?: Nature;
 	readonly skills?: Skills;
+	readonly weapon?: WeaponId;
 }
 
 /** The same person on a night like this. Clerks stay clerks, and whoever has a file already is as good as it says. */
 export function steeled<T extends Person>(person: T, nerve: number): T {
 	if (nerve <= 0 || person.harmless === true || person.skills !== undefined) return person;
-	const level = LEVELS[math.min(nerve, MOST_NERVE)];
-	const ready = nerve >= READY_FROM;
-	const skills: Skills = { ...(person.nature ?? ANYBODY), level, garment: ready ? "padded" : undefined };
-	return { ...person, skills, health: ready ? undefined : person.health };
+	const now = math.min(nerve, MOST_NERVE);
+	const skills: Skills = { ...(person.nature ?? ANYBODY), level: LEVELS[now], garment: WEARS[now] };
+	const health = nerve >= READY_FROM ? undefined : person.health;
+	const weapon = nerve >= ARMED_FROM && person.weapon === "fists" ? "knuckles" : person.weapon;
+	return { ...person, skills, health, weapon };
 }
 
 export function withNerve(plan: WatchPlan, nerve: number): WatchPlan {

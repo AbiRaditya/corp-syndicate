@@ -434,8 +434,9 @@ export class CrossJob extends StagedJob<Stage> {
 		scene.say(BROKER, "Change of plans! Nobody's buying. Boys, bring me the ledger and both their hats.");
 		const men = scene.easy ? BROKERS_MEN.filter((_, index) => index > 0) : BROKERS_MEN;
 		scene.hire(
-			men.map(({ name, nature, weapon }, index) => {
-				const { health, skills } = steeled<Person>({ health: 80, nature }, scene.nerve);
+			men.map(({ name, nature, weapon: usual }, index) => {
+				const person: Person = { health: 80, nature, weapon: usual };
+				const { health, skills, weapon = usual } = steeled(person, scene.nerve);
 				return { name, weapon, health, skills, jacket: JACKETS[index], at: { ...THEY_COME[index], y: DECK } };
 			}),
 		);

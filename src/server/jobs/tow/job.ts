@@ -631,8 +631,9 @@ export class TowJob extends StagedJob<Stage> {
 		this.yardTruck?.Destroy();
 		this.drivers = scene.hire(
 			DRIVERS.map(({ jacket, name, nature }) => {
-				const { health, skills } = steeled<Person>({ nature }, scene.nerve);
-				return { name, jacket, health, skills, weapon: "fists" as const, at: { ...PEN, y: 0 } };
+				const person: Person = { nature, weapon: "fists" };
+				const { health, skills, weapon = "fists" } = steeled(person, scene.nerve);
+				return { name, jacket, health, skills, weapon, at: { ...PEN, y: 0 } };
 			}),
 		);
 		this.boxed = new Boxed(scene, this.car, this.drivers);

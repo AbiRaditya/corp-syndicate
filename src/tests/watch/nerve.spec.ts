@@ -72,9 +72,10 @@ describe("Everybody who works at a stop, on such a night", () => {
 					expect(was.nature !== undefined).toBe(true);
 					expect(each.skills?.level).toBe(LEVELS[nerve]);
 					expect(each.skills?.trait).toBe(was.nature!.trait);
-					expect(each.skills?.garment).toBe(nerve >= 2 ? "padded" : undefined);
+					expect(each.skills?.garment).toBe(nerve >= 2 ? "vest" : "padded");
 					expect(each.health).toBe(nerve >= 2 ? undefined : was.health);
 					expect(each.skills?.gun).toBe(undefined);
+					expect(each.weapon).toBe(nerve >= 3 && was.weapon === "fists" ? "knuckles" : was.weapon);
 					// Where they walk, and what they know, is as before.
 					expect(each.round).toBe(was.round);
 					expect(each.knowsAll).toBe(was.knowsAll);
@@ -86,6 +87,10 @@ describe("Everybody who works at a stop, on such a night", () => {
 		const at = (level: number) => skilledStats({ level, trait: "steady", specialty: "enforcer" });
 		for (let nerve = 2; nerve <= MOST_NERVE; nerve++) {
 			const [less, more] = [at(LEVELS[nerve - 1]), at(LEVELS[nerve])];
+			const [thin, thick] = [nerve - 1, nerve].map(
+				(each) => skilledStats(steeled<Person>({}, each).skills!).armor,
+			);
+			expect(thick >= thin).toBe(true);
 			expect(more.health >= less.health).toBe(true);
 			expect(more.strength >= less.strength).toBe(true);
 		}

@@ -95,7 +95,8 @@ class Card {
 		}
 		const busy = does !== "" && does !== "With you";
 		// A phone has room for one of them, and what they do matters more.
-		line.Text = told !== "" ? told : busy ? (this.brief ? does : `${holds} · ${does}`) : holds;
+		line.Text =
+			told !== "" ? told : busy ? (this.brief ? does.gsub("the Boss$", "Boss")[0] : `${holds} · ${does}`) : holds;
 		line.TextColor3 = problem || card.out ? ALERT : card.selected ? BRASS : IVORY;
 		weapon.Visible = !fighting && told === "";
 		health.frame.Visible = fighting || card.health < MAX_HEALTH;

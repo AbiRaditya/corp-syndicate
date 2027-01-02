@@ -7,6 +7,7 @@ import { Finish, PlaceLamp } from "shared/places/models";
 import { Place, Slope } from "shared/places/place";
 import { Piece } from "shared/world/dressingLayout";
 import { ModelId } from "shared/world/models";
+import { DRAWN_OVER } from "shared/sim/sight";
 import { Placement } from "shared/world/worldMap";
 
 const Workspace = game.GetService("Workspace");
@@ -92,7 +93,10 @@ export function raise(
 		if (covered) {
 			part.Color = UNDER;
 			part.Material = Enum.Material.SmoothPlastic;
-			if (finished.seenThrough.has(solid.name)) part.Transparency = 1;
+			if (finished.seenThrough.has(solid.name)) {
+				part.Transparency = 1;
+				part.AddTag(DRAWN_OVER);
+			}
 		}
 		if (solid.clear === true) {
 			part.CanQuery = false;
@@ -102,6 +106,7 @@ export function raise(
 			if (solid.y1 - solid.y0 > 5) part.Color = GLASS;
 		}
 		if (solid.unseen === true) {
+			part.AddTag(DRAWN_OVER);
 			part.Transparency = 1;
 			part.CastShadow = false;
 		}

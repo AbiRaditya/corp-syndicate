@@ -4,6 +4,7 @@ import { Shape } from "server/jobs/drive/car";
 import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { box } from "server/world/JobProps";
+import { DRAWN_OVER } from "shared/sim/sight";
 import { Spot } from "shared/world/districtLayout";
 
 const SOLID = new Vector3(6, 6, 13);
@@ -49,6 +50,7 @@ export class Ride {
 		makeRoom(this.scene.on.fighters, middle, SOLID, [this.model]);
 		this.solid = box("RideSolid", SOLID, middle, { color: new Color3(), solid: true }, this.level);
 		this.solid.Transparency = 1;
+		this.solid.AddTag(DRAWN_OVER);
 	}
 
 	public whereIs(): Spot | undefined {

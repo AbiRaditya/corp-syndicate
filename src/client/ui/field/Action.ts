@@ -33,6 +33,8 @@ export class Action {
 	private said = "";
 	/** How far the crew's cards reach into the picture, from the top left corner. */
 	private crew = Vector2.zero;
+	/** Hangs on the left as well, and gets wider with every trick. */
+	private beside: GuiObject | undefined;
 
 	constructor(private readonly stage: Stage) {
 		this.plate = plate(stage.frame, "Context", "", 16);
@@ -83,6 +85,11 @@ export class Action {
 	/** The crew's cards end here. It stays under them, where it can be read. */
 	public keepUnder(crew: Vector2): void {
 		this.crew = crew;
+	}
+
+	/** And it is never behind this. */
+	public keepBeside(what: GuiObject): void {
+		this.beside = what;
 	}
 
 	/** How far along it is, 0 to 1, or undefined when nothing is being done. */
@@ -148,7 +155,15 @@ export class Action {
 		}
 		x = math.clamp(x, wide * LEFT, wide * (1 - SIDE) - half * 2);
 		const under = x < this.crew.X ? this.crew.Y + TALL / 2 + 8 : 0;
-		const to = new Vector2(x, math.clamp(y, math.max(tall * CLEAR.top, under), tall * CLEAR.bottom));
+		y = math.clamp(y, math.max(tall * CLEAR.top, under), tall * CLEAR.bottom);
+		const { beside } = this;
+		if (beside?.Visible === true) {
+			const { Position: place, Size: taken } = beside;
+			const middle = place.Y.Offset + taken.Y.Offset / 2;
+			if (math.abs(y - middle) < (taken.Y.Offset + TALL) / 2 + 6)
+				x = math.max(x, place.X.Offset + taken.X.Offset + 10);
+		}
+		const to = new Vector2(x, y);
 		const share = this.spot === undefined || isCalm() ? 1 : 1 - math.exp(-FOLLOWS * dt);
 		this.spot = this.spot === undefined ? to : this.spot.Lerp(to, share);
 		button.Position = UDim2.fromOffset(this.spot.X, this.spot.Y);

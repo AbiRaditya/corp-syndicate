@@ -90,6 +90,7 @@ export class Hud {
 	constructor() {
 		const { cancel, go, hintWords, lesson, room, stage } = this;
 		cancel.AnchorPoint = new Vector2(1, 1);
+		this.action.keepBeside(this.cargo.frame);
 		go.Visible = false;
 		this.hint.AnchorPoint = new Vector2(0.5, 0);
 		this.hint.Visible = false;

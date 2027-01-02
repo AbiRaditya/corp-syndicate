@@ -81,7 +81,7 @@ function Rider({ standing, order }: { readonly standing: Standing } & Placed) {
 function Row({ night, order }: { readonly night: Night } & Placed) {
 	const { state } = useDesk().view;
 	const { body, small } = useSizes();
-	const size = 46;
+	const size = 40;
 	return (
 		<frame LayoutOrder={order} Size={new UDim2(1, 0, 0, size + body + small + 3)} BackgroundTransparency={1}>
 			{standings(night).map(({ id, shape, health }, index) => {
@@ -140,7 +140,7 @@ function Row({ night, order }: { readonly night: Night } & Placed) {
 /** Three places for three tricks. An empty one is as easy to see as a full one. */
 export function Trunk({ night, order }: { readonly night: Night } & Placed) {
 	const { compact } = useSizes();
-	const size = compact ? 34 : 46;
+	const size = compact ? 28 : 46;
 	const places = new Array<number>();
 	for (let place = 0; place < MOST_TRICKS; place++) places.push(place);
 	return (

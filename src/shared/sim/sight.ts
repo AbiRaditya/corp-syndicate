@@ -2,6 +2,8 @@
 
 /** On everything that may turn to glass when it is in the way of a camera: cars, lamps, hoods, signs and props. Never on a wall. */
 export const DECOR = "Decor";
+/** On a solid that is not drawn itself, because a finished model hangs on it. Nobody sees through it, and so the camera stops there. */
+export const DRAWN_OVER = "DrawnOver";
 /** Too small to hide anything behind. */
 export const HIDES = 1.2;
 

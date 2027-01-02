@@ -6,6 +6,7 @@ import { drawnSize, hasModel, wear } from "server/world/Kit";
 import { Glide } from "shared/glide";
 import { GATE, SHUTTER, SHUTTER_TOP, WINCH } from "shared/places/towyard";
 import { RemoteName } from "shared/remotes";
+import { DRAWN_OVER } from "shared/sim/sight";
 
 const M = Enum.Material;
 const PLANK = Color3.fromRGB(122, 88, 56);
@@ -38,7 +39,10 @@ export class YardGate {
 			const leaf = box("YardGate", size, at, { color: PLANK, material: M.WoodPlanks, solid: true }, level);
 			const plank = PLANK_IDS[i < PLANKS ? i : PLANKS * 2 - 1 - i];
 			const turn = CFrame.Angles(0, i < PLANKS ? 0 : math.pi, 0);
-			if (wear(plank, drawnSize(plank) ?? size, leaf, turn) !== undefined) leaf.Transparency = 1;
+			if (wear(plank, drawnSize(plank) ?? size, leaf, turn) !== undefined) {
+				leaf.Transparency = 1;
+				leaf.AddTag(DRAWN_OVER);
+			}
 			this.leaves.push(leaf);
 		}
 	}
@@ -88,7 +92,10 @@ export class YardShutter {
 			level,
 		);
 		const made = wear("tow/shutter", this.leaf.Size, this.leaf);
-		if (made !== undefined) this.leaf.Transparency = 1;
+		if (made !== undefined) {
+			this.leaf.Transparency = 1;
+			this.leaf.AddTag(DRAWN_OVER);
+		}
 		if (hasModel("tow/winch")) return;
 		box(
 			"Winch",

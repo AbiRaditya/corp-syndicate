@@ -4,6 +4,7 @@ import { checkThings, footprint, nearestTo, solidThings } from "../thingChecks";
 import { Walk } from "../walkplan";
 import { BARRIER_SITES, BARRIERS, CORNERS, planBlocks, POSTS, solidBlocks } from "shared/defense/layout";
 import { DefensePlan } from "shared/defense/plan";
+import { distance } from "shared/carry/carryRules";
 import { isOpen } from "shared/chase/boxes";
 import { BELOW, NICO, VINCE } from "shared/jobs/cross";
 import { HALE, TOW_MEN } from "shared/jobs/tow";
@@ -55,6 +56,9 @@ describe("Things at Ironvale Steel", () => {
 	});
 });
 
+/** Half of the longest car anybody drives there. */
+const NOSE = 5.7;
+
 describe("Things at Hale and Sons", () => {
 	it("stand where there is room for them, and leave every way open", () => {
 		checkThings(TOWYARD.bounds, TOWYARD.solids, TOW_THINGS, TOW_CLEAR);
@@ -66,14 +70,20 @@ describe("Things at Hale and Sons", () => {
 		for (const { at, toGate, toShutter } of STANDS) {
 			for (const way of [toGate, toShutter]) {
 				let from = at;
-				for (const to of way) {
+				for (const corner of way) {
+					// The nose goes on past a corner before the car is round it.
+					const on = corner === way[way.size() - 1] ? 0 : NOSE / distance(from, corner);
+					const to = {
+						x: corner.x + (corner.x - from.x) * on,
+						z: corner.z + (corner.z - from.z) * on,
+					};
 					// Small things as well: nobody wants to lose their run-up to a chair.
 					for (const thing of TOW_THINGS) {
 						const open = thing.y !== undefined || isOpen(from, to, [footprint(thing)], 3);
 						if (!open)
 							throw `${thing.id} at ${thing.x}, ${thing.z} is in the way from ${from.x}, ${from.z}`;
 					}
-					from = to;
+					from = corner;
 				}
 			}
 		}

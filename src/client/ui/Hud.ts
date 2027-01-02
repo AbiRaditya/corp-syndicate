@@ -378,6 +378,8 @@ export class Hud {
 		crew.frame.AnchorPoint = Vector2.zero;
 		crew.frame.Position = UDim2.fromOffset(edge, top);
 		const under = top + crew.size().Y + 14;
+		// The cards end in fins.
+		this.action.keepUnder(new Vector2(edge + crew.size().X + 34, top + crew.size().Y));
 		this.cargo.layout();
 		this.cargo.frame.Position = cargoPlace(stage, under);
 		const { anchor, at } = healthPlace(stage);
@@ -410,6 +412,7 @@ export class Hud {
 		this.cargo.layout();
 		this.cargo.frame.Position = cargoPlace(stage, 0);
 		const menu = math.max(stage.menuEnd() + 8, edge);
+		this.action.keepUnder(Vector2.zero);
 		const { X: across, Y: tall } = crew.size();
 		const aside = this.wheelOpen ? 320 : edge;
 		crew.frame.AnchorPoint = new Vector2(1, 0);

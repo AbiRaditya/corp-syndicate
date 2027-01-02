@@ -1394,7 +1394,7 @@ export class CrewService {
 			if (item === undefined || item.carrier !== undefined) continue;
 			const position = this.fighters.pointOf(other);
 			if (best !== undefined && distance(here, position) >= distance(here, best.position)) continue;
-			best = { id: other.setup.id, name: other.setup.name, position };
+			best = { id: other.setup.id, name: other.setup.isPlayer ? "the Boss" : other.setup.name, position };
 		}
 		return best;
 	}

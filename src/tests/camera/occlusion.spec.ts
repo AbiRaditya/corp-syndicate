@@ -12,6 +12,8 @@ import {
 	GRACE,
 	hides,
 	keepInSight,
+	letOut,
+	newLeash,
 	newVeil,
 	standsBetween,
 	THING_GLASS,
@@ -191,5 +193,46 @@ describe("Who and what belongs together", () => {
 		];
 		expect(together(0, all)).toEqual([0, 1, 2]);
 		expect(together(3, all)).toEqual([3]);
+	});
+});
+
+describe("A camera behind somebody who walks", () => {
+	const FRAME = 1 / 60;
+	const play = (rooms: ReadonlyArray<number>) => {
+		const leash = newLeash(rooms[0]);
+		return rooms.map((room, index) => letOut(leash, room, index * FRAME, FRAME));
+	};
+	const many = (room: number, frames: number) => {
+		const out = new Array<number>();
+		for (let i = 0; i < frames; i++) out.push(room);
+		return out;
+	};
+
+	it("is in front of a wall at once, and never behind one", () => {
+		const rooms = [...many(12, 10), ...many(3, 10), ...many(5, 40), ...many(2, 5), ...many(12, 200)];
+		play(rooms).forEach((far, index) => expect(far <= rooms[index]).toBe(true));
+		expect(play(rooms)[10]).toBe(3);
+	});
+
+	it("goes back out without a jump, and all the way", () => {
+		const fars = play([...many(3, 10), ...many(12, 200)]);
+		for (let i = 1; i < fars.size(); i++) expect(fars[i] - fars[i - 1] < 1).toBe(true);
+		expect(fars[fars.size() - 1]).toBe(12);
+	});
+
+	it("stays where it is past the posts of a fence", () => {
+		const rooms = [...many(12, 10)];
+		for (let post = 0; post < 6; post++) for (const room of [...many(4, 5), ...many(12, 15)]) rooms.push(room);
+		const fars = play(rooms);
+		let jumps = 0;
+		for (let i = 1; i < fars.size(); i++) if (math.abs(fars[i] - fars[i - 1]) > 1) jumps += 1;
+		// Once, in front of the first.
+		expect(jumps).toBe(1);
+	});
+
+	it("follows somebody who zooms without waiting", () => {
+		const rooms = new Array<number>();
+		for (let i = 0; i < 20; i++) rooms.push(6 + i * 0.4);
+		expect(play(rooms)).toEqual(rooms);
 	});
 });

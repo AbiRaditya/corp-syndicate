@@ -4,10 +4,11 @@
  * This moves it a little further away from the wall, and never past another.
  *
  * It also goes straight through a wall that is not drawn itself but has a
- * finished model on it. In front of those it is stopped here.
+ * finished model on it. In front of those it is stopped here. Past a wall it
+ * goes back out gently, or it would jump at every post of a fence.
  */
 
-import { awayFrom } from "shared/camera/occlusion";
+import { awayFrom, letOut, newLeash } from "shared/camera/occlusion";
 import { DRIVE_TOP } from "shared/sim/driving";
 import { DECOR, DRAWN_OVER } from "shared/sim/sight";
 
@@ -30,6 +31,8 @@ solid.RespectCanCollide = true;
 const walls = new RaycastParams();
 walls.RespectCanCollide = true;
 const FLAT = new Vector3(1, 0, 1);
+/** Away for this long, or this far off all at once, and the camera starts anew. */
+const ELSEWHERE = { seconds: 0.2, studs: 8 };
 /** In front of a wall, like Roblox does it. */
 const SHORT_OF = 0.1;
 const drawnOver = new RaycastParams();
@@ -74,14 +77,24 @@ function keepList(): void {
 
 export function startWallGap(): void {
 	keepList();
-	RunService.BindToRenderStep("WallGap", Enum.RenderPriority.Camera.Value + 1, () => {
+	let leash = newLeash(0);
+	let about = Vector3.zero;
+	let usedAt = 0;
+	RunService.BindToRenderStep("WallGap", Enum.RenderPriority.Camera.Value + 1, (dt) => {
 		const camera = Workspace.CurrentCamera;
 		const root = Players.LocalPlayer.Character?.FindFirstChild("HumanoidRootPart");
 		if (camera === undefined || root === undefined || camera.CameraType === Enum.CameraType.Scriptable) return;
 		// Behind a car it goes through walls.
 		if (root.GetAttribute(DRIVE_TOP) !== undefined) return;
 		const was = camera.CFrame.Position;
-		const from = stopped(camera.Focus.Position, was);
+		const focus = camera.Focus.Position;
+		const now = os.clock();
+		const way = stopped(focus, was).sub(focus);
+		const room = way.Magnitude;
+		// Somewhere else, or back from a scene: nothing to go on from.
+		if (now - usedAt > ELSEWHERE.seconds || focus.sub(about).Magnitude > ELSEWHERE.studs) leash = newLeash(room);
+		[about, usedAt] = [focus, now];
+		const from = room > 0.01 ? focus.add(way.Unit.mul(letOut(leash, room, now, dt))) : was;
 		if (from !== was) camera.CFrame = camera.CFrame.add(from.sub(was));
 		let eye = from;
 		for (const part of Workspace.GetPartBoundsInRadius(from, GAP, solid)) {

@@ -120,6 +120,44 @@ export function awayFrom(half: Vector3, eye: Vector3, gap: number): Vector3 {
 		: new Vector3(0, 0, (gap + deep) * (eye.Z < 0 ? -1 : 1));
 }
 
+/** How far back the camera is right now, and whether it is on its way out again after a wall. */
+export interface Leash {
+	far: number;
+	/** How much there was behind it a frame ago. */
+	room: number;
+	freeAt: number;
+	eases: boolean;
+}
+
+export function newLeash(room: number): Leash {
+	return { far: room, room, freeAt: 0, eases: false };
+}
+
+/** More than this in one frame is a wall that came or went, and not somebody who zooms. */
+const SUDDEN = 1;
+/** After a wall it waits this long: past a fence, the next post is not far. */
+const HOLDS = 0.35;
+/** And then goes back out at this rate. */
+const OUT_RATE = 4;
+const THERE = 0.1;
+
+/** How far back the camera goes this frame, with this much room behind it. In front of a wall at once, and away from it gently. */
+export function letOut(leash: Leash, room: number, now: number, dt: number): number {
+	if (math.abs(room - leash.room) > SUDDEN) {
+		leash.freeAt = now + HOLDS;
+		leash.eases = true;
+	}
+	leash.room = room;
+	const more = room - leash.far;
+	if (more <= 0 || !leash.eases) leash.far = room;
+	else if (now >= leash.freeAt) leash.far += more * (1 - math.exp(-OUT_RATE * dt));
+	if (now >= leash.freeAt && room - leash.far < THERE) {
+		leash.far = room;
+		leash.eases = false;
+	}
+	return leash.far;
+}
+
 /** Whether somebody stands in or on it: a lift, a stage. What carries them stays as it is. */
 export function carries(half: Vector3, at: Vector3): boolean {
 	return math.abs(at.X) < half.X && math.abs(at.Z) < half.Z && at.Y > -half.Y - 1 && at.Y < half.Y + 4;

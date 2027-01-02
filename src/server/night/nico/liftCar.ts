@@ -1,6 +1,7 @@
 /** The car that Nico had parked where nobody would look: on the lift. It goes up and down with it. */
 
 import { CarLift } from "server/jobs/cross/carLift";
+import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { drawCar } from "server/world/Dressing";
 import { box } from "server/world/JobProps";
@@ -45,7 +46,10 @@ export class LiftCar {
 		if (height === this.height) return;
 		this.height = height;
 		const at = this.scene.place(LIFT_MIDDLE, height);
+		const solid = new CFrame(at.add(new Vector3(0, SOLID.Y / 2, 0)));
+		// Somebody may have run in below at the last moment.
+		if (height === 0) makeRoom(this.scene.on.fighters, solid, SOLID, [this.solid, this.car]);
 		this.car.PivotTo(new CFrame(at));
-		this.solid.CFrame = new CFrame(at.add(new Vector3(0, SOLID.Y / 2, 0)));
+		this.solid.CFrame = solid;
 	}
 }

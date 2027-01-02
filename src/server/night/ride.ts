@@ -1,6 +1,7 @@
 /** A car or a truck that somebody else drives in a raid: along its way, parked, and off again. */
 
 import { Shape } from "server/jobs/drive/car";
+import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { box } from "server/world/JobProps";
 import { Spot } from "shared/world/districtLayout";
@@ -45,6 +46,7 @@ export class Ride {
 	/** Parked: nobody walks through it. */
 	public stand(): void {
 		const middle = this.model.GetPivot().mul(new CFrame(0, SOLID.Y / 2, 0));
+		makeRoom(this.scene.on.fighters, middle, SOLID, [this.model]);
 		this.solid = box("RideSolid", SOLID, middle, { color: new Color3(), solid: true }, this.level);
 		this.solid.Transparency = 1;
 	}

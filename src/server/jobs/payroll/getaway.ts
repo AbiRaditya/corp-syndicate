@@ -1,5 +1,6 @@
 /** The family's car on Foundry Street. A driver can bring it into the dock yard, and in the end it takes everybody home. */
 
+import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { Body } from "server/services/FighterService";
 import { drawCar } from "server/world/Dressing";
@@ -62,6 +63,7 @@ export class Getaway {
 				if (solid !== undefined) {
 					const stop = scene.place(DRIVES_IN[DRIVES_IN.size() - 1], solid.Size.Y / 2);
 					solid.CFrame = new CFrame(stop).mul(CFrame.Angles(0, math.pi / 2, 0));
+					makeRoom(scene.on.fighters, solid.CFrame, solid.Size, [solid, this.model]);
 					solid.CanCollide = true;
 				}
 				this.boot = SECOND_BOOT;

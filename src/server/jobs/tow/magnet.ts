@@ -1,5 +1,6 @@
 /** The magnet crane. It lifts a wreck from wherever that lies, and somebody has to decide where it goes. */
 
+import { makeRoom } from "server/jobs/room";
 import { Scene } from "server/jobs/scene";
 import { mover } from "server/places/movers";
 import { drawCar } from "server/world/Dressing";
@@ -150,6 +151,8 @@ export class Magnet {
 
 	private rest(landed: () => void): void {
 		this.busy = false;
+		const [frame, size] = this.wreck.GetBoundingBox();
+		makeRoom(this.scene.on.fighters, frame, size, [this.wreck]);
 		for (const part of this.wreck.GetDescendants()) if (part.IsA("BasePart")) part.CanCollide = true;
 		landed();
 	}

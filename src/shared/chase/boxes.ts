@@ -94,3 +94,21 @@ export function crosses(from: Spot, to: Spot, { x0, x1, z0, z1 }: Rect, by = 0):
 export function isOpen(from: Spot, to: Spot, walls: ReadonlyArray<Rect>, by = 0): boolean {
 	return !walls.some((wall) => crosses(from, to, wall, by));
 }
+
+/** Where somebody steps to when something comes down on them: just beside it, the shortest way first, then further off. */
+export function asideOf(under: Rect, { x, z }: Spot, room: number): Array<Spot> {
+	const out = new Array<Spot>();
+	for (const more of [0, 3, 6]) {
+		const by = room + more;
+		const sides: Array<Spot> = [
+			{ x: under.x0 - by, z },
+			{ x: under.x1 + by, z },
+			{ x, z: under.z0 - by },
+			{ x, z: under.z1 + by },
+		];
+		const far = (spot: Spot) => math.abs(spot.x - x) + math.abs(spot.z - z);
+		sides.sort((a, b) => far(a) < far(b));
+		for (const side of sides) out.push(side);
+	}
+	return out;
+}
